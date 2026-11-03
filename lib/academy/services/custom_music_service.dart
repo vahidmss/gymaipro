@@ -3,16 +3,16 @@ import 'package:gymaipro/academy/models/custom_music.dart';
 import 'package:gymaipro/academy/models/workout_music.dart';
 import 'package:gymaipro/profile/repositories/profile_repository.dart';
 import 'package:gymaipro/services/simple_profile_service.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:gymaipro/core/backend_client.dart';
 
 /// سرویس مدیریت موزیک‌های اختصاصی مربی
 class CustomMusicService {
-  final SupabaseClient _supabase = Supabase.instance.client;
+  final BackendClient _backend = GymBackend.instance.client;
 
   /// تعیین نام نمایشی هنرمند/نویسنده بر اساس نقش: ادمین → GymAI، مربی → نام و نام‌خانوادگی
   Future<String> resolveArtistByCurrentUser() async {
     try {
-      final user = _supabase.auth.currentUser;
+      final user = _backend.auth.currentUser;
       if (user == null) return 'مربی ناشناس';
 
       final profile = await SimpleProfileService.queryCurrentUserProfile(
@@ -110,7 +110,7 @@ class CustomMusicService {
   /// دریافت تمام موزیک‌های مربی
   Future<List<CustomMusic>> getTrainerMusics() async {
     try {
-      final user = _supabase.auth.currentUser;
+      final user = _backend.auth.currentUser;
       if (user == null) {
         debugPrint('CustomMusicService: User is null');
         throw Exception('کاربر احراز هویت نشده است');
@@ -118,7 +118,7 @@ class CustomMusicService {
 
       debugPrint('CustomMusicService: Fetching musics for user: ${user.id}');
 
-      final response = await _supabase
+      final response = await _backend
           .from('custom_music')
           .select()
           .eq('created_by', user.id)
@@ -163,7 +163,7 @@ class CustomMusicService {
   /// دریافت موزیک‌های public
   Future<List<CustomMusic>> getPublicMusics() async {
     try {
-      final response = await _supabase
+      final response = await _backend
           .from('custom_music')
           .select()
           .eq('visibility', 'public')
@@ -188,7 +188,7 @@ class CustomMusicService {
         return [];
       }
 
-      final response = await _supabase
+      final response = await _backend
           .from('custom_music')
           .select()
           .eq('visibility', 'private')
@@ -214,7 +214,7 @@ class CustomMusicService {
         return [];
       }
 
-      final response = await _supabase
+      final response = await _backend
           .from('custom_music')
           .select()
           .eq('visibility', 'public')
@@ -245,7 +245,7 @@ class CustomMusicService {
     String visibility = 'private',
   }) async {
     try {
-      final user = _supabase.auth.currentUser;
+      final user = _backend.auth.currentUser;
       if (user == null) {
         debugPrint('CustomMusicService: createMusic - User is null');
         throw Exception('کاربر احراز هویت نشده است');
@@ -278,7 +278,7 @@ class CustomMusicService {
 
       debugPrint('CustomMusicService: Inserting data: $data');
 
-      final response = await _supabase
+      final response = await _backend
           .from('custom_music')
           .insert(data)
           .select()
@@ -292,7 +292,7 @@ class CustomMusicService {
     } catch (e, stackTrace) {
       debugPrint('CustomMusicService: Error creating custom music: $e');
       debugPrint('CustomMusicService: Stack trace: $stackTrace');
-      if (e is PostgrestException) {
+      if (e is BackendException) {
         debugPrint('CustomMusicService: Postgrest error details: ${e.message}');
         debugPrint('CustomMusicService: Postgrest error code: ${e.code}');
         debugPrint('CustomMusicService: Postgrest error details: ${e.details}');
@@ -317,7 +317,7 @@ class CustomMusicService {
     String? visibility,
   }) async {
     try {
-      final user = _supabase.auth.currentUser;
+      final user = _backend.auth.currentUser;
       if (user == null) throw Exception('کاربر احراز هویت نشده است');
 
       final displayArtist = await resolveArtistByCurrentUser();
@@ -336,7 +336,7 @@ class CustomMusicService {
       if (singer != null) data['singer'] = singer.trim().isEmpty ? null : singer.trim();
       if (visibility != null) data['visibility'] = visibility;
 
-      final response = await _supabase
+      final response = await _backend
           .from('custom_music')
           .update(data)
           .eq('id', musicId)
@@ -355,10 +355,10 @@ class CustomMusicService {
   /// حذف موزیک
   Future<bool> deleteMusic(String musicId) async {
     try {
-      final user = _supabase.auth.currentUser;
+      final user = _backend.auth.currentUser;
       if (user == null) throw Exception('کاربر احراز هویت نشده است');
 
-      await _supabase
+      await _backend
           .from('custom_music')
           .delete()
           .eq('id', musicId)

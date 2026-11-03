@@ -4,7 +4,7 @@ import 'package:gymaipro/dashboard/services/dashboard_cache_service.dart';
 import 'package:gymaipro/services/fitness_calculator.dart';
 import 'package:gymaipro/services/weekly_weight_service.dart';
 import 'package:gymaipro/theme/app_theme.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:gymaipro/core/backend_client.dart';
 
 /// آمار بدن — فشرده، عددی، بدون گیج.
 class DashboardStatsStrip extends StatefulWidget {
@@ -53,7 +53,7 @@ class _DashboardStatsStripState extends State<DashboardStatsStrip> {
         }
       }
 
-      final user = Supabase.instance.client.auth.currentUser;
+      final user = GymBackend.instance.client.auth.currentUser;
       if (user != null) {
         final latestWeight = await WeeklyWeightService.getLatestWeight(user.id);
         if (latestWeight != null) {

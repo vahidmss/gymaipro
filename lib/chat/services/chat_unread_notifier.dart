@@ -12,14 +12,14 @@ import 'package:gymaipro/notification/notification_service.dart';
 import 'package:gymaipro/notification/push_notification_policy.dart';
 import 'package:gymaipro/notification/services/push_health_monitor.dart';
 import 'package:gymaipro/services/connectivity_service.dart';
-import 'package:gymaipro/services/supabase_service.dart';
+import 'package:gymaipro/auth/services/auth_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:gymaipro/core/backend_client.dart';
 
 class ChatUnreadNotifier extends ChangeNotifier {
   int _unreadCount = 0;
   ChatService? _chatService;
-  SupabaseService? _supabaseService;
+  AuthService? _authService;
   bool _isLoading = false;
   bool _isInitialized = false;
   DateTime? _lastLoadTime;
@@ -52,11 +52,11 @@ class ChatUnreadNotifier extends ChangeNotifier {
   final ChatCacheService _chatCache = ChatCacheService();
 
   int get unreadCount => _unreadCount;
-  bool get isInitialized => _chatService != null && _supabaseService != null;
+  bool get isInitialized => _chatService != null && _authService != null;
 
-  void initialize(SupabaseService supabaseService) {
+  void initialize(AuthService authService) {
     if (_isInitialized) return;
-    _supabaseService = supabaseService;
+    _authService = authService;
     _chatService = ChatService();
     _isInitialized = true;
 
@@ -106,7 +106,7 @@ class ChatUnreadNotifier extends ChangeNotifier {
         _unreadCount = await _chatCache.loadUnreadCount();
         if (_unreadCount == 0) {
           final cachedConversations = await _chatCache.loadConversationsDisk();
-          final user = Supabase.instance.client.auth.currentUser;
+          final user = GymBackend.instance.client.auth.currentUser;
           if (user != null) {
             _unreadCount = cachedConversations
                 .where((c) => c.hasUnreadForUser(user.id))
@@ -120,7 +120,7 @@ class ChatUnreadNotifier extends ChangeNotifier {
       _isLoading = true;
       _lastLoadTime = now;
 
-      final user = Supabase.instance.client.auth.currentUser;
+      final user = GymBackend.instance.client.auth.currentUser;
       if (user == null || _chatService == null) {
         _unreadCount = 0;
         _isLoading = false;
@@ -166,9 +166,9 @@ class ChatUnreadNotifier extends ChangeNotifier {
     await _loadUnreadCount();
   }
 
-  Future<void> ensureInitialized(SupabaseService supabaseService) async {
+  Future<void> ensureInitialized(AuthService authService) async {
     if (!isInitialized) {
-      initialize(supabaseService);
+      initialize(authService);
     }
   }
 
@@ -280,7 +280,7 @@ class ChatUnreadNotifier extends ChangeNotifier {
       if (!_isInitialized || _isLoading) return;
       // در پس‌زمینه poll نکن تا دیتا/باتری هدر نرود (به‌ویژه روی وب).
       if (LifecycleObserver.isAppInBackground) return;
-      if (Supabase.instance.client.auth.currentUser == null) return;
+      if (GymBackend.instance.client.auth.currentUser == null) return;
       _loadUnreadCount();
     });
   }
@@ -384,7 +384,7 @@ class ChatUnreadNotifier extends ChangeNotifier {
   }
 
   Future<void> _handleConversationRealtimeUpdate(ChatConversation conversation) async {
-    final user = Supabase.instance.client.auth.currentUser;
+    final user = GymBackend.instance.client.auth.currentUser;
     if (user == null) return;
 
     unawaited(_loadUnreadCount(force: true));

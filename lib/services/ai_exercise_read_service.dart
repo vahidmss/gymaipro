@@ -1,10 +1,10 @@
 ﻿import 'package:flutter/foundation.dart';
 import 'package:gymaipro/ai/exercise/ai_exercise_muscle_normalizer.dart';
 import 'package:gymaipro/models/exercise.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:gymaipro/core/backend_client.dart';
 
 class AIExerciseReadService {
-  final SupabaseClient _db = Supabase.instance.client;
+  final BackendClient _db = GymBackend.instance.client;
 
   /// خواندن تمرین‌ها فقط از جدول ai_exercises (برای AI)
   Future<List<Exercise>> getExercisesForAI({int limit = 500}) async {

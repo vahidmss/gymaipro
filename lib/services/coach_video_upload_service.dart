@@ -4,7 +4,7 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:gymaipro/services/simple_profile_service.dart';
 import 'package:http/http.dart' as http;
-import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:gymaipro/core/backend_client.dart';
 
 /// سرویس آپلود ویدیو مربی به هاست دانلود
 class CoachVideoUploadService {
@@ -37,13 +37,13 @@ class CoachVideoUploadService {
       }
 
       // دریافت JWT token
-      final session = Supabase.instance.client.auth.currentSession;
+      final session = GymBackend.instance.client.auth.currentSession;
       if (session == null || session.accessToken.isEmpty) {
         throw Exception('لطفاً ابتدا وارد حساب کاربری شوید');
       }
 
       // بررسی role
-      final user = Supabase.instance.client.auth.currentUser;
+      final user = GymBackend.instance.client.auth.currentUser;
       if (user == null) {
         throw Exception('کاربر احراز هویت نشده است');
       }

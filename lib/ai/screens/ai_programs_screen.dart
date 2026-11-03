@@ -116,11 +116,10 @@ class _AIProgramsScreenState extends State<AIProgramsScreen> {
       child: Theme(
         data: Theme.of(context).copyWith(
           scaffoldBackgroundColor: context.backgroundColor,
-          appBarTheme: AppBarTheme(
-            backgroundColor: isDark
-                ? context.backgroundColor
-                : Colors.transparent,
-            elevation: 0,
+          appBarTheme: AppTheme.pageAppBarTheme(
+            context,
+            backgroundColor:
+                isDark ? context.backgroundColor : Colors.transparent,
           ),
         ),
         child: DecoratedBox(

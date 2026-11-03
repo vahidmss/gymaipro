@@ -25,7 +25,7 @@ import 'package:gymaipro/trainer_channel/services/trainer_channel_service.dart';
 import 'package:gymaipro/trainer_ranking/services/trainer_ranking_service.dart';
 import 'package:gymaipro/workout_plan_builder/services/workout_program_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:gymaipro/core/backend_client.dart';
 
 /// سرویس مرکزی برای پاک کردن تمام کش‌ها و داده‌های کاربر هنگام logout / تعویض حساب
 class LogoutCacheClearService {
@@ -37,7 +37,7 @@ class LogoutCacheClearService {
     }
 
     final resolvedPreviousUserId = previousUserId ??
-        Supabase.instance.client.auth.currentUser?.id;
+        GymBackend.instance.client.auth.currentUser?.id;
 
     try {
       await _clearMainCaches();

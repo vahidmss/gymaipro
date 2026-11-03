@@ -1,7 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:gymaipro/ranking/models/user_activity.dart';
 import 'package:gymaipro/services/simple_profile_service.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:gymaipro/core/backend_client.dart';
 
 /// سرویس ردیابی فعالیت‌های خودکار کاربران
 /// این سرویس فعالیت‌های واقعی کاربر را ردیابی می‌کند که قابل دستکاری نیستند
@@ -11,7 +11,7 @@ class ActivityTrackingService {
   static final ActivityTrackingService _instance =
       ActivityTrackingService._internal();
 
-  final SupabaseClient _client = Supabase.instance.client;
+  final BackendClient _client = GymBackend.instance.client;
   final String _tableName = 'user_activity_tracking';
   String? _cachedUserId;
 

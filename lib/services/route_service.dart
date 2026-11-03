@@ -62,7 +62,7 @@ import 'package:gymaipro/trainer_ranking/services/trainer_ranking_service.dart';
 import 'package:gymaipro/user_profile/screens/user_profile_screen.dart';
 import 'package:gymaipro/workout_log/screens/workout_log_screen.dart';
 import 'package:gymaipro/workout_plan_builder/screens/workout_program_builder_screen.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:gymaipro/core/backend_client.dart';
 
 class RouteService {
   static bool _isProfileUsernameValid(String? username) {
@@ -526,7 +526,7 @@ class RouteService {
       debugPrint('=== ROUTE SERVICE: Login state: $isLoggedIn ===');
 
       if (isLoggedIn) {
-        final currentUser = Supabase.instance.client.auth.currentUser;
+        final currentUser = GymBackend.instance.client.auth.currentUser;
         debugPrint(
           '=== ROUTE SERVICE: Current user: ${currentUser?.id ?? "null"} ===',
         );
@@ -584,7 +584,7 @@ class RouteService {
       }
 
       // Expired local session that failed to refresh = backend/DNS problem.
-      final stale = Supabase.instance.client.auth.currentSession;
+      final stale = GymBackend.instance.client.auth.currentSession;
       if (stale != null && stale.isExpired) {
         debugPrint(
           '=== ROUTE SERVICE: Expired session, refresh failed. Returning /offline ===',

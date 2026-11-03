@@ -1,10 +1,10 @@
 ﻿import 'package:flutter/foundation.dart';
 import 'package:gymaipro/notification/models/notification_model.dart';
 import 'package:gymaipro/notification/services/notification_settings_service.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:gymaipro/core/backend_client.dart';
 
 class NotificationSyncService {
-  static final SupabaseClient _client = Supabase.instance.client;
+  static final BackendClient _client = GymBackend.instance.client;
 
   /// همگام‌سازی تنظیمات اعلان‌ها از SharedPreferences به دیتابیس
   static Future<bool> syncSettingsToDatabase() async {
@@ -123,7 +123,7 @@ class NotificationSyncService {
           .eq('user_id', user.id)
           .timeout(const Duration(seconds: 5));
 
-      // delete در Supabase ممکن است null برگرداند
+      // delete در GymBackend ممکن است null برگرداند
       if (response != null && response.error != null) {
         debugPrint('❌ Clear settings error: ${response.error}');
         return false;

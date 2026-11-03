@@ -2,7 +2,7 @@ import 'package:gymaipro/my_club/models/program_activity_filter.dart';
 import 'package:gymaipro/utils/auth_helper.dart';
 import 'package:gymaipro/workout_log/models/workout_program_log.dart';
 import 'package:gymaipro/workout_log/services/workout_program_log_service.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:gymaipro/core/backend_client.dart';
 
 /// روزهای دارای لاگ تمرین — فقط برای همان برنامه و بازه اعتبار.
 class ProgramWorkoutActivityData {
@@ -57,7 +57,7 @@ class ProgramWorkoutActivityService {
 
   Future<Set<String>> _loadSessionDaysFromDb(String programId) async {
     try {
-      final row = await Supabase.instance.client
+      final row = await GymBackend.instance.client
           .from('workout_programs')
           .select('data')
           .eq('id', programId)

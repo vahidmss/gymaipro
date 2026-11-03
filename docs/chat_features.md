@@ -144,6 +144,6 @@ TrainersChatSection()
 
 1. **امنیت**: تمام پیام‌ها با RLS محافظت می‌شوند
 2. **Performance**: پیام‌ها با pagination بارگیری می‌شوند
-3. **Realtime**: از Supabase Realtime برای پیام‌های زنده استفاده می‌شود
+3. **Realtime**: از Socket.IO برای ارتباطات زنده و پیام‌رسانی بلادرنگ استفاده می‌شود
 4. **Backup**: پیام‌ها soft delete می‌شوند
 5. **Scalability**: ساختار برای مقیاس‌پذیری طراحی شده است 

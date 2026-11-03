@@ -15,7 +15,7 @@ import 'package:gymaipro/trainer_ranking/widgets/certificate_carousel.dart';
 import 'package:gymaipro/utils/widget_safety_utils.dart';
 import 'package:gymaipro/widgets/gymai_network_image.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:gymaipro/core/backend_client.dart';
 
 class TrainerProfileTab extends StatefulWidget {
   const TrainerProfileTab({super.key});
@@ -80,7 +80,7 @@ class _TrainerProfileTabState extends State<TrainerProfileTab> {
 
   Future<void> _save() async {
     if (!_formKey.currentState!.validate()) return;
-    final user = Supabase.instance.client.auth.currentUser;
+    final user = GymBackend.instance.client.auth.currentUser;
     if (user == null) return;
 
     final data = {
@@ -1044,7 +1044,7 @@ class _TrainerProfileTabState extends State<TrainerProfileTab> {
 
   Future<List<Certificate>> _loadCertificates() async {
     try {
-      final user = Supabase.instance.client.auth.currentUser;
+      final user = GymBackend.instance.client.auth.currentUser;
       if (user == null) return [];
 
       return await CertificateService.getAllTrainerCertificates(user.id);

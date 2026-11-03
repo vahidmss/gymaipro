@@ -1,10 +1,10 @@
 ﻿import 'package:flutter/foundation.dart';
 import 'package:gymaipro/core/user_presence.dart';
 import 'package:gymaipro/profile/models/user_profile.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:gymaipro/core/backend_client.dart';
 
 class UserProfileService {
-  static final SupabaseClient _client = Supabase.instance.client;
+  static final BackendClient _client = GymBackend.instance.client;
 
   /// Resolve a profile by either `profiles.id` (legacy) or `profiles.auth_user_id` (new linkage).
   static Future<Map<String, dynamic>?> fetchProfile(String userIdOrAuthId) async {

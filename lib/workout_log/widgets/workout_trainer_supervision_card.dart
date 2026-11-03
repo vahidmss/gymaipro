@@ -6,7 +6,7 @@ import 'package:gymaipro/widgets/gymai_trainer_avatar.dart';
 import 'package:gymaipro/workout_log/widgets/workout_log_colors.dart';
 import 'package:gymaipro/workout_plan_builder/models/workout_program.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:gymaipro/core/backend_client.dart';
 
 /// کارت خلوت مربی + انتخاب جلسه — بدون نقشه.
 class WorkoutTrainerSupervisionCard extends StatefulWidget {
@@ -55,7 +55,7 @@ class _WorkoutTrainerSupervisionCardState
 
   Future<void> _loadTrainerInfo() async {
     try {
-      final client = Supabase.instance.client;
+      final client = GymBackend.instance.client;
       Map<String, dynamic>? response;
 
       try {

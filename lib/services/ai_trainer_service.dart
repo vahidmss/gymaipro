@@ -1,11 +1,11 @@
 ﻿import 'package:flutter/foundation.dart';
 import 'package:gymaipro/config/app_config.dart';
 import 'package:gymaipro/profile/repositories/profile_repository.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:gymaipro/core/backend_client.dart';
 
 /// سرویس مدیریت AI Trainer
 class AITrainerService {
-  static final SupabaseClient _client = Supabase.instance.client;
+  static final BackendClient _client = GymBackend.instance.client;
 
   static const String systemUsername = 'gymai_trainer';
   static const String avatarAssetPath = 'images/GymAI.jpg';

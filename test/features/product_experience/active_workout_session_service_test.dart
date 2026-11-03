@@ -2,18 +2,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:gymaipro/features/product_experience/active_workout_session_service.dart';
 import 'package:gymaipro/workout_plan_builder/models/workout_program.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   SharedPreferences.setMockInitialValues(<String, Object>{});
-
-  setUpAll(() async {
-    await Supabase.initialize(
-      url: 'https://example.supabase.co',
-      anonKey: 'test-anon-key',
-    );
-  });
 
   late final ActiveWorkoutSessionService service;
 

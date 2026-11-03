@@ -184,7 +184,7 @@ class _AdminAppAccessControlScreenState
             controller: _updateUrlController,
             decoration: const InputDecoration(
               labelText: 'لینک APK بروزرسانی',
-              hintText: 'لینک مستقیم APK (Supabase Storage / Drive)',
+              hintText: 'لینک مستقیم APK (GymBackend Storage / Drive)',
               helperText:
                   'APK را روی سرور خودتان آپلود کنید و لینک مستقیم دانلود را اینجا بگذارید. '
                   'با تغییر latest_version، اپ به‌صورت خودکار آپدیت را پیشنهاد می‌دهد.',

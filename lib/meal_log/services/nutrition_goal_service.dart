@@ -10,7 +10,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 /// Creates / updates / clears the user's calorie goal.
 ///
 /// Always persists locally (SharedPreferences) so the UI works even before
-/// the profiles SQL migration is applied. Best-effort sync to Supabase.
+/// the profiles SQL migration is applied. Best-effort sync to GymBackend.
 class NutritionGoalService {
   NutritionGoalService();
 

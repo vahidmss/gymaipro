@@ -14,7 +14,7 @@ import 'package:gymaipro/utils/auth_helper.dart';
 import 'package:gymaipro/workout_plan_builder/models/workout_program.dart';
 import 'package:gymaipro/workout_plan_builder/utils/workout_program_name_uniquifier.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:gymaipro/core/backend_client.dart';
 
 class WorkoutProgramService {
   factory WorkoutProgramService() {
@@ -26,8 +26,8 @@ class WorkoutProgramService {
       WorkoutProgramService._internal();
 
   // Lazy so constructing the singleton (e.g. in widget tests) doesn't require
-  // an initialized Supabase instance.
-  SupabaseClient get _client => Supabase.instance.client;
+  // an initialized GymBackend instance.
+  BackendClient get _client => GymBackend.instance.client;
   List<WorkoutProgram> _cachedPrograms = [];
   bool _initialized = false;
 
@@ -570,7 +570,7 @@ class WorkoutProgramService {
         return await updateProgram(program);
       }
 
-      // Insert into Supabase (فقط برای برنامه‌های AI با autoSend=true)
+      // Insert into GymBackend (فقط برای برنامه‌های AI با autoSend=true)
       final insertData = <String, dynamic>{
         'id': program.id,
         'program_name': program.name,
@@ -938,7 +938,7 @@ class WorkoutProgramService {
         'برنامه یافت شده در دیتابیس: ${existingProgram['program_name']}',
       );
 
-      // Update in Supabase (بر اساس شناسه)
+      // Update in GymBackend (بر اساس شناسه)
       final List<dynamic> response = await _client
           .from('workout_programs')
           .update({
@@ -1434,7 +1434,7 @@ class WorkoutProgramService {
     return map;
   }
 
-  // Load programs from Supabase
+  // Load programs from GymBackend
   Future<void> _loadPrograms() async {
     final userId = await AuthHelper.getCurrentUserId();
     if (userId == null) {
@@ -1443,7 +1443,7 @@ class WorkoutProgramService {
     }
 
     try {
-      // Load from Supabase
+      // Load from GymBackend
       // فقط برنامه‌های ارسال شده را برای شاگرد نمایش می‌دهیم
       final List<dynamic> response = await _client
           .from('workout_programs')

@@ -5,7 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:gymaipro/dashboard/services/dashboard_cache_service.dart';
 import 'package:gymaipro/dashboard/widgets/weight_chart.dart';
-import 'package:gymaipro/auth/services/supabase_service.dart';
+import 'package:gymaipro/auth/services/auth_service.dart';
 import 'package:gymaipro/profile/models/picked_profile_image.dart';
 import 'package:gymaipro/profile/widgets/profile_birth_date_widget.dart';
 import 'package:gymaipro/profile/widgets/profile_form_widgets.dart';
@@ -473,9 +473,9 @@ class _ProfileScreenState extends State<ProfileScreen>
 
       bool avatarSaved = false;
       if (_avatarPicked != null) {
-        final supabaseService = SupabaseService();
+        final authService = AuthService();
         final picked = _avatarPicked!;
-        final imageUrl = await supabaseService.uploadProfileImageBytes(
+        final imageUrl = await authService.uploadProfileImageBytes(
           userId as String,
           picked.bytes,
           extension: picked.fileName.split('.').last,

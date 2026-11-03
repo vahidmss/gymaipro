@@ -25,7 +25,7 @@ import 'package:gymaipro/utils/safe_set_state.dart';
 import 'package:gymaipro/utils/widget_safety_utils.dart';
 import 'package:gymaipro/utils/date_utils.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:gymaipro/core/backend_client.dart';
 
 class MealPlanBuilderScreen extends StatefulWidget {
   const MealPlanBuilderScreen({
@@ -120,7 +120,7 @@ class _MealPlanBuilderScreenState extends State<MealPlanBuilderScreen> {
     try {
       _allFoods = await _foodService.getFoods();
 
-      final user = Supabase.instance.client.auth.currentUser;
+      final user = GymBackend.instance.client.auth.currentUser;
       final userId = widget.targetUserId ?? user?.id ?? '';
 
       // بارگذاری برنامه‌های ذخیره شده توسط مربی فعلی
@@ -215,7 +215,7 @@ class _MealPlanBuilderScreenState extends State<MealPlanBuilderScreen> {
     }
 
     try {
-      final client = Supabase.instance.client;
+      final client = GymBackend.instance.client;
       debugPrint(
         '🔍 در حال خواندن editable_until برای برنامه: ${_mealPlan.id}',
       );
@@ -320,7 +320,7 @@ class _MealPlanBuilderScreenState extends State<MealPlanBuilderScreen> {
   Future<void> _autoSavePlan() async {
     if (_isAutoSaving || widget.targetUserId == null) return;
 
-    final user = Supabase.instance.client.auth.currentUser;
+    final user = GymBackend.instance.client.auth.currentUser;
     if (user == null) return;
 
     SafeSetState.call(this, () => _isAutoSaving = true);
@@ -502,7 +502,7 @@ class _MealPlanBuilderScreenState extends State<MealPlanBuilderScreen> {
   // محاسبه هدف کالری یا نگهداری (TDEE) کاربر هدف
   Future<void> _calculateDailyCalorieTarget() async {
     try {
-      final user = Supabase.instance.client.auth.currentUser;
+      final user = GymBackend.instance.client.auth.currentUser;
       final targetUserId = widget.targetUserId ?? user?.id;
       if (targetUserId == null) return;
 
@@ -665,11 +665,10 @@ class _MealPlanBuilderScreenState extends State<MealPlanBuilderScreen> {
       child: Theme(
         data: Theme.of(context).copyWith(
           scaffoldBackgroundColor: context.backgroundColor,
-          appBarTheme: AppBarTheme(
-            backgroundColor: isDark
-                ? context.backgroundColor
-                : Colors.transparent,
-            elevation: 0,
+          appBarTheme: AppTheme.pageAppBarTheme(
+            context,
+            backgroundColor:
+                isDark ? context.backgroundColor : Colors.transparent,
           ),
         ),
         child: DecoratedBox(

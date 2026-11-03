@@ -17,7 +17,7 @@ class WorkoutMusic {
     this.visibility = 'public', // 'public' or 'private'
     this.tags = const [], // تگ‌ها برای دسته‌بندی
     this.approved = true, // تایید شده یا نه
-    this.isCustom = true, // همه موزیک‌ها از Supabase هستند
+    this.isCustom = true, // همه موزیک‌ها از GymBackend هستند
     this.likes = 0, // تعداد لایک‌ها
     this.isLikedByUser = false, // آیا کاربر فعلی لایک کرده است
   });
@@ -37,7 +37,7 @@ class WorkoutMusic {
   final String visibility; // 'public' or 'private'
   final List<String> tags; // تگ‌ها برای دسته‌بندی
   final bool approved; // تایید شده یا نه
-  final bool isCustom; // همه موزیک‌ها از Supabase هستند
+  final bool isCustom; // همه موزیک‌ها از GymBackend هستند
   int likes = 0; // تعداد لایک‌ها
   bool isLikedByUser = false; // آیا کاربر فعلی لایک کرده است
 

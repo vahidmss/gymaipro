@@ -3,13 +3,13 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:gymaipro/ai/models/progress_analysis.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:gymaipro/core/backend_client.dart';
 
 /// سرویس مدیریت ذخیره‌سازی تحلیل‌های پیشرفت
 class ProgressAnalysisStorageService {
   static const String _analysesKey = 'progress_analyses';
   static const String _currentAnalysisKey = 'progress_analysis_current';
-  final SupabaseClient _supabase = Supabase.instance.client;
+  final BackendClient _backend = GymBackend.instance.client;
   final String _tableName = 'progress_analyses';
 
   /// ذخیره تحلیل در حافظه داخلی
@@ -56,7 +56,7 @@ class ProgressAnalysisStorageService {
   /// ذخیره تحلیل در دیتابیس
   Future<void> saveAnalysisToDatabase(ProgressAnalysis analysis) async {
     try {
-      await _supabase.from(_tableName).insert(analysis.toJson());
+      await _backend.from(_tableName).insert(analysis.toJson());
 
       if (kDebugMode) {
         print('Progress Analysis: Saved to database: ${analysis.id}');
@@ -112,12 +112,12 @@ class ProgressAnalysisStorageService {
     int? limit,
   }) async {
     try {
-      final userId = _supabase.auth.currentUser?.id;
+      final userId = _backend.auth.currentUser?.id;
       if (userId == null) {
         return [];
       }
 
-      var query = _supabase
+      var query = _backend
           .from(_tableName)
           .select()
           .eq('user_id', userId)
@@ -200,7 +200,7 @@ class ProgressAnalysisStorageService {
   /// حذف تحلیل از دیتابیس
   Future<void> deleteDatabaseAnalysis(String analysisId) async {
     try {
-      await _supabase.from(_tableName).delete().eq('id', analysisId);
+      await _backend.from(_tableName).delete().eq('id', analysisId);
     } catch (e) {
       if (kDebugMode) {
         print('Error deleting database analysis: $e');
@@ -238,10 +238,10 @@ class ProgressAnalysisStorageService {
   Future<ProgressAnalysis?> getLatestAnalysisByPeriod(int periodDays) async {
     try {
       // اول از دیتابیس بگیریم
-      final userId = _supabase.auth.currentUser?.id;
+      final userId = _backend.auth.currentUser?.id;
       if (userId != null) {
         try {
-          final response = await _supabase
+          final response = await _backend
               .from(_tableName)
               .select()
               .eq('user_id', userId)

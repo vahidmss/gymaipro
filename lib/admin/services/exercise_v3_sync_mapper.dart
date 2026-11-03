@@ -5,7 +5,7 @@ import 'package:gymaipro/config/app_config.dart';
 import 'package:gymaipro/models/muscle_targets.dart';
 import 'package:gymaipro/network/wordpress_http.dart';
 
-/// دریافت و ادغام خروجی `gymai/v3/exercises` (v3.6-patched) در ردیف Supabase.
+/// دریافت و ادغام خروجی `gymai/v3/exercises` (v3.6-patched) در ردیف GymBackend.
 class ExerciseV3SyncMapper {
   static String get _listUrl =>
       '${AppConfig.wordpressApiOrigin}/wp-json/gymai/v3/exercises';
@@ -59,7 +59,7 @@ class ExerciseV3SyncMapper {
   }
 
   /// ادغام فیلدهای v3 روی map آمادهٔ upsert (مقادیر v3 اولویت دارند).
-  static void applyToSupabaseRow(
+  static void applyToGymBackendRow(
     Map<String, dynamic> row,
     Map<String, dynamic> v3,
   ) {

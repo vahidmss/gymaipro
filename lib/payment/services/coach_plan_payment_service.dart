@@ -12,7 +12,7 @@ import 'package:gymaipro/payment/services/wallet_service.dart';
 import 'package:gymaipro/payment/utils/payment_constants.dart';
 import 'package:gymaipro/features/workout_program_request/application/workout_program_token_service.dart';
 import 'package:gymaipro/utils/auth_helper.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:gymaipro/core/backend_client.dart';
 
 /// خرید پلن مربی هوشمند (کیف پول یا زیبال) بدون escrow مربی
 class CoachPlanPaymentService {
@@ -21,7 +21,7 @@ class CoachPlanPaymentService {
   static final CoachPlanPaymentService _instance =
       CoachPlanPaymentService._internal();
 
-  final SupabaseClient _client = Supabase.instance.client;
+  final BackendClient _client = GymBackend.instance.client;
   final WalletService _walletService = WalletService();
   final PaymentGatewayService _paymentGateway = PaymentGatewayService();
   final DiscountService _discountService = DiscountService();

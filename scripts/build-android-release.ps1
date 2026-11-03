@@ -5,7 +5,7 @@
 #   .\scripts\build-android-release.ps1 -EnvFile ".env"
 #
 # Requires:
-#   - .env (or -EnvFile) with SUPABASE_ANON_KEY and other defines
+#   - .env (or -EnvFile) with API_BASE_URL and other defines
 #   - Recommended: android/key.properties + upload-keystore.jks
 #     (.\scripts\setup-android-keystore.ps1)
 

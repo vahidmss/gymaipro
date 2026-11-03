@@ -1,15 +1,15 @@
 import 'package:gymaipro/announcements/models/in_app_announcement.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:gymaipro/core/backend_client.dart';
 
 class InAppAnnouncementService {
-  final SupabaseClient _supabase = Supabase.instance.client;
+  final BackendClient _backend = GymBackend.instance.client;
 
   static const _tableName = 'in_app_announcements';
   static const _eventTableName = 'in_app_announcement_events';
 
   Future<List<InAppAnnouncement>> getAllAnnouncements() async {
-    final response = await _supabase
+    final response = await _backend
         .from(_tableName)
         .select()
         .order('priority', ascending: false)
@@ -21,7 +21,7 @@ class InAppAnnouncementService {
 
   Future<InAppAnnouncement?> getTopActiveAnnouncement() async {
     final nowIso = DateTime.now().toIso8601String();
-    final response = await _supabase
+    final response = await _backend
         .from(_tableName)
         .select()
         .eq('is_active', true)
@@ -42,18 +42,18 @@ class InAppAnnouncementService {
   }
 
   Future<void> createAnnouncement(InAppAnnouncement announcement) async {
-    await _supabase.from(_tableName).insert(announcement.toInsertMap());
+    await _backend.from(_tableName).insert(announcement.toInsertMap());
   }
 
   Future<void> updateAnnouncement(InAppAnnouncement announcement) async {
-    await _supabase
+    await _backend
         .from(_tableName)
         .update(announcement.toUpdateMap())
         .eq('id', announcement.id);
   }
 
   Future<void> toggleActive(String id, {required bool isActive}) async {
-    await _supabase
+    await _backend
         .from(_tableName)
         .update({
           'is_active': isActive,
@@ -63,7 +63,7 @@ class InAppAnnouncementService {
   }
 
   Future<void> deleteAnnouncement(String id) async {
-    await _supabase.from(_tableName).delete().eq('id', id);
+    await _backend.from(_tableName).delete().eq('id', id);
   }
 
   Future<bool> shouldShowAnnouncement(InAppAnnouncement announcement) async {
@@ -112,9 +112,9 @@ class InAppAnnouncementService {
 
   Future<void> _safeInsertEvent(String announcementId, String eventType) async {
     try {
-      await _supabase.from(_eventTableName).insert({
+      await _backend.from(_eventTableName).insert({
         'announcement_id': announcementId,
-        'user_id': _supabase.auth.currentUser?.id,
+        'user_id': _backend.auth.currentUser?.id,
         'event_type': eventType,
       });
     } catch (_) {

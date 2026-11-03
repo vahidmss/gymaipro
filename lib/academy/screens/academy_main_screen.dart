@@ -71,11 +71,10 @@ class _AcademyMainScreenState extends State<AcademyMainScreen>
     return Theme(
       data: Theme.of(context).copyWith(
         scaffoldBackgroundColor: context.backgroundColor,
-        appBarTheme: AppBarTheme(
-          backgroundColor: isDark
-              ? context.backgroundColor
-              : Colors.transparent,
-          elevation: 0,
+        appBarTheme: AppTheme.pageAppBarTheme(
+          context,
+          backgroundColor:
+              isDark ? context.backgroundColor : Colors.transparent,
         ),
       ),
       child: DecoratedBox(
@@ -83,6 +82,7 @@ class _AcademyMainScreenState extends State<AcademyMainScreen>
         child: Scaffold(
           backgroundColor: Colors.transparent,
           appBar: AppBar(
+            systemOverlayStyle: context.systemOverlayStyle,
             backgroundColor: isDark
                 ? context.backgroundColor
                 : Colors.transparent,

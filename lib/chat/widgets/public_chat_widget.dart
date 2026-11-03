@@ -18,7 +18,7 @@ import 'package:gymaipro/admin/services/admin_service.dart';
 import 'package:gymaipro/widgets/user_role_badge.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:shamsi_date/shamsi_date.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:gymaipro/core/backend_client.dart';
 
 class PublicChatWidget extends StatefulWidget {
   const PublicChatWidget({super.key});
@@ -95,7 +95,7 @@ class PublicChatWidgetState extends State<PublicChatWidget>
 
         bool isNewMessage = false;
         final isCurrentUser =
-            msg.senderId == Supabase.instance.client.auth.currentUser?.id;
+            msg.senderId == GymBackend.instance.client.auth.currentUser?.id;
 
         SafeSetState.call(this, () {
           // بررسی اینکه پیام قبلاً اضافه نشده باشد
@@ -227,7 +227,7 @@ class PublicChatWidgetState extends State<PublicChatWidget>
 
     // ایجاد پیام موقت برای نمایش فوری
     final tempId = 'temp_${DateTime.now().millisecondsSinceEpoch}';
-    final currentUserId = Supabase.instance.client.auth.currentUser?.id ?? '';
+    final currentUserId = GymBackend.instance.client.auth.currentUser?.id ?? '';
 
     final tempMessage = PublicChatMessage(
       id: tempId,
@@ -702,7 +702,7 @@ class PublicChatWidgetState extends State<PublicChatWidget>
   Widget _buildMessageBubble(PublicChatMessage msg, int messageIndex) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final isCurrentUser =
-        msg.senderId == Supabase.instance.client.auth.currentUser?.id;
+        msg.senderId == GymBackend.instance.client.auth.currentUser?.id;
     final showHeader = _showSenderHeader(messageIndex);
     final isGrouped = !showHeader;
 

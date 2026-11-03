@@ -186,6 +186,7 @@ class CoachIntegrationService {
       logs: _logger.events,
       pipelineTrace: result.trace,
       pipelineMode: result.mode,
+      executionInstruction: context.executionInstruction,
     );
   }
 }

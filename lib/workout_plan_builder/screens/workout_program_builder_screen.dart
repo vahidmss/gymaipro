@@ -23,7 +23,7 @@ import 'package:gymaipro/workout_plan_builder/widgets/workout_program_app_bar.da
 import 'package:gymaipro/meal_plan_builder/screens/user_details_screen.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:gymaipro/core/backend_client.dart';
 import 'package:uuid/uuid.dart';
 
 class WorkoutProgramBuilderScreen extends StatefulWidget {
@@ -94,7 +94,7 @@ class _WorkoutProgramBuilderScreenState
       }
 
       // ??? ??????????? ?? ???? ???? ???? ?? ????? (trainer_id = current user)
-      final currentTrainerId = Supabase.instance.client.auth.currentUser?.id;
+      final currentTrainerId = GymBackend.instance.client.auth.currentUser?.id;
       if (currentTrainerId != null && currentTrainerId.isNotEmpty) {
         _savedPrograms = await _programService.getProgramsCreatedByTrainer(
           currentTrainerId,
@@ -103,7 +103,7 @@ class _WorkoutProgramBuilderScreenState
         _savedPrograms = [];
       }
 
-      final user = Supabase.instance.client.auth.currentUser;
+      final user = GymBackend.instance.client.auth.currentUser;
       final userId = widget.targetUserId ?? user?.id ?? '';
 
       // ????? ?????? ???? ?? ???????? ?? (??? ???? ????? ????)
@@ -268,7 +268,7 @@ class _WorkoutProgramBuilderScreenState
     }
 
     try {
-      final client = Supabase.instance.client;
+      final client = GymBackend.instance.client;
       debugPrint('?? ?? ??? ?????? editable_until ???? ??????: ${_program.id}');
       final planData = await client
           .from('workout_programs')
@@ -442,7 +442,7 @@ class _WorkoutProgramBuilderScreenState
             });
             await _loadEditableUntil();
 
-            final user = Supabase.instance.client.auth.currentUser;
+            final user = GymBackend.instance.client.auth.currentUser;
             if (user != null) {
               final updatedSavedPrograms = await _programService
                   .getProgramsCreatedByTrainer(user.id);
@@ -488,7 +488,7 @@ class _WorkoutProgramBuilderScreenState
   Future<void> _autoSaveProgram() async {
     if (_isAutoSaving || widget.targetUserId == null) return;
 
-    final user = Supabase.instance.client.auth.currentUser;
+    final user = GymBackend.instance.client.auth.currentUser;
     if (user == null) return;
 
     SafeSetState.call(this, () => _isAutoSaving = true);
@@ -535,7 +535,7 @@ class _WorkoutProgramBuilderScreenState
     try {
       if (widget.targetUserId == null) return;
 
-      final user = Supabase.instance.client.auth.currentUser;
+      final user = GymBackend.instance.client.auth.currentUser;
       if (user == null) return;
 
       // برنامه ارسال‌شده را به عنوان پیش‌نویس نگه نمی‌داریم
@@ -564,7 +564,7 @@ class _WorkoutProgramBuilderScreenState
   Future<void> _clearProgramLocally() async {
     try {
       if (widget.targetUserId == null) return;
-      final user = Supabase.instance.client.auth.currentUser;
+      final user = GymBackend.instance.client.auth.currentUser;
       if (user == null) return;
       final prefs = await SharedPreferences.getInstance();
       final key = 'workout_program_draft_${widget.targetUserId}_${user.id}';
@@ -594,7 +594,7 @@ class _WorkoutProgramBuilderScreenState
       }
 
       // اگر id محلی در دیتابیس نیست ولی برای این شاگرد برنامه ارسال‌شده هست
-      final user = Supabase.instance.client.auth.currentUser;
+      final user = GymBackend.instance.client.auth.currentUser;
       if (user == null) return;
       final existing = await _programService.getProgramsForUserByTrainer(
         widget.targetUserId!,
@@ -620,7 +620,7 @@ class _WorkoutProgramBuilderScreenState
     try {
       if (widget.targetUserId == null) return false;
 
-      final user = Supabase.instance.client.auth.currentUser;
+      final user = GymBackend.instance.client.auth.currentUser;
       if (user == null) return false;
 
       final prefs = await SharedPreferences.getInstance();
@@ -683,7 +683,7 @@ class _WorkoutProgramBuilderScreenState
     }
 
     try {
-      final user = Supabase.instance.client.auth.currentUser;
+      final user = GymBackend.instance.client.auth.currentUser;
       if (user == null) {
         throw Exception('کاربر وارد سیستم نشده است');
       }
@@ -838,11 +838,10 @@ class _WorkoutProgramBuilderScreenState
       child: Theme(
         data: Theme.of(context).copyWith(
           scaffoldBackgroundColor: context.backgroundColor,
-          appBarTheme: AppBarTheme(
-            backgroundColor: isDark
-                ? context.backgroundColor
-                : Colors.transparent,
-            elevation: 0,
+          appBarTheme: AppTheme.pageAppBarTheme(
+            context,
+            backgroundColor:
+                isDark ? context.backgroundColor : Colors.transparent,
           ),
         ),
         child: DecoratedBox(

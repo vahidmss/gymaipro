@@ -3,7 +3,7 @@ import 'package:gymaipro/models/exercise.dart' as exercise_model;
 import 'package:gymaipro/models/workout.dart';
 import 'package:gymaipro/utils/exercise_search.dart';
 import 'package:gymaipro/workout_log/models/workout_log.dart' hide WorkoutSet;
-import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:gymaipro/core/backend_client.dart';
 
 class WorkoutService {
   factory WorkoutService() {
@@ -15,7 +15,7 @@ class WorkoutService {
 
   Future<List<Workout>> getUserWorkouts(String userId) async {
     try {
-      final response = await Supabase.instance.client
+      final response = await GymBackend.instance.client
           .from('workouts')
           .select('*, exercises(*)')
           .eq('id', userId)
@@ -37,7 +37,7 @@ class WorkoutService {
     List<exercise_model.Exercise> exercises,
   ) async {
     try {
-      final response = await Supabase.instance.client
+      final response = await GymBackend.instance.client
           .from('workouts')
           .insert({
             'id': userId,
@@ -52,7 +52,7 @@ class WorkoutService {
 
       // Add exercises to the workout
       for (final exercise in exercises) {
-        await Supabase.instance.client.from('workout_exercises').insert({
+        await GymBackend.instance.client.from('workout_exercises').insert({
           'workout_id': workout['id'],
           'exercise_id': exercise.id,
         });
@@ -67,7 +67,7 @@ class WorkoutService {
 
   Future<void> updateWorkout(Workout workout) async {
     try {
-      await Supabase.instance.client
+      await GymBackend.instance.client
           .from('workouts')
           .update({
             'name': workout.name,
@@ -77,13 +77,13 @@ class WorkoutService {
           .eq('id', workout.id);
 
       // Update exercises
-      await Supabase.instance.client
+      await GymBackend.instance.client
           .from('workout_exercises')
           .delete()
           .eq('workout_id', workout.id);
 
       for (final exercise in workout.exercises) {
-        await Supabase.instance.client.from('workout_exercises').insert({
+        await GymBackend.instance.client.from('workout_exercises').insert({
           'workout_id': workout.id,
           'exercise_id': exercise.id,
         });
@@ -96,7 +96,7 @@ class WorkoutService {
 
   Future<void> deleteWorkout(String workoutId) async {
     try {
-      await Supabase.instance.client
+      await GymBackend.instance.client
           .from('workouts')
           .delete()
           .eq('id', workoutId);
@@ -108,7 +108,7 @@ class WorkoutService {
 
   Future<List<exercise_model.Exercise>> getAllExercises() async {
     try {
-      final response = await Supabase.instance.client
+      final response = await GymBackend.instance.client
           .from('ai_exercises')
           .select()
           .order('name');
@@ -129,7 +129,7 @@ class WorkoutService {
   Future<List<exercise_model.Exercise>> searchExercises(String query) async {
     try {
       // other_names آرایه‌ای است؛ سرچ را سمت کلاینت با نرمال‌سازی فارسی انجام می‌دهیم
-      final response = await Supabase.instance.client
+      final response = await GymBackend.instance.client
           .from('ai_exercises')
           .select()
           .order('name');
@@ -153,7 +153,7 @@ class WorkoutService {
     String muscleGroup,
   ) async {
     try {
-      final response = await Supabase.instance.client
+      final response = await GymBackend.instance.client
           .from('ai_exercises')
           .select()
           .eq('muscle_group', muscleGroup)
@@ -174,7 +174,7 @@ class WorkoutService {
 
   Future<WorkoutLog> startWorkout(String workoutId, String userId) async {
     try {
-      final response = await Supabase.instance.client
+      final response = await GymBackend.instance.client
           .from('workout_logs')
           .insert({
             'workout_id': workoutId,
@@ -193,7 +193,7 @@ class WorkoutService {
 
   Future<void> endWorkout(String logId) async {
     try {
-      await Supabase.instance.client
+      await GymBackend.instance.client
           .from('workout_logs')
           .update({'end_time': DateTime.now().toIso8601String()})
           .eq('id', logId);
@@ -205,7 +205,7 @@ class WorkoutService {
 
   Future<void> logSet(String logId, WorkoutSet set) async {
     try {
-      await Supabase.instance.client
+      await GymBackend.instance.client
           .from('workout_sets')
           .insert(set.toJson()..addAll({'log_id': logId}));
     } catch (e) {
@@ -216,7 +216,7 @@ class WorkoutService {
 
   Future<List<WorkoutLog>> getUserWorkoutHistory(String userId) async {
     try {
-      final response = await Supabase.instance.client
+      final response = await GymBackend.instance.client
           .from('workout_logs')
           .select('*, sets(*)')
           .eq('id', userId)

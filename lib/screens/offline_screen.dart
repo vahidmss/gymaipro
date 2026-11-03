@@ -9,6 +9,7 @@ import 'package:gymaipro/core/app_navigator.dart';
 import 'package:gymaipro/auth/services/auth_state_service.dart';
 import 'package:gymaipro/services/connectivity_service.dart';
 import 'package:gymaipro/services/backend_reachability_service.dart';
+import 'package:gymaipro/navigation/screens/main_navigation_screen.dart';
 import 'package:gymaipro/services/route_service.dart';
 import 'package:gymaipro/theme/app_theme.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -103,7 +104,7 @@ class _OfflineScreenState extends State<OfflineScreen>
       AuthStateService.resumeAutoRefresh();
       await AppInitializer.initialize();
 
-      if (!AppInitializer.isSupabaseReady) {
+      if (!AppInitializer.isGymBackendReady) {
         setState(() => _statusMessage = null);
         _showSnack('اتصال به سرور برقرار نشد. دوباره تلاش کنید.');
         return;
@@ -118,7 +119,8 @@ class _OfflineScreenState extends State<OfflineScreen>
       }
 
       final navigator = rootNavigator ?? Navigator.of(context);
-      if (tryNavigateIntegratedRoute(route)) {
+      if (MainNavigationScreen.isShellActive &&
+          tryNavigateIntegratedRoute(route)) {
         navigator.popUntil((r) => r.isFirst);
         return;
       }

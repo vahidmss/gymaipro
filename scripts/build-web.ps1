@@ -1,6 +1,6 @@
 # Build GymAI Pro for Web / PWA (public secrets only)
 # Usage (from repo root):
-#   1) Copy env.web.example.json -> env.web.json and fill SUPABASE_ANON_KEY
+#   1) Copy env.web.example.json -> env.web.json and fill API_BASE_URL
 #   2) .\scripts\build-web.ps1
 #      .\scripts\build-web.ps1 -BaseHref "/"          # subdomain root (app.gymaipro.ir)
 #      .\scripts\build-web.ps1 -BaseHref "/app/"       # subfolder (gymaipro.ir/app/) — default
@@ -24,7 +24,7 @@ $EnvFile = Join-Path $Root "env.web.json"
 if (-not (Test-Path $EnvFile)) {
   Write-Error @"
 env.web.json not found.
-Copy env.web.example.json to env.web.json and set SUPABASE_ANON_KEY.
+Copy env.web.example.json to env.web.json and set API_BASE_URL.
 Do NOT put SMS passwords, payment secrets, or SERVICE_ROLE in this file.
 OPENAI_API_KEY is required for direct client AI (restrict in OpenAI dashboard).
 "@

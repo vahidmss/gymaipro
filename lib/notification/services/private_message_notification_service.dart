@@ -5,7 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:gymaipro/chat/models/user_chat_message.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:gymaipro/core/backend_client.dart';
 
 /// سرویس حرفه‌ای نوتیفیکیشن پیام‌های شخصی
 /// قابلیت‌های پیشرفته:
@@ -20,7 +20,7 @@ class PrivateMessageNotificationService {
   static final PrivateMessageNotificationService _instance =
       PrivateMessageNotificationService._internal();
 
-  final SupabaseClient _supabase = Supabase.instance.client;
+  final BackendClient _backend = GymBackend.instance.client;
   final FlutterLocalNotificationsPlugin _localNotifications =
       FlutterLocalNotificationsPlugin();
 
@@ -73,11 +73,11 @@ class PrivateMessageNotificationService {
   /// تنظیم اشتراک‌گذاری پیام‌های جدید
   Future<void> _setupMessageSubscription() async {
     try {
-      final user = _supabase.auth.currentUser;
+      final user = _backend.auth.currentUser;
       if (user == null) return;
 
       // اشتراک‌گذاری پیام‌های جدید
-      _messageChannel = _supabase.channel(
+      _messageChannel = _backend.channel(
         'private_message_notifications_${user.id}',
       );
 
@@ -99,7 +99,7 @@ class PrivateMessageNotificationService {
   /// پردازش پیام جدید
   Future<void> _handleNewMessage(Map<String, dynamic> messageData) async {
     try {
-      final user = _supabase.auth.currentUser;
+      final user = _backend.auth.currentUser;
       if (user == null) return;
 
       final message = ChatMessage.fromJson(messageData);

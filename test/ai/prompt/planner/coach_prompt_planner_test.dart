@@ -3,6 +3,8 @@ import 'package:gymaipro/ai/context/coach_context.dart';
 import 'package:gymaipro/ai/context/coach_context_metadata.dart';
 import 'package:gymaipro/ai/context/coach_conversation_summary.dart';
 import 'package:gymaipro/ai/context/intent_detector.dart';
+import 'package:gymaipro/ai/entity/entity_match.dart';
+import 'package:gymaipro/ai/entity/entity_type.dart';
 import 'package:gymaipro/ai/memory/coach_memory.dart';
 import 'package:gymaipro/ai/memory/memory_category.dart';
 import 'package:gymaipro/ai/memory/memory_importance.dart';
@@ -13,7 +15,13 @@ import 'package:gymaipro/ai/prompt/planner/coach_prompt_priority.dart';
 import 'package:gymaipro/ai/prompt/planner/coach_prompt_section.dart';
 import 'package:gymaipro/ai/prompt/planner/coach_prompt_validator.dart';
 import 'package:gymaipro/ai/prompt/prompt_budget.dart';
+import 'package:gymaipro/ai/prompt/prompt_metadata.dart';
+import 'package:gymaipro/ai/prompt/prompt_package.dart';
+import 'package:gymaipro/ai/prompt/prompt_package_renderer.dart';
+import 'package:gymaipro/ai/prompt/prompt_personality.dart';
+import 'package:gymaipro/ai/prompt/prompt_version.dart';
 import 'package:gymaipro/services/weekly_muscle_heatmap_service.dart';
+import 'package:gymaipro/workout_log/models/workout_program_log.dart';
 
 void main() {
   final metadata = CoachContextMetadata(
@@ -215,6 +223,154 @@ void main() {
       expect(plan.trace.sectionTraces, isNotEmpty);
       expect(plan.trace.sectionTraces.any((trace) => trace.removed), isTrue);
     });
+
+    test('adds entities section when normalizedEntities are present', () {
+      final plan = planner.plan(
+        CoachPromptPlanningRequest(
+          coachContext: richContext(),
+          normalizedEntities: const <NormalizedEntity>[
+            NormalizedEntity(
+              type: EntityType.injury,
+              value: 'کمر درد',
+              confidence: 0.92,
+              source: EntityMatch(
+                ruleId: 'injury_back',
+                type: EntityType.injury,
+                rawText: 'کمر درد',
+                rawValue: 'کمر درد',
+                score: 0.92,
+                start: 0,
+                end: 8,
+              ),
+            ),
+            NormalizedEntity(
+              type: EntityType.equipment,
+              value: 'دمبل',
+              confidence: 0.88,
+              source: EntityMatch(
+                ruleId: 'equipment_dumbbell',
+                type: EntityType.equipment,
+                rawText: 'دمبل',
+                rawValue: 'دمبل',
+                score: 0.88,
+                start: 10,
+                end: 14,
+              ),
+            ),
+          ],
+        ),
+      );
+
+      expect(
+        plan.sections.any((s) => s.type == CoachPromptSectionType.entities),
+        isTrue,
+      );
+      final entitySection = plan.sections
+          .firstWhere((s) => s.type == CoachPromptSectionType.entities);
+      expect(entitySection.id, 'context.entities');
+      expect(entitySection.priority, CoachPromptPriority.high);
+      expect(entitySection.estimatedTokens, greaterThan(0));
+    });
+
+    test('omits entities section when normalizedEntities is empty', () {
+      final plan = planner.plan(
+        CoachPromptPlanningRequest(
+          coachContext: richContext(),
+          normalizedEntities: const <NormalizedEntity>[],
+        ),
+      );
+
+      expect(
+        plan.sections.any((s) => s.type == CoachPromptSectionType.entities),
+        isFalse,
+      );
+    });
+
+    test('limits entities to 10 items', () {
+      final manyEntities = List<NormalizedEntity>.generate(
+        15,
+        (index) => NormalizedEntity(
+          type: EntityType.equipment,
+          value: 'equipment_$index',
+          confidence: 0.9,
+          source: EntityMatch(
+            ruleId: 'equipment_$index',
+            type: EntityType.equipment,
+            rawText: 'equipment_$index',
+            rawValue: 'equipment_$index',
+            score: 0.9,
+            start: 0,
+            end: 12,
+          ),
+        ),
+      );
+
+      final plan = planner.plan(
+        CoachPromptPlanningRequest(
+          coachContext: richContext(),
+          normalizedEntities: manyEntities,
+        ),
+      );
+
+      final entitySection = plan.sections
+          .firstWhere((s) => s.type == CoachPromptSectionType.entities);
+      final content = entitySection.content as Map<String, Object?>;
+      final entities = content['entities'] as List<Object?>;
+      expect(entities.length, 10);
+    });
+
+    test('renders entities in prompt package output', () {
+      final plan = planner.plan(
+        CoachPromptPlanningRequest(
+          coachContext: richContext(),
+          normalizedEntities: const <NormalizedEntity>[
+            NormalizedEntity(
+              type: EntityType.injury,
+              value: 'کمر درد',
+              confidence: 0.92,
+              source: EntityMatch(
+                ruleId: 'injury_back',
+                type: EntityType.injury,
+                rawText: 'کمر درد',
+                rawValue: 'کمر درد',
+                score: 0.92,
+                start: 0,
+                end: 8,
+              ),
+            ),
+          ],
+        ),
+      );
+
+      final rendered = PromptPackageRenderer.render(
+        PromptPackage(
+          id: 'test',
+          intent: richContext().intent,
+          sections: plan.sections
+              .map((s) => s.toPromptSection())
+              .toList(growable: false),
+          budget: PromptBudget.standard,
+          personality: PromptPersonality.gymAiCoach,
+          version: PromptVersion.v1,
+          metadata: PromptMetadata(
+            intent: richContext().intent,
+            createdAt: DateTime.now(),
+            version: PromptVersion.v1,
+            sectionCount: plan.sections.length,
+            estimatedTokens: plan.estimatedTokens,
+            estimatedCost: 1,
+            requiresAI: true,
+            knowledgeNodeId: null,
+          ),
+          contextKeys: plan.contextKeys,
+          memoryKeys: plan.memoryKeys,
+        ),
+      );
+
+      expect(rendered, contains('Extracted Entities'));
+      expect(rendered, contains('کمر درد'));
+      expect(rendered, contains('injury'));
+    });
   });
 
   group('CoachPromptValidator', () {
@@ -256,6 +412,213 @@ void main() {
 
       expect(result.isValid, isFalse);
       expect(result.issues.join(' '), contains('Current question'));
+    });
+  });
+
+  group('CoachPromptPlanner workout summary', () {
+    const planner = CoachPromptPlanner();
+
+    test('includes exercise details in recent workout summary', () {
+      final context = CoachContext(
+        intent: AIIntent.workoutGeneration,
+        metadata: metadata,
+        workoutHistory: <WorkoutDailyLog>[
+          WorkoutDailyLog(
+            userId: 'user_1',
+            logDate: DateTime(2026, 7, 10),
+            sessions: <WorkoutSessionLog>[
+              WorkoutSessionLog(
+                id: 'session_1',
+                day: 'A',
+                exercises: <WorkoutExerciseLog>[
+                  NormalExerciseLog(
+                    id: 'ex_1',
+                    exerciseId: 1,
+                    exerciseName: 'پرس سینه',
+                    tag: 'chest',
+                    style: 'sets_reps',
+                    sets: <ExerciseSetLog>[
+                      ExerciseSetLog(reps: 10, weight: 60.0, rpe: 7),
+                      ExerciseSetLog(reps: 8, weight: 65.0, rpe: 8),
+                    ],
+                  ),
+                  NormalExerciseLog(
+                    id: 'ex_2',
+                    exerciseId: 2,
+                    exerciseName: 'پرس سر',
+                    tag: 'shoulders',
+                    style: 'sets_reps',
+                    sets: <ExerciseSetLog>[
+                      ExerciseSetLog(reps: 12, weight: 40.0, rpe: 6),
+                    ],
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ],
+      );
+
+      final plan = planner.plan(
+        CoachPromptPlanningRequest(coachContext: context),
+      );
+
+      final workoutSection = plan.sections
+          .firstWhere((s) => s.type == CoachPromptSectionType.workout);
+      final content = workoutSection.content as Map<String, Object?>;
+      final recentSessions = content['recentSessions'] as List<Object?>;
+      expect(recentSessions.length, 1);
+      final dayLog = recentSessions.first as Map<String, Object?>;
+      expect(dayLog['date'], '2026-07-10');
+      final sessions = dayLog['sessions'] as List<Object?>;
+      expect(sessions.length, 1);
+      final session = sessions.first as Map<String, Object?>;
+      expect(session['day'], 'A');
+      final exercises = session['exercises'] as List<Object?>;
+      expect(exercises.length, 2);
+      expect((exercises.first as Map<String, Object?>)['name'], 'پرس سینه');
+      final firstSets = (exercises.first as Map<String, Object?>)['sets']
+          as List<Object?>;
+      expect(firstSets.length, 2);
+      expect((firstSets.first as Map<String, Object?>)['reps'], 10);
+      expect((firstSets.first as Map<String, Object?>)['weight_kg'], 60.0);
+    });
+
+    test('limits workout summary to 2 sessions and 6 exercises', () {
+      final context = CoachContext(
+        intent: AIIntent.workoutGeneration,
+        metadata: metadata,
+        workoutHistory: <WorkoutDailyLog>[
+          WorkoutDailyLog(
+            userId: 'user_1',
+            logDate: DateTime(2026, 7, 10),
+            sessions: <WorkoutSessionLog>[
+              WorkoutSessionLog(
+                id: 'session_1',
+                day: 'A',
+                exercises: List.generate(
+                  8,
+                  (i) => NormalExerciseLog(
+                    id: 'ex_$i',
+                    exerciseId: i,
+                    exerciseName: 'حرکت $i',
+                    tag: 'test',
+                    style: 'sets_reps',
+                    sets: <ExerciseSetLog>[
+                      ExerciseSetLog(reps: 10, weight: 50.0),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
+          WorkoutDailyLog(
+            userId: 'user_1',
+            logDate: DateTime(2026, 7, 9),
+            sessions: <WorkoutSessionLog>[
+              WorkoutSessionLog(
+                id: 'session_2',
+                day: 'B',
+                exercises: List.generate(
+                  8,
+                  (i) => NormalExerciseLog(
+                    id: 'ex_${i + 100}',
+                    exerciseId: i + 100,
+                    exerciseName: 'حرکت ${i + 100}',
+                    tag: 'test',
+                    style: 'sets_reps',
+                    sets: <ExerciseSetLog>[
+                      ExerciseSetLog(reps: 10, weight: 50.0),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ],
+      );
+
+      final plan = planner.plan(
+        CoachPromptPlanningRequest(coachContext: context),
+      );
+
+      final workoutSection = plan.sections
+          .firstWhere((s) => s.type == CoachPromptSectionType.workout);
+      final content = workoutSection.content as Map<String, Object?>;
+      final recentSessions = content['recentSessions'] as List<Object?>;
+      expect(recentSessions.length, 2);
+      for (final dayLog in recentSessions) {
+        final sessions = (dayLog as Map<String, Object?>)['sessions']
+            as List<Object?>;
+        for (final session in sessions) {
+          final exercises = (session as Map<String, Object?>)['exercises']
+              as List<Object?>;
+          expect(exercises.length, lessThanOrEqualTo(6));
+        }
+      }
+    });
+
+    test('includes superset exercises in workout summary', () {
+      final context = CoachContext(
+        intent: AIIntent.workoutGeneration,
+        metadata: metadata,
+        workoutHistory: <WorkoutDailyLog>[
+          WorkoutDailyLog(
+            userId: 'user_1',
+            logDate: DateTime(2026, 7, 10),
+            sessions: <WorkoutSessionLog>[
+              WorkoutSessionLog(
+                id: 'session_1',
+                day: 'A',
+                exercises: <WorkoutExerciseLog>[
+                  SupersetExerciseLog(
+                    id: 'ss_1',
+                    tag: 'superset',
+                    style: 'sets_reps',
+                    exercises: <SupersetItemLog>[
+                      SupersetItemLog(
+                        exerciseId: 1,
+                        exerciseName: 'پرس سینه',
+                        sets: <ExerciseSetLog>[
+                          ExerciseSetLog(reps: 10, weight: 60.0),
+                        ],
+                      ),
+                      SupersetItemLog(
+                        exerciseId: 2,
+                        exerciseName: 'پرس سر',
+                        sets: <ExerciseSetLog>[
+                          ExerciseSetLog(reps: 12, weight: 40.0),
+                        ],
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ],
+      );
+
+      final plan = planner.plan(
+        CoachPromptPlanningRequest(coachContext: context),
+      );
+
+      final workoutSection = plan.sections
+          .firstWhere((s) => s.type == CoachPromptSectionType.workout);
+      final content = workoutSection.content as Map<String, Object?>;
+      final recentSessions = content['recentSessions'] as List<Object?>;
+      expect(recentSessions.length, 1);
+      final dayLog = recentSessions.first as Map<String, Object?>;
+      final sessions = dayLog['sessions'] as List<Object?>;
+      expect(sessions.length, 1);
+      final session = sessions.first as Map<String, Object?>;
+      final exercises = session['exercises'] as List<Object?>;
+      expect(exercises.length, 1);
+      final superset = exercises.first as Map<String, Object?>;
+      expect(superset['name'], 'Superset');
+      final items = superset['items'] as List<Object?>;
+      expect(items.length, 2);
+      expect((items.first as Map<String, Object?>)['name'], 'پرس سینه');
     });
   });
 

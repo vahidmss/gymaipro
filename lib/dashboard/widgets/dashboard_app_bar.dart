@@ -22,6 +22,7 @@ class DashboardAppBar extends StatelessWidget implements PreferredSizeWidget {
     final logoAsset = context.isDark ? _logoDark : _logoLight;
 
     return AppBar(
+      systemOverlayStyle: context.systemOverlayStyle,
       backgroundColor: context.backgroundColor,
       elevation: 0,
       scrolledUnderElevation: 0,

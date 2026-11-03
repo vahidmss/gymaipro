@@ -19,6 +19,7 @@ enum CoachPromptSectionType {
   preferences,
   state,
   currentQuestion,
+  entities,
   strategy,
 }
 
@@ -120,6 +121,8 @@ class CoachPromptSection {
         return PromptSectionType.state;
       case CoachPromptSectionType.currentQuestion:
         return PromptSectionType.currentQuestion;
+      case CoachPromptSectionType.entities:
+        return PromptSectionType.entities;
       case CoachPromptSectionType.strategy:
         return PromptSectionType.strategy;
     }

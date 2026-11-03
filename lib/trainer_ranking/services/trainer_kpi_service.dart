@@ -1,5 +1,5 @@
 import 'package:flutter/foundation.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:gymaipro/core/backend_client.dart';
 
 class ProgramDeliveryStats {
   const ProgramDeliveryStats({
@@ -73,7 +73,7 @@ class TrainerKpis {
 class TrainerKpiService {
   TrainerKpiService();
 
-  final SupabaseClient _client = Supabase.instance.client;
+  final BackendClient _client = GymBackend.instance.client;
 
   Future<TrainerKpis> getTrainerKpis(String trainerId) async {
     if (trainerId.trim().isEmpty) {

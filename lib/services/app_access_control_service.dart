@@ -2,7 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:gymaipro/config/app_config.dart';
 import 'package:gymaipro/profile/repositories/profile_repository.dart';
 import 'package:gymaipro/utils/version_utils.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:gymaipro/core/backend_client.dart';
 
 @immutable
 class AppAccessConfig {
@@ -161,7 +161,7 @@ class AppAccessControlService {
   AppAccessControlService._();
 
   static final AppAccessControlService instance = AppAccessControlService._();
-  final SupabaseClient _supabase = Supabase.instance.client;
+  final BackendClient _backend = GymBackend.instance.client;
 
   final ValueNotifier<AppAccessConfig> configNotifier = ValueNotifier(
     AppAccessConfig.defaults(),
@@ -185,7 +185,7 @@ class AppAccessControlService {
     if (_isLoading) return configNotifier.value;
     _isLoading = true;
     try {
-      final data = await _supabase
+      final data = await _backend
           .from('app_runtime_controls')
           .select()
           .eq('id', 'global')
@@ -205,9 +205,9 @@ class AppAccessControlService {
 
   Future<bool> upsertConfig(AppAccessConfig config) async {
     try {
-      final currentUserId = _supabase.auth.currentUser?.id;
+      final currentUserId = _backend.auth.currentUser?.id;
       final previous = configNotifier.value;
-      await _supabase.from('app_runtime_controls').upsert({
+      await _backend.from('app_runtime_controls').upsert({
         'id': 'global',
         'maintenance_mode': config.maintenanceMode,
         'maintenance_message': config.maintenanceMessage,
@@ -243,7 +243,7 @@ class AppAccessControlService {
 
   Future<List<AppAccessAuditLog>> getAuditLogs({int limit = 20}) async {
     try {
-      final response = await _supabase
+      final response = await _backend
           .from('app_runtime_controls_audit')
           .select()
           .order('changed_at', ascending: false)
@@ -297,7 +297,7 @@ class AppAccessControlService {
   }) async {
     final summary = _buildChangeSummary(previous: previous, current: current);
     try {
-      await _supabase.from('app_runtime_controls_audit').insert({
+      await _backend.from('app_runtime_controls_audit').insert({
         'changed_by': changedBy,
         'changed_at': DateTime.now().toUtc().toIso8601String(),
         'change_summary': summary.isEmpty ? 'تنظیمات ذخیره شد' : summary,

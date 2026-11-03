@@ -3,10 +3,11 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
+import 'package:gymaipro/auth/services/auth_service.dart';
 import 'package:gymaipro/auth/utils/otp_autofill_helper.dart';
-import 'package:gymaipro/auth/services/supabase_service.dart';
 import 'package:gymaipro/auth/utils/phone_utils.dart';
 import 'package:gymaipro/auth/widgets/auth_gradient_background.dart';
+import 'package:gymaipro/core/backend_client.dart';
 import 'package:gymaipro/screens/otp_verification_screen.dart';
 import 'package:gymaipro/services/connectivity_service.dart';
 import 'package:gymaipro/services/otp_service.dart';
@@ -141,7 +142,7 @@ class _RegisterScreenState extends State<RegisterScreen>
 
     try {
       if (_isDisposed || !mounted || !_usernameController.isSafe) return;
-      final isUnique = await SupabaseService()
+      final isUnique = await AuthService()
           .isUsernameUnique(_usernameController.safeText)
           .timeout(
             const Duration(seconds: 8),
@@ -158,7 +159,7 @@ class _RegisterScreenState extends State<RegisterScreen>
           _usernameError = _kUsernameCheckRetryMessage;
         });
       }
-    } on SupabaseBackendAuthException catch (e) {
+    } on BackendException catch (e) {
       if (mounted && !_isDisposed) {
         WidgetSafetyUtils.safeSetState(this, () {
           _usernameError = e.message;
@@ -259,8 +260,8 @@ class _RegisterScreenState extends State<RegisterScreen>
       if (!mounted) return;
       late final bool userExists;
       try {
-        userExists = await SupabaseService().doesUserExist(normalizedPhone);
-      } on SupabaseBackendAuthException catch (e) {
+        userExists = await AuthService().doesUserExist(normalizedPhone);
+      } on BackendException catch (e) {
         if (!mounted) return;
         WidgetSafetyUtils.safeShowSnackBar(context, e.message);
         WidgetSafetyUtils.safeSetState(this, () => _isLoading = false);

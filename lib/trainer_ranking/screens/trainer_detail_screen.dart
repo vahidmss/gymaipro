@@ -40,7 +40,7 @@ import 'package:gymaipro/trainer_ranking/widgets/trainer_review_widget.dart';
 import 'package:gymaipro/utils/external_url_launcher.dart';
 import 'package:gymaipro/utils/safe_set_state.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:gymaipro/core/backend_client.dart';
 
 class TrainerDetailScreen extends StatefulWidget {
   const TrainerDetailScreen({required this.trainer, super.key});
@@ -422,7 +422,7 @@ class _TrainerDetailScreenState extends State<TrainerDetailScreen>
 
   Future<void> _loadWalletBalance() async {
     try {
-      final currentUser = Supabase.instance.client.auth.currentUser;
+      final currentUser = GymBackend.instance.client.auth.currentUser;
       if (currentUser != null) {
         final wallet = await _walletService.getUserWallet();
         if (wallet != null && mounted) {
@@ -572,7 +572,7 @@ class _TrainerDetailScreenState extends State<TrainerDetailScreen>
     String serviceId,
     double cost,
   ) async {
-    final currentUser = Supabase.instance.client.auth.currentUser;
+    final currentUser = GymBackend.instance.client.auth.currentUser;
     if (currentUser == null) {
       return {'success': false, 'error': 'لطفاً ابتدا وارد حساب کاربری خود شوید'};
     }
@@ -2090,7 +2090,7 @@ class _TrainerDetailScreenState extends State<TrainerDetailScreen>
   bool get _isOwnTrainerProfile {
     final trainerId = widget.trainer.id;
     if (trainerId == null || trainerId.isEmpty) return false;
-    final authId = Supabase.instance.client.auth.currentUser?.id;
+    final authId = GymBackend.instance.client.auth.currentUser?.id;
     return authId != null && authId == trainerId;
   }
 

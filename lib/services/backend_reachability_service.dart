@@ -10,9 +10,12 @@ class BackendReachabilityService {
 
   static Future<bool> isBackendReachable({
     Duration timeout = _defaultTimeout,
+    http.Client? client,
   }) async {
-    final endpoint = AppConfig.backendHealthCheckUrl
-        .replaceFirst(RegExp(r':443(?=/|$)'), '');
+    final endpoint = AppConfig.backendHealthCheckUrl.replaceFirst(
+      RegExp(r':443(?=/|$)'),
+      '',
+    );
     if (endpoint.isEmpty) {
       if (kDebugMode) {
         debugPrint('Backend health check URL is empty');
@@ -20,48 +23,20 @@ class BackendReachabilityService {
       return false;
     }
 
-    final headers = <String, String>{
-      'Accept': 'application/json',
-    };
-    final anonKey = AppConfig.supabaseAnonKey;
-    if (anonKey.isNotEmpty) {
-      headers['apikey'] = anonKey;
-      headers['Authorization'] = 'Bearer $anonKey';
-    }
-
+    final headers = <String, String>{'Accept': 'application/json'};
     try {
       final response =
-          await http.get(Uri.parse(endpoint), headers: headers).timeout(timeout);
-      if (response.statusCode >= 200 && response.statusCode < 500) {
-        return true;
-      }
+          await (client == null
+                  ? http.get(Uri.parse(endpoint), headers: headers)
+                  : client.get(Uri.parse(endpoint), headers: headers))
+              .timeout(timeout);
+      return response.statusCode == 200;
     } catch (e) {
       if (kDebugMode) {
         debugPrint('Backend reachability check failed: $e');
       }
     }
 
-    return _probeSupabaseRest(timeout: timeout, headers: headers);
-  }
-
-  static Future<bool> _probeSupabaseRest({
-    required Duration timeout,
-    required Map<String, String> headers,
-  }) async {
-    final base = AppConfig.supabaseUrl
-        .replaceFirst(RegExp(r':443(?=/|$)'), '')
-        .replaceFirst(RegExp(r'/$'), '');
-    if (base.isEmpty) return false;
-
-    try {
-      final uri = Uri.parse('$base/rest/v1/');
-      final response = await http.get(uri, headers: headers).timeout(timeout);
-      return response.statusCode >= 200 && response.statusCode < 500;
-    } catch (e) {
-      if (kDebugMode) {
-        debugPrint('Backend REST probe failed: $e');
-      }
-      return false;
-    }
+    return false;
   }
 }

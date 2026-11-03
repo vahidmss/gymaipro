@@ -18,7 +18,7 @@ import 'package:gymaipro/services/presence_service.dart';
 import 'package:gymaipro/theme/app_theme.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:gymaipro/core/backend_client.dart';
 import 'package:timezone/timezone.dart' as tz;
 
 class NotificationService {
@@ -238,7 +238,7 @@ class NotificationService {
     }
   }
 
-  /// Save FCM token locally and sync with Supabase
+  /// Save FCM token locally and sync with GymBackend
   Future<void> _saveFCMToken(String token, {bool force = false}) async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString('fcm_token', token);
@@ -251,31 +251,31 @@ class NotificationService {
       // If offline, keep token locally and skip backend sync for now
       final isOnline = await ConnectivityService.instance.checkNow();
       if (!isOnline) {
-        debugPrint('ℹ️ Offline: skipping FCM token sync to Supabase');
+        debugPrint('ℹ️ Offline: skipping FCM token sync to GymBackend');
         return;
       }
 
-      final supabase = Supabase.instance.client;
-      final user = supabase.auth.currentUser;
+      final backend = GymBackend.instance.client;
+      final user = backend.auth.currentUser;
       if (user != null) {
         final String platform = io.Platform.isAndroid
             ? 'android'
             : (io.Platform.isIOS ? 'ios' : 'other');
-        await supabase.from('device_tokens').upsert({
+        await backend.from('device_tokens').upsert({
           'user_id': user.id,
           'token': token,
           'platform': platform,
           'is_push_enabled': true,
           'last_seen': DateTime.now().toIso8601String(),
         }, onConflict: 'token');
-        debugPrint('✅ FCM token saved to Supabase');
+        debugPrint('✅ FCM token saved to GymBackend');
 
         if (ForegroundResumeCoordinator.shouldSubscribeTopics()) {
           await _subscribeDefaultTopics();
         }
       }
     } catch (e) {
-      debugPrint('❌ Error saving FCM token to Supabase: $e');
+      debugPrint('❌ Error saving FCM token to GymBackend: $e');
     }
   }
 
@@ -339,10 +339,10 @@ class NotificationService {
 
   Future<void> touchDeviceLastSeen() async {
     try {
-      final supabase = Supabase.instance.client;
-      final user = supabase.auth.currentUser;
+      final backend = GymBackend.instance.client;
+      final user = backend.auth.currentUser;
       if (user != null && _fcmToken != null) {
-        await supabase
+        await backend
             .from('device_tokens')
             .update({'last_seen': DateTime.now().toIso8601String()})
             .eq('token', _fcmToken!);
@@ -473,8 +473,8 @@ class NotificationService {
   /// بررسی حضور کاربر در چت
   Future<bool> _checkUserPresenceInChat(String conversationId) async {
     try {
-      final supabase = Supabase.instance.client;
-      final user = supabase.auth.currentUser;
+      final backend = GymBackend.instance.client;
+      final user = backend.auth.currentUser;
       if (user == null) return false;
 
       // بررسی حضور کاربر در چت (آخرین 45 ثانیه)
@@ -482,7 +482,7 @@ class NotificationService {
           .subtract(const Duration(seconds: 45))
           .toIso8601String();
 
-      final response = await supabase
+      final response = await backend
           .from('chat_presence')
           .select('id')
           .eq('user_id', user.id)
@@ -838,7 +838,7 @@ class NotificationService {
 
     // WhatsApp-style: no tray alert while user is inside this conversation.
     if (conversationId != null && conversationId.isNotEmpty) {
-      final user = Supabase.instance.client.auth.currentUser;
+      final user = GymBackend.instance.client.auth.currentUser;
       if (user != null) {
         final activeConversation =
             await ChatPresenceService().getUserActiveConversation(user.id);
@@ -1015,8 +1015,8 @@ class NotificationService {
   Future<bool> processBroadcastQueue() async {
     if (!PushNotificationPolicy.shouldAttemptServerPush) return false;
     try {
-      final supabase = Supabase.instance.client;
-      final res = await supabase.functions.invoke(
+      final backend = GymBackend.instance.client;
+      final res = await backend.functions.invoke(
         'send-notifications', // New function name
         body: {},
       );
@@ -1037,7 +1037,7 @@ class NotificationService {
   }) async {
     if (!PushNotificationPolicy.shouldAttemptServerPush) return false;
     try {
-      final supabase = Supabase.instance.client;
+      final backend = GymBackend.instance.client;
 
       debugPrint('📤 Sending to Edge Function:');
       debugPrint('   - topic: $topic');
@@ -1045,7 +1045,7 @@ class NotificationService {
       debugPrint('   - body: $body');
       debugPrint('   - data: $data');
       
-      final res = await supabase.functions.invoke(
+      final res = await backend.functions.invoke(
         'send-notifications',
         body: {
           'mode': 'direct',
@@ -1170,8 +1170,8 @@ class NotificationService {
       return;
     }
     try {
-      final supabase = Supabase.instance.client;
-      final user = supabase.auth.currentUser;
+      final backend = GymBackend.instance.client;
+      final user = backend.auth.currentUser;
       if (user == null) {
         return;
       }
@@ -1252,9 +1252,9 @@ class NotificationService {
         return false;
       }
 
-      final supabase = Supabase.instance.client;
+      final backend = GymBackend.instance.client;
 
-      final response = await supabase.functions.invoke(
+      final response = await backend.functions.invoke(
             'send-chat-notification',
             body: {
               'receiver_id': receiverId,
@@ -1281,7 +1281,7 @@ class NotificationService {
           _lastChatNotificationTimeoutAt = DateTime.now();
           // One quick retry before giving up, to improve delivery on flaky links.
           try {
-            final retryResponse = await supabase.functions
+            final retryResponse = await backend.functions
                 .invoke(
                   'send-chat-notification',
                   body: {

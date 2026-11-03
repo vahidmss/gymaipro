@@ -5,7 +5,7 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:gymaipro/services/simple_profile_service.dart';
 import 'package:http/http.dart' as http;
-import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:gymaipro/core/backend_client.dart';
 
 /// سرویس آپلود تصویر کاور موزیک به هاست دانلود
 class CoverUploadService {
@@ -42,10 +42,10 @@ class CoverUploadService {
       }
 
       // دریافت JWT token (با رفرش سشن برای جلوگیری از 401 به‌خاطر توکن منقضی)
-      Session? session = Supabase.instance.client.auth.currentSession;
+      Session? session = GymBackend.instance.client.auth.currentSession;
       if (session == null || session.accessToken.isEmpty) {
         try {
-          final refreshed = await Supabase.instance.client.auth
+          final refreshed = await GymBackend.instance.client.auth
               .refreshSession();
           session = refreshed.session;
         } catch (_) {}
@@ -55,7 +55,7 @@ class CoverUploadService {
       }
 
       // بررسی role
-      final user = Supabase.instance.client.auth.currentUser;
+      final user = GymBackend.instance.client.auth.currentUser;
       if (user == null) {
         throw Exception('کاربر احراز هویت نشده است');
       }
@@ -330,10 +330,10 @@ class CoverUploadService {
       );
     }
 
-    Session? session = Supabase.instance.client.auth.currentSession;
+    Session? session = GymBackend.instance.client.auth.currentSession;
     if (session == null || session.accessToken.isEmpty) {
       try {
-        final refreshed = await Supabase.instance.client.auth.refreshSession();
+        final refreshed = await GymBackend.instance.client.auth.refreshSession();
         session = refreshed.session;
       } catch (_) {}
       if (session == null || session.accessToken.isEmpty) {

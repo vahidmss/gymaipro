@@ -1,6 +1,6 @@
 import 'package:gymaipro/dashboard/services/dashboard_cache_service.dart' show DashboardCacheService;
 
-/// Maps a raw Supabase profile row to the shape stored in [DashboardCacheService].
+/// Maps a raw GymBackend profile row to the shape stored in [DashboardCacheService].
 class DashboardProfileMapper {
   DashboardProfileMapper._();
 

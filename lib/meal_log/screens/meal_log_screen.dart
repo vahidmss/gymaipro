@@ -43,7 +43,7 @@ import 'package:gymaipro/dashboard/services/dashboard_cache_service.dart';
 import 'package:gymaipro/services/simple_profile_service.dart';
 import 'package:gymaipro/services/weekly_weight_service.dart';
 import 'package:gymaipro/services/active_meal_plan_service.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:gymaipro/core/backend_client.dart';
 // Theme
 import 'package:gymaipro/theme/app_theme.dart';
 
@@ -82,7 +82,7 @@ class _FoodLogScreenState extends State<FoodLogScreen> {
   String? get _currentUserId {
     final profileId = _profileData?['id'] as String?;
     if (profileId != null && profileId.isNotEmpty) return profileId;
-    return Supabase.instance.client.auth.currentUser?.id;
+    return GymBackend.instance.client.auth.currentUser?.id;
   }
 
   @override
@@ -325,7 +325,7 @@ class _FoodLogScreenState extends State<FoodLogScreen> {
 
   Future<void> _preloadCalendarData() async {
     try {
-      final client = Supabase.instance.client;
+      final client = GymBackend.instance.client;
       final userId = _currentUserId;
       if (userId == null) return;
 
@@ -394,7 +394,7 @@ class _FoodLogScreenState extends State<FoodLogScreen> {
   }
 
   FoodLog _buildEmptyLogForDate(DateTime date) {
-    final userId = Supabase.instance.client.auth.currentUser?.id ?? '';
+    final userId = GymBackend.instance.client.auth.currentUser?.id ?? '';
     return FoodLog(
       id: DateTime.now().millisecondsSinceEpoch.toString(),
       userId: userId,
@@ -693,11 +693,10 @@ class _FoodLogScreenState extends State<FoodLogScreen> {
       child: Theme(
         data: Theme.of(context).copyWith(
           scaffoldBackgroundColor: context.backgroundColor,
-          appBarTheme: AppBarTheme(
-            backgroundColor: isDark
-                ? context.backgroundColor
-                : Colors.transparent,
-            elevation: 0,
+          appBarTheme: AppTheme.pageAppBarTheme(
+            context,
+            backgroundColor:
+                isDark ? context.backgroundColor : Colors.transparent,
           ),
         ),
         child: DecoratedBox(

@@ -4,7 +4,7 @@ import 'package:gymaipro/services/simple_profile_service.dart';
 import 'package:gymaipro/trainer_channel/constants/trainer_channel_constants.dart';
 import 'package:gymaipro/trainer_channel/models/trainer_channel.dart';
 import 'package:gymaipro/trainer_channel/models/trainer_channel_post.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:gymaipro/core/backend_client.dart';
 
 class _CacheEntry<T> {
   _CacheEntry(this.value, this.at);
@@ -12,12 +12,12 @@ class _CacheEntry<T> {
   final DateTime at;
 }
 
-/// Supabase access for trainer channels. Short in-memory TTL reduces duplicate calls.
+/// GymBackend access for trainer channels. Short in-memory TTL reduces duplicate calls.
 class TrainerChannelService {
-  TrainerChannelService({SupabaseClient? client})
-      : _client = client ?? Supabase.instance.client;
+  TrainerChannelService({BackendClient? client})
+      : _client = client ?? GymBackend.instance.client;
 
-  final SupabaseClient _client;
+  final BackendClient _client;
 
   static const Duration _cacheTtl = Duration(seconds: 45);
   static final Map<String, _CacheEntry<TrainerChannel?>> _channelByTrainer =
@@ -364,8 +364,8 @@ class TrainerChannelService {
     }
 
     throw Exception(
-      'حذف انجام نشد. migration جدید را در Supabase اجرا کنید:\n'
-      'supabase/migrations/20260521120000_trainer_channel_delete_fix.sql',
+      'حذف انجام نشد. migration جدید را در GymBackend اجرا کنید:\n'
+      'backend/migrations/20260521120000_trainer_channel_delete_fix.sql',
     );
   }
 

@@ -6,7 +6,7 @@ import 'package:gymaipro/models/food.dart';
 import 'package:gymaipro/network/wordpress_http.dart';
 import 'package:gymaipro/services/connectivity_service.dart';
 import 'package:gymaipro/services/user_preferences_service.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:gymaipro/core/backend_client.dart';
 
 /// پارس لیست غذاها از بدنهٔ صفحات API روی isolate پس‌زمینه (برای [compute]).
 /// باید top-level باشد و ورودی/خروجی قابل انتقال بین isolateها.
@@ -33,7 +33,7 @@ class FoodService {
   static const String _foodsApiBase =
       'https://gymaipro.ir/wp-json/wp/v2/foods?_embed=true';
   static const int _foodsPerPage = 100;
-  final SupabaseClient _client = Supabase.instance.client;
+  final BackendClient _client = GymBackend.instance.client;
   final UserPreferencesService _preferencesService = UserPreferencesService();
 
   // Cached foods list

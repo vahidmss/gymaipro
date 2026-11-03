@@ -1,7 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:gymaipro/payment/models/ai_coach_plan_price.dart';
 import 'package:gymaipro/payment/models/coach_plan_catalog.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:gymaipro/core/backend_client.dart';
 
 /// سرویس قیمت پلن‌های مربی هوشمند
 class AiCoachPlanPriceService {
@@ -10,7 +10,7 @@ class AiCoachPlanPriceService {
   static final AiCoachPlanPriceService _instance =
       AiCoachPlanPriceService._internal();
 
-  final SupabaseClient _client = Supabase.instance.client;
+  final BackendClient _client = GymBackend.instance.client;
 
   /// قیمت فعال یک پلن (با fallback کاتالوگ)
   Future<AiCoachPlanPrice> getActivePrice(String planId) async {

@@ -4,10 +4,10 @@ import 'package:flutter/material.dart';
 import 'package:gymaipro/chat/models/public_chat_message.dart';
 import 'package:gymaipro/profile/repositories/profile_repository.dart';
 import 'package:gymaipro/services/simple_profile_service.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:gymaipro/core/backend_client.dart';
 
 class PublicChatService {
-  final SupabaseClient _supabase = Supabase.instance.client;
+  final BackendClient _backend = GymBackend.instance.client;
   final ProfileRepository _profiles = ProfileRepository.instance;
 
   // دریافت آخرین پیام‌ها (با ترتیب زمانی)
@@ -17,7 +17,7 @@ class PublicChatService {
   }) async {
     try {
       // استفاده از view جدید که اطلاعات کامل sender را دارد
-      final response = await _supabase
+      final response = await _backend
           .from('public_chat_with_senders')
           .select()
           .eq('is_deleted', false)
@@ -69,7 +69,7 @@ class PublicChatService {
   // ارسال پیام عمومی
   Future<PublicChatMessage> sendMessage({required String message}) async {
     try {
-      final user = _supabase.auth.currentUser;
+      final user = _backend.auth.currentUser;
       if (user == null) {
         throw Exception('User not authenticated');
       }
@@ -104,7 +104,7 @@ class PublicChatService {
       // استفاده از profile.id به جای user.id برای foreign key constraint
       final data = {'sender_id': profileId, 'message': message};
 
-      final response = await _supabase
+      final response = await _backend
           .from('public_chat_messages')
           .insert(data)
           .select()
@@ -112,7 +112,7 @@ class PublicChatService {
 
       // حالا اطلاعات کاربر را از view دریافت کن
       try {
-        final userInfo = await _supabase
+        final userInfo = await _backend
             .from('public_chat_with_senders')
             .select(
               'sender_username, sender_first_name, sender_last_name, sender_avatar_url, sender_role',
@@ -167,7 +167,7 @@ class PublicChatService {
   // اشتراک به پیام‌های عمومی (realtime)
   Stream<PublicChatMessage> subscribeMessages() {
     final controller = StreamController<PublicChatMessage>();
-    final channel = _supabase.channel('public_chat_messages');
+    final channel = _backend.channel('public_chat_messages');
     // رویدادهای INSERT (پیام جدید)
     channel.onPostgresChanges(
       event: PostgresChangeEvent.insert,
@@ -232,7 +232,7 @@ class PublicChatService {
   // پاک کردن پیام (برای ادمین)
   Future<void> deleteMessage(String messageId) async {
     try {
-      await _supabase
+      await _backend
           .from('public_chat_messages')
           .update({'is_deleted': true})
           .eq('id', messageId);
@@ -244,7 +244,7 @@ class PublicChatService {
   // دریافت تعداد پیام‌های نخوانده
   Future<int> getUnreadCount() async {
     try {
-      final response = await _supabase
+      final response = await _backend
           .from('public_chat_with_senders')
           .select('id')
           .eq('is_deleted', false);

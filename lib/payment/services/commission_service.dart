@@ -1,6 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:gymaipro/payment/models/commission_settings.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:gymaipro/core/backend_client.dart';
 
 /// سرویس مدیریت کمیسیون
 class CommissionService {
@@ -8,7 +8,7 @@ class CommissionService {
   CommissionService._internal();
   static final CommissionService _instance = CommissionService._internal();
 
-  final SupabaseClient _client = Supabase.instance.client;
+  final BackendClient _client = GymBackend.instance.client;
 
   /// دریافت تنظیمات کمیسیون فعال
   Future<CommissionSettings?> getActiveSettings() async {

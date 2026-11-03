@@ -4,7 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:gymaipro/theme/app_theme.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:gymaipro/core/backend_client.dart';
 
 class AdminCrashReportsScreen extends StatefulWidget {
   const AdminCrashReportsScreen({super.key});
@@ -31,7 +31,7 @@ class _AdminCrashReportsScreenState extends State<AdminCrashReportsScreen> {
       _error = null;
     });
     try {
-      final response = await Supabase.instance.client
+      final response = await GymBackend.instance.client
           .from('client_crash_reports')
           .select()
           .order('created_at', ascending: false)

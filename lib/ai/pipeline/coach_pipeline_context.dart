@@ -44,6 +44,7 @@ class CoachPipelineContext {
     this.promptPlan,
     this.promptPackage,
     this.executorPreview,
+    this.executionInstruction,
   });
 
   /// Creates the initial context for a pipeline run.
@@ -88,6 +89,7 @@ class CoachPipelineContext {
   CoachPromptPlan? promptPlan;
   PromptPackage? promptPackage;
   CoachExecutionPreview? executorPreview;
+  ExecutionInstruction? executionInstruction;
 
   /// Resolved intent for downstream stages.
   AIIntent get intent =>
@@ -134,6 +136,7 @@ class CoachPipelineContext {
     CoachPromptPlan? promptPlan,
     PromptPackage? promptPackage,
     CoachExecutionPreview? executorPreview,
+    ExecutionInstruction? executionInstruction,
   }) {
     return CoachPipelineContext(
       userId: userId,
@@ -159,6 +162,7 @@ class CoachPipelineContext {
       promptPlan: promptPlan ?? this.promptPlan,
       promptPackage: promptPackage ?? this.promptPackage,
       executorPreview: executorPreview ?? this.executorPreview,
+      executionInstruction: executionInstruction ?? this.executionInstruction,
     );
   }
 }

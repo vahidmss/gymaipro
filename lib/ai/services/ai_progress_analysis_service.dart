@@ -13,7 +13,7 @@ import 'package:gymaipro/profile/repositories/profile_repository.dart';
 import 'package:gymaipro/services/weekly_weight_service.dart';
 import 'package:gymaipro/workout_log/models/workout_program_log.dart';
 import 'package:gymaipro/workout_log/services/workout_program_log_service.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:gymaipro/core/backend_client.dart';
 
 /// سرویس تحلیل پیشرفت با هوش مصنوعی
 class AIProgressAnalysisService {
@@ -29,7 +29,7 @@ class AIProgressAnalysisService {
     int? days = 30, // تعداد روزهای گذشته برای تحلیل
   }) async {
     try {
-      final userId = Supabase.instance.client.auth.currentUser?.id;
+      final userId = GymBackend.instance.client.auth.currentUser?.id;
       if (userId == null) {
         throw Exception('کاربر لاگین نشده است');
       }
@@ -204,7 +204,7 @@ class AIProgressAnalysisService {
   /// دریافت اندازه‌گیری‌های بدن
   Future<Map<String, dynamic>> _getBodyMeasurements(String userId) async {
     try {
-      final response = await Supabase.instance.client
+      final response = await GymBackend.instance.client
           .from('confidential_user_info')
           .select('body_measurements')
           .eq('user_id', userId)

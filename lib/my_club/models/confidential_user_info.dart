@@ -1,4 +1,4 @@
-﻿// import 'package:cloud_firestore/cloud_firestore.dart'; // Not needed for Supabase
+﻿// import 'package:cloud_firestore/cloud_firestore.dart'; // Not needed for GymBackend
 
 class ConfidentialUserInfo {
   const ConfidentialUserInfo({

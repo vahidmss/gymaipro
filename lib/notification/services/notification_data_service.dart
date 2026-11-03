@@ -1,9 +1,9 @@
 ﻿import 'package:flutter/foundation.dart';
 import 'package:gymaipro/notification/models/notification_model.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:gymaipro/core/backend_client.dart';
 
 class NotificationDataService {
-  static final SupabaseClient _client = Supabase.instance.client;
+  static final BackendClient _client = GymBackend.instance.client;
 
   /// Get all notifications for the current user
   static Future<List<NotificationItem>> getUserNotifications({

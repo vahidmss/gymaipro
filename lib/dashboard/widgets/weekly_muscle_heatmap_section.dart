@@ -8,7 +8,7 @@ import 'package:gymaipro/theme/app_theme.dart';
 import 'package:gymaipro/widgets/exercise_muscle_heatmap_widget.dart';
 import 'package:gymaipro/workout_log/screens/workout_log_screen.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:gymaipro/core/backend_client.dart';
 
 /// نقشهٔ تمرین ۷ روز اخیر — مینیمال، بصری، بدون توصیهٔ تخصصی.
 class WeeklyMuscleHeatmapSection extends StatefulWidget {
@@ -54,7 +54,7 @@ class _WeeklyMuscleHeatmapSectionState
       setState(() => _isLoading = true);
     }
 
-    final userId = Supabase.instance.client.auth.currentUser?.id;
+    final userId = GymBackend.instance.client.auth.currentUser?.id;
     if (userId == null) {
       if (mounted) setState(() => _isLoading = false);
       return;

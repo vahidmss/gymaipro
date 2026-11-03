@@ -6,6 +6,7 @@ import 'package:gymaipro/ai/context/coach_profile_metrics.dart';
 import 'package:gymaipro/ai/context/intent_detector.dart';
 import 'package:gymaipro/ai/integration/coach_integration_result.dart';
 import 'package:gymaipro/ai/models/ai_chat_message.dart';
+import 'package:gymaipro/ai/planner/coach_executor.dart';
 import 'package:gymaipro/ai/prompt/prompt_package_renderer.dart';
 import 'package:gymaipro/ai/services/openai_coach_turn.dart';
 import 'package:gymaipro/ai/tools/coach_chat_tool_executor.dart';
@@ -13,7 +14,19 @@ import 'package:gymaipro/features/coach_chat/application/coach_chat_program_poli
 import 'package:gymaipro/features/product_experience/product_experience_formatter.dart';
 import 'package:gymaipro/utils/auth_helper.dart';
 
-/// Resolves the final coach chat text — local skill, local decision, or OpenAI.
+/// Resolves the final coach chat text.
+///
+/// Routing authority hierarchy:
+/// 1. [CoachChatProgramPolicy] — final execution guard (defense-in-depth).
+/// 2. Deterministic pre-execution shortcuts — nutrition, body-metrics, and
+///    local-skill answers that must not be delegated to the LLM.
+/// 3. Pipeline [ExecutionInstruction] — authoritative routing decision from
+///    Coach v2 pipeline.
+/// 4. [OpenAiCoachTurn] — OpenAI transport and streaming (unchanged).
+///
+/// The deterministic shortcuts above the Pipeline are intentional execution
+/// filters, not routing decisions. They preserve production behavior that
+/// existed before Pipeline integration.
 class CoachChatCompletionService {
   CoachChatCompletionService({
     OpenAiCoachTurn? coachTurn,
@@ -118,21 +131,40 @@ class CoachChatCompletionService {
       return;
     }
 
-    final preferDirectAiAnswer = _preferDirectAiAnswer(resolvedIntent);
-    final needsGuidedFollowUp =
-        result.decision.requiresFollowUp ||
-        result.decision.missingData.isNotEmpty ||
-        (result.conversationState?.pendingQuestions.isNotEmpty ?? false);
+    final instruction = result.executionInstruction ??
+        (() {
+          debugPrint(
+            '[CoachChat] executionInstruction missing; '
+            'falling back to decision.shouldCallAI=${result.decision.shouldCallAI}.',
+          );
+          return result.decision.shouldCallAI
+              ? ExecutionInstruction.callOpenAI
+              : ExecutionInstruction.blocked;
+        })();
 
-    if (needsGuidedFollowUp &&
-        !preferDirectAiAnswer &&
-        localText != null &&
-        localText.trim().isNotEmpty) {
-      yield localText;
-      return;
+    switch (instruction) {
+      case ExecutionInstruction.previewOnly:
+        yield _genericFallback(result, userMessage);
+        return;
+      case ExecutionInstruction.blocked:
+        yield localText ?? _genericFallback(result, userMessage);
+        return;
+      case ExecutionInstruction.followUp:
+        yield result.decision.followUpQuestion ??
+            localText ??
+            _genericFallback(result, userMessage);
+        return;
+      case ExecutionInstruction.localResponse:
+        if (localText != null && localText.trim().isNotEmpty) {
+          yield localText;
+          return;
+        }
+        break;
+      case ExecutionInstruction.callOpenAI:
+        break;
     }
 
-    if (result.decision.shouldCallAI || preferDirectAiAnswer) {
+    if (result.decision.shouldCallAI) {
       final promptPackage = result.promptPackage;
       if (promptPackage != null) {
         try {
@@ -193,29 +225,10 @@ class CoachChatCompletionService {
       }
     }
 
-    if (needsGuidedFollowUp &&
-        localText != null &&
-        localText.trim().isNotEmpty) {
-      yield localText;
-      return;
-    }
-
     final resolved = localText ?? _genericFallback(result, userMessage);
     yield resolved.trim().isEmpty
         ? _genericFallback(result, userMessage)
         : resolved;
-  }
-
-  bool _preferDirectAiAnswer(AIIntent intent) {
-    return switch (intent) {
-      AIIntent.generalFitness ||
-      AIIntent.generalChat ||
-      AIIntent.nutrition ||
-      AIIntent.supplement ||
-      AIIntent.exerciseQuestion ||
-      AIIntent.workoutQuestion => true,
-      _ => false,
-    };
   }
 
   /// Local workout/skill cards must not hijack readiness / weight-trend /

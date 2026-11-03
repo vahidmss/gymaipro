@@ -9,7 +9,7 @@ import 'package:gymaipro/services/simple_profile_service.dart';
 import 'package:gymaipro/utils/auth_helper.dart';
 import 'package:gymaipro/workout_log/services/beginner_starter_program_service.dart';
 import 'package:gymaipro/workout_plan_builder/services/workout_program_service.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:gymaipro/core/backend_client.dart';
 
 /// One selectable workout program with human-readable title and creator.
 class ActiveProgramOption {
@@ -45,15 +45,15 @@ class ActiveProgramOption {
 /// Lists workout programs and activates the shared profile selection.
 class ActiveProgramCatalogService {
   ActiveProgramCatalogService({
-    SupabaseClient? client,
+    BackendClient? client,
     ActiveProgramService? activeProgramService,
   }) : _clientOverride = client,
        _activeProgramService = activeProgramService ?? ActiveProgramService();
 
-  final SupabaseClient? _clientOverride;
+  final BackendClient? _clientOverride;
   final ActiveProgramService _activeProgramService;
 
-  SupabaseClient get _client => _clientOverride ?? Supabase.instance.client;
+  BackendClient get _client => _clientOverride ?? GymBackend.instance.client;
 
   Future<String?> getActiveProgramId() async {
     final state = await _activeProgramService.getActiveProgramState();
@@ -185,7 +185,7 @@ class ActiveProgramCatalogService {
   /// True for Coach-generated / self-service AI programs.
   /// Starter onboarding is explicitly excluded.
   ///
-  /// Supabase may return `data` as a Map (jsonb) or as a JSON string
+  /// GymBackend may return `data` as a Map (jsonb) or as a JSON string
   /// (especially when clients historically wrote `jsonEncode(...)`).
   static bool isRealAiProgramData(Object? data) {
     if (BeginnerStarterProgramService.isStarterProgramData(data)) {

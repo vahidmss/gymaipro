@@ -12,7 +12,7 @@ import 'package:gymaipro/services/simple_profile_service.dart';
 import 'package:gymaipro/theme/app_theme.dart';
 import 'package:gymaipro/widgets/app_status_card.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:gymaipro/core/backend_client.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 /// Maintenance / forced APK gate + optional sideload APK update prompts.
@@ -105,7 +105,7 @@ class _AppUpdateCoordinatorState extends State<AppUpdateCoordinator>
     var isAdmin = false;
     var userRole = 'athlete';
     // Anonymous sessions: keep default athlete role (maintenance scopes still work).
-    if (Supabase.instance.client.auth.currentUser != null) {
+    if (GymBackend.instance.client.auth.currentUser != null) {
       try {
         final profile = await SimpleProfileService.getCurrentProfile();
         isAdmin = profile?['role'] == 'admin';

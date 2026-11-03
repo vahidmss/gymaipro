@@ -1,6 +1,6 @@
 ﻿import 'package:flutter/foundation.dart';
 import 'package:gymaipro/utils/auth_helper.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:gymaipro/core/backend_client.dart';
 
 /// سرویس مدیریت جلسات پرداخت
 class PaymentSessionService {
@@ -9,7 +9,7 @@ class PaymentSessionService {
   static final PaymentSessionService _instance =
       PaymentSessionService._internal();
 
-  final SupabaseClient _client = Supabase.instance.client;
+  final BackendClient _client = GymBackend.instance.client;
 
   /// ایجاد جلسه پرداخت جدید
   Future<String?> createPaymentSession({

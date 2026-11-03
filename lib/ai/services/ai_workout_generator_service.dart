@@ -168,14 +168,14 @@ class AIWorkoutGeneratorService {
         return _createMedicalReferralProgram(analysis);
       }
 
-      // دریافت تمرینات مناسب از Supabase (جدول ai_exercises)
+      // دریافت تمرینات مناسب از GymBackend (جدول ai_exercises)
       print('\n--- دریافت تمرینات از دیتابیس ---');
       final availableExercises = await AIExerciseReadService()
           .getExercisesForAI();
       final exercisePool = availableExercises.whereType<Exercise>().toList();
       print('تعداد تمرینات دریافت شده: ${exercisePool.length}');
       if (exercisePool.isEmpty) {
-        print('❌ هیچ تمرینی از Supabase دریافت نشد - عدم امکان تولید برنامه');
+        print('❌ هیچ تمرینی از GymBackend دریافت نشد - عدم امکان تولید برنامه');
         return null;
       }
 

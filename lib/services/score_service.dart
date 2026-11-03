@@ -5,7 +5,7 @@ import 'package:gymaipro/ranking/models/ranking_score_breakdown.dart';
 import 'package:gymaipro/ranking/services/ranking_score_service.dart';
 import 'package:gymaipro/services/models/point_history.dart';
 import 'package:gymaipro/services/simple_profile_service.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:gymaipro/core/backend_client.dart';
 
 /// امتیاز لیگ کاربر (جدول user_rankings.total_score).
 /// شامل امتیاز فعالیت + بونوس دستاوردهای بازشده.
@@ -71,7 +71,7 @@ class ScoreService extends ChangeNotifier {
     notifyListeners();
 
     try {
-      final client = Supabase.instance.client;
+      final client = GymBackend.instance.client;
       final profile = await SimpleProfileService.getCurrentProfile();
       final profileId = profile?['id'] as String?;
 
@@ -130,7 +130,7 @@ class ScoreService extends ChangeNotifier {
   }
 
   Future<int> _loadRankingScore(
-    SupabaseClient client,
+    BackendClient client,
     String profileId,
   ) async {
     final row = await client

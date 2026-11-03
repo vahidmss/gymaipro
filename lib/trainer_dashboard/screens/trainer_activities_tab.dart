@@ -5,7 +5,7 @@ import 'package:gymaipro/theme/app_theme.dart';
 import 'package:gymaipro/widgets/gymai_network_image.dart';
 import 'package:gymaipro/utils/date_utils.dart' as du;
 import 'package:gymaipro/utils/widget_safety_utils.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:gymaipro/core/backend_client.dart';
 
 class TrainerActivitiesTab extends StatefulWidget {
   const TrainerActivitiesTab({super.key});
@@ -15,7 +15,7 @@ class TrainerActivitiesTab extends StatefulWidget {
 }
 
 class _TrainerActivitiesTabState extends State<TrainerActivitiesTab> {
-  final SupabaseClient _client = Supabase.instance.client;
+  final BackendClient _client = GymBackend.instance.client;
   bool _loading = true;
   List<Map<String, dynamic>> _items = const [];
   Map<String, Map<String, dynamic>> _profilesById = const {};

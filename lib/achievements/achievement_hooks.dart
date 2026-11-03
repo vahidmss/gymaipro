@@ -1,7 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:gymaipro/achievements/services/achievement_service.dart';
 import 'package:gymaipro/services/simple_profile_service.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:gymaipro/core/backend_client.dart';
 
 /// هوک‌های سبک برای سیم‌کشی دستاوردها از سرویس‌های دامنه.
 abstract final class AchievementHooks {
@@ -23,7 +23,7 @@ abstract final class AchievementHooks {
       final profileId = profile?['id'] as String?;
       if (profileId == null || profileId.isEmpty) return;
 
-      final client = Supabase.instance.client;
+      final client = GymBackend.instance.client;
       final workout = await client
           .from('workout_programs')
           .select('id')

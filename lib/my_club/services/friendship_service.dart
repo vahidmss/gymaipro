@@ -5,10 +5,10 @@ import 'package:flutter/foundation.dart';
 import 'package:gymaipro/models/friendship_models.dart';
 import 'package:gymaipro/my_club/services/friendship_notification_service.dart';
 import 'package:gymaipro/user_profile/services/user_profile_service.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:gymaipro/core/backend_client.dart';
 
 class FriendshipService {
-  static final SupabaseClient _supabase = Supabase.instance.client;
+  static final BackendClient _backend = GymBackend.instance.client;
 
   /// تبدیل profile id به auth.users id (برای جداول دوستی).
   static Future<String> resolveAuthUserId(String profileOrAuthId) =>
@@ -45,7 +45,7 @@ class FriendshipService {
   }
 
   static Future<bool> _isBlockedBetween(String userA, String userB) async {
-    final blocked = await _supabase
+    final blocked = await _backend
         .from('user_blocks')
         .select('id')
         .or(
@@ -72,7 +72,7 @@ class FriendshipService {
       final trimmed = query.trim();
       if (trimmed.length < searchMinLength) return [];
 
-      final currentUserId = _supabase.auth.currentUser?.id ?? '';
+      final currentUserId = _backend.auth.currentUser?.id ?? '';
       if (currentUserId.isEmpty) return [];
 
       final rows = await UserProfileService.searchByUsername(
@@ -104,7 +104,7 @@ class FriendshipService {
 
   static Future<Set<String>> _blockedAuthIdsFor(String currentUserId) async {
     try {
-      final response = await _supabase
+      final response = await _backend
           .from('user_blocks')
           .select('blocker_id, blocked_id')
           .or('blocker_id.eq.$currentUserId,blocked_id.eq.$currentUserId');
@@ -128,10 +128,10 @@ class FriendshipService {
   /// جستجوی کاربران پیشنهادی (غیر دوست و غیر بلاک)
   static Future<List<UserProfile>> getSuggestedUsers() async {
     try {
-      final currentUserId = _supabase.auth.currentUser?.id;
+      final currentUserId = _backend.auth.currentUser?.id;
       if (currentUserId == null) throw Exception('کاربر وارد نشده است');
 
-      final response = await _supabase.rpc<List<dynamic>>(
+      final response = await _backend.rpc<List<dynamic>>(
         'get_suggested_users',
         params: {'current_user_id': currentUserId, 'limit_count': 10},
       );
@@ -154,7 +154,7 @@ class FriendshipService {
     String? message,
   }) async {
     try {
-      final currentUserId = _supabase.auth.currentUser?.id;
+      final currentUserId = _backend.auth.currentUser?.id;
       if (currentUserId == null) throw Exception('کاربر وارد نشده است');
 
       final requestedAuthId = await resolveAuthUserId(requestedUserId);
@@ -166,7 +166,7 @@ class FriendshipService {
         throw Exception('امکان ارسال درخواست به این کاربر وجود ندارد');
       }
 
-      final friendship = await _supabase
+      final friendship = await _backend
           .from('user_friends')
           .select('id')
           .eq('user_id', currentUserId)
@@ -177,7 +177,7 @@ class FriendshipService {
       }
 
       // اگر طرف مقابل قبلاً برای ما درخواست pending فرستاده → تایید خودکار
-      final reversePending = await _supabase
+      final reversePending = await _backend
           .from('friendship_requests')
           .select('id')
           .eq('requester_id', requestedAuthId)
@@ -190,7 +190,7 @@ class FriendshipService {
         return;
       }
 
-      final existingRequest = await _supabase
+      final existingRequest = await _backend
           .from('friendship_requests')
           .select('id, status')
           .eq('requester_id', currentUserId)
@@ -208,7 +208,7 @@ class FriendshipService {
           throw Exception('شما قبلاً با این کاربر دوست هستید');
         }
         // rejected / cancelled → ارسال مجدد
-        final updated = await _supabase
+        final updated = await _backend
             .from('friendship_requests')
             .update({
               'status': 'pending',
@@ -220,7 +220,7 @@ class FriendshipService {
             .single();
         requestId = updated['id'] as String?;
       } else {
-        final inserted = await _supabase
+        final inserted = await _backend
             .from('friendship_requests')
             .insert({
               'requester_id': currentUserId,
@@ -257,10 +257,10 @@ class FriendshipService {
   /// دریافت درخواست‌های دوستی دریافتی
   static Future<List<FriendshipRequest>> getReceivedRequests() async {
     try {
-      final currentUserId = _supabase.auth.currentUser?.id;
+      final currentUserId = _backend.auth.currentUser?.id;
       if (currentUserId == null) throw Exception('کاربر وارد نشده است');
 
-      final response = await _supabase
+      final response = await _backend
           .from('friendship_requests_with_users')
           .select()
           .eq('requested_id', currentUserId)
@@ -281,10 +281,10 @@ class FriendshipService {
   /// دریافت درخواست‌های دوستی ارسالی
   static Future<List<FriendshipRequest>> getSentRequests() async {
     try {
-      final currentUserId = _supabase.auth.currentUser?.id;
+      final currentUserId = _backend.auth.currentUser?.id;
       if (currentUserId == null) throw Exception('کاربر وارد نشده است');
 
-      final response = await _supabase
+      final response = await _backend
           .from('friendship_requests_with_users')
           .select()
           .eq('requester_id', currentUserId)
@@ -304,10 +304,10 @@ class FriendshipService {
 
   /// شناسه درخواست pending ارسالی به یک کاربر
   static Future<String?> getPendingSentRequestId(String requestedUserId) async {
-    final currentUserId = _supabase.auth.currentUser?.id;
+    final currentUserId = _backend.auth.currentUser?.id;
     if (currentUserId == null) return null;
     final requestedAuthId = await resolveAuthUserId(requestedUserId);
-    final row = await _supabase
+    final row = await _backend
         .from('friendship_requests')
         .select('id')
         .eq('requester_id', currentUserId)
@@ -346,7 +346,7 @@ class FriendshipService {
   /// تایید درخواست دوستی
   static Future<void> acceptFriendRequest(String requestId) async {
     try {
-      final response = await _supabase
+      final response = await _backend
           .from('friendship_requests')
           .update({'status': 'accepted'})
           .eq('id', requestId)
@@ -359,7 +359,7 @@ class FriendshipService {
 
       await Future<void>.delayed(const Duration(milliseconds: 200));
 
-      final currentUserId = _supabase.auth.currentUser?.id;
+      final currentUserId = _backend.auth.currentUser?.id;
       if (currentUserId != null) {
         final requesterId = response['requester_id'] as String;
         final requestedId = response['requested_id'] as String;
@@ -367,7 +367,7 @@ class FriendshipService {
             ? requesterId
             : requestedId;
 
-        final friendship = await _supabase
+        final friendship = await _backend
             .from('user_friends')
             .select('id')
             .eq('user_id', currentUserId)
@@ -403,7 +403,7 @@ class FriendshipService {
   /// رد درخواست دوستی
   static Future<void> rejectFriendRequest(String requestId) async {
     try {
-      await _supabase
+      await _backend
           .from('friendship_requests')
           .update({'status': 'rejected'})
           .eq('id', requestId);
@@ -415,7 +415,7 @@ class FriendshipService {
   /// لغو درخواست دوستی
   static Future<void> cancelFriendRequest(String requestId) async {
     try {
-      await _supabase
+      await _backend
           .from('friendship_requests')
           .update({'status': 'cancelled'})
           .eq('id', requestId);
@@ -431,10 +431,10 @@ class FriendshipService {
   /// دریافت لیست دوستان
   static Future<List<UserProfile>> getFriends() async {
     try {
-      final currentUserId = _supabase.auth.currentUser?.id;
+      final currentUserId = _backend.auth.currentUser?.id;
       if (currentUserId == null) throw Exception('کاربر وارد نشده است');
 
-      final response = await _supabase
+      final response = await _backend
           .from('user_friends_with_info')
           .select()
           .eq('user_id', currentUserId)
@@ -465,12 +465,12 @@ class FriendshipService {
   /// حذف دوست (دوطرفه — هر دو کاربر از لیست یکدیگر حذف می‌شوند)
   static Future<void> removeFriend(String friendId) async {
     try {
-      final currentUserId = _supabase.auth.currentUser?.id;
+      final currentUserId = _backend.auth.currentUser?.id;
       if (currentUserId == null) throw Exception('کاربر وارد نشده است');
       final friendAuthId = await resolveAuthUserId(friendId);
 
       try {
-        await _supabase.rpc<void>(
+        await _backend.rpc<void>(
           'remove_friend_bidirectional',
           params: {'p_friend_id': friendAuthId},
         );
@@ -481,14 +481,14 @@ class FriendshipService {
         );
       }
 
-      await _supabase
+      await _backend
           .from('user_friends')
           .delete()
           .eq('user_id', currentUserId)
           .eq('friend_id', friendAuthId);
 
       // اگر trigger سمت سرور نبود، سطر معکوس را هم حذف کن
-      await _supabase
+      await _backend
           .from('user_friends')
           .delete()
           .eq('user_id', friendAuthId)
@@ -501,7 +501,7 @@ class FriendshipService {
   /// بررسی وضعیت دوستی
   static Future<FriendshipStatus> getFriendshipStatus(String userId) async {
     try {
-      final currentUserId = _supabase.auth.currentUser?.id;
+      final currentUserId = _backend.auth.currentUser?.id;
       if (currentUserId == null) throw Exception('کاربر وارد نشده است');
 
       final targetAuthId = await resolveAuthUserId(userId);
@@ -510,7 +510,7 @@ class FriendshipService {
         return FriendshipStatus.blocked;
       }
 
-      final friendship = await _supabase
+      final friendship = await _backend
           .from('user_friends')
           .select('id')
           .eq('user_id', currentUserId)
@@ -521,7 +521,7 @@ class FriendshipService {
         return FriendshipStatus.friends;
       }
 
-      final sentRequest = await _supabase
+      final sentRequest = await _backend
           .from('friendship_requests')
           .select('id, status')
           .eq('requester_id', currentUserId)
@@ -539,7 +539,7 @@ class FriendshipService {
         }
       }
 
-      final receivedRequest = await _supabase
+      final receivedRequest = await _backend
           .from('friendship_requests')
           .select('id, status')
           .eq('requester_id', targetAuthId)
@@ -568,11 +568,11 @@ class FriendshipService {
   /// بلاک کردن کاربر
   static Future<void> blockUser(String userId) async {
     try {
-      final currentUserId = _supabase.auth.currentUser?.id;
+      final currentUserId = _backend.auth.currentUser?.id;
       if (currentUserId == null) throw Exception('کاربر وارد نشده است');
       final blockedAuthId = await resolveAuthUserId(userId);
 
-      await _supabase
+      await _backend
           .from('user_friends')
           .delete()
           .or(
@@ -580,7 +580,7 @@ class FriendshipService {
             '(user_id.eq.$blockedAuthId,friend_id.eq.$currentUserId)',
           );
 
-      await _supabase
+      await _backend
           .from('friendship_requests')
           .update({'status': 'cancelled'})
           .or(
@@ -588,7 +588,7 @@ class FriendshipService {
             '(requester_id.eq.$blockedAuthId,requested_id.eq.$currentUserId)',
           );
 
-      await _supabase.from('user_blocks').insert({
+      await _backend.from('user_blocks').insert({
         'blocker_id': currentUserId,
         'blocked_id': blockedAuthId,
       });
@@ -600,11 +600,11 @@ class FriendshipService {
   /// آنبلاک کردن کاربر
   static Future<void> unblockUser(String userId) async {
     try {
-      final currentUserId = _supabase.auth.currentUser?.id;
+      final currentUserId = _backend.auth.currentUser?.id;
       if (currentUserId == null) throw Exception('کاربر وارد نشده است');
       final blockedAuthId = await resolveAuthUserId(userId);
 
-      await _supabase
+      await _backend
           .from('user_blocks')
           .delete()
           .eq('blocker_id', currentUserId)
@@ -617,10 +617,10 @@ class FriendshipService {
   /// دریافت لیست کاربران بلاک شده
   static Future<List<UserProfile>> getBlockedUsers() async {
     try {
-      final currentUserId = _supabase.auth.currentUser?.id;
+      final currentUserId = _backend.auth.currentUser?.id;
       if (currentUserId == null) throw Exception('کاربر وارد نشده است');
 
-      final response = await _supabase
+      final response = await _backend
           .from('user_blocks')
           .select('blocked_id')
           .eq('blocker_id', currentUserId);
@@ -647,21 +647,21 @@ class FriendshipService {
   /// دریافت آمار دوستی
   static Future<FriendshipStats> getFriendshipStats() async {
     try {
-      final currentUserId = _supabase.auth.currentUser?.id;
+      final currentUserId = _backend.auth.currentUser?.id;
       if (currentUserId == null) throw Exception('کاربر وارد نشده است');
 
-      final friendsResponse = await _supabase
+      final friendsResponse = await _backend
           .from('user_friends')
           .select('id')
           .eq('user_id', currentUserId);
 
-      final receivedRequestsResponse = await _supabase
+      final receivedRequestsResponse = await _backend
           .from('friendship_requests')
           .select('id')
           .eq('requested_id', currentUserId)
           .eq('status', 'pending');
 
-      final sentRequestsResponse = await _supabase
+      final sentRequestsResponse = await _backend
           .from('friendship_requests')
           .select('id')
           .eq('requester_id', currentUserId)
@@ -683,10 +683,10 @@ class FriendshipService {
 
   /// گوش دادن به تغییرات درخواست‌های دوستی
   static Stream<List<FriendshipRequest>> watchReceivedRequests() {
-    final currentUserId = _supabase.auth.currentUser?.id;
+    final currentUserId = _backend.auth.currentUser?.id;
     if (currentUserId == null) throw Exception('کاربر وارد نشده است');
 
-    return _supabase
+    return _backend
         .from('friendship_requests')
         .stream(primaryKey: ['id'])
         .eq('requested_id', currentUserId)
@@ -695,10 +695,10 @@ class FriendshipService {
 
   /// گوش دادن به تغییرات دوستان
   static Stream<List<UserProfile>> watchFriends() {
-    final currentUserId = _supabase.auth.currentUser?.id;
+    final currentUserId = _backend.auth.currentUser?.id;
     if (currentUserId == null) throw Exception('کاربر وارد نشده است');
 
-    return _supabase
+    return _backend
         .from('user_friends')
         .stream(primaryKey: ['id'])
         .eq('user_id', currentUserId)

@@ -8,7 +8,7 @@ import 'package:gymaipro/services/exercise_comment_service.dart';
 import 'package:gymaipro/theme/app_theme.dart';
 import 'package:gymaipro/utils/safe_set_state.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:gymaipro/core/backend_client.dart';
 
 class CommentCardWidget extends StatefulWidget {
   const CommentCardWidget({
@@ -538,7 +538,7 @@ class _CommentCardWidgetState extends State<CommentCardWidget> {
   }
 
   String _getCurrentUserId() {
-    return Supabase.instance.client.auth.currentUser?.id ?? '';
+    return GymBackend.instance.client.auth.currentUser?.id ?? '';
   }
 
   String _formatDate(DateTime date) {

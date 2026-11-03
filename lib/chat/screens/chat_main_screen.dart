@@ -52,10 +52,9 @@ class _ChatMainScreenState extends State<ChatMainScreen>
     final scaffold = Theme(
       data: Theme.of(context).copyWith(
         scaffoldBackgroundColor: context.backgroundColor,
-        appBarTheme: AppBarTheme(
+        appBarTheme: AppTheme.pageAppBarTheme(
+          context,
           backgroundColor: context.cardColor,
-          elevation: 0,
-          foregroundColor: context.textColor,
         ),
       ),
       child: Scaffold(

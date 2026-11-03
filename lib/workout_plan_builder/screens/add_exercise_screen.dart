@@ -7,7 +7,7 @@ import 'package:gymaipro/theme/app_theme.dart';
 import 'package:gymaipro/utils/exercise_search.dart';
 import 'package:gymaipro/workout_plan_builder/models/workout_program.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:gymaipro/core/backend_client.dart';
 
 class AddExerciseScreen extends StatefulWidget {
   const AddExerciseScreen({
@@ -27,7 +27,7 @@ class _AddExerciseScreenState extends State<AddExerciseScreen>
     with SingleTickerProviderStateMixin, AutomaticKeepAliveClientMixin {
   late TabController _tabController;
   final TextEditingController _searchController = TextEditingController();
-  final String? _currentUserId = Supabase.instance.client.auth.currentUser?.id;
+  final String? _currentUserId = GymBackend.instance.client.auth.currentUser?.id;
   late List<Exercise> _allExercises;
   bool _isLoadingExercises = false;
   String? _loadingExercisesError;

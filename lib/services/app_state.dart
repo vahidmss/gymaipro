@@ -3,7 +3,7 @@ import 'package:gymaipro/auth/services/auth_state_service.dart';
 import 'package:gymaipro/profile/models/user_profile.dart';
 import 'package:gymaipro/services/connectivity_service.dart';
 import 'package:gymaipro/services/simple_profile_service.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:gymaipro/core/backend_client.dart';
 
 class AppState extends ChangeNotifier {
   factory AppState() {
@@ -29,7 +29,7 @@ class AppState extends ChangeNotifier {
   Future<void> loadUserProfile() async {
     setLoading(true);
     try {
-      _currentUser = Supabase.instance.client.auth.currentUser;
+      _currentUser = GymBackend.instance.client.auth.currentUser;
       if (_currentUser != null) {
         final profile = await SimpleProfileService.getCurrentProfile();
         if (profile != null) {
@@ -59,12 +59,12 @@ class AppState extends ChangeNotifier {
 
       if (isOnline) {
         // Online: normal logout
-        await Supabase.instance.client.auth.signOut();
+        await GymBackend.instance.client.auth.signOut();
         debugPrint('Logout successful (online)');
       } else {
         // Offline: local logout only
         debugPrint('Offline mode: performing local logout');
-        await Supabase.instance.client.auth.signOut();
+        await GymBackend.instance.client.auth.signOut();
         debugPrint('Logout successful (offline)');
       }
 

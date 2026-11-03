@@ -29,7 +29,7 @@ import 'package:gymaipro/workout_log/utils/workout_day_identity.dart';
 import 'package:gymaipro/workout_plan_builder/models/workout_program.dart';
 import 'package:gymaipro/workout_plan_builder/services/workout_program_service.dart';
 import 'package:shamsi_date/shamsi_date.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:gymaipro/core/backend_client.dart';
 import 'package:uuid/uuid.dart';
 
 class WorkoutLogViewModel extends ChangeNotifier {
@@ -220,7 +220,7 @@ class WorkoutLogViewModel extends ChangeNotifier {
     final trimmed = text.trim();
     if (trimmed.isEmpty || current.coachNarrative == trimmed) return;
     _dayAnalysis = current.copyWith(coachNarrative: trimmed);
-    final user = Supabase.instance.client.auth.currentUser;
+    final user = GymBackend.instance.client.auth.currentUser;
     if (user == null) return;
     await SessionAnalysisStore.save(
       userId: user.id,
@@ -241,7 +241,7 @@ class WorkoutLogViewModel extends ChangeNotifier {
     required int generation,
     required String? sessionDay,
   }) async {
-    final user = Supabase.instance.client.auth.currentUser;
+    final user = GymBackend.instance.client.auth.currentUser;
     if (user != null) {
       await SessionAnalysisStore.clear(
         userId: user.id,
@@ -261,7 +261,7 @@ class WorkoutLogViewModel extends ChangeNotifier {
       _dayAnalysis = null;
       return;
     }
-    final user = Supabase.instance.client.auth.currentUser;
+    final user = GymBackend.instance.client.auth.currentUser;
     final restored = await SessionAnalysisStore.load(
       userId: user?.id ?? '',
       date: _selectedDateOnly,
@@ -292,7 +292,7 @@ class WorkoutLogViewModel extends ChangeNotifier {
         generation: generation,
       );
 
-      final user = Supabase.instance.client.auth.currentUser;
+      final user = GymBackend.instance.client.auth.currentUser;
       final userId = user?.id ?? '';
       final liveSession = WorkoutLogSessionBridge.buildSession(
         planned: planned,
@@ -1176,7 +1176,7 @@ class WorkoutLogViewModel extends ChangeNotifier {
       if (!_isDbSaveStillValid(generation, sessionDay)) return;
       if (!isLogDateAllowed(_selectedDate)) return;
 
-      final user = Supabase.instance.client.auth.currentUser;
+      final user = GymBackend.instance.client.auth.currentUser;
       if (user == null ||
           _selectedProgram == null ||
           _selectedSession == null) {
@@ -1209,18 +1209,18 @@ class WorkoutLogViewModel extends ChangeNotifier {
       if (!_isDbSaveStillValid(generation, sessionDay)) return;
 
       try {
-        await Supabase.instance.client
+        await GymBackend.instance.client
             .from('workout_programs')
             .update({'is_used': true})
             .eq('id', _selectedProgram!.id)
             .eq('is_used', false);
-        final programRow = await Supabase.instance.client
+        final programRow = await GymBackend.instance.client
             .from('workout_programs')
             .select('first_used_at, is_used')
             .eq('id', _selectedProgram!.id)
             .maybeSingle();
         if (programRow != null && programRow['first_used_at'] == null) {
-          await Supabase.instance.client
+          await GymBackend.instance.client
               .from('workout_programs')
               .update({'first_used_at': DateTime.now().toIso8601String()})
               .eq('id', _selectedProgram!.id);
@@ -1242,7 +1242,7 @@ class WorkoutLogViewModel extends ChangeNotifier {
     try {
       if (!_isDbSaveStillValid(generation, sessionDay)) return;
 
-      final user = Supabase.instance.client.auth.currentUser;
+      final user = GymBackend.instance.client.auth.currentUser;
       if (user == null || _selectedSession == null) return;
 
       final activeDay = sessionDay;
@@ -1322,7 +1322,7 @@ class WorkoutLogViewModel extends ChangeNotifier {
   }) async {
     if (!_isDbSaveStillValid(generation, sessionDay)) return;
 
-    final user = Supabase.instance.client.auth.currentUser;
+    final user = GymBackend.instance.client.auth.currentUser;
     if (user == null || _selectedProgram == null || _selectedSession == null) {
       return;
     }
@@ -1573,7 +1573,7 @@ class WorkoutLogViewModel extends ChangeNotifier {
 
   Future<void> _loadPreviousExercisePerformance() async {
     final session = _selectedSession;
-    final user = Supabase.instance.client.auth.currentUser;
+    final user = GymBackend.instance.client.auth.currentUser;
     if (session == null || user == null) {
       _previousSetsByExerciseId.clear();
       _previousLogDateByExerciseId.clear();
@@ -1665,7 +1665,7 @@ class WorkoutLogViewModel extends ChangeNotifier {
     }
     _safeNotifyListeners();
 
-    final user = Supabase.instance.client.auth.currentUser;
+    final user = GymBackend.instance.client.auth.currentUser;
     if (user == null) {
       _finishDayLoad(generation, showFullScreenLoader);
       return;
@@ -2028,7 +2028,7 @@ class WorkoutLogViewModel extends ChangeNotifier {
 
   Future<void> loadSavedDataForSession(WorkoutSession session) async {
     try {
-      final user = Supabase.instance.client.auth.currentUser;
+      final user = GymBackend.instance.client.auth.currentUser;
       if (user == null) return;
 
       final selectedDateTime = _selectedDateOnly;
@@ -2071,7 +2071,7 @@ class WorkoutLogViewModel extends ChangeNotifier {
     try {
       _cancelPendingAutoSaves();
 
-      final user = Supabase.instance.client.auth.currentUser;
+      final user = GymBackend.instance.client.auth.currentUser;
       if (user == null) return;
 
       final selectedDateTime = _selectedDateOnly;
@@ -2158,7 +2158,7 @@ class WorkoutLogViewModel extends ChangeNotifier {
 
   Future<void> clearCache() async {
     try {
-      final user = Supabase.instance.client.auth.currentUser;
+      final user = GymBackend.instance.client.auth.currentUser;
       if (user == null) return;
       await _workoutLogService.clearAllCache(user.id);
     } catch (e) {

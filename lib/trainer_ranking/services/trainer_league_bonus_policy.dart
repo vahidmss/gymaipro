@@ -1,6 +1,6 @@
 /// بونوس زمانی / کمپین / چالش (مثلاً «امروز دو تمرین عمومی → ۲۰ امتیاز»).
 ///
-/// فعلاً همیشه ۰؛ بعداً `resolver` را به تابعی وصل کن که از Supabase یا Edge
+/// فعلاً همیشه ۰؛ بعداً `resolver` را به تابعی وصل کن که از GymBackend یا Edge
 /// بخواند — امضای `TrainerLeaguePointsInput.eventBonusPoints` عوض نمی‌شود.
 typedef TrainerLeagueEventBonusResolver = Future<int> Function({
   required String trainerId,

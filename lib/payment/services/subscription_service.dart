@@ -1,7 +1,7 @@
 ﻿import 'package:flutter/foundation.dart';
 import 'package:gymaipro/payment/models/subscription.dart';
 import 'package:gymaipro/utils/auth_helper.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:gymaipro/core/backend_client.dart';
 
 /// سرویس مدیریت اشتراک‌ها
 class SubscriptionService {
@@ -10,8 +10,8 @@ class SubscriptionService {
   static final SubscriptionService _instance = SubscriptionService._internal();
 
   // Lazy so constructing the singleton (e.g. in widget tests) doesn't require
-  // an initialized Supabase instance.
-  SupabaseClient get _client => Supabase.instance.client;
+  // an initialized GymBackend instance.
+  BackendClient get _client => GymBackend.instance.client;
 
   /// دریافت اشتراک فعال کاربر
   Future<Subscription?> getActiveSubscription() async {

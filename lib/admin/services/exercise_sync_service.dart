@@ -4,11 +4,11 @@ import 'package:gymaipro/admin/services/exercise_v3_sync_mapper.dart';
 import 'package:gymaipro/config/app_config.dart';
 import 'package:gymaipro/models/exercise.dart';
 import 'package:gymaipro/network/wordpress_http.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:gymaipro/core/backend_client.dart';
 
-/// سرویس sync تمرین‌ها از WordPress (+ ادغام gymai/v3.6) به Supabase
+/// سرویس sync تمرین‌ها از WordPress (+ ادغام gymai/v3.6) به GymBackend
 class ExerciseSyncService {
-  final SupabaseClient _client = Supabase.instance.client;
+  final BackendClient _client = GymBackend.instance.client;
   String get _wordpressApiUrl =>
       '${AppConfig.wordpressApiOrigin}/wp-json/wp/v2/exercises';
 
@@ -44,7 +44,7 @@ class ExerciseSyncService {
     }
   }
 
-  /// Sync همه تمرین‌ها از WordPress به Supabase
+  /// Sync همه تمرین‌ها از WordPress به GymBackend
   Future<SyncResult> syncExercises({
     void Function(int current, int total, String exerciseName)? onProgress,
   }) async {
@@ -81,7 +81,7 @@ class ExerciseSyncService {
         try {
           final v3 = v3ById[exercise.id];
           if (v3 != null) v3MergedCount++;
-          await _syncExerciseToSupabase(exercise, wpRow.raw, v3Item: v3);
+          await _syncExerciseToGymBackend(exercise, wpRow.raw, v3Item: v3);
           syncedCount++;
         } catch (e) {
           failedCount++;
@@ -171,19 +171,19 @@ class ExerciseSyncService {
     return exercises;
   }
 
-  Future<void> _syncExerciseToSupabase(
+  Future<void> _syncExerciseToGymBackend(
     Exercise exercise,
     Map<String, dynamic> wpRaw, {
     Map<String, dynamic>? v3Item,
   }) async {
-    final supabaseData = _exerciseToSupabaseData(exercise, wpRaw);
+    final backendData = _exerciseToGymBackendData(exercise, wpRaw);
     if (v3Item != null) {
-      ExerciseV3SyncMapper.applyToSupabaseRow(supabaseData, v3Item);
+      ExerciseV3SyncMapper.applyToGymBackendRow(backendData, v3Item);
     }
-    await _client.from('ai_exercises').upsert(supabaseData, onConflict: 'id');
+    await _client.from('ai_exercises').upsert(backendData, onConflict: 'id');
   }
 
-  Map<String, dynamic> _exerciseToSupabaseData(
+  Map<String, dynamic> _exerciseToGymBackendData(
     Exercise exercise,
     Map<String, dynamic> wpRaw,
   ) {
@@ -310,7 +310,7 @@ class ExerciseSyncService {
     return {'wp_meta': wpMeta};
   }
 
-  Future<int> getSupabaseExerciseCount() async {
+  Future<int> getGymBackendExerciseCount() async {
     try {
       final res = await _client
           .from('ai_exercises')
@@ -318,7 +318,7 @@ class ExerciseSyncService {
           .count();
       return res.count;
     } catch (e) {
-      _log('Error getting Supabase count: $e');
+      _log('Error getting GymBackend count: $e');
       return 0;
     }
   }

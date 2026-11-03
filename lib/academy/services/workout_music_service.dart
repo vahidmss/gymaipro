@@ -7,7 +7,7 @@ import 'package:gymaipro/services/user_preferences_service.dart';
 import 'package:gymaipro/trainer_dashboard/services/trainer_client_service.dart';
 import 'package:gymaipro/utils/cache_service.dart';
 
-/// سرویس دریافت موزیک‌ها - فقط از Supabase
+/// سرویس دریافت موزیک‌ها - فقط از GymBackend
 class WorkoutMusicService {
   static const String _cacheKey = 'academy_workout_music';
   static const Duration _cacheExpiry = Duration(minutes: 30);
@@ -15,7 +15,7 @@ class WorkoutMusicService {
   static final UserPreferencesService _preferencesService =
       UserPreferencesService();
 
-  /// دریافت تمام موزیک‌ها از Supabase
+  /// دریافت تمام موزیک‌ها از GymBackend
   static Future<List<WorkoutMusic>> fetchMusic({
     bool forceRefresh = false,
   }) async {
@@ -36,18 +36,18 @@ class WorkoutMusicService {
               .map(WorkoutMusic.fromJson)
               .toList();
 
-          // فیلتر کردن فقط موزیک‌های Supabase (isCustom = true)
-          final supabaseMusics = cachedMusic.where((m) => m.isCustom).toList();
+          // فیلتر کردن فقط موزیک‌های GymBackend (isCustom = true)
+          final backendMusics = cachedMusic.where((m) => m.isCustom).toList();
 
           // اگر موزیک‌های قدیمی در cache هستند، cache را پاک می‌کنیم
-          if (supabaseMusics.length < cachedMusic.length) {
+          if (backendMusics.length < cachedMusic.length) {
             debugPrint(
               '⚠️ موزیک‌های قدیمی در cache پیدا شد، در حال پاک کردن...',
             );
             await clearCache();
-          } else if (supabaseMusics.isNotEmpty) {
+          } else if (backendMusics.isNotEmpty) {
             // اگر author یا createdBy null است، باید دوباره fetch کنیم
-            final needsAuthorRefresh = supabaseMusics.any(
+            final needsAuthorRefresh = backendMusics.any(
               (m) =>
                   m.author == null ||
                   m.author!.isEmpty ||
@@ -56,7 +56,7 @@ class WorkoutMusicService {
             );
             
             // بررسی اینکه آیا createdBy در cache وجود دارد
-            final needsCreatedByRefresh = supabaseMusics.any(
+            final needsCreatedByRefresh = backendMusics.any(
               (m) => m.createdBy == null || m.createdBy!.isEmpty,
             );
 
@@ -66,7 +66,7 @@ class WorkoutMusicService {
             } else {
               debugPrint('✅ Cache valid, using cached music with authors and createdBy');
               // اعمال لایک‌ها به cache (برای نمایش به‌روز)
-              final musicWithPreferences = await _applyUserData(supabaseMusics);
+              final musicWithPreferences = await _applyUserData(backendMusics);
               return musicWithPreferences;
             }
           } else {
@@ -78,20 +78,20 @@ class WorkoutMusicService {
     }
 
     try {
-      debugPrint('🔄 Fetching music from Supabase (not from cache)...');
-      // دریافت موزیک‌ها از Supabase
+      debugPrint('🔄 Fetching music from GymBackend (not from cache)...');
+      // دریافت موزیک‌ها از GymBackend
       final musics = await _fetchAllMusics();
 
-      // اطمینان از اینکه فقط موزیک‌های Supabase هستند
-      final supabaseMusics = musics.where((m) => m.isCustom).toList();
+      // اطمینان از اینکه فقط موزیک‌های GymBackend هستند
+      final backendMusics = musics.where((m) => m.isCustom).toList();
 
-      debugPrint('✅ Fetched ${supabaseMusics.length} musics from Supabase');
+      debugPrint('✅ Fetched ${backendMusics.length} musics from GymBackend');
       debugPrint(
-        '📝 Authors: ${supabaseMusics.map((m) => '${m.title}: ${m.author ?? "null"}').join(', ')}',
+        '📝 Authors: ${backendMusics.map((m) => '${m.title}: ${m.author ?? "null"}').join(', ')}',
       );
 
       // اعمال لایک‌ها و preferences
-      final musicWithPreferences = await _applyUserData(supabaseMusics);
+      final musicWithPreferences = await _applyUserData(backendMusics);
 
       // ذخیره در cache
       final jsonData = musicWithPreferences.map((m) => m.toJson()).toList();
@@ -105,13 +105,13 @@ class WorkoutMusicService {
     } catch (e) {
       debugPrint('Error fetching music: $e');
 
-      // Fallback به cache در صورت خطا (فقط موزیک‌های Supabase)
+      // Fallback به cache در صورت خطا (فقط موزیک‌های GymBackend)
       final cachedData = await CacheService.getJsonList(_cacheKey);
       if (cachedData != null && cachedData.isNotEmpty) {
         final cachedMusic = cachedData
             .cast<Map<String, dynamic>>()
             .map(WorkoutMusic.fromJson)
-            .where((m) => m.isCustom) // فقط موزیک‌های Supabase
+            .where((m) => m.isCustom) // فقط موزیک‌های GymBackend
             .toList();
         if (cachedMusic.isNotEmpty) {
           return _applyUserData(cachedMusic);
@@ -122,7 +122,7 @@ class WorkoutMusicService {
     }
   }
 
-  /// دریافت تمام موزیک‌ها از Supabase (public + private مربی)
+  /// دریافت تمام موزیک‌ها از GymBackend (public + private مربی)
   static Future<List<WorkoutMusic>> _fetchAllMusics() async {
     final musics = <WorkoutMusic>[];
 

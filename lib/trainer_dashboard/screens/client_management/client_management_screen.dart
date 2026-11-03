@@ -8,7 +8,7 @@ import 'package:gymaipro/trainer_dashboard/widgets/athlete_request_widget.dart';
 import 'package:gymaipro/trainer_dashboard/widgets/client_search_widget.dart';
 import 'package:gymaipro/trainer_dashboard/widgets/relationship_stats_widget.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:gymaipro/core/backend_client.dart';
 
 class ClientManagementScreen extends StatefulWidget {
   const ClientManagementScreen({super.key, this.embedded = false});
@@ -51,7 +51,7 @@ class _ClientManagementScreenState extends State<ClientManagementScreen>
     });
 
     try {
-      final user = Supabase.instance.client.auth.currentUser;
+      final user = GymBackend.instance.client.auth.currentUser;
       if (user != null) {
         _currentUserId = user.id;
 

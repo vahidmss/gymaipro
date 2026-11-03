@@ -6,7 +6,7 @@ import 'package:gymaipro/ranking/utils/ranking_activity_counts.dart';
 import 'package:gymaipro/services/simple_profile_service.dart';
 import 'package:gymaipro/services/streak_service.dart';
 import 'package:gymaipro/user_profile/services/user_profile_service.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:gymaipro/core/backend_client.dart';
 
 /// سرویس محاسبه امتیاز رتبه‌بندی بر اساس فعالیت‌های خودکار
 class RankingScoreService {
@@ -14,7 +14,7 @@ class RankingScoreService {
   RankingScoreService._internal();
   static final RankingScoreService _instance = RankingScoreService._internal();
 
-  final SupabaseClient _client = Supabase.instance.client;
+  final BackendClient _client = GymBackend.instance.client;
   final ActivityTrackingService _activityService = ActivityTrackingService();
 
   /// محاسبه امتیاز کل کاربر

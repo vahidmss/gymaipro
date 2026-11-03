@@ -9,7 +9,7 @@ import 'package:gymaipro/widgets/gymai_network_image.dart';
 import 'package:gymaipro/trainer_ranking/services/trainer_kpi_service.dart';
 import 'package:gymaipro/user_profile/services/user_profile_service.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:gymaipro/core/backend_client.dart';
 
 /// اسکرین پروفایل مربی (عمومی)
 class TrainerProfileScreen extends StatefulWidget {
@@ -438,7 +438,7 @@ class _TrainerProfileScreenState extends State<TrainerProfileScreen> {
   }
 
   Widget _buildQuickActions() {
-    final currentAuthId = Supabase.instance.client.auth.currentUser?.id;
+    final currentAuthId = GymBackend.instance.client.auth.currentUser?.id;
     final profileAuthId = (_profile?['auth_user_id'] ?? '').toString();
     final profileId = (_profile?['id'] ?? '').toString();
     final isSelf =

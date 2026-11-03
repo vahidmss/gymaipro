@@ -19,7 +19,7 @@ import 'package:gymaipro/payment/utils/payment_constants.dart';
 import 'package:gymaipro/profile/repositories/profile_repository.dart';
 import 'package:gymaipro/services/simple_profile_service.dart';
 import 'package:gymaipro/trainer_dashboard/services/trainer_client_service.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:gymaipro/core/backend_client.dart';
 
 /// سرویس پرداخت اشتراک‌های مربی
 class TrainerPaymentService {
@@ -34,7 +34,7 @@ class TrainerPaymentService {
   final TrainerSubscriptionService _subscriptionService =
       TrainerSubscriptionService();
   final ProgramRenewalService _renewalService = ProgramRenewalService();
-  final SupabaseClient _client = Supabase.instance.client;
+  final BackendClient _client = GymBackend.instance.client;
   final ProfileRepository _profiles = ProfileRepository.instance;
   final TrainerClientService _trainerClientService = TrainerClientService();
 

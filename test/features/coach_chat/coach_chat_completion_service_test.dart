@@ -251,6 +251,113 @@ void main() {
     expect(text, contains('هنوز هدف کالری'));
     expect(text.contains('نگهداری'), isFalse);
   });
+
+  group('Phase 3A: ExecutionInstruction authority', () {
+    test('callOpenAI enters the OpenAI execution block', () async {
+      var called = false;
+      final service = CoachChatCompletionService(
+        coachTurn: _SpyCoachTurn(() => called = true),
+      );
+      final result = _integrationResult(
+        shouldCallAI: true,
+        withPromptPackage: true,
+        executionInstruction: ExecutionInstruction.callOpenAI,
+      );
+
+      final text = await service.resolveResponse(
+        result: result,
+        userMessage: 'سلام',
+      );
+
+      // In test environments without backend session, AuthHelper.currentUserIdSync
+      // throws before OpenAI is reached. The error fallback proves the code
+      // entered the OpenAI block, which only happens for callOpenAI.
+      expect(text, 'الان نتوانستم به سرور هوش مصنوعی وصل شوم. لطفاً دوباره امتحان کن.');
+      expect(called, isFalse);
+    });
+
+    test('blocked never enters the OpenAI execution block', () async {
+      var called = false;
+      final service = CoachChatCompletionService(
+        coachTurn: _SpyCoachTurn(() => called = true),
+      );
+      final result = _integrationResult(
+        shouldCallAI: true,
+        withPromptPackage: true,
+        executionInstruction: ExecutionInstruction.blocked,
+      );
+
+      final text = await service.resolveResponse(
+        result: result,
+        userMessage: 'سلام',
+      );
+
+      expect(called, isFalse);
+      expect(text, isNot('الان نتوانستم به سرور هوش مصنوعی وصل شوم. لطفاً دوباره امتحان کن.'));
+    });
+
+    test('previewOnly never enters the OpenAI execution block', () async {
+      var called = false;
+      final service = CoachChatCompletionService(
+        coachTurn: _SpyCoachTurn(() => called = true),
+      );
+      final result = _integrationResult(
+        shouldCallAI: true,
+        withPromptPackage: true,
+        executionInstruction: ExecutionInstruction.previewOnly,
+      );
+
+      final text = await service.resolveResponse(
+        result: result,
+        userMessage: 'سلام',
+      );
+
+      expect(called, isFalse);
+      expect(text, isNot('الان نتوانستم به سرور هوش مصنوعی وصل شوم. لطفاً دوباره امتحان کن.'));
+    });
+
+    test('localResponse never enters the OpenAI execution block', () async {
+      var called = false;
+      final service = CoachChatCompletionService(
+        coachTurn: _SpyCoachTurn(() => called = true),
+      );
+      final result = _integrationResult(
+        shouldCallAI: true,
+        withPromptPackage: true,
+        executionInstruction: ExecutionInstruction.localResponse,
+        localResponse: 'پاسخ محلی',
+      );
+
+      final text = await service.resolveResponse(
+        result: result,
+        userMessage: 'سلام',
+      );
+
+      expect(called, isFalse);
+      expect(text, 'پاسخ محلی');
+    });
+
+    test('followUp never enters the OpenAI execution block', () async {
+      var called = false;
+      final service = CoachChatCompletionService(
+        coachTurn: _SpyCoachTurn(() => called = true),
+      );
+      final result = _integrationResult(
+        shouldCallAI: true,
+        withPromptPackage: true,
+        executionInstruction: ExecutionInstruction.followUp,
+        followUpQuestion: 'Follow-up question?',
+      );
+
+      final text = await service.resolveResponse(
+        result: result,
+        userMessage: 'سلام',
+      );
+
+      expect(called, isFalse);
+      expect(text, 'Follow-up question?');
+    });
+  });
 }
 
 CoachIntegrationResult _integrationResult({
@@ -266,6 +373,7 @@ CoachIntegrationResult _integrationResult({
   List<String> missingData = const <String>[],
   bool withPromptPackage = false,
   AIIntent intent = AIIntent.generalChat,
+  ExecutionInstruction? executionInstruction,
 }) {
   final decision = CoachDecision(
     shouldCallAI: shouldCallAI,
@@ -370,6 +478,7 @@ CoachIntegrationResult _integrationResult({
             executionTime: Duration.zero,
             success: true,
           ),
+    executionInstruction: executionInstruction,
   );
 }
 

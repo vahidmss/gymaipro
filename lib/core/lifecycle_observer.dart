@@ -126,7 +126,7 @@ class _LifecycleObserverState extends State<LifecycleObserver>
   }
 
   Future<void> _markActive(String source, {bool light = false}) async {
-    if (!AppInitializer.isSupabaseReady) return;
+    if (!AppInitializer.isGymBackendReady) return;
     try {
       if (kDebugMode) debugPrint('LifecycleObserver mark active from: $source');
       await PresenceService.instance.bumpForeground(source: source);
@@ -149,7 +149,7 @@ class _LifecycleObserverState extends State<LifecycleObserver>
   }
 
   Future<void> _markInactive(String source) async {
-    if (!AppInitializer.isSupabaseReady) return;
+    if (!AppInitializer.isGymBackendReady) return;
     try {
       if (kDebugMode) {
         debugPrint('LifecycleObserver mark INACTIVE from: $source');

@@ -4,7 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:gymaipro/payment/models/wallet.dart';
 import 'package:gymaipro/payment/utils/payment_constants.dart';
 import 'package:gymaipro/services/simple_profile_service.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:gymaipro/core/backend_client.dart';
 
 /// سرویس مدیریت کیف پول
 class WalletService {
@@ -12,7 +12,7 @@ class WalletService {
   WalletService._internal();
   static final WalletService _instance = WalletService._internal();
 
-  final SupabaseClient _client = Supabase.instance.client;
+  final BackendClient _client = GymBackend.instance.client;
   Wallet? _cachedWallet;
   String? _cachedWalletUserId;
   DateTime? _cachedWalletAt;

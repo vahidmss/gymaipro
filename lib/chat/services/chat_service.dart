@@ -6,14 +6,14 @@ import 'package:gymaipro/chat/services/chat_cache_service.dart';
 import 'package:gymaipro/chat/services/chat_presence_service.dart';
 import 'package:gymaipro/notification/notification_service.dart';
 import 'package:gymaipro/user_profile/services/user_profile_service.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:gymaipro/core/backend_client.dart';
 
-/// ChatService: handles private/direct chat operations using Supabase
+/// ChatService: handles private/direct chat operations using GymBackend
 /// Uses JSONB model: messages stored in chat_conversations.messages field
 class ChatService {
-  ChatService() : _supabase = Supabase.instance.client;
+  ChatService() : _backend = GymBackend.instance.client;
 
-  final SupabaseClient _supabase;
+  final BackendClient _backend;
   final ChatCacheService _cache = ChatCacheService();
 
   // Helpers
@@ -37,7 +37,7 @@ class ChatService {
       final user2Id = sorted[1];
 
       // Try to find existing conversation
-      final response = await _supabase
+      final response = await _backend
           .from('chat_conversations')
           .select()
           .eq('user1_id', user1Id)
@@ -74,7 +74,7 @@ class ChatService {
         'user2_unread_count': 0,
       };
 
-      final inserted = await _supabase
+      final inserted = await _backend
           .from('chat_conversations')
           .insert(newConv)
           .select()
@@ -88,13 +88,13 @@ class ChatService {
 
   // Conversations
   Future<void> ensureConversationExists(String otherUserId) async {
-    final me = _supabase.auth.currentUser?.id;
+    final me = _backend.auth.currentUser?.id;
     if (me == null) return;
     await _getOrCreateConversation(me, otherUserId);
   }
 
   Future<ChatConversation?> getConversationByUserId(String otherUserId) async {
-    final me = _supabase.auth.currentUser?.id;
+    final me = _backend.auth.currentUser?.id;
     if (me == null) return null;
 
     try {
@@ -105,11 +105,11 @@ class ChatService {
   }
 
   Future<List<ChatConversation>> getConversations() async {
-    final me = _supabase.auth.currentUser?.id;
+    final me = _backend.auth.currentUser?.id;
     if (me == null) return [];
 
     try {
-      final rows = await _supabase
+      final rows = await _backend
           .from('chat_conversations')
           .select()
           .or('user1_id.eq.$me,user2_id.eq.$me')
@@ -129,11 +129,11 @@ class ChatService {
   }
 
   Stream<ChatConversation> subscribeToConversations() {
-    final me = _supabase.auth.currentUser?.id;
+    final me = _backend.auth.currentUser?.id;
     final controller = StreamController<ChatConversation>.broadcast();
     if (me == null) return controller.stream;
 
-    final channel = _supabase.channel('chat_conversations_$me');
+    final channel = _backend.channel('chat_conversations_$me');
 
     void emitIfMine(Map<String, dynamic> row) {
       final user1Id = row['user1_id'] as String?;
@@ -224,7 +224,7 @@ class ChatService {
     int loadedFromEnd = 0,
     int offset = 0,
   }) async {
-    final me = _supabase.auth.currentUser?.id;
+    final me = _backend.auth.currentUser?.id;
     if (me == null) return [];
 
     final fromEnd = offset > 0 ? offset : loadedFromEnd;
@@ -233,7 +233,7 @@ class ChatService {
       final conversation = await _getOrCreateConversation(me, otherUserId);
       if (conversation == null) return [];
 
-      final response = await _supabase
+      final response = await _backend
           .from('chat_conversations')
           .select('messages')
           .eq('id', conversation.id)
@@ -269,7 +269,7 @@ class ChatService {
     String otherUserId, {
     String? conversationId,
   }) {
-    final me = _supabase.auth.currentUser?.id;
+    final me = _backend.auth.currentUser?.id;
     final controller = StreamController<ChatMessage>.broadcast();
     if (me == null) return controller.stream;
 
@@ -325,7 +325,7 @@ class ChatService {
       }
     }
 
-    final channel = _supabase.channel(
+    final channel = _backend.channel(
       'chat_messages_${me}_$otherUserId${conversationId ?? ''}',
     );
 
@@ -376,7 +376,7 @@ class ChatService {
     int? attachmentSize,
     int? durationSeconds,
   }) async {
-    final me = _supabase.auth.currentUser?.id;
+    final me = _backend.auth.currentUser?.id;
     if (me == null) {
       throw Exception('کاربر احراز هویت نشده است');
     }
@@ -420,7 +420,7 @@ class ChatService {
       );
 
       // Get current messages
-      final response = await _supabase
+      final response = await _backend
           .from('chat_conversations')
           .select(
             'messages, user1_id, user2_id, user1_unread_count, user2_unread_count',
@@ -474,7 +474,7 @@ class ChatService {
       };
 
       try {
-        await _supabase
+        await _backend
             .from('chat_conversations')
             .update(updateData)
             .eq('id', conversation.id)
@@ -482,7 +482,7 @@ class ChatService {
       } catch (_) {
         // Older schemas may not have last_message_type yet.
         updateData.remove('last_message_type');
-        await _supabase
+        await _backend
             .from('chat_conversations')
             .update(updateData)
             .eq('id', conversation.id)
@@ -514,7 +514,7 @@ class ChatService {
       throw Exception(
         'ارسال پیام بیش از حد طول کشید. اینترنت را بررسی کنید و دوباره تلاش کنید.',
       );
-    } on PostgrestException catch (e) {
+    } on BackendException catch (e) {
       // Handle specific error codes
       if (e.code == '42P01') {
         throw Exception(
@@ -540,12 +540,12 @@ class ChatService {
   }
 
   Future<void> deleteMessage(String messageId) async {
-    final me = _supabase.auth.currentUser?.id;
+    final me = _backend.auth.currentUser?.id;
     if (me == null) return;
 
     try {
       // Find conversation containing this message
-      final conversations = await _supabase
+      final conversations = await _backend
           .from('chat_conversations')
           .select('id, messages, user1_id, user2_id')
           .or('user1_id.eq.$me,user2_id.eq.$me');
@@ -564,7 +564,7 @@ class ChatService {
           messages[messageIndex]['is_deleted'] = true;
           messages[messageIndex]['updated_at'] = DateTime.now().toIso8601String();
 
-          await _supabase
+          await _backend
               .from('chat_conversations')
               .update({
                 'messages': messages,
@@ -578,12 +578,12 @@ class ChatService {
   }
 
   Future<void> editMessage(String messageId, String newText) async {
-    final me = _supabase.auth.currentUser?.id;
+    final me = _backend.auth.currentUser?.id;
     if (me == null) return;
 
     try {
       // Find conversation containing this message
-      final conversations = await _supabase
+      final conversations = await _backend
           .from('chat_conversations')
           .select('id, messages')
           .or('user1_id.eq.$me,user2_id.eq.$me');
@@ -601,7 +601,7 @@ class ChatService {
           messages[messageIndex]['message'] = newText;
           messages[messageIndex]['updated_at'] = DateTime.now().toIso8601String();
 
-          await _supabase
+          await _backend
               .from('chat_conversations')
               .update({
                 'messages': messages,
@@ -615,11 +615,11 @@ class ChatService {
   }
 
   Future<void> markConversationAsRead(String conversationId) async {
-    final me = _supabase.auth.currentUser?.id;
+    final me = _backend.auth.currentUser?.id;
     if (me == null) return;
 
     try {
-      final conversation = await _supabase
+      final conversation = await _backend
           .from('chat_conversations')
           .select('id, user1_id, user2_id, messages')
           .eq('id', conversationId)
@@ -653,7 +653,7 @@ class ChatService {
           'updated_at': DateTime.now().toIso8601String(),
         };
 
-        await _supabase
+        await _backend
             .from('chat_conversations')
             .update(updateData)
             .eq('id', conversationId);
@@ -663,7 +663,7 @@ class ChatService {
 
   Future<void> deleteConversation(String conversationId) async {
     try {
-      await _supabase
+      await _backend
           .from('chat_conversations')
           .delete()
           .eq('id', conversationId);
@@ -682,7 +682,7 @@ class ChatService {
   }
 
   Future<void> clearAllCaches({String? forUserId}) async {
-    final target = forUserId ?? Supabase.instance.client.auth.currentUser?.id;
+    final target = forUserId ?? GymBackend.instance.client.auth.currentUser?.id;
     await _cache.clearForUser(target);
     ChatCacheService.clearAllMemory();
   }
@@ -695,7 +695,7 @@ class ChatService {
   }) async {
     final fromEnd = offset > 0 ? offset : loadedFromEnd;
     try {
-      final response = await _supabase
+      final response = await _backend
           .from('chat_conversations')
           .select('messages, user1_id, user2_id')
           .eq('id', conversationId)

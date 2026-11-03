@@ -1,5 +1,33 @@
+import 'package:gymaipro/ai/coach/coach_decision.dart';
 import 'package:gymaipro/ai/planner/coach_action.dart';
 import 'package:gymaipro/ai/planner/coach_response_plan.dart';
+
+/// Execution instruction produced by the Coach v2 pipeline.
+enum ExecutionInstruction {
+  callOpenAI,
+  localResponse,
+  blocked,
+  followUp,
+  previewOnly,
+}
+
+/// Stable external names for execution instructions.
+extension ExecutionInstructionWireName on ExecutionInstruction {
+  String get wireName {
+    switch (this) {
+      case ExecutionInstruction.callOpenAI:
+        return 'CALL_OPENAI';
+      case ExecutionInstruction.localResponse:
+        return 'LOCAL_RESPONSE';
+      case ExecutionInstruction.blocked:
+        return 'BLOCKED';
+      case ExecutionInstruction.followUp:
+        return 'FOLLOW_UP';
+      case ExecutionInstruction.previewOnly:
+        return 'PREVIEW_ONLY';
+    }
+  }
+}
 
 /// Execution target selected from a response plan.
 enum CoachExecutionTarget { local, openAI, navigation, followUp, error }
@@ -43,6 +71,27 @@ class CoachExecutor {
       wouldExecute: false,
       description: 'Prepared ${plan.action.wireName} for ${target.name}.',
     );
+  }
+
+  /// Derives an execution instruction from the pipeline decision/plan.
+  ExecutionInstruction instructionFor({
+    required CoachResponsePlan plan,
+    required CoachDecision decision,
+    bool isPreview = false,
+  }) {
+    if (isPreview) {
+      return ExecutionInstruction.previewOnly;
+    }
+    if (decision.requiresFollowUp) {
+      return ExecutionInstruction.followUp;
+    }
+    if (decision.hasLocalResponse) {
+      return ExecutionInstruction.localResponse;
+    }
+    if (decision.shouldCallAI) {
+      return ExecutionInstruction.callOpenAI;
+    }
+    return ExecutionInstruction.blocked;
   }
 
   CoachExecutionTarget _targetFor(CoachAction action) {

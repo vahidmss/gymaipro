@@ -21,6 +21,7 @@ enum PromptSectionType {
   state,
   strategy,
   notes,
+  entities,
 }
 
 /// One structured section inside a future prompt package.

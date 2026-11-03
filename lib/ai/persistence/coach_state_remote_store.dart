@@ -1,17 +1,17 @@
 import 'package:gymaipro/ai/state/coach_conversation_state.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:gymaipro/core/backend_client.dart';
 
-/// Supabase persistence for multi-step coach conversation state.
+/// GymBackend persistence for multi-step coach conversation state.
 class CoachStateRemoteStore {
-  CoachStateRemoteStore({SupabaseClient? client}) : _clientOverride = client;
+  CoachStateRemoteStore({BackendClient? client}) : _clientOverride = client;
 
-  final SupabaseClient? _clientOverride;
+  final BackendClient? _clientOverride;
   static const _table = 'coach_conversation_states';
 
-  SupabaseClient? get _client {
+  BackendClient? get _client {
     if (_clientOverride != null) return _clientOverride;
     try {
-      return Supabase.instance.client;
+      return GymBackend.instance.client;
     } on Object {
       return null;
     }

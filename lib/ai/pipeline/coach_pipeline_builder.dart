@@ -867,6 +867,7 @@ class _PromptPlanningStageRunner extends CoachPipelineStageRunner {
         knowledgeResult: context.knowledgeResult,
         strategyResult: context.strategyResult,
         conversationState: context.conversationState,
+        normalizedEntities: context.normalizedEntities,
         createdAt: coachContext.metadata.buildTime,
         decisionLock: await _latestDecisionLock(context.userId),
       ),
@@ -989,15 +990,21 @@ class _ExecutionStageRunner extends CoachPipelineStageRunner {
   @override
   Future<CoachPipelineStageOutcome> run(CoachPipelineContext context) async {
     final responsePlan = context.responsePlan;
-    if (responsePlan == null) {
+    final decision = context.decision;
+    if (responsePlan == null || decision == null) {
       return CoachPipelineStageOutcome(
         context: context,
         success: false,
-        reason: 'Response plan is required before execution preview.',
+        reason: 'Response plan and decision are required before execution.',
       );
     }
 
     final executorPreview = executor.preview(responsePlan);
+    final executionInstruction = executor.instructionFor(
+      plan: responsePlan,
+      decision: decision,
+      isPreview: context.isPreview,
+    );
     logger
       ..log(
         IntegrationEventType.executorPreviewCreated,
@@ -1005,6 +1012,7 @@ class _ExecutionStageRunner extends CoachPipelineStageRunner {
         metadata: <String, Object?>{
           'executionType': executorPreview.target.name,
           'wouldExecute': executorPreview.wouldExecute,
+          'executionInstruction': executionInstruction.wireName,
         },
       )
       ..log(
@@ -1021,9 +1029,12 @@ class _ExecutionStageRunner extends CoachPipelineStageRunner {
       );
 
     return CoachPipelineStageOutcome(
-      context: context.copyWith(executorPreview: executorPreview),
+      context: context.copyWith(
+        executorPreview: executorPreview,
+        executionInstruction: executionInstruction,
+      ),
       success: true,
-      reason: 'Execution preview created.',
+      reason: 'Execution instruction created: ${executionInstruction.wireName}.',
     );
   }
 }

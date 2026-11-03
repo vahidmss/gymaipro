@@ -22,7 +22,7 @@ import 'package:gymaipro/widgets/add_comment_form_widget.dart';
 import 'package:gymaipro/widgets/comment_card_widget.dart';
 import 'package:gymaipro/widgets/exercise_muscle_heatmap_widget.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:gymaipro/core/backend_client.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:video_player/video_player.dart';
 
@@ -73,7 +73,7 @@ class _ExerciseDetailScreenState extends State<ExerciseDetailScreen>
     }
   }
 
-  /// بارگذاری کامل متا از Supabase (کش لیست فیلدهای جدید را ندارد).
+  /// بارگذاری کامل متا از GymBackend (کش لیست فیلدهای جدید را ندارد).
   Future<void> _hydrateExerciseFromServer() async {
     if (_hydratingDetail) return;
     WidgetSafetyUtils.safeSetState(this, () => _hydratingDetail = true);
@@ -2019,7 +2019,7 @@ class _ExerciseDetailScreenState extends State<ExerciseDetailScreen>
 
   // Comment methods
   Future<bool> _addComment(String content, int? rating) async {
-    final user = Supabase.instance.client.auth.currentUser;
+    final user = GymBackend.instance.client.auth.currentUser;
     if (user == null) {
       WidgetSafetyUtils.safeShowSnackBar(
         context,
@@ -2116,7 +2116,7 @@ class _ExerciseDetailScreenState extends State<ExerciseDetailScreen>
   }
 
   Future<void> _toggleFavorite() async {
-    final user = Supabase.instance.client.auth.currentUser;
+    final user = GymBackend.instance.client.auth.currentUser;
     if (user == null) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(

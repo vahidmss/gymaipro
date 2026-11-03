@@ -31,18 +31,10 @@ import 'package:gymaipro/models/exercise.dart';
 import 'package:gymaipro/services/muscle_heatmap_aggregate.dart';
 import 'package:gymaipro/services/route_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   SharedPreferences.setMockInitialValues(<String, Object>{});
-
-  setUpAll(() async {
-    await Supabase.initialize(
-      url: 'https://example.supabase.co',
-      anonKey: 'test-anon-key',
-    );
-  });
 
   test('LiveWorkoutFacade maps activeProgram', () async {
     final facade = LiveWorkoutFacade(

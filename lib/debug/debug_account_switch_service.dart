@@ -7,9 +7,9 @@ import 'package:gymaipro/navigation/screens/main_navigation_screen.dart';
 import 'package:gymaipro/services/logout_cache_clear_service.dart';
 import 'package:gymaipro/services/simple_profile_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:gymaipro/core/backend_client.dart';
 
-/// Switches the live Supabase session to a seeded debug test account.
+/// Switches the live GymBackend session to a seeded debug test account.
 ///
 /// Only callable when [kDebugMode] is true.
 ///
@@ -29,7 +29,7 @@ class DebugAccountSwitchService {
     }
 
     final targetPhone = PhoneUtils.normalize(account.phone);
-    final previousUserId = Supabase.instance.client.auth.currentUser?.id;
+    final previousUserId = GymBackend.instance.client.auth.currentUser?.id;
 
     if (kDebugMode) {
       debugPrint(
@@ -92,7 +92,7 @@ class DebugAccountSwitchService {
     Object? lastError;
     for (final password in passwords) {
       try {
-        final res = await Supabase.instance.client.auth.signInWithPassword(
+        final res = await GymBackend.instance.client.auth.signInWithPassword(
           email: email,
           password: password,
         );
@@ -123,7 +123,7 @@ class DebugAccountSwitchService {
       }
     } catch (_) {}
 
-    final email = Supabase.instance.client.auth.currentUser?.email;
+    final email = GymBackend.instance.client.auth.currentUser?.email;
     if (email != null && email.toLowerCase() == '${targetPhone.replaceFirst(RegExp('^0+'), '')}@gym.ai') {
       return true;
     }

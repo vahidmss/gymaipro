@@ -1,0 +1,656 @@
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+// -------------------------------------------------------------
+// ENUMS
+// -------------------------------------------------------------
+
+enum Role {
+  ATHLETE
+  TRAINER
+  ADMIN
+  GYM_OWNER
+}
+
+enum Gender {
+  MALE
+  FEMALE
+  OTHER
+}
+
+enum RelationStatus {
+  PENDING
+  ACCEPTED
+  REJECTED
+  TERMINATED
+}
+
+enum FriendshipStatus {
+  PENDING
+  ACCEPTED
+  DECLINED
+  BLOCKED
+}
+
+enum ConversationType {
+  DIRECT
+  TRAINER_CLIENT
+  PUBLIC
+}
+
+enum TransactionType {
+  DEPOSIT
+  WITHDRAW
+  PROGRAM_PURCHASE
+  MEAL_PURCHASE
+  AI_PURCHASE
+  TRAINER_SUBSCRIPTION
+  COMMISSION
+  ADMIN_ADJUSTMENT
+}
+
+enum TransactionStatus {
+  PENDING
+  SUCCESS
+  FAILED
+}
+
+enum PaymentGateway {
+  ZIBAL
+  ZARINPAL
+  WALLET
+}
+
+enum PaymentStatus {
+  INITIATED
+  SUCCESS
+  FAILED
+  CANCELLED
+}
+
+// -------------------------------------------------------------
+// USER & PROFILE & AUTH
+// -------------------------------------------------------------
+
+model User {
+  id           String    @id @default(uuid())
+  phone        String    @unique
+  username     String?   @unique
+  passwordHash String?
+  role         Role      @default(ATHLETE)
+  isActive     Boolean   @default(true)
+  isBanned     Boolean   @default(false)
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  profile               Profile?
+  wallet                Wallet?
+  trainerDetail         TrainerDetail?
+  physicalMetrics       PhysicalMetric[]
+  workoutPrograms       WorkoutProgram[]      @relation("AthletePrograms")
+  trainerPrograms       WorkoutProgram[]      @relation("TrainerPrograms")
+  workoutLogs           WorkoutLog[]
+  mealPlans             MealPlan[]            @relation("AthleteMealPlans")
+  trainerMealPlans      MealPlan[]            @relation("TrainerMealPlans")
+  mealLogs              MealLog[]
+  sentMessages          ChatMessage[]         @relation("SentMessages")
+  initiatedFriendships  Friendship[]          @relation("InitiatedFriendships")
+  receivedFriendships   Friendship[]          @relation("ReceivedFriendships")
+  trainerClients        TrainerClientRelation[] @relation("TrainerClients")
+  athleteTrainers       TrainerClientRelation[] @relation("AthleteTrainers")
+  trainerReviewsWritten TrainerReview[]       @relation("ReviewsWritten")
+  achievements          UserAchievement[]
+  notifications         Notification[]
+  aiChatLogs            AiChatLog[]
+  paymentSessions       PaymentSession[]
+  workoutDailyLogs      WorkoutDailyLog[]
+  foodDailyLogs         FoodDailyLog[]
+
+  @@map("users")
+}
+
+model Profile {
+  id               String    @id @default(uuid())
+  userId           String    @unique
+  user             User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  displayName      String?
+  firstName        String?
+  lastName         String?
+  clientDetails    Json?
+  avatarUrl        String?
+  gender           Gender?
+  birthDate        DateTime?
+  height           Float?    // cm
+  weight           Float?    // kg
+  activityLevel    String?   // sedentary, lightly_active, moderately_active, very_active, extra_active
+  fitnessGoal      String?   // weight_loss, muscle_gain, strength, endurance, general_fitness
+  streakDays       Int       @default(0)
+  lastActivityDate DateTime?
+  points           Int       @default(0)
+  league           String    @default("برنزی")
+  isPublicProfile  Boolean   @default(true)
+  bio              String?   @db.Text
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  @@map("profiles")
+}
+
+model OtpCode {
+  id        String   @id @default(uuid())
+  phone     String
+  code      String
+  isUsed    Boolean  @default(false)
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  @@index([phone, code])
+  @@map("otp_codes")
+}
+
+model PhysicalMetric {
+  id         String   @id @default(uuid())
+  userId     String
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  weight     Float
+  height     Float?
+  bodyFat    Float?
+  bmi        Float?
+  bmr        Float?
+  tdee       Float?
+  recordedAt DateTime @default(now())
+
+  @@index([userId, recordedAt])
+  @@map("physical_metrics")
+}
+
+// -------------------------------------------------------------
+// WORKOUT & EXERCISES
+// -------------------------------------------------------------
+
+model Exercise {
+  id                   Int      @id @default(autoincrement())
+  name                 String
+  slug                 String?  @unique
+  aliases              String?
+  shortDescription     String?  @db.Text
+  detailedDescription  String?  @db.Text
+  mainMuscle           String   // chest, back, shoulders, triceps, biceps, legs, abs, etc.
+  secondaryMuscles     String?
+  difficulty           String   @default("مبتدی") // مبتدی, متوسط, پیشرفته
+  equipment            String?  // دمبل, هالتر, دستگاه, وزن بدن, کابل
+  exerciseType         String?  @default("قدرتی")
+  targetArea           String?
+  movementPattern      String?
+  muscleTargets        Json?    // e.g. { "chest_upper": 60, "triceps": 40 }
+  met                  Float?
+  caloriesPer1000kg    Float?
+  tips                 Json?    // array of strings
+  imageUrl             String?
+  videoUrl             String?
+  isCustom             Boolean  @default(false)
+  createdById          String?
+  createdAt            DateTime @default(now())
+  updatedAt            DateTime @updatedAt
+
+  programExercises     WorkoutProgramExercise[]
+  logItems             WorkoutLogItem[]
+
+  @@index([mainMuscle])
+  @@index([difficulty])
+  @@map("exercises")
+}
+
+model WorkoutProgram {
+  id            String    @id @default(uuid())
+  title         String
+  description   String?   @db.Text
+  clientDocument Json?
+  trainerId     String?
+  trainer       User?     @relation("TrainerPrograms", fields: [trainerId], references: [id], onDelete: SetNull)
+  athleteId     String
+  athlete       User      @relation("AthletePrograms", fields: [athleteId], references: [id], onDelete: Cascade)
+  startDate     DateTime  @default(now())
+  endDate       DateTime?
+  isActive      Boolean   @default(true)
+  isExpired     Boolean   @default(false)
+  isAiGenerated Boolean   @default(false)
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  days          WorkoutProgramDay[]
+  workoutLogs   WorkoutLog[]
+
+  @@index([athleteId])
+  @@index([trainerId])
+  @@map("workout_programs")
+}
+
+model WorkoutProgramDay {
+  id          String   @id @default(uuid())
+  programId   String
+  program     WorkoutProgram @relation(fields: [programId], references: [id], onDelete: Cascade)
+  dayNumber   Int      // 1 to 7
+  title       String   // e.g. روز ۱: سینه و جلو بازو
+  exercises   WorkoutProgramExercise[]
+
+  @@map("workout_program_days")
+}
+
+model WorkoutProgramExercise {
+  id              String   @id @default(uuid())
+  dayId           String
+  day             WorkoutProgramDay @relation(fields: [dayId], references: [id], onDelete: Cascade)
+  exerciseId      Int
+  exercise        Exercise @relation(fields: [exerciseId], references: [id], onDelete: Cascade)
+  orderIndex      Int      @default(0)
+  sets            Int      @default(3)
+  reps            String   @default("10-12")
+  suggestedWeight Float?
+  restSeconds     Int      @default(60)
+  notes           String?
+
+  @@map("workout_program_exercises")
+}
+
+model WorkoutLog {
+  id                String          @id @default(uuid())
+  userId            String
+  user              User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  workoutProgramId  String?
+  workoutProgram    WorkoutProgram? @relation(fields: [workoutProgramId], references: [id], onDelete: SetNull)
+  date              DateTime        @default(now())
+  durationMinutes   Int?
+  notes             String?
+  createdAt         DateTime        @default(now())
+
+  items             WorkoutLogItem[]
+
+  @@index([userId, date])
+  @@map("workout_logs")
+}
+
+model WorkoutLogItem {
+  id           String     @id @default(uuid())
+  workoutLogId String
+  workoutLog   WorkoutLog @relation(fields: [workoutLogId], references: [id], onDelete: Cascade)
+  exerciseId   Int
+  exercise     Exercise   @relation(fields: [exerciseId], references: [id], onDelete: Cascade)
+  setNumber    Int
+  repsDone     Int
+  weightUsed   Float
+  rpe          Float?
+  isCompleted  Boolean    @default(true)
+
+  @@map("workout_log_items")
+}
+
+// Preserve the Flutter daily editor document, including supersets and timers.
+// These documents are distinct from the normalized, per-session WorkoutLog.
+model WorkoutDailyLog {
+  id        String   @id @default(uuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  logDate   DateTime @db.Date
+  sessions  Json
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([userId, logDate])
+  @@map("workout_daily_logs")
+}
+
+model FoodDailyLog {
+  id          String   @id @default(uuid())
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  logDate     DateTime @db.Date
+  meals       Json
+  supplements Json     @default("[]")
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@unique([userId, logDate])
+  @@map("food_logs")
+}
+
+// -------------------------------------------------------------
+// NUTRITION & FOODS
+// -------------------------------------------------------------
+
+model Food {
+  id          Int      @id @default(autoincrement())
+  name        String
+  category    String?  // پروتئین، کربوهیدرات، چربی، میوه، سبزیجات، مکمل
+  calories    Float    // kcal per servingSize
+  protein     Float    // grams
+  carbs       Float    // grams
+  fat         Float    // grams
+  servingUnit String   @default("گرم")
+  servingSize Float    @default(100)
+  imageUrl    String?
+  createdAt   DateTime @default(now())
+
+  mealPlanItems MealPlanItem[]
+  mealLogs      MealLog[]
+
+  @@index([name])
+  @@index([category])
+  @@map("foods")
+}
+
+model MealPlan {
+  id             String    @id @default(uuid())
+  title          String
+  clientDocument Json?
+  trainerId      String?
+  trainer        User?     @relation("TrainerMealPlans", fields: [trainerId], references: [id], onDelete: SetNull)
+  athleteId      String
+  athlete        User      @relation("AthleteMealPlans", fields: [athleteId], references: [id], onDelete: Cascade)
+  startDate      DateTime  @default(now())
+  endDate        DateTime?
+  isActive       Boolean   @default(true)
+  targetCalories Float?
+  targetProtein  Float?
+  targetCarbs    Float?
+  targetFat      Float?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  days           MealPlanDay[]
+
+  @@index([athleteId])
+  @@index([trainerId])
+  @@map("meal_plans")
+}
+
+model MealPlanDay {
+  id         String   @id @default(uuid())
+  mealPlanId String
+  mealPlan   MealPlan @relation(fields: [mealPlanId], references: [id], onDelete: Cascade)
+  dayNumber  Int      // 1 to 7
+  items      MealPlanItem[]
+
+  @@map("meal_plan_days")
+}
+
+model MealPlanItem {
+  id        String      @id @default(uuid())
+  dayId     String
+  day       MealPlanDay @relation(fields: [dayId], references: [id], onDelete: Cascade)
+  mealType  String      // صبحانه, ناهار, شام, میان‌وعده ۱, میان‌وعده ۲
+  foodId    Int
+  food      Food        @relation(fields: [foodId], references: [id], onDelete: Cascade)
+  amount    Float       // e.g. 150
+  unit      String      @default("گرم")
+  notes     String?
+
+  @@map("meal_plan_items")
+}
+
+model MealLog {
+  id             String   @id @default(uuid())
+  userId         String
+  user           User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  date           DateTime @default(now())
+  mealType       String   // صبحانه, ناهار, شام, میان‌وعده
+  foodId         Int?
+  food           Food?    @relation(fields: [foodId], references: [id], onDelete: SetNull)
+  customFoodName String?
+  amount         Float    // grams or units
+  calories       Float
+  protein        Float?
+  carbs          Float?
+  fat            Float?
+  createdAt      DateTime @default(now())
+
+  @@index([userId, date])
+  @@map("meal_logs")
+}
+
+// -------------------------------------------------------------
+// TRAINER & REVIEWS
+// -------------------------------------------------------------
+
+model TrainerDetail {
+  id                 String               @id @default(uuid())
+  userId             String               @unique
+  user               User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
+  bio                String?              @db.Text
+  experienceYears    Int                  @default(0)
+  specializations    String?              // e.g. "بدنسازی, فیتنس, کاهش وزن"
+  monthlyFee         Float                @default(0)
+  workoutProgramFee  Float                @default(0)
+  mealPlanFee        Float                @default(0)
+  isVerified         Boolean              @default(false)
+  score              Float                @default(5.0)
+  reviewsCount       Int                  @default(0)
+  activeClientsCount Int                  @default(0)
+  createdAt          DateTime             @default(now())
+  updatedAt          DateTime             @updatedAt
+
+  certificates       TrainerCertificate[]
+  reviews            TrainerReview[]
+
+  @@map("trainer_details")
+}
+
+model TrainerCertificate {
+  id              String        @id @default(uuid())
+  trainerDetailId String
+  trainerDetail   TrainerDetail @relation(fields: [trainerDetailId], references: [id], onDelete: Cascade)
+  title           String
+  organization    String?
+  issuedYear      String?
+  fileUrl         String
+  isApproved      Boolean       @default(false)
+  createdAt       DateTime      @default(now())
+
+  @@map("trainer_certificates")
+}
+
+model TrainerClientRelation {
+  id        String         @id @default(uuid())
+  trainerId String
+  trainer   User           @relation("TrainerClients", fields: [trainerId], references: [id], onDelete: Cascade)
+  athleteId String
+  athlete   User           @relation("AthleteTrainers", fields: [athleteId], references: [id], onDelete: Cascade)
+  status    RelationStatus @default(PENDING)
+  startDate DateTime?
+  endDate   DateTime?
+  notes     String?
+  createdAt DateTime       @default(now())
+  updatedAt DateTime       @updatedAt
+
+  @@unique([trainerId, athleteId])
+  @@index([athleteId])
+  @@map("trainer_client_relations")
+}
+
+model TrainerReview {
+  id              String        @id @default(uuid())
+  trainerDetailId String
+  trainerDetail   TrainerDetail @relation(fields: [trainerDetailId], references: [id], onDelete: Cascade)
+  athleteId       String
+  athlete         User          @relation("ReviewsWritten", fields: [athleteId], references: [id], onDelete: Cascade)
+  rating          Int           // 1 to 5
+  comment         String?       @db.Text
+  createdAt       DateTime      @default(now())
+
+  @@map("trainer_reviews")
+}
+
+// -------------------------------------------------------------
+// CHAT & MESSAGING
+// -------------------------------------------------------------
+
+model ChatConversation {
+  id             String           @id @default(uuid())
+  type           ConversationType @default(DIRECT)
+  participant1Id String?
+  participant2Id String?
+  lastMessage    String?          @db.Text
+  lastMessageAt  DateTime         @default(now())
+  createdAt      DateTime         @default(now())
+  updatedAt      DateTime         @updatedAt
+
+  messages       ChatMessage[]
+
+  @@index([participant1Id, participant2Id])
+  @@map("chat_conversations")
+}
+
+model ChatMessage {
+  id             String           @id @default(uuid())
+  conversationId String
+  conversation   ChatConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  senderId       String
+  sender         User             @relation("SentMessages", fields: [senderId], references: [id], onDelete: Cascade)
+  text           String?          @db.Text
+  mediaUrl       String?
+  mediaType      String?          // image, audio, video, document
+  isRead         Boolean          @default(false)
+  createdAt      DateTime         @default(now())
+
+  @@index([conversationId, createdAt])
+  @@map("chat_messages")
+}
+
+// -------------------------------------------------------------
+// WALLET & PAYMENT
+// -------------------------------------------------------------
+
+model Wallet {
+  id           String              @id @default(uuid())
+  userId       String              @unique
+  user         User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+  balance      Float               @default(0) // Tomans
+  isFrozen     Boolean             @default(false)
+  createdAt    DateTime            @default(now())
+  updatedAt    DateTime            @updatedAt
+
+  transactions WalletTransaction[]
+
+  @@map("wallets")
+}
+
+model WalletTransaction {
+  id           String            @id @default(uuid())
+  walletId     String
+  wallet       Wallet            @relation(fields: [walletId], references: [id], onDelete: Cascade)
+  amount       Float             // positive = credit, negative = debit
+  type         TransactionType
+  status       TransactionStatus @default(SUCCESS)
+  description  String?
+  trackingCode String?
+  createdAt    DateTime          @default(now())
+
+  @@index([walletId, createdAt])
+  @@map("wallet_transactions")
+}
+
+model PaymentSession {
+  id          String         @id @default(uuid())
+  userId      String
+  user        User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  amount      Float          // Tomans
+  gateway     PaymentGateway @default(ZIBAL)
+  status      PaymentStatus  @default(INITIATED)
+  trackId     String?
+  refNumber   String?
+  orderType   String         // WALLET_TOPUP, TRAINER_PROGRAM, AI_PLAN, VIP_SUBSCRIPTION
+  orderData   Json?
+  callbackUrl String?
+  createdAt   DateTime       @default(now())
+  updatedAt   DateTime       @updatedAt
+
+  @@index([userId, status])
+  @@map("payment_sessions")
+}
+
+// -------------------------------------------------------------
+// SOCIAL & ACHIEVEMENTS & NOTIFICATIONS
+// -------------------------------------------------------------
+
+model Friendship {
+  id          String           @id @default(uuid())
+  requesterId String
+  requester   User             @relation("InitiatedFriendships", fields: [requesterId], references: [id], onDelete: Cascade)
+  addresseeId String
+  addressee   User             @relation("ReceivedFriendships", fields: [addresseeId], references: [id], onDelete: Cascade)
+  status      FriendshipStatus @default(PENDING)
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+
+  @@unique([requesterId, addresseeId])
+  @@index([addresseeId])
+  @@map("friendships")
+}
+
+model Achievement {
+  id          String   @id @default(uuid())
+  code        String   @unique
+  title       String
+  description String
+  category    String   // WORKOUT, NUTRITION, SOCIAL, GENERAL
+  tier        String   @default("برنزی") // برنزی, نقره‌ای, طلایی, پلاتین, الماس
+  points      Int      @default(10)
+  icon        String?
+
+  userAchievements UserAchievement[]
+
+  @@map("achievements")
+}
+
+model UserAchievement {
+  id            String      @id @default(uuid())
+  userId        String
+  user          User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  achievementId String
+  achievement   Achievement @relation(fields: [achievementId], references: [id], onDelete: Cascade)
+  progress      Float       @default(0) // 0 to 100
+  isUnlocked    Boolean     @default(false)
+  unlockedAt    DateTime?
+
+  @@unique([userId, achievementId])
+  @@map("user_achievements")
+}
+
+model Notification {
+  id        String   @id @default(uuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title     String
+  body      String
+  type      String   @default("SYSTEM") // CHAT, WORKOUT, PAYMENT, FRIEND, SYSTEM
+  data      Json?
+  isRead    Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  @@index([userId, isRead])
+  @@map("notifications")
+}
+
+// -------------------------------------------------------------
+// AI CHAT LOGS
+// -------------------------------------------------------------
+
+model AiChatLog {
+  id         String   @id @default(uuid())
+  userId     String
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userPrompt String   @db.Text
+  aiResponse String   @db.Text
+  modelUsed  String   @default("gpt-4o-mini")
+  tokensUsed Int?
+  createdAt  DateTime @default(now())
+
+  @@index([userId, createdAt])
+  @@map("ai_chat_logs")
+}

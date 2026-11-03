@@ -8,7 +8,7 @@ import 'package:gymaipro/services/custom_exercise_service.dart';
 import 'package:gymaipro/services/simple_profile_service.dart';
 import 'package:gymaipro/services/trainer_service.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:gymaipro/core/backend_client.dart';
 
 class ExerciseTrainerPane extends StatefulWidget {
   const ExerciseTrainerPane({
@@ -51,7 +51,7 @@ class _ExerciseTrainerPaneState extends State<ExerciseTrainerPane> {
   }
 
   Future<_TrainerPaneData> _load() async {
-    final user = Supabase.instance.client.auth.currentUser;
+    final user = GymBackend.instance.client.auth.currentUser;
     if (user == null) {
       return const _TrainerPaneData(kind: _TrainerKind.noUser);
     }

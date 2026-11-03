@@ -1,19 +1,19 @@
 import 'dart:convert';
 
 import 'package:gymaipro/features/coach_chat/domain/coach_chat_models.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:gymaipro/core/backend_client.dart';
 
-/// Supabase persistence for coach chat messages.
+/// GymBackend persistence for coach chat messages.
 class CoachChatRemoteStore {
-  CoachChatRemoteStore({SupabaseClient? client}) : _clientOverride = client;
+  CoachChatRemoteStore({BackendClient? client}) : _clientOverride = client;
 
-  final SupabaseClient? _clientOverride;
+  final BackendClient? _clientOverride;
   static const _table = 'coach_chat_messages';
 
-  SupabaseClient? get _client {
+  BackendClient? get _client {
     if (_clientOverride != null) return _clientOverride;
     try {
-      return Supabase.instance.client;
+      return GymBackend.instance.client;
     } on Object {
       return null;
     }

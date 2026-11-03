@@ -7,7 +7,7 @@ import 'package:gymaipro/payment/services/ai_program_access.dart';
 import 'package:gymaipro/payment/services/subscription_service.dart';
 import 'package:gymaipro/utils/auth_helper.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:gymaipro/core/backend_client.dart';
 
 /// دسترسی ساخت برنامه: با پاس فعال (خرید برنامه AI) آزاد است.
 ///
@@ -25,7 +25,7 @@ class WorkoutProgramTokenService {
   static const String _localBalanceKey = 'workout_program_token_balance';
   static const int tokensPerPurchase = 1;
 
-  final SupabaseClient _client = Supabase.instance.client;
+  final BackendClient _client = GymBackend.instance.client;
   final SubscriptionService _subscriptions = SubscriptionService();
   final AiProgramAccess _aiAccess = AiProgramAccess();
 

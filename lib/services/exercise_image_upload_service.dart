@@ -6,7 +6,7 @@ import 'package:flutter/foundation.dart';
 import 'package:gymaipro/services/simple_profile_service.dart';
 import 'package:http/http.dart' as http;
 import 'package:image_picker/image_picker.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:gymaipro/core/backend_client.dart';
 
 /// آپلود تصویر تمرین به dl.gymaipro.ir
 /// endpoint: /upload-exercise-image.php
@@ -29,10 +29,10 @@ class ExerciseImageUploadService {
       throw Exception('حجم تصویر بیشتر از حد مجاز است (حداکثر ۱۰MB)');
     }
 
-    Session? session = Supabase.instance.client.auth.currentSession;
+    Session? session = GymBackend.instance.client.auth.currentSession;
     if (session == null || session.accessToken.isEmpty) {
       try {
-        final refreshed = await Supabase.instance.client.auth.refreshSession();
+        final refreshed = await GymBackend.instance.client.auth.refreshSession();
         session = refreshed.session;
       } catch (_) {}
       if (session == null || session.accessToken.isEmpty) {
@@ -40,7 +40,7 @@ class ExerciseImageUploadService {
       }
     }
 
-    if (Supabase.instance.client.auth.currentUser == null) {
+    if (GymBackend.instance.client.auth.currentUser == null) {
       throw Exception('کاربر احراز هویت نشده است');
     }
 

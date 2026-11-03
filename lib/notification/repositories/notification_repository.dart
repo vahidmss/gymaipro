@@ -1,5 +1,5 @@
 import 'package:gymaipro/notification/models/notification_model.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:gymaipro/core/backend_client.dart';
 
 /// Result class for paginated notifications
 class NotificationResult {
@@ -16,7 +16,7 @@ class NotificationResult {
 
 /// Repository برای مدیریت داده‌های اعلان‌ها
 class NotificationRepository {
-  final SupabaseClient _client = Supabase.instance.client;
+  final BackendClient _client = GymBackend.instance.client;
 
   /// Get notifications with pagination and filters
   Future<NotificationResult> getNotifications({

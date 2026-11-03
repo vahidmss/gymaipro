@@ -5,7 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:gymaipro/core/web_proxy_url.dart';
 
-/// Network image that works on Flutter Web (CORS) via Supabase proxy when needed.
+/// Network image that works on Flutter Web (CORS) via GymBackend proxy when needed.
 ///
 /// After [loadTimeout] without success/error, shows [errorWidget] so broken /
 /// filtered hosts (e.g. dead Unsplash links) do not spin forever.

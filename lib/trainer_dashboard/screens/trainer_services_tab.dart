@@ -4,7 +4,7 @@ import 'package:gymaipro/services/simple_profile_service.dart';
 import 'package:gymaipro/theme/app_theme.dart';
 import 'package:gymaipro/utils/safe_set_state.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:gymaipro/core/backend_client.dart';
 
 class TrainerServicesTab extends StatefulWidget {
   const TrainerServicesTab({super.key});
@@ -129,7 +129,7 @@ class _TrainerServicesTabState extends State<TrainerServicesTab> {
 
   Future<void> _load() async {
     try {
-      final user = Supabase.instance.client.auth.currentUser;
+      final user = GymBackend.instance.client.auth.currentUser;
       if (user == null) {
         setState(() => _loading = false);
         return;
@@ -167,7 +167,7 @@ class _TrainerServicesTabState extends State<TrainerServicesTab> {
 
   Future<void> _save() async {
     if (!_formKey.currentState!.validate()) return;
-    final user = Supabase.instance.client.auth.currentUser;
+    final user = GymBackend.instance.client.auth.currentUser;
     if (user == null) return;
 
     final data = {

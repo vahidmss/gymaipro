@@ -2,7 +2,7 @@
 
 import 'package:flutter/foundation.dart';
 import 'package:gymaipro/services/simple_profile_service.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:gymaipro/core/backend_client.dart';
 
 class WeeklyWeightService {
   static const String _tableName = 'weekly_weight_records';
@@ -47,7 +47,7 @@ class WeeklyWeightService {
   /// `weekly_weight_records.user_id` به `auth.users(id)` اشاره دارد (نه لزوماً profiles.id).
   /// هرگز [SimpleProfileService.getCurrentProfile] را صدا نزن — خطر بن‌بست با `_inFlightProfile`.
   static Future<String?> resolveAuthUserId(String? profileOrAuthId) async {
-    final authId = Supabase.instance.client.auth.currentUser?.id;
+    final authId = GymBackend.instance.client.auth.currentUser?.id;
     final passed = profileOrAuthId?.trim();
     if (passed == null || passed.isEmpty) return authId;
     if (authId != null && passed == authId) return authId;
@@ -60,7 +60,7 @@ class WeeklyWeightService {
     }
 
     try {
-      final row = await Supabase.instance.client
+      final row = await GymBackend.instance.client
           .from('profiles')
           .select('auth_user_id')
           .eq('id', passed)
@@ -83,7 +83,7 @@ class WeeklyWeightService {
       final startOfDay = DateTime(now.year, now.month, now.day).toUtc();
       final endOfDay = startOfDay.add(const Duration(days: 1));
 
-      final response = await Supabase.instance.client
+      final response = await GymBackend.instance.client
           .from(_tableName)
           .select()
           .eq('user_id', authUserId)
@@ -121,7 +121,7 @@ class WeeklyWeightService {
 
     try {
       // ثبت همیشه برای نشست جاری — بدون resolve پیچیده / بدون getCurrentProfile
-      final authUserId = Supabase.instance.client.auth.currentUser?.id;
+      final authUserId = GymBackend.instance.client.auth.currentUser?.id;
       if (authUserId == null || authUserId.isEmpty) {
         return const WeightSaveResult(
           success: false,
@@ -142,7 +142,7 @@ class WeeklyWeightService {
           .timeout(const Duration(seconds: 8));
       if (todayRecord != null) {
         final String recordId = todayRecord['id'] as String;
-        await Supabase.instance.client
+        await GymBackend.instance.client
             .from(_tableName)
             .update({
               'weight': weight,
@@ -155,7 +155,7 @@ class WeeklyWeightService {
             .timeout(const Duration(seconds: 8));
         debugPrint('وزن امروز به‌روزرسانی شد: $weight (auth=$authUserId)');
       } else {
-        await Supabase.instance.client
+        await GymBackend.instance.client
             .from(_tableName)
             .insert({
               'user_id': authUserId,
@@ -178,7 +178,7 @@ class WeeklyWeightService {
         success: false,
         message: 'زمان ثبت وزن تمام شد. اتصال را بررسی کنید.',
       );
-    } on PostgrestException catch (e) {
+    } on BackendException catch (e) {
       debugPrint(
         'خطا در ثبت وزن هفتگی (Postgrest): ${e.message} code=${e.code}',
       );
@@ -195,7 +195,7 @@ class WeeklyWeightService {
     }
   }
 
-  static String _friendlyDbError(PostgrestException e) {
+  static String _friendlyDbError(BackendException e) {
     final msg = e.message.toLowerCase();
     if (msg.contains('row-level security') || e.code == '42501') {
       return 'دسترسی ثبت وزن برقرار نیست. دوباره وارد شوید.';
@@ -230,7 +230,7 @@ class WeeklyWeightService {
       final authUserId = await resolveAuthUserId(userId);
       if (authUserId == null || authUserId.isEmpty) return [];
 
-      final response = await Supabase.instance.client
+      final response = await GymBackend.instance.client
           .from(_tableName)
           .select()
           .eq('user_id', authUserId)
@@ -254,7 +254,7 @@ class WeeklyWeightService {
       final authUserId = await resolveAuthUserId(userId);
       if (authUserId == null || authUserId.isEmpty) return [];
 
-      final response = await Supabase.instance.client
+      final response = await GymBackend.instance.client
           .from(_tableName)
           .select()
           .eq('user_id', authUserId)
@@ -272,7 +272,7 @@ class WeeklyWeightService {
       final authUserId = await resolveAuthUserId(userId);
       if (authUserId == null || authUserId.isEmpty) return null;
 
-      final response = await Supabase.instance.client
+      final response = await GymBackend.instance.client
           .from(_tableName)
           .select('weight')
           .eq('user_id', authUserId)
@@ -294,7 +294,7 @@ class WeeklyWeightService {
       final authUserId = await resolveAuthUserId(userId);
       if (authUserId == null || authUserId.isEmpty) return null;
 
-      final response = await Supabase.instance.client
+      final response = await GymBackend.instance.client
           .from(_tableName)
           .select('recorded_at')
           .eq('user_id', authUserId)
@@ -404,7 +404,7 @@ class WeeklyWeightService {
       final authUserId = await resolveAuthUserId(userId);
       if (authUserId == null || authUserId.isEmpty) return false;
 
-      await Supabase.instance.client
+      await GymBackend.instance.client
           .from(_tableName)
           .delete()
           .eq('id', recordId)

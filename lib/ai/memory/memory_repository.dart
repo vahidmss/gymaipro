@@ -6,7 +6,7 @@ import 'package:gymaipro/ai/persistence/coach_persistence_keys.dart';
 import 'package:gymaipro/ai/persistence/coach_persistence_sync.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// Persistence adapter for Coach Memory (local cache + optional Supabase sync).
+/// Persistence adapter for Coach Memory (local cache + optional GymBackend sync).
 class MemoryRepository {
   MemoryRepository({
     SharedPreferences? preferences,

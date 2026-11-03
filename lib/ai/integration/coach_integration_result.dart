@@ -39,6 +39,7 @@ class CoachIntegrationResult {
     this.skillExecutionResult,
     this.isLocalResponse = false,
     this.pipelineMode,
+    this.executionInstruction,
   });
 
   /// Hub / teaser load: seed context only — no Coach pipeline / LLM cost.
@@ -100,6 +101,7 @@ class CoachIntegrationResult {
       estimatedLatency: Duration.zero,
       logs: const <IntegrationEvent>[],
       isLocalResponse: true,
+      executionInstruction: ExecutionInstruction.previewOnly,
     );
   }
 
@@ -180,6 +182,7 @@ class CoachIntegrationResult {
       skillExecutionResult: skillExecution,
       isLocalResponse: true,
       pipelineMode: pipelineMode,
+      executionInstruction: ExecutionInstruction.localResponse,
     );
   }
 
@@ -242,4 +245,7 @@ class CoachIntegrationResult {
 
   /// Pipeline execution mode when the orchestrator path was used.
   final CoachPipelineMode? pipelineMode;
+
+  /// Execution instruction produced by the Coach v2 pipeline.
+  final ExecutionInstruction? executionInstruction;
 }

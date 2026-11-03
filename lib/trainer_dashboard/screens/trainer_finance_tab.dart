@@ -9,7 +9,7 @@ import 'package:gymaipro/trainer_dashboard/services/trainer_finance_service.dart
 import 'package:gymaipro/utils/widget_safety_utils.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:shamsi_date/shamsi_date.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:gymaipro/core/backend_client.dart';
 
 class TrainerFinanceTab extends StatefulWidget {
   const TrainerFinanceTab({super.key});
@@ -41,7 +41,7 @@ class _TrainerFinanceTabState extends State<TrainerFinanceTab> {
   Future<void> _load() async {
     WidgetSafetyUtils.safeSetState(this, () => _loading = true);
     try {
-      final user = Supabase.instance.client.auth.currentUser;
+      final user = GymBackend.instance.client.auth.currentUser;
       if (user != null) {
         final results = await Future.wait([
           _finance.getTrainerFinanceOverview(user.id),
@@ -62,7 +62,7 @@ class _TrainerFinanceTabState extends State<TrainerFinanceTab> {
   }
 
   Future<void> _showTransferToWalletDialog(int maxWithdrawable) async {
-    final user = Supabase.instance.client.auth.currentUser;
+    final user = GymBackend.instance.client.auth.currentUser;
     if (user == null) return;
 
     final controller = TextEditingController();

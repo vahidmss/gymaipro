@@ -49,9 +49,6 @@ macos/Flutter/ephemeral/
 android/.gradle/
 android/local.properties
 
-# Supabase temp
-supabase/.temp/
-supabase/.branches/
 
 # Symbolication related
 app.*.symbols
@@ -67,6 +64,9 @@ app.*.map.json
 # Environment variables
 .env
 .env.local
+backend/.local/
+backend/dist/
+backend/uploads/
 .env.*.local
 env.web.json
 

@@ -127,14 +127,14 @@ Navigator.pushNamed(context, '/trainer-profile', arguments: trainerId);
 ## Integration
 
 ### With Other Modules
-- **Authentication**: Uses Supabase auth for user identification
-- **Storage**: Uses Supabase storage for avatar uploads
+- **Authentication**: Uses GymBackend auth for user identification
+- **Storage**: Uses GymBackend storage for avatar uploads
 - **Chat**: Provides user information for chat functionality
 - **Workout**: Uses profile data for workout recommendations
 - **Meal Plan**: Uses profile data for nutrition calculations
 
 ### Dependencies
-- `supabase_flutter`: Database and authentication
+- `backend_flutter`: Database and authentication
 - `image_picker`: Avatar upload functionality
 - `flutter_local_notifications`: Profile update notifications
 

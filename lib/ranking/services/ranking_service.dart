@@ -4,7 +4,7 @@ import 'package:gymaipro/ranking/models/user_ranking.dart';
 import 'package:gymaipro/ranking/services/ranking_score_service.dart';
 import 'package:gymaipro/profile/repositories/profile_repository.dart';
 import 'package:gymaipro/services/simple_profile_service.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:gymaipro/core/backend_client.dart';
 
 /// سرویس اصلی مدیریت رتبه‌بندی کاربران
 class RankingService {
@@ -12,7 +12,7 @@ class RankingService {
   RankingService._internal();
   static final RankingService _instance = RankingService._internal();
 
-  final SupabaseClient _client = Supabase.instance.client;
+  final BackendClient _client = GymBackend.instance.client;
   final RankingScoreService _scoreService = RankingScoreService();
 
   /// به‌روزرسانی رتبه کاربر فعلی

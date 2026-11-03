@@ -2,7 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:gymaipro/core/foreground_resume_coordinator.dart';
 import 'package:gymaipro/core/user_presence.dart';
 import 'package:gymaipro/services/simple_profile_service.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:gymaipro/core/backend_client.dart';
 
 /// نوشتن حضور سراسری کاربر در `profiles`.
 ///
@@ -39,7 +39,7 @@ class PresenceService {
   /// وقتی اپ می‌رود پس‌زمینه / بسته می‌شود.
   Future<void> markBackground({String source = 'background'}) async {
     try {
-      final user = Supabase.instance.client.auth.currentUser;
+      final user = GymBackend.instance.client.auth.currentUser;
       if (user == null) return;
       await SimpleProfileService.updateProfile({
         'is_online': false,

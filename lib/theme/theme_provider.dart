@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:gymaipro/theme/app_theme.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -81,6 +82,7 @@ class ThemeProvider extends ChangeNotifier {
       _themeMode = ThemeMode.light;
     } finally {
       _isLoading = false;
+      _applySystemUiOverlay();
       notifyListeners();
     }
   }
@@ -110,9 +112,21 @@ class ThemeProvider extends ChangeNotifier {
     if (_themeMode == mode) return;
 
     _themeMode = mode;
+    _applySystemUiOverlay();
     notifyListeners();
 
     await _saveTheme();
+  }
+
+  void _applySystemUiOverlay() {
+    final brightness = switch (_themeMode) {
+      ThemeMode.dark => Brightness.dark,
+      ThemeMode.light => Brightness.light,
+      ThemeMode.system => Brightness.light,
+    };
+    SystemChrome.setSystemUIOverlayStyle(
+      AppTheme.systemOverlayStyleFor(brightness),
+    );
   }
 
   /// ذخیره تنظیمات تم در SharedPreferences

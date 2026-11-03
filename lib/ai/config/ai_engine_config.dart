@@ -36,7 +36,7 @@ class AiEngineConfig {
 
   /// فقط وقتی OPENAI_USE_PROXY=true و Edge Functions فعال است.
   static bool get usesServerProxyRoute =>
-      AppConfig.openaiUseProxy && AppConfig.supabaseEdgeFunctionsEnabled;
+      AppConfig.openaiUseProxy && true;
 
   static bool get canAttemptOpenAi =>
       useOpenAiEngine &&

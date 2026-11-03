@@ -7,7 +7,7 @@ import 'package:gymaipro/widgets/gymai_network_image.dart';
 import 'package:gymaipro/utils/date_utils.dart' as du;
 import 'package:gymaipro/utils/widget_safety_utils.dart';
 import 'package:gymaipro/workout_plan_builder/services/workout_program_service.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:gymaipro/core/backend_client.dart';
 
 class TrainerRequestsTab extends StatefulWidget {
   const TrainerRequestsTab({super.key});
@@ -17,7 +17,7 @@ class TrainerRequestsTab extends StatefulWidget {
 }
 
 class _TrainerRequestsTabState extends State<TrainerRequestsTab> {
-  final SupabaseClient _client = Supabase.instance.client;
+  final BackendClient _client = GymBackend.instance.client;
   final MealPlanService _mealPlanService = MealPlanService();
   final WorkoutProgramService _workoutProgramService = WorkoutProgramService();
   bool _loading = true;
@@ -48,7 +48,7 @@ class _TrainerRequestsTabState extends State<TrainerRequestsTab> {
 
       // نمایش درخواست‌های در انتظار + پرداخت‌شده/فعال که هنوز برنامه ندارند، در حال انجام هستند یا تاخیردارند
       // منطق: (status IN (pending, paid, active)) AND (program_status IN (not_started, in_progress, delayed))
-      // در Supabase، دو .or() پشت سر هم به معنای AND است
+      // در GymBackend، دو .or() پشت سر هم به معنای AND است
       final res = await _client
           .from('trainer_subscriptions')
           .select(

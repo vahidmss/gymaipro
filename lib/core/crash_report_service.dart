@@ -6,12 +6,12 @@ import 'package:gymaipro/core/app_initializer.dart';
 import 'package:gymaipro/services/app_version_service.dart';
 import 'package:crypto/crypto.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:gymaipro/core/backend_client.dart';
 
 /// Queues client crashes locally and uploads them to the app backend.
 ///
 /// Google Crashlytics is unreliable on filtered Iranian networks, so reports
-/// go to Supabase (`client_crash_reports`) instead.
+/// go to GymBackend (`client_crash_reports`) instead.
 class CrashReportService {
   CrashReportService._();
 
@@ -88,19 +88,19 @@ class CrashReportService {
 
   Future<void> flush() async {
     if (_flushing) return;
-    if (!AppInitializer.isSupabaseReady) return;
+    if (!AppInitializer.isGymBackendReady) return;
     _flushing = true;
     try {
       final prefs = await SharedPreferences.getInstance();
       final queue = _readQueue(prefs);
       if (queue.isEmpty) return;
 
-      final userId = Supabase.instance.client.auth.currentUser?.id;
+      final userId = GymBackend.instance.client.auth.currentUser?.id;
       final remaining = <Map<String, dynamic>>[];
 
       for (final item in queue) {
         try {
-          await Supabase.instance.client.from('client_crash_reports').insert({
+          await GymBackend.instance.client.from('client_crash_reports').insert({
             ...item,
             'user_id': userId,
           });
@@ -130,7 +130,7 @@ class CrashReportService {
   Future<void> _requestAlert(String? fingerprint) async {
     if (fingerprint == null || fingerprint.isEmpty) return;
     try {
-      await Supabase.instance.client.functions.invoke(
+      await GymBackend.instance.client.functions.invoke(
         'alert-client-crash',
         body: <String, Object?>{'fingerprint': fingerprint},
       );

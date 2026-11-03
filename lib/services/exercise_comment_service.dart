@@ -2,7 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:gymaipro/models/comment_reaction.dart';
 import 'package:gymaipro/models/exercise_comment.dart';
 import 'package:gymaipro/user_profile/services/user_profile_service.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:gymaipro/core/backend_client.dart';
 
 class _CommentAuthor {
   const _CommentAuthor({
@@ -41,13 +41,13 @@ class _CommentAuthor {
 }
 
 class ExerciseCommentService {
-  static final SupabaseClient _supabase = Supabase.instance.client;
+  static final BackendClient _backend = GymBackend.instance.client;
 
   static Future<List<ExerciseComment>> getExerciseComments(
     String exerciseId,
   ) async {
     try {
-      final response = await _supabase
+      final response = await _backend
           .from('exercise_comments')
           .select('''
             *,
@@ -114,10 +114,10 @@ class ExerciseCommentService {
     String? parentId,
   }) async {
     try {
-      final user = _supabase.auth.currentUser;
+      final user = _backend.auth.currentUser;
       if (user == null) return null;
 
-      final response = await _supabase
+      final response = await _backend
           .from('exercise_comments')
           .insert({
             'exercise_id': exerciseId,
@@ -159,10 +159,10 @@ class ExerciseCommentService {
     int? rating,
   }) async {
     try {
-      final user = _supabase.auth.currentUser;
+      final user = _backend.auth.currentUser;
       if (user == null) return false;
 
-      await _supabase
+      await _backend
           .from('exercise_comments')
           .update({'content': content, 'rating': rating, 'is_edited': true})
           .eq('id', commentId)
@@ -177,10 +177,10 @@ class ExerciseCommentService {
 
   static Future<bool> deleteComment(String commentId) async {
     try {
-      final user = _supabase.auth.currentUser;
+      final user = _backend.auth.currentUser;
       if (user == null) return false;
 
-      await _supabase
+      await _backend
           .from('exercise_comments')
           .delete()
           .eq('id', commentId)
@@ -198,10 +198,10 @@ class ExerciseCommentService {
     required String reactionType,
   }) async {
     try {
-      final user = _supabase.auth.currentUser;
+      final user = _backend.auth.currentUser;
       if (user == null) return false;
 
-      await _supabase.from('comment_reactions').upsert({
+      await _backend.from('comment_reactions').upsert({
         'comment_id': commentId,
         'user_id': user.id,
         'reaction_type': reactionType,
@@ -219,10 +219,10 @@ class ExerciseCommentService {
     required String reactionType,
   }) async {
     try {
-      final user = _supabase.auth.currentUser;
+      final user = _backend.auth.currentUser;
       if (user == null) return false;
 
-      await _supabase
+      await _backend
           .from('comment_reactions')
           .delete()
           .eq('comment_id', commentId)

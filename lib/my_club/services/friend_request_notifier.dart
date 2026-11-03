@@ -8,7 +8,7 @@ import 'package:gymaipro/my_club/services/friendship_service.dart';
 import 'package:gymaipro/notification/notification_service.dart';
 import 'package:gymaipro/notification/services/notification_sync_bus.dart';
 import 'package:gymaipro/services/connectivity_service.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:gymaipro/core/backend_client.dart';
 
 /// مثل [ChatUnreadNotifier]: روی دستگاه گیرنده poll می‌کند و نوتیف tray می‌دهد.
 class FriendRequestNotifier extends ChangeNotifier {
@@ -44,7 +44,7 @@ class FriendRequestNotifier extends ChangeNotifier {
       if (!_isInitialized || _isLoading) return;
       // در پس‌زمینه poll نکن تا دیتا/باتری هدر نرود (به‌ویژه روی وب).
       if (LifecycleObserver.isAppInBackground) return;
-      if (Supabase.instance.client.auth.currentUser == null) return;
+      if (GymBackend.instance.client.auth.currentUser == null) return;
       unawaited(_loadPending());
     });
 
@@ -71,7 +71,7 @@ class FriendRequestNotifier extends ChangeNotifier {
       final isOnline = await ConnectivityService.instance.checkNow();
       if (!isOnline) return;
 
-      final user = Supabase.instance.client.auth.currentUser;
+      final user = GymBackend.instance.client.auth.currentUser;
       if (user == null) return;
 
       _isLoading = true;

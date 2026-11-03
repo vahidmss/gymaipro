@@ -3,7 +3,7 @@ import 'package:gymaipro/payment/models/trainer_subscription.dart';
 import 'package:gymaipro/payment/services/trainer_subscription_service.dart';
 import 'package:gymaipro/payment/utils/payment_constants.dart';
 import 'package:gymaipro/workout_log/services/beginner_starter_program_service.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:gymaipro/core/backend_client.dart';
 
 /// قواعد تمدید برنامه مربی (الهام از Trainerize / ClassPass / اپ‌های کوچینگ):
 /// - فقط برنامهٔ ارسال‌شدهٔ مربی (نه برنامهٔ مبتدی رایگان)
@@ -52,7 +52,7 @@ class ProgramRenewalService {
   static const int programExtensionDays = 33;
   static const int subscriptionExtensionDays = 30;
 
-  final SupabaseClient _client = Supabase.instance.client;
+  final BackendClient _client = GymBackend.instance.client;
 
   /// برآورد قیمت و تاریخ جدید برای تمدید
   Future<ProgramRenewalQuote?> quote({

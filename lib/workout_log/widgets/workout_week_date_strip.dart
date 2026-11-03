@@ -8,7 +8,7 @@ import 'package:gymaipro/theme/app_theme.dart';
 import 'package:gymaipro/workout_log/widgets/workout_log_colors.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:shamsi_date/shamsi_date.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:gymaipro/core/backend_client.dart';
 
 /// نوار هفته شمسی به سبک Hevy/Strong — ناوبری اصلی تاریخ.
 ///
@@ -98,7 +98,7 @@ class _WorkoutWeekDateStripState extends State<WorkoutWeekDateStrip> {
   }
 
   Future<void> _loadLoggedForWeek(Jalali saturday) async {
-    final user = Supabase.instance.client.auth.currentUser;
+    final user = GymBackend.instance.client.auth.currentUser;
     if (user == null) return;
     final end = saturday.addDays(6);
     final startG = saturday.toGregorian();
@@ -108,7 +108,7 @@ class _WorkoutWeekDateStripState extends State<WorkoutWeekDateStrip> {
     final endStr =
         '${endG.year}-${endG.month.toString().padLeft(2, '0')}-${endG.day.toString().padLeft(2, '0')}';
     try {
-      final response = await Supabase.instance.client
+      final response = await GymBackend.instance.client
           .from('workout_daily_logs')
           .select('log_date')
           .eq('user_id', user.id)

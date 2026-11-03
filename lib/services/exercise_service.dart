@@ -13,7 +13,7 @@ import 'package:gymaipro/services/simple_profile_service.dart';
 import 'package:gymaipro/services/user_preferences_service.dart';
 import 'package:gymaipro/utils/exercise_search.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:gymaipro/core/backend_client.dart';
 
 // Decode heavy JSON off the UI thread (returns sendable types only).
 List<dynamic> _decodeJsonList(String jsonStr) {
@@ -59,8 +59,8 @@ class ExerciseService {
   String get apiUrl =>
       '${AppConfig.wordpressApiOrigin}/wp-json/wp/v2/exercises';
   // Lazy so constructing the singleton (e.g. in widget tests) doesn't require
-  // an initialized Supabase instance.
-  SupabaseClient get _client => Supabase.instance.client;
+  // an initialized GymBackend instance.
+  BackendClient get _client => GymBackend.instance.client;
   final UserPreferencesService _preferencesService = UserPreferencesService();
   final CustomExerciseService _customExerciseService = CustomExerciseService();
   List<Exercise>? _cachedExercises;
@@ -167,7 +167,7 @@ exercise_difficulty_score, estimated_1rm_formula, views_count, likes_count, sour
     return null;
   }
 
-  // Get all exercises with caching - از Supabase استفاده می‌کند
+  // Get all exercises with caching - از GymBackend استفاده می‌کند
   Future<List<Exercise>> getExercises({bool forceRefresh = false}) async {
     if (forceRefresh) {
       _inFlightLoad = null;
@@ -218,14 +218,14 @@ exercise_difficulty_score, estimated_1rm_formula, views_count, likes_count, sour
     required bool forceRefresh,
   }) async {
     try {
-      // اول از Supabase تلاش می‌کنیم (سریع‌تر)
+      // اول از GymBackend تلاش می‌کنیم (سریع‌تر)
       try {
-        debugPrint('=== ExerciseService: Loading from Supabase (ai_exercises table) ===');
-        final supabaseExercises = await _getExercisesFromSupabase();
-        debugPrint('=== ExerciseService: Loaded ${supabaseExercises.length} exercises from ai_exercises ===');
+        debugPrint('=== ExerciseService: Loading from GymBackend (ai_exercises table) ===');
+        final backendExercises = await _getExercisesFromGymBackend();
+        debugPrint('=== ExerciseService: Loaded ${backendExercises.length} exercises from ai_exercises ===');
 
         // اضافه کردن تمرینات اختصاصی مربی (اگر کاربر مربی باشد)
-        final allExercises = <Exercise>[...supabaseExercises];
+        final allExercises = <Exercise>[...backendExercises];
         final trainerCustomExercises = await _getTrainerCustomExercises();
         if (trainerCustomExercises.isNotEmpty) {
           debugPrint('=== ExerciseService: Adding ${trainerCustomExercises.length} trainer custom exercises ===');
@@ -239,10 +239,10 @@ exercise_difficulty_score, estimated_1rm_formula, views_count, likes_count, sour
           return await _applyUserDataToExercises(allExercises);
         }
         
-        // اگر Supabase خالی بود، لیست خالی برمی‌گردونیم
+        // اگر GymBackend خالی بود، لیست خالی برمی‌گردونیم
         return [];
       } catch (e) {
-        debugPrint('Error loading from Supabase: $e');
+        debugPrint('Error loading from GymBackend: $e');
         rethrow;
       }
     } catch (e) {
@@ -307,10 +307,10 @@ exercise_difficulty_score, estimated_1rm_formula, views_count, likes_count, sour
     }
   }
 
-  /// دریافت تمرینات از Supabase (سریع‌تر)
-  Future<List<Exercise>> _getExercisesFromSupabase() async {
+  /// دریافت تمرینات از GymBackend (سریع‌تر)
+  Future<List<Exercise>> _getExercisesFromGymBackend() async {
     try {
-      debugPrint('=== _getExercisesFromSupabase: Starting query ===');
+      debugPrint('=== _getExercisesFromGymBackend: Starting query ===');
       debugPrint('=== Table: ai_exercises ===');
       
       final response = await _client
@@ -319,13 +319,13 @@ exercise_difficulty_score, estimated_1rm_formula, views_count, likes_count, sour
           .order('name')
           .limit(1000);
 
-      debugPrint('=== _getExercisesFromSupabase: Query executed, response type: ${response.runtimeType} ===');
-      debugPrint('=== _getExercisesFromSupabase: Response length: ${(response as List).length} ===');
+      debugPrint('=== _getExercisesFromGymBackend: Query executed, response type: ${response.runtimeType} ===');
+      debugPrint('=== _getExercisesFromGymBackend: Response length: ${(response as List).length} ===');
 
       final exercises = <Exercise>[];
       for (final row in response) {
         try {
-          final exercise = _mapSupabaseRowToExercise(row, includeRichMeta: false);
+          final exercise = _mapGymBackendRowToExercise(row, includeRichMeta: false);
           exercises.add(exercise);
         } catch (e, stackTrace) {
           debugPrint('Error mapping exercise: $e');
@@ -334,10 +334,10 @@ exercise_difficulty_score, estimated_1rm_formula, views_count, likes_count, sour
         }
       }
 
-      debugPrint('=== _getExercisesFromSupabase: Mapped ${exercises.length} exercises ===');
+      debugPrint('=== _getExercisesFromGymBackend: Mapped ${exercises.length} exercises ===');
       return exercises;
     } catch (e, stackTrace) {
-      debugPrint('=== Error fetching from Supabase: $e ===');
+      debugPrint('=== Error fetching from GymBackend: $e ===');
       debugPrint('=== Stack trace: $stackTrace ===');
       rethrow;
     }
@@ -386,8 +386,8 @@ exercise_difficulty_score, estimated_1rm_formula, views_count, likes_count, sour
     return int.tryParse(v?.toString() ?? '') ?? 0;
   }
 
-  /// تبدیل ردیف Supabase به Exercise
-  Exercise _mapSupabaseRowToExercise(
+  /// تبدیل ردیف GymBackend به Exercise
+  Exercise _mapGymBackendRowToExercise(
     Map<String, dynamic> row, {
     bool includeRichMeta = true,
   }) {
@@ -490,7 +490,7 @@ exercise_difficulty_score, estimated_1rm_formula, views_count, likes_count, sour
       author: 'جیم اِی آی',
       muscleTargets: MuscleTargets.parse(row['muscle_targets_json']),
       richMeta: includeRichMeta
-          ? ExerciseRichMeta.fromSupabaseRow(row)
+          ? ExerciseRichMeta.fromGymBackendRow(row)
           : const ExerciseRichMeta(),
     );
   }
@@ -712,7 +712,7 @@ exercise_difficulty_score, estimated_1rm_formula, views_count, likes_count, sour
     }
   }
 
-  /// تمرین با همه فیلدهای متا — اول Supabase، بعد کش/لیست.
+  /// تمرین با همه فیلدهای متا — اول GymBackend، بعد کش/لیست.
   Future<Exercise?> getExerciseById(int id) async {
     if (id <= 0) return null;
 
@@ -723,19 +723,19 @@ exercise_difficulty_score, estimated_1rm_formula, views_count, likes_count, sour
           .eq('id', id)
           .maybeSingle();
       if (row != null) {
-        final exercise = _mapSupabaseRowToExercise(
+        final exercise = _mapGymBackendRowToExercise(
           Map<String, dynamic>.from(row),
         );
         await _saveExerciseToCache(exercise);
         return exercise;
       }
     } catch (e) {
-      debugPrint('getExerciseById supabase($id): $e');
+      debugPrint('getExerciseById backend($id): $e');
     }
 
     final cachedExercise = await _loadExerciseFromCache(id);
     if (cachedExercise != null) {
-      unawaited(_refreshExerciseDetailFromSupabase(id, cachedExercise));
+      unawaited(_refreshExerciseDetailFromGymBackend(id, cachedExercise));
       return cachedExercise;
     }
 
@@ -749,7 +749,7 @@ exercise_difficulty_score, estimated_1rm_formula, views_count, likes_count, sour
     }
   }
 
-  Future<void> _refreshExerciseDetailFromSupabase(
+  Future<void> _refreshExerciseDetailFromGymBackend(
     int id,
     Exercise cached,
   ) async {
@@ -760,7 +760,7 @@ exercise_difficulty_score, estimated_1rm_formula, views_count, likes_count, sour
           .eq('id', id)
           .maybeSingle();
       if (row == null) return;
-      final fresh = _mapSupabaseRowToExercise(
+      final fresh = _mapGymBackendRowToExercise(
         Map<String, dynamic>.from(row),
       );
       fresh.isFavorite = cached.isFavorite;
@@ -930,7 +930,7 @@ exercise_difficulty_score, estimated_1rm_formula, views_count, likes_count, sour
 
   // Get comments for an exercise
   Future<List<ExerciseComment>> getExerciseComments(int exerciseId) async {
-    // کامنت‌ها فعلاً غیرفعال هستند چون جدول exercise_comments در Supabase وجود ندارد
+    // کامنت‌ها فعلاً غیرفعال هستند چون جدول exercise_comments در GymBackend وجود ندارد
     // و تمرینات از WordPress API دریافت می‌شود
     debugPrint('کامنت‌ها فعلاً غیرفعال هستند');
     return [];
@@ -941,7 +941,7 @@ exercise_difficulty_score, estimated_1rm_formula, views_count, likes_count, sour
     int exerciseId,
     String comment,
   ) async {
-    // کامنت‌ها فعلاً غیرفعال هستند چون جدول exercise_comments در Supabase وجود ندارد
+    // کامنت‌ها فعلاً غیرفعال هستند چون جدول exercise_comments در GymBackend وجود ندارد
     // و تمرینات از WordPress API دریافت می‌شود
     debugPrint('کامنت‌ها فعلاً غیرفعال هستند');
     return null;
@@ -949,7 +949,7 @@ exercise_difficulty_score, estimated_1rm_formula, views_count, likes_count, sour
 
   // Delete a comment
   Future<bool> deleteComment(String commentId, int exerciseId) async {
-    // کامنت‌ها فعلاً غیرفعال هستند چون جدول exercise_comments در Supabase وجود ندارد
+    // کامنت‌ها فعلاً غیرفعال هستند چون جدول exercise_comments در GymBackend وجود ندارد
     // و تمرینات از WordPress API دریافت می‌شود
     debugPrint('کامنت‌ها فعلاً غیرفعال هستند');
     return false;

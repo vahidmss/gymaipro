@@ -31,7 +31,7 @@ import 'package:gymaipro/trainer_channel/screens/trainer_channel_manage_screen.d
 import 'package:gymaipro/trainer_ranking/screens/trainer_ranking_screen.dart';
 import 'package:gymaipro/widgets/gymai_network_image.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:gymaipro/core/backend_client.dart';
 
 /// تب «بیشتر» — صفحهٔ واقعی، گروه‌بندی نقش‌محور، بدون تکرار تنظیمات در لیست.
 class MoreScreen extends StatefulWidget {
@@ -117,7 +117,7 @@ class _MoreScreenState extends State<MoreScreen> {
     setState(() => _signingOut = true);
     try {
       final rootNav = Navigator.of(context, rootNavigator: true);
-      final userId = Supabase.instance.client.auth.currentUser?.id;
+      final userId = GymBackend.instance.client.auth.currentUser?.id;
       await LogoutCacheClearService.clearAllUserData(previousUserId: userId);
       await AppState().logout();
       await AuthStateService().clearAuthState();
@@ -174,7 +174,7 @@ class _MoreScreenState extends State<MoreScreen> {
               roleLabel: _roleLabel,
               avatarUrl: _avatarUrl,
               onTap: () {
-                final id = Supabase.instance.client.auth.currentUser?.id;
+                final id = GymBackend.instance.client.auth.currentUser?.id;
                 if (id != null && id.isNotEmpty) {
                   Navigator.pushNamed(context, '/profile');
                 }

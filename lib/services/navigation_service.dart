@@ -2,7 +2,7 @@
 
 import 'package:flutter/material.dart';
 import 'package:gymaipro/auth/services/auth_state_service.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:gymaipro/core/backend_client.dart';
 
 class NavigationService {
   factory NavigationService() => _instance;
@@ -145,7 +145,7 @@ class NavigationService {
   /// Get current user
   static User? getCurrentUser() {
     try {
-      return Supabase.instance.client.auth.currentUser;
+      return GymBackend.instance.client.auth.currentUser;
     } catch (e) {
       debugPrint('Error getting current user: $e');
       return null;

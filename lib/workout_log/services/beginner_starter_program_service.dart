@@ -11,7 +11,7 @@ import 'package:gymaipro/trainer_dashboard/services/trainer_client_service.dart'
 import 'package:gymaipro/utils/auth_helper.dart';
 import 'package:gymaipro/workout_plan_builder/models/workout_program.dart';
 import 'package:gymaipro/workout_plan_builder/services/workout_program_service.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:gymaipro/core/backend_client.dart';
 
 /// نتیجهٔ فعال‌سازی برنامهٔ مبتدی + ثبت شاگردی زیر نظارت GymAI.
 class StarterProgramActivationResult {
@@ -183,7 +183,7 @@ class BeginnerStarterProgramService {
       final userId = await AuthHelper.getCurrentUserId();
       if (userId == null) return null;
 
-      final List<dynamic> response = await Supabase.instance.client
+      final List<dynamic> response = await GymBackend.instance.client
           .from('workout_programs')
           .select('data')
           .eq('user_id', userId)
@@ -261,7 +261,7 @@ class BeginnerStarterProgramService {
     String trainerId,
   ) async {
     try {
-      await Supabase.instance.client
+      await GymBackend.instance.client
           .from('workout_programs')
           .update({
             'trainer_id': trainerId,

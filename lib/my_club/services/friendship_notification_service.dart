@@ -4,11 +4,11 @@ import 'package:flutter/foundation.dart';
 import 'package:gymaipro/notification/models/notification_model.dart';
 import 'package:gymaipro/notification/services/in_app_notification_delivery_service.dart';
 import 'package:gymaipro/user_profile/services/user_profile_service.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:gymaipro/core/backend_client.dart';
 
 /// اعلان درخواست دوستی: ردیف در notifications + نوتیف محلی + FCM اختیاری.
 class FriendshipNotificationService {
-  static final SupabaseClient _client = Supabase.instance.client;
+  static final BackendClient _client = GymBackend.instance.client;
 
   static Future<void> notifyFriendRequestReceived({
     required String recipientAuthId,

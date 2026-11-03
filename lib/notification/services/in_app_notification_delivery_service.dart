@@ -8,12 +8,12 @@ import 'package:gymaipro/notification/models/notification_model.dart';
 import 'package:gymaipro/notification/notification_service.dart';
 import 'package:gymaipro/notification/services/notification_data_service.dart';
 import 'package:gymaipro/notification/services/push_health_monitor.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:gymaipro/core/backend_client.dart';
 
 /// تحویل اعلان درون‌برنامه‌ای: ردیف در DB + نوتیف محلی (اگر گیرنده همین دستگاه است).
 /// FCM فقط وقتی [PushNotificationPolicy.shouldAttemptServerPush] روشن باشد.
 class InAppNotificationDeliveryService {
-  static final SupabaseClient _client = Supabase.instance.client;
+  static final BackendClient _client = GymBackend.instance.client;
 
   /// اعلان خرید برنامه برای مربی — ثبت در DB سمت سرور + پوش FCM (اگر فعال باشد).
   static Future<bool> deliverTrainerProgramPurchase({

@@ -1,7 +1,7 @@
 # راهنمای رفع مشکل بخش مربی‌های من
 
 ## 🎯 مشکل
-بخش "مربی‌های من" در باشگاه من باید مربی‌های واقعی را از دیتابیس Supabase دریافت و نمایش دهد.
+بخش "مربی‌های من" در باشگاه من باید مربی‌های واقعی را از دیتابیس GymBackend دریافت و نمایش دهد.
 
 ## ✅ راه‌حل پیاده‌سازی شده
 
@@ -29,7 +29,7 @@
 ## 🔧 نحوه استفاده
 
 ### 1. اجرای SQL ها
-ابتدا فایل‌های SQL زیر را در Supabase اجرا کنید:
+ابتدا فایل‌های SQL زیر را در GymBackend اجرا کنید:
 ```sql
 -- اجرای فایل create_profiles_table.sql
 -- اجرای فایل create_trainer_clients_table.sql
@@ -72,7 +72,7 @@ VALUES ('trainer_uuid', 'client_uuid', 'active');
 
 ### خطای "column specialization does not exist":
 این خطا به دلیل تفاوت نام ستون در دیتابیس است. برای رفع:
-1. فایل `sql/fix_specializations_column.sql` را در Supabase اجرا کنید
+1. فایل `sql/fix_specializations_column.sql` را در GymBackend اجرا کنید
 2. یا دستی ستون `specializations` را به جدول `profiles` اضافه کنید
 
 ### خطای "type 'List<dynamic>' is not a subtype of type 'String'":

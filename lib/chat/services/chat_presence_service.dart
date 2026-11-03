@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:gymaipro/core/backend_client.dart';
 
 /// سرویس مدیریت حضور کاربران در چت
 class ChatPresenceService {
@@ -8,7 +8,7 @@ class ChatPresenceService {
   ChatPresenceService._internal();
   static final ChatPresenceService _instance = ChatPresenceService._internal();
 
-  final SupabaseClient _supabase = Supabase.instance.client;
+  final BackendClient _backend = GymBackend.instance.client;
 
   // Heartbeat timer per conversation
   final Map<String, Timer> _conversationHeartbeatTimers = {};
@@ -22,7 +22,7 @@ class ChatPresenceService {
   }) async {
     try {
       // بررسی وجود حضور قبلی برای این مکالمه
-      final existingPresence = await _supabase
+      final existingPresence = await _backend
           .from('chat_presence')
           .select('id')
           .eq('user_id', userId)
@@ -31,7 +31,7 @@ class ChatPresenceService {
 
       if (existingPresence == null) {
         // ثبت حضور جدید فقط اگر قبلاً وجود نداشته باشد
-        await _supabase.from('chat_presence').insert({
+        await _backend.from('chat_presence').insert({
           'user_id': userId,
           'conversation_id': conversationId,
           'is_active': true,
@@ -39,7 +39,7 @@ class ChatPresenceService {
         });
       } else {
         // بروزرسانی حضور موجود
-        await _supabase
+        await _backend
             .from('chat_presence')
             .update({
               'is_active': true,
@@ -84,7 +84,7 @@ class ChatPresenceService {
   }) async {
     try {
       // به جای حذف، is_active را false کنیم
-      await _supabase
+      await _backend
           .from('chat_presence')
           .update({
             'is_active': false,
@@ -98,9 +98,9 @@ class ChatPresenceService {
   /// Mark all of current user's presences inactive (used on app pause/detach)
   Future<void> markAllInactiveForCurrentUser() async {
     try {
-      final user = _supabase.auth.currentUser;
+      final user = _backend.auth.currentUser;
       if (user == null) return;
-      await _supabase
+      await _backend
           .from('chat_presence')
           .update({
             'is_active': false,
@@ -121,7 +121,7 @@ class ChatPresenceService {
       final cutoffIso = DateTime.now()
           .subtract(activeThreshold)
           .toIso8601String();
-      final response = await _supabase
+      final response = await _backend
           .from('chat_presence')
           .select('user_id')
           .eq('conversation_id', conversationId)
@@ -144,7 +144,7 @@ class ChatPresenceService {
       final cutoffIso = DateTime.now()
           .subtract(activeThreshold)
           .toIso8601String();
-      final response = await _supabase
+      final response = await _backend
           .from('chat_presence')
           .select('conversation_id')
           .eq('user_id', userId)
@@ -166,7 +166,7 @@ class ChatPresenceService {
       final cutoffIso = DateTime.now()
           .subtract(activeThreshold)
           .toIso8601String();
-      final response = await _supabase
+      final response = await _backend
           .from('chat_presence')
           .select('user_id')
           .eq('conversation_id', conversationId)
@@ -183,7 +183,7 @@ class ChatPresenceService {
   Future<void> cleanupOldPresence() async {
     try {
       final cutoffTime = DateTime.now().subtract(const Duration(hours: 24));
-      await _supabase
+      await _backend
           .from('chat_presence')
           .delete()
           .lt('created_at', cutoffTime.toIso8601String());
@@ -193,16 +193,16 @@ class ChatPresenceService {
   /// پاک کردن تمام حضورهای غیرفعال
   Future<void> cleanupInactivePresence() async {
     try {
-      await _supabase.from('chat_presence').delete().eq('is_active', false);
+      await _backend.from('chat_presence').delete().eq('is_active', false);
     } catch (_) {}
   }
 
   /// پاک کردن تمام داده‌های حضور (برای logout)
   Future<void> clearAllPresence() async {
     try {
-      final user = _supabase.auth.currentUser;
+      final user = _backend.auth.currentUser;
       if (user != null) {
-        await _supabase.from('chat_presence').delete().eq('user_id', user.id);
+        await _backend.from('chat_presence').delete().eq('user_id', user.id);
       }
     } catch (_) {}
   }
@@ -213,7 +213,7 @@ class ChatPresenceService {
       final cutoffIso = DateTime.now()
           .subtract(activeThreshold)
           .toIso8601String();
-      final response = await _supabase
+      final response = await _backend
           .from('chat_presence')
           .select('id')
           .eq('user_id', userId)
@@ -233,7 +233,7 @@ class ChatPresenceService {
       final cutoffIso = DateTime.now()
           .subtract(activeThreshold)
           .toIso8601String();
-      final response = await _supabase
+      final response = await _backend
           .from('chat_presence')
           .select('conversation_id, user_id')
           .eq('is_active', true)

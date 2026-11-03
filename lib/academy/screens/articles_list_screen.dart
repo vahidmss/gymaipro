@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:gymaipro/academy/models/article.dart';
-import 'package:gymaipro/academy/services/article_read_supabase_service.dart';
+import 'package:gymaipro/academy/services/article_read_service.dart';
 import 'package:gymaipro/academy/services/article_service.dart';
 import 'package:gymaipro/academy/services/article_stats_cache_service.dart';
 import 'package:gymaipro/academy/widgets/article_card.dart';
@@ -52,7 +52,7 @@ class _ArticlesListScreenState extends State<ArticlesListScreen> {
   /// Returns current user's read article ids (empty set on error).
   Future<Set<int>> _fetchReadStates() async {
     try {
-      return await ArticleReadSupabaseService.getMyReadArticleIds();
+      return await ArticleReadService.getMyReadArticleIds();
     } catch (_) {
       return {};
     }
@@ -62,7 +62,7 @@ class _ArticlesListScreenState extends State<ArticlesListScreen> {
   Future<void> _loadReadCountsForIds(List<int> articleIds) async {
     if (articleIds.isEmpty) return;
     try {
-      final counts = await ArticleReadSupabaseService.getReadCounts(articleIds);
+      final counts = await ArticleReadService.getReadCounts(articleIds);
       if (!mounted) return;
       setState(() => _readCounts.addAll(counts));
     } catch (_) {}

@@ -7,7 +7,7 @@ import 'package:gymaipro/utils/web_safe_xfile_image.dart';
 import 'package:gymaipro/utils/widget_safety_utils.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:gymaipro/core/backend_client.dart';
 
 class CertificateUploadScreen extends StatefulWidget {
   const CertificateUploadScreen({super.key});
@@ -141,20 +141,20 @@ class _CertificateUploadScreenState extends State<CertificateUploadScreen> {
     setState(() => _isUploading = true);
 
     try {
-      final user = Supabase.instance.client.auth.currentUser;
+      final user = GymBackend.instance.client.auth.currentUser;
       if (user == null) throw Exception('کاربر وارد نشده است');
 
       final fileName =
           '${user.id}/certificate_${DateTime.now().millisecondsSinceEpoch}.jpg';
       final fileBytes = await _selectedImage!.readAsBytes();
 
-      await Supabase.instance.client.storage.from('coach_certificates').uploadBinary(
+      await GymBackend.instance.client.storage.from('coach_certificates').uploadBinary(
             fileName,
             fileBytes,
             fileOptions: const FileOptions(contentType: 'image/jpeg'),
           );
 
-      final imageUrl = Supabase.instance.client.storage
+      final imageUrl = GymBackend.instance.client.storage
           .from('coach_certificates')
           .getPublicUrl(fileName);
 

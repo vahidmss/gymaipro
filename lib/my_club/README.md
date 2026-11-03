@@ -100,7 +100,7 @@ Navigator.push(
 - `updateRelationshipStatus()` - به‌روزرسانی وضعیت رابطه
 - `endRelationship()` - پایان رابطه
 
-### Supabase Tables
+### GymBackend Tables
 - `trainer_clients` - روابط مربی-شاگرد
 - `user_friends` - روابط دوستی
 - `workout_programs` - برنامه‌های ورزشی

@@ -12,7 +12,7 @@ import 'package:gymaipro/utils/safe_set_state.dart';
 import 'package:gymaipro/widgets/gold_button.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:shamsi_date/shamsi_date.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:gymaipro/core/backend_client.dart';
 
 class PersianFoodLogDatePickerDialog extends StatefulWidget {
   const PersianFoodLogDatePickerDialog({
@@ -69,7 +69,7 @@ class _PersianFoodLogDatePickerDialogState
   }
 
   Future<void> _loadFoodLogDates() async {
-    final client = Supabase.instance.client;
+    final client = GymBackend.instance.client;
     final profile = await SimpleProfileService.getCurrentProfile();
     final userId = (profile?['id'] as String?) ?? client.auth.currentUser?.id;
     if (userId == null) return;

@@ -1,12 +1,12 @@
 ﻿import 'package:gymaipro/utils/auth_helper.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:gymaipro/core/backend_client.dart';
 
 class MyClubService {
   factory MyClubService() => _instance;
   MyClubService._internal();
   static final MyClubService _instance = MyClubService._internal();
 
-  final SupabaseClient _db = Supabase.instance.client;
+  final BackendClient _db = GymBackend.instance.client;
 
   // دریافت آمار کلی باشگاه من
   Future<Map<String, int>> getClubStats() async {

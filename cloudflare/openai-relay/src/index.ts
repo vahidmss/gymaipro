@@ -1,6 +1,6 @@
 /**
  * Relay رایگان OpenAI روی Cloudflare Workers (خارج از ایران).
- * سرور Supabase ایران به این Worker می‌زند؛ Worker به api.openai.com وصل می‌شود.
+ * سرور بک‌اند ایران به این Worker می‌زند؛ Worker به api.openai.com وصل می‌شود.
  *
  * Secrets در Cloudflare: OPENAI_API_KEY, RELAY_SECRET
  */

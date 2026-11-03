@@ -3,7 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:gymaipro/auth/utils/otp_autofill_helper.dart';
 import 'package:gymaipro/auth/screens/profile_completion_screen.dart';
-import 'package:gymaipro/auth/services/supabase_service.dart';
+import 'package:gymaipro/auth/services/auth_service.dart';
 import 'package:gymaipro/auth/widgets/auth_gradient_background.dart';
 import 'package:gymaipro/services/otp_service.dart';
 import 'package:gymaipro/theme/app_theme.dart';
@@ -196,13 +196,13 @@ class _OTPVerificationScreenState extends State<OTPVerificationScreen>
       _errorMessage = null;
     });
     try {
-      final supabaseService = SupabaseService();
-      final normalizedPhone = supabaseService.normalizePhoneNumber(
+      final authService = AuthService();
+      final normalizedPhone = authService.normalizePhoneNumber(
         widget.phoneNumber,
       );
       final isValid = await OTPService.verifyOTP(normalizedPhone, otpCode);
       if (!_isActive || !mounted || _isDisposed) return;
-      if (!isValid) {
+      if (isValid == null) {
         _showError('کد وارد شده صحیح نیست');
         return;
       }

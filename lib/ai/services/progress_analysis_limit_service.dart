@@ -1,7 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:gymaipro/payment/services/subscription_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:gymaipro/core/backend_client.dart';
 
 /// سرویس مدیریت محدودیت استفاده از تحلیل پیشرفت
 class ProgressAnalysisLimitService {
@@ -12,13 +12,13 @@ class ProgressAnalysisLimitService {
   static const String _usageType = 'total';
 
   final SubscriptionService _subscriptionService = SubscriptionService();
-  final SupabaseClient _supabase = Supabase.instance.client;
+  final BackendClient _backend = GymBackend.instance.client;
   final String _tableName = 'user_feature_usage';
 
   /// بررسی امکان استفاده از تحلیل پیشرفت
   Future<ProgressAnalysisLimitResult> canUseAnalysis() async {
     try {
-      final userId = Supabase.instance.client.auth.currentUser?.id;
+      final userId = GymBackend.instance.client.auth.currentUser?.id;
       if (userId == null) {
         return const ProgressAnalysisLimitResult(
           canUse: false,
@@ -46,7 +46,7 @@ class ProgressAnalysisLimitService {
       int freeUsageCount = 0;
       try {
         // تلاش برای دریافت از دیتابیس
-        final response = await _supabase
+        final response = await _backend
             .from(_tableName)
             .select('usage_count')
             .eq('user_id', userId)
@@ -107,7 +107,7 @@ class ProgressAnalysisLimitService {
   /// ثبت استفاده از تحلیل
   Future<void> recordUsage() async {
     try {
-      final userId = Supabase.instance.client.auth.currentUser?.id;
+      final userId = GymBackend.instance.client.auth.currentUser?.id;
       if (userId == null) return;
 
       // بررسی اشتراک - اگر اشتراک دارد، نیازی به ثبت استفاده نیست
@@ -122,7 +122,7 @@ class ProgressAnalysisLimitService {
       // دریافت مقدار فعلی از دیتابیس (source of truth) برای جلوگیری از race condition
       int currentCount = 0;
       try {
-        final response = await _supabase
+        final response = await _backend
             .from(_tableName)
             .select('usage_count')
             .eq('user_id', userId)
@@ -193,7 +193,7 @@ class ProgressAnalysisLimitService {
   /// دریافت آمار استفاده
   Future<ProgressAnalysisLimitStats> getUsageStats() async {
     try {
-      final userId = Supabase.instance.client.auth.currentUser?.id;
+      final userId = GymBackend.instance.client.auth.currentUser?.id;
       if (userId == null) {
         return const ProgressAnalysisLimitStats(
           freeUsed: 0,
@@ -219,7 +219,7 @@ class ProgressAnalysisLimitService {
       // دریافت از دیتابیس یا لوکال
       int freeUsed = 0;
       try {
-        final response = await _supabase
+        final response = await _backend
             .from(_tableName)
             .select('usage_count')
             .eq('user_id', userId)
@@ -268,7 +268,7 @@ class ProgressAnalysisLimitService {
   /// ریست استفاده رایگان (برای تست یا مدیریت)
   Future<void> resetFreeUsage() async {
     try {
-      final userId = _supabase.auth.currentUser?.id;
+      final userId = _backend.auth.currentUser?.id;
 
       // ریست در لوکال
       final prefs = await SharedPreferences.getInstance();
@@ -295,7 +295,7 @@ class ProgressAnalysisLimitService {
   /// همگام‌سازی با دیتابیس (upsert)
   Future<void> _syncToDatabase(String userId, int count) async {
     try {
-      await _supabase.from(_tableName).upsert({
+      await _backend.from(_tableName).upsert({
         'user_id': userId,
         'feature_name': _featureName,
         'usage_type': _usageType,
@@ -313,7 +313,7 @@ class ProgressAnalysisLimitService {
   /// به‌روزرسانی استفاده در دیتابیس
   Future<void> _updateUsageInDatabase(String userId, int count) async {
     try {
-      await _supabase.from(_tableName).upsert({
+      await _backend.from(_tableName).upsert({
         'user_id': userId,
         'feature_name': _featureName,
         'usage_type': _usageType,

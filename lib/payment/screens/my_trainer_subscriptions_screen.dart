@@ -5,7 +5,7 @@ import 'package:gymaipro/payment/services/trainer_subscription_service.dart';
 import 'package:gymaipro/payment/widgets/trainer_subscription_card.dart';
 import 'package:gymaipro/theme/app_theme.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:gymaipro/core/backend_client.dart';
 
 /// صفحه اشتراک‌های مربی کاربر
 class MyTrainerSubscriptionsScreen extends StatefulWidget {
@@ -45,7 +45,7 @@ class _MyTrainerSubscriptionsScreenState
     });
 
     try {
-      final currentUser = Supabase.instance.client.auth.currentUser;
+      final currentUser = GymBackend.instance.client.auth.currentUser;
       if (currentUser != null) {
         final subscriptions = await _subscriptionService.getUserSubscriptions(
           currentUser.id,

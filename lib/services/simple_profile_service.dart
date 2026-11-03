@@ -4,13 +4,13 @@ import 'package:gymaipro/dashboard/services/dashboard_profile_mapper.dart';
 import 'package:gymaipro/meal_log/models/nutrition_goal.dart';
 import 'package:gymaipro/utils/auth_helper.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:gymaipro/core/backend_client.dart';
 // Removed dependency on ProfileService to keep a single source if we deprecate it
 
 class SimpleProfileService {
-  static SupabaseClient get client => Supabase.instance.client;
+  static BackendClient get client => GymBackend.instance.client;
 
-  // In-memory cache to prevent repeated Supabase queries/rebuild churn
+  // In-memory cache to prevent repeated GymBackend queries/rebuild churn
   static Map<String, dynamic>? _cachedProfile;
   static DateTime? _cachedProfileAt;
   static Future<Map<String, dynamic>?>? _inFlightProfile;

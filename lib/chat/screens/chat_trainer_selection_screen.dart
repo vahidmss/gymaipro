@@ -13,7 +13,7 @@ import 'package:gymaipro/widgets/user_role_badge.dart';
 import 'package:gymaipro/utils/widget_safety_utils.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:gymaipro/core/backend_client.dart';
 
 class ChatTrainerSelectionScreen extends StatefulWidget {
   const ChatTrainerSelectionScreen({super.key});
@@ -53,7 +53,7 @@ class _ChatTrainerSelectionScreenState
       // Load cached role to render correct tab instantly
       final prefs = await SharedPreferences.getInstance();
       final cachedRole = prefs.getString('cached_user_role');
-      final authUser = Supabase.instance.client.auth.currentUser;
+      final authUser = GymBackend.instance.client.auth.currentUser;
       if (mounted) {
         SafeSetState.call(this, () {
           _userRole = cachedRole ?? _userRole;

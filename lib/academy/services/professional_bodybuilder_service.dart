@@ -1,6 +1,6 @@
 import 'package:gymaipro/academy/models/professional_bodybuilder.dart';
 import 'package:gymaipro/utils/cache_service.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:gymaipro/core/backend_client.dart';
 
 class ProfessionalBodybuilderService {
   static const String _tableName = 'professional_bodybuilders';
@@ -32,7 +32,7 @@ class ProfessionalBodybuilderService {
     }
 
     try {
-      var query = Supabase.instance.client
+      var query = GymBackend.instance.client
           .from(_tableName)
           .select();
 
@@ -74,7 +74,7 @@ class ProfessionalBodybuilderService {
 
   static Future<ProfessionalBodybuilder?> fetchBodybuilderById(int id) async {
     try {
-      final response = await Supabase.instance.client
+      final response = await GymBackend.instance.client
           .from(_tableName)
           .select()
           .eq('id', id)

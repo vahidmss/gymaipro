@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:gymaipro/academy/models/article.dart';
-import 'package:gymaipro/academy/services/article_comment_supabase_service.dart';
-import 'package:gymaipro/academy/services/article_like_supabase_service.dart';
-import 'package:gymaipro/academy/services/article_rating_supabase_service.dart';
-import 'package:gymaipro/academy/services/article_read_supabase_service.dart';
+import 'package:gymaipro/academy/services/article_comment_service.dart';
+import 'package:gymaipro/academy/services/article_like_service.dart';
+import 'package:gymaipro/academy/services/article_rating_service.dart';
+import 'package:gymaipro/academy/services/article_read_service.dart';
 import 'package:gymaipro/academy/services/article_stats_cache_service.dart';
 import 'package:gymaipro/academy/widgets/article_content.dart';
 import 'package:gymaipro/academy/widgets/article_image.dart';
@@ -18,7 +18,7 @@ import 'package:gymaipro/utils/safe_set_state.dart';
 import 'package:gymaipro/utils/widget_safety_utils.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:shamsi_date/shamsi_date.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:gymaipro/core/backend_client.dart';
 
 class ArticleDetailScreen extends StatefulWidget {
   const ArticleDetailScreen({required this.article, super.key});
@@ -62,7 +62,7 @@ class _ArticleDetailScreenState extends State<ArticleDetailScreen> {
 
   Future<void> _loadLikeState() async {
     try {
-      final likeState = await ArticleLikeSupabaseService.getState(
+      final likeState = await ArticleLikeService.getState(
         widget.article.id,
       );
       if (mounted) {
@@ -76,7 +76,7 @@ class _ArticleDetailScreenState extends State<ArticleDetailScreen> {
 
   Future<void> _loadRatingStats() async {
     try {
-      final stats = await ArticleRatingSupabaseService.getStats(
+      final stats = await ArticleRatingService.getStats(
         widget.article.id,
       );
       if (mounted) {
@@ -91,7 +91,7 @@ class _ArticleDetailScreenState extends State<ArticleDetailScreen> {
 
   Future<void> _loadComments() async {
     try {
-      final comments = await ArticleCommentSupabaseService.fetchComments(
+      final comments = await ArticleCommentService.fetchComments(
         widget.article.id,
       );
       if (mounted) {
@@ -103,7 +103,7 @@ class _ArticleDetailScreenState extends State<ArticleDetailScreen> {
 
   Future<void> _loadReadState() async {
     try {
-      final isRead = await ArticleReadSupabaseService.isRead(widget.article.id);
+      final isRead = await ArticleReadService.isRead(widget.article.id);
       if (mounted) {
         setState(() => _isRead = isRead);
       }
@@ -136,7 +136,7 @@ class _ArticleDetailScreenState extends State<ArticleDetailScreen> {
 
   Future<void> _toggleLike() async {
     try {
-      final state = await ArticleLikeSupabaseService.toggle(widget.article.id);
+      final state = await ArticleLikeService.toggle(widget.article.id);
       if (mounted) {
         setState(() {
           _liked = state.liked;
@@ -160,7 +160,7 @@ class _ArticleDetailScreenState extends State<ArticleDetailScreen> {
 
   Future<void> _markAsRead() async {
     try {
-      await ArticleReadSupabaseService.markAsRead(widget.article.id);
+      await ArticleReadService.markAsRead(widget.article.id);
       if (!mounted) return;
       setState(() {
         _isRead = true;
@@ -205,7 +205,7 @@ class _ArticleDetailScreenState extends State<ArticleDetailScreen> {
 
   Future<void> _submitComment(String comment) async {
     try {
-      final user = Supabase.instance.client.auth.currentUser;
+      final user = GymBackend.instance.client.auth.currentUser;
       if (user == null) {
         if (!mounted) return;
         ScaffoldMessenger.of(context).showSnackBar(
@@ -223,12 +223,12 @@ class _ArticleDetailScreenState extends State<ArticleDetailScreen> {
           user.userMetadata?['username'] ??
           user.email?.split('@').first ??
           'کاربر';
-      await ArticleCommentSupabaseService.addComment(
+      await ArticleCommentService.addComment(
         articleId: widget.article.id,
         authorName: displayName.toString(),
         content: comment,
       );
-      final list = await ArticleCommentSupabaseService.fetchComments(
+      final list = await ArticleCommentService.fetchComments(
         widget.article.id,
       );
       if (mounted) {
@@ -392,7 +392,7 @@ class _ArticleDetailScreenState extends State<ArticleDetailScreen> {
                             onRate: (v) async {
                               try {
                                 final out =
-                                    await ArticleRatingSupabaseService.upsert(
+                                    await ArticleRatingService.upsert(
                                       widget.article.id,
                                       v,
                                     );

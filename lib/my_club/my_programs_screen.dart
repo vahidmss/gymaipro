@@ -18,7 +18,7 @@ import 'package:gymaipro/utils/auth_helper.dart';
 import 'package:gymaipro/workout_log/services/beginner_starter_program_service.dart';
 import 'package:gymaipro/workout_plan_builder/services/workout_program_service.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:gymaipro/core/backend_client.dart';
 
 class MyProgramsScreen extends StatefulWidget {
   const MyProgramsScreen({super.key});
@@ -28,7 +28,7 @@ class MyProgramsScreen extends StatefulWidget {
 }
 
 class _MyProgramsScreenState extends State<MyProgramsScreen> {
-  final SupabaseClient _db = Supabase.instance.client;
+  final BackendClient _db = GymBackend.instance.client;
   final ActiveProgramService _active = ActiveProgramService();
   final ActiveMealPlanService _activeMealPlan = ActiveMealPlanService();
   final TrainerSubscriptionService _subscriptionService =

@@ -7,7 +7,7 @@ import 'package:gymaipro/widgets/gymai_network_image.dart';
 import 'package:gymaipro/user_profile/services/user_profile_service.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:shamsi_date/shamsi_date.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:gymaipro/core/backend_client.dart';
 
 class UserDetailsScreenMealPlanBuilder extends StatefulWidget {
   const UserDetailsScreenMealPlanBuilder({
@@ -48,9 +48,9 @@ class _UserDetailsScreenMealPlanBuilderState
       _profile = await UserProfileService.fetchProfile(widget.userId);
 
       // بارگذاری اطلاعات محرمانه - همیشه تلاش می‌کنیم حتی اگر consent نداشته باشد
-      final supabase = Supabase.instance.client;
+      final backend = GymBackend.instance.client;
       try {
-        final confRow = await supabase
+        final confRow = await backend
             .from('confidential_user_info')
             .select()
             .eq('profile_id', widget.userId)

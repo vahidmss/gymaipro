@@ -5,10 +5,10 @@ import 'package:gymaipro/models/trainer_review.dart';
 import 'package:gymaipro/profile/models/user_profile.dart';
 import 'package:gymaipro/profile/repositories/profile_repository.dart';
 import 'package:gymaipro/workout_plan_builder/models/workout_program.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:gymaipro/core/backend_client.dart';
 
 class TrainerService {
-  final SupabaseClient _client = Supabase.instance.client;
+  final BackendClient _client = GymBackend.instance.client;
 
   // Fetch all trainers
   Future<List<UserProfile>> getAllTrainers() async {

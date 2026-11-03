@@ -12,7 +12,7 @@ import 'package:gymaipro/notification/repositories/notification_repository.dart'
 import 'package:gymaipro/notification/services/notification_sync_bus.dart';
 import 'package:gymaipro/notification/services/push_health_monitor.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:gymaipro/core/backend_client.dart';
 
 enum NotificationFallbackSyncState { healthy, degraded, error, skipped, unknown }
 
@@ -93,7 +93,7 @@ class NotificationFallbackSyncService {
     }
 
     try {
-      final user = Supabase.instance.client.auth.currentUser;
+      final user = GymBackend.instance.client.auth.currentUser;
       if (user == null) {
         await _markSuccess(
           prefs: prefs,
@@ -210,7 +210,7 @@ class NotificationFallbackSyncService {
   }
 
   Future<int> _loadUnreadChats() async {
-    final user = Supabase.instance.client.auth.currentUser;
+    final user = GymBackend.instance.client.auth.currentUser;
     if (user == null) return 0;
 
     final conversations = await _chatService.getConversations();
@@ -218,10 +218,10 @@ class NotificationFallbackSyncService {
   }
 
   Future<int> _loadPendingFriendRequests() async {
-    final user = Supabase.instance.client.auth.currentUser;
+    final user = GymBackend.instance.client.auth.currentUser;
     if (user == null) return 0;
 
-    final rows = await Supabase.instance.client
+    final rows = await GymBackend.instance.client
         .from('friendship_requests')
         .select('id')
         .eq('requested_id', user.id)

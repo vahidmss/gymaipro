@@ -1,10 +1,10 @@
 import 'package:flutter/foundation.dart';
 import 'package:gymaipro/services/simple_profile_service.dart';
 import 'package:gymaipro/trainer_ranking/models/certificate.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:gymaipro/core/backend_client.dart';
 
 class CertificateService {
-  static final SupabaseClient _client = Supabase.instance.client;
+  static final BackendClient _client = GymBackend.instance.client;
 
   static Future<int> countApprovedTrainerCertificates(String trainerId) async {
     try {

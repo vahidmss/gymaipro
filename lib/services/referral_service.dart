@@ -1,7 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:gymaipro/profile/repositories/profile_repository.dart';
 import 'package:gymaipro/services/simple_profile_service.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:gymaipro/core/backend_client.dart';
 
 /// سرویس مدیریت سیستم دعوت و کد معرف
 /// کد معرف همان username کاربر است
@@ -9,7 +9,7 @@ class ReferralService {
   factory ReferralService() => _instance;
   ReferralService._internal();
   static final ReferralService _instance = ReferralService._internal();
-  final SupabaseClient _client = Supabase.instance.client;
+  final BackendClient _client = GymBackend.instance.client;
   final ProfileRepository _profiles = ProfileRepository.instance;
 
   /// ثبت کد معرف هنگام ثبت‌نام

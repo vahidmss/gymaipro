@@ -4,26 +4,26 @@ import 'package:gymaipro/ai/context/coach_conversation_summary.dart';
 import 'package:gymaipro/ai/persistence/coach_persistence_keys.dart';
 import 'package:gymaipro/ai/persistence/coach_persistence_sync.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:gymaipro/core/backend_client.dart';
 
-/// Local + Supabase store for rolling coach conversation summaries.
+/// Local + GymBackend store for rolling coach conversation summaries.
 class ConversationSummaryRepository {
   ConversationSummaryRepository({
     SharedPreferences? preferences,
-    SupabaseClient? client,
+    BackendClient? client,
     this.enableRemoteSync = true,
   }) : _preferences = preferences,
        _clientOverride = client;
 
   final SharedPreferences? _preferences;
-  final SupabaseClient? _clientOverride;
+  final BackendClient? _clientOverride;
   final bool enableRemoteSync;
   static const _table = 'coach_conversation_summaries';
 
-  SupabaseClient? get _client {
+  BackendClient? get _client {
     if (_clientOverride != null) return _clientOverride;
     try {
-      return Supabase.instance.client;
+      return GymBackend.instance.client;
     } on Object {
       return null;
     }

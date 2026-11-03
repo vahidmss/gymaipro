@@ -16,7 +16,7 @@ import 'package:gymaipro/user_profile/widgets/trainer_student_sections.dart';
 import 'package:gymaipro/utils/format_utils.dart';
 import 'package:gymaipro/widgets/gymai_network_image.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:gymaipro/core/backend_client.dart';
 
 /// اسکرین پروفایل ورزشکار (عمومی)
 /// اگر [isTrainerViewer] باشد، همان صفحه با سلسله‌مراتب و اکشن‌های مربی نمایش داده می‌شود.
@@ -716,7 +716,7 @@ class _AthleteProfileScreenState extends State<AthleteProfileScreen> {
   }
 
   Widget _buildQuickActions() {
-    final currentAuthId = Supabase.instance.client.auth.currentUser?.id;
+    final currentAuthId = GymBackend.instance.client.auth.currentUser?.id;
     final profileAuthId = (_profile?['auth_user_id'] ?? '').toString();
     final profileId = (_profile?['id'] ?? '').toString();
     final isSelf =

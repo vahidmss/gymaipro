@@ -14,7 +14,7 @@ class PushNotificationPolicy {
 
   /// Client may call Edge Functions that deliver via FCM.
   static bool get shouldAttemptServerPush =>
-      isFcmPushEnabled && AppConfig.supabaseEdgeFunctionsEnabled;
+      isFcmPushEnabled && true;
 
   /// Local tray fallback when push is off or the device channel looks unhealthy.
   static bool shouldShowFallbackTray({required bool pushHealthy}) {
@@ -30,7 +30,7 @@ class PushNotificationPolicy {
         '🔔 Push mode: hybrid — FCM when reachable, auto in-app fallback on '
         'filtered networks (runtime health via PushHealthMonitor)',
       );
-    } else if (isFcmPushEnabled && !AppConfig.supabaseEdgeFunctionsEnabled) {
+    } else if (isFcmPushEnabled && !true) {
       debugPrint(
         '🔔 Push mode: FCM flag on but Edge Functions disabled — local fallback only',
       );

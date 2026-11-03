@@ -20,7 +20,7 @@ import 'package:gymaipro/utils/widget_safety_utils.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:shamsi_date/shamsi_date.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:gymaipro/core/backend_client.dart';
 
 /// لیست گفتگوهای خصوصی در هاب اجتماعی (با جستجو و کشیدن برای به‌روزرسانی).
 class ChatConversationsScreen extends StatefulWidget {
@@ -154,7 +154,7 @@ class _ChatConversationsScreenState extends State<ChatConversationsScreen>
       final int limit = conversations.length < 30 ? conversations.length : 30;
       for (int i = 0; i < limit; i++) {
         final conv = conversations[i];
-        final currentUserId = Supabase.instance.client.auth.currentUser?.id;
+        final currentUserId = GymBackend.instance.client.auth.currentUser?.id;
         if (currentUserId == null) continue;
         final otherUserId = conv.getOtherUserId(currentUserId);
         final cached = prefs.getString('avatar_url_$otherUserId');
@@ -167,7 +167,7 @@ class _ChatConversationsScreenState extends State<ChatConversationsScreen>
       // Refresh latest avatar URLs from server in background
       for (int i = 0; i < limit; i++) {
         final conv = conversations[i];
-        final currentUserId = Supabase.instance.client.auth.currentUser?.id;
+        final currentUserId = GymBackend.instance.client.auth.currentUser?.id;
         if (currentUserId == null) continue;
         final otherUserId = conv.getOtherUserId(currentUserId);
         unawaited(_refreshAvatar(otherUserId));
@@ -208,7 +208,7 @@ class _ChatConversationsScreenState extends State<ChatConversationsScreen>
   void _updateConversation(ChatConversation newConversation) {
     SafeSetState.call(this, () {
       // حذف مکالمات تکراری بر اساس ترکیب user1_id و user2_id
-      final currentUserId = Supabase.instance.client.auth.currentUser?.id;
+      final currentUserId = GymBackend.instance.client.auth.currentUser?.id;
       if (currentUserId == null) return;
 
       // ایجاد کلید منحصر به فرد
@@ -393,7 +393,7 @@ class _ChatConversationsScreenState extends State<ChatConversationsScreen>
   }
 
   Widget _buildConversationsList() {
-    final currentUserId = Supabase.instance.client.auth.currentUser?.id;
+    final currentUserId = GymBackend.instance.client.auth.currentUser?.id;
     if (currentUserId == null) {
       return const ChatHubEmptyView(
         icon: LucideIcons.userX,
@@ -651,7 +651,7 @@ class _ChatConversationsScreenState extends State<ChatConversationsScreen>
   }
 
   Future<void> _confirmAndBlockUser(ChatConversation conversation) async {
-    final currentUserId = Supabase.instance.client.auth.currentUser?.id;
+    final currentUserId = GymBackend.instance.client.auth.currentUser?.id;
     if (currentUserId == null) {
       WidgetSafetyUtils.safeShowSnackBar(
         context,
@@ -819,7 +819,7 @@ class _ChatConversationsScreenState extends State<ChatConversationsScreen>
     unawaited(AppFeedbackService.instance.selection());
 
     // دریافت ID کاربر فعلی
-    final currentUserId = Supabase.instance.client.auth.currentUser?.id;
+    final currentUserId = GymBackend.instance.client.auth.currentUser?.id;
     if (currentUserId == null) return;
 
     // تشخیص نام کاربر دیگر؛ از کش پیش‌لودشده استفاده می‌کنیم
@@ -845,7 +845,7 @@ class _ChatConversationsScreenState extends State<ChatConversationsScreen>
   // پیش‌لود نام و نقش کاربرانِ طرف مکالمه‌ها تا بدون فلیکر نمایش داده شوند
   Future<void> _preloadUserMeta(List<ChatConversation> conversations) async {
     try {
-      final currentUserId = Supabase.instance.client.auth.currentUser?.id;
+      final currentUserId = GymBackend.instance.client.auth.currentUser?.id;
       if (currentUserId == null) return;
 
       final Set<String> userIds = {};

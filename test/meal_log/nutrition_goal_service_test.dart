@@ -115,7 +115,7 @@ void main() {
 
   test('goal reached detection when weight at target', () {
     // Pure math check via preview/fromProfile — service persistence needs
-    // Supabase; assert tolerance logic via mode + weight comparison.
+    // Backend; assert tolerance logic via mode + weight comparison.
     final goal = NutritionGoal(
       mode: NutritionGoalMode.lose,
       targetWeightKg: 80,

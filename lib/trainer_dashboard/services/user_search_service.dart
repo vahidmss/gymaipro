@@ -1,12 +1,12 @@
 ﻿import 'package:gymaipro/profile/repositories/profile_repository.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:gymaipro/core/backend_client.dart';
 
 class UserSearchService {
   factory UserSearchService() => _instance;
   UserSearchService._internal();
   static final UserSearchService _instance = UserSearchService._internal();
 
-  final SupabaseClient _client = Supabase.instance.client;
+  final BackendClient _client = GymBackend.instance.client;
   final ProfileRepository _profiles = ProfileRepository.instance;
 
   // جستجوی ورزشکاران (برای مربی‌ها)

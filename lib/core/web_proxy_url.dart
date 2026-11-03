@@ -1,6 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:gymaipro/config/app_config.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:gymaipro/core/backend_client.dart';
 
 /// CORS-safe URLs for Flutter Web (images, WordPress REST, CDN files).
 abstract final class WebProxyUrl {
@@ -25,8 +25,8 @@ abstract final class WebProxyUrl {
 
   static String resolve(String url) {
     if (!needsProxy(url)) return url;
-    final base = AppConfig.supabaseUrl.replaceFirst(RegExp(r'/$'), '');
-    final anon = AppConfig.supabaseAnonKey;
+    final base = AppConfig.apiBaseUrl.replaceFirst(RegExp(r'/$'), '');
+    final anon = AppConfig.apiBaseUrl;
     return Uri.parse('$base/functions/v1/music-proxy')
         .replace(
           queryParameters: {
@@ -39,10 +39,10 @@ abstract final class WebProxyUrl {
 
   static Map<String, String> fetchHeaders() {
     final headers = <String, String>{
-      'apikey': AppConfig.supabaseAnonKey,
+      'apikey': AppConfig.apiBaseUrl,
     };
     try {
-      final token = Supabase.instance.client.auth.currentSession?.accessToken;
+      final token = GymBackend.instance.client.auth.currentSession?.accessToken;
       if (token != null && token.isNotEmpty) {
         headers['Authorization'] = 'Bearer $token';
       }

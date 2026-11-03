@@ -1,5 +1,5 @@
 ﻿import 'package:flutter/foundation.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:gymaipro/core/backend_client.dart';
 
 class TrainerClientService {
   factory TrainerClientService() => _instance;
@@ -7,7 +7,7 @@ class TrainerClientService {
   static final TrainerClientService _instance =
       TrainerClientService._internal();
 
-  final SupabaseClient _client = Supabase.instance.client;
+  final BackendClient _client = GymBackend.instance.client;
 
   // ایجاد رابطه مربی-شاگرد (در انتظار تایید)
   Future<void> createTrainerClientRelationship({

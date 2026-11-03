@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 
 class AppTheme {
@@ -244,6 +245,49 @@ class AppTheme {
   }
 
   // ============================================
+  // Status bar / navigation bar (single source of truth)
+  // ============================================
+  static SystemUiOverlayStyle systemOverlayStyleFor(Brightness brightness) {
+    final isDark = brightness == Brightness.dark;
+    return SystemUiOverlayStyle(
+      statusBarColor: Colors.transparent,
+      statusBarIconBrightness: isDark ? Brightness.light : Brightness.dark,
+      statusBarBrightness: isDark ? Brightness.dark : Brightness.light,
+      systemNavigationBarColor: Colors.transparent,
+      systemNavigationBarIconBrightness:
+          isDark ? Brightness.light : Brightness.dark,
+    );
+  }
+
+  /// AppBarTheme for tab/shell pages. Always sets [systemOverlayStyle] so a
+  /// transparent AppBar in light mode does not flip status icons to white.
+  static AppBarTheme pageAppBarTheme(
+    BuildContext context, {
+    Color? backgroundColor,
+    double elevation = 0,
+  }) {
+    final brightness = Theme.of(context).brightness;
+    return AppBarTheme(
+      backgroundColor: backgroundColor ?? context.backgroundColor,
+      foregroundColor: context.textColor,
+      elevation: elevation,
+      scrolledUnderElevation: 0,
+      surfaceTintColor: Colors.transparent,
+      shadowColor: brightness == Brightness.dark
+          ? Colors.transparent
+          : Colors.black.withValues(alpha: 0.06),
+      systemOverlayStyle: systemOverlayStyleFor(brightness),
+      iconTheme: IconThemeData(color: context.textColor),
+      titleTextStyle: TextStyle(
+        color: context.textColor,
+        fontWeight: FontWeight.bold,
+        fontSize: 18.sp,
+        fontFamily: fontFamily,
+      ),
+    );
+  }
+
+  // ============================================
   // تم‌های Material
   // ============================================
   static ThemeData get darkTheme => darkGoldTheme;
@@ -314,6 +358,7 @@ class AppTheme {
       foregroundColor: lightTextColor,
       elevation: 0,
       shadowColor: Colors.black.withValues(alpha: 0.06),
+      systemOverlayStyle: systemOverlayStyleFor(Brightness.light),
       titleTextStyle: TextStyle(
         color: lightTextColor,
         fontWeight: FontWeight.bold,
@@ -439,6 +484,7 @@ class AppTheme {
       elevation: 0,
       surfaceTintColor: Colors.transparent,
       shadowColor: Colors.transparent,
+      systemOverlayStyle: systemOverlayStyleFor(Brightness.dark),
       titleTextStyle: TextStyle(
         color: darkTextColor,
         fontWeight: FontWeight.bold,
@@ -483,6 +529,9 @@ class AppTheme {
 // Extension برای دسترسی آسان به رنگ‌های تم
 // ============================================
 extension AppThemeExtension on BuildContext {
+  SystemUiOverlayStyle get systemOverlayStyle =>
+      AppTheme.systemOverlayStyleFor(Theme.of(this).brightness);
+
   // رنگ‌های اصلی بر اساس تم
   Color get backgroundColor {
     final brightness = Theme.of(this).brightness;

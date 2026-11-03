@@ -27,7 +27,7 @@ import 'package:gymaipro/admin/screens/admin_wallets_screen.dart';
 import 'package:gymaipro/admin/services/admin_service.dart';
 import 'package:gymaipro/theme/app_theme.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:gymaipro/core/backend_client.dart';
 
 /// صفحه اصلی پنل ادمین
 class AdminDashboardScreen extends StatefulWidget {
@@ -137,7 +137,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
 
   Future<void> _checkAdminStatus() async {
     try {
-      final user = Supabase.instance.client.auth.currentUser;
+      final user = GymBackend.instance.client.auth.currentUser;
       if (user == null) {
         if (mounted) {
           Navigator.pop(context);

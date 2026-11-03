@@ -272,7 +272,7 @@ class _DiscoverSectionState extends State<DiscoverSection>
 
       final withImagesSoFar =
           allExercises.where((e) => e.imageUrl.isNotEmpty).length;
-      // Only pull full Supabase catalog if custom/public items are not enough.
+      // Only pull full GymBackend catalog if custom/public items are not enough.
       if (withImagesSoFar < 5) {
         await _appendCatalogExercises(allExercises);
       }

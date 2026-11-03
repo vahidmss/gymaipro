@@ -5,7 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:gymaipro/auth/services/auth_state_service.dart';
 import 'package:gymaipro/core/app_navigator.dart';
-import 'package:gymaipro/auth/services/supabase_service.dart' as auth_supabase;
+import 'package:gymaipro/auth/services/auth_service.dart' as auth_backend;
 import 'package:gymaipro/auth/widgets/profile_completion_widgets.dart';
 import 'package:gymaipro/profile/repositories/profile_repository.dart';
 import 'package:gymaipro/dashboard/services/dashboard_cache_service.dart';
@@ -18,7 +18,7 @@ import 'package:gymaipro/theme/app_theme.dart';
 import 'package:gymaipro/utils/animation_utils.dart';
 import 'package:responsive_framework/responsive_framework.dart';
 import 'package:shamsi_date/shamsi_date.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:gymaipro/core/backend_client.dart';
 
 class ProfileCompletionScreen extends StatefulWidget {
   const ProfileCompletionScreen({
@@ -1216,7 +1216,7 @@ class _RegistrationLoadingScreenState extends State<RegistrationLoadingScreen>
   bool _autoRetryScheduled = false;
 
   String get _normalizedPhone =>
-      auth_supabase.SupabaseService().normalizePhoneNumber(widget.phoneNumber);
+      auth_backend.AuthService().normalizePhoneNumber(widget.phoneNumber);
 
   @override
   void initState() {
@@ -1308,14 +1308,14 @@ class _RegistrationLoadingScreenState extends State<RegistrationLoadingScreen>
   }
 
   Future<void> _runRegistrationPipeline() async {
-    final supabaseService = auth_supabase.SupabaseService();
+    final authService = auth_backend.AuthService();
     final normalizedPhone = _normalizedPhone;
 
     debugPrint('=== REGISTRATION LOADING: Starting registration ===');
     debugPrint('Phone: $normalizedPhone');
     debugPrint('Username: ${widget.username}');
 
-    final session = await supabaseService
+    final session = await authService
         .signUpWithPhone(normalizedPhone, widget.username)
         .timeout(_authStepTimeout);
 
@@ -1368,10 +1368,10 @@ class _RegistrationLoadingScreenState extends State<RegistrationLoadingScreen>
   }
 
   Future<bool> _tryFinishIfAlreadyRegistered() async {
-    final supabaseService = auth_supabase.SupabaseService();
+    final authService = auth_backend.AuthService();
     final normalizedPhone = _normalizedPhone;
 
-    Session? session = Supabase.instance.client.auth.currentSession;
+    Session? session = GymBackend.instance.client.auth.currentSession;
     if (session != null &&
         await _isRegistrationCompleteInDb(userId: session.user.id)) {
       await AuthStateService()
@@ -1382,7 +1382,7 @@ class _RegistrationLoadingScreenState extends State<RegistrationLoadingScreen>
     }
 
     try {
-      session = await supabaseService
+      session = await authService
           .signInWithPhone(normalizedPhone)
           .timeout(_authStepTimeout);
       if (session != null &&
@@ -1401,7 +1401,7 @@ class _RegistrationLoadingScreenState extends State<RegistrationLoadingScreen>
     if (profileByPhone != null &&
         _rowIndicatesCompleteRegistration(profileByPhone)) {
       try {
-        session = await supabaseService
+        session = await authService
             .signInWithPhone(normalizedPhone)
             .timeout(_authStepTimeout);
         if (session != null) {
@@ -1421,7 +1421,7 @@ class _RegistrationLoadingScreenState extends State<RegistrationLoadingScreen>
 
   Future<Map<String, dynamic>?> _fetchProfileByPhone(String phone) async {
     try {
-      return await Supabase.instance.client
+      return await GymBackend.instance.client
           .from('profiles')
           .select('id, username, first_name, last_name, height, weight')
           .eq('phone_number', phone)
@@ -1446,7 +1446,7 @@ class _RegistrationLoadingScreenState extends State<RegistrationLoadingScreen>
 
   Future<bool> _isRegistrationCompleteInDb({required String userId}) async {
     try {
-      final row = await Supabase.instance.client
+      final row = await GymBackend.instance.client
           .from('profiles')
           .select('id, username, first_name, last_name, height, weight')
           .eq('id', userId)
@@ -1543,7 +1543,7 @@ class _RegistrationLoadingScreenState extends State<RegistrationLoadingScreen>
     required String normalizedPhone,
     required Map<String, dynamic> updates,
   }) async {
-    final client = Supabase.instance.client;
+    final client = GymBackend.instance.client;
     final emailForAuth =
         '${normalizedPhone.replaceAll(RegExp(r'\D'), '')}@gym.ai';
     final cleanUpdates = Map<String, dynamic>.from(updates)

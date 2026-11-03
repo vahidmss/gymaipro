@@ -4,7 +4,7 @@ import 'package:gymaipro/admin/services/exercise_sync_service.dart';
 import 'package:gymaipro/theme/app_theme.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
-/// صفحه sync تمرین‌ها از WordPress به Supabase
+/// صفحه sync تمرین‌ها از WordPress به GymBackend
 class AdminExerciseSyncScreen extends StatefulWidget {
   const AdminExerciseSyncScreen({super.key});
 
@@ -17,7 +17,7 @@ class _AdminExerciseSyncScreenState extends State<AdminExerciseSyncScreen> {
   bool _isLoading = false;
   bool _isLoadingCounts = true;
   int _wordpressCount = 0;
-  int _supabaseCount = 0;
+  int _backendCount = 0;
   String? _lastSyncMessage;
   SyncResult? _lastSyncResult;
 
@@ -31,10 +31,10 @@ class _AdminExerciseSyncScreenState extends State<AdminExerciseSyncScreen> {
     setState(() => _isLoadingCounts = true);
     try {
       final wpCount = await _syncService.getWordPressExerciseCount();
-      final sbCount = await _syncService.getSupabaseExerciseCount();
+      final sbCount = await _syncService.getGymBackendExerciseCount();
       setState(() {
         _wordpressCount = wpCount;
-        _supabaseCount = sbCount;
+        _backendCount = sbCount;
         _isLoadingCounts = false;
       });
     } catch (e) {
@@ -145,8 +145,8 @@ class _AdminExerciseSyncScreenState extends State<AdminExerciseSyncScreen> {
                     ),
                     SizedBox(height: 12.h),
                     Text(
-                      'این بخش برای sync تمرین‌ها از WordPress به Supabase استفاده می‌شود. '
-                      'پس از sync، تمام تمرین‌ها در Supabase ذخیره می‌شوند و اپ فقط از Supabase استفاده می‌کند.',
+                      'این بخش برای sync تمرین‌ها از WordPress به GymBackend استفاده می‌شود. '
+                      'پس از sync، تمام تمرین‌ها در GymBackend ذخیره می‌شوند و اپ فقط از GymBackend استفاده می‌کند.',
                       style: TextStyle(
                         fontFamily: AppTheme.fontFamily,
                         fontSize: 14.sp,
@@ -179,8 +179,8 @@ class _AdminExerciseSyncScreenState extends State<AdminExerciseSyncScreen> {
                   Expanded(
                     child: _buildCountCard(
                       isDark,
-                      'Supabase',
-                      _supabaseCount,
+                      'GymBackend',
+                      _backendCount,
                       LucideIcons.database,
                       AppTheme.goldColor,
                     ),

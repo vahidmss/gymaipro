@@ -73,7 +73,7 @@ class AppUpdateState {
   }
 }
 
-/// Coordinates sideloaded APK updates from Supabase for gym distribution.
+/// Coordinates sideloaded APK updates from GymBackend for gym distribution.
 class AppUpdateService {
   AppUpdateService._();
 

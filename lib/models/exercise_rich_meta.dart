@@ -1,6 +1,6 @@
 import 'dart:convert';
 
-/// متادیتای غنی تمرین (از `exercise_extended_json` و ستون‌های Supabase).
+/// متادیتای غنی تمرین (از `exercise_extended_json` و ستون‌های GymBackend).
 class ExerciseRichMeta {
   const ExerciseRichMeta({
     this.webSlug = '',
@@ -48,7 +48,7 @@ class ExerciseRichMeta {
     );
   }
 
-  factory ExerciseRichMeta.fromSupabaseRow(Map<String, dynamic> row) {
+  factory ExerciseRichMeta.fromGymBackendRow(Map<String, dynamic> row) {
     final ext = _parseJsonMap(row['exercise_extended_json']);
     final wpMeta = _parseJsonMap(ext['wp_meta']);
     final programming = _parseJsonMap(ext['programming']);

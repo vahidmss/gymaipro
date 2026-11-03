@@ -1,7 +1,7 @@
 import 'package:gymaipro/academy/models/article.dart';
 import 'package:gymaipro/dashboard/models/dashboard_snapshot.dart';
 import 'package:gymaipro/models/food.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:gymaipro/core/backend_client.dart';
 
 /// سرویس کشینگ حرفه‌ای برای داشبورد
 /// از الگوهای حرفه‌ای استفاده می‌کند:
@@ -49,7 +49,7 @@ class DashboardCacheService {
 
   /// راه‌اندازی Realtime subscriptions برای invalidation خودکار
   Future<void> _setupRealtimeSubscriptions() async {
-    final client = Supabase.instance.client;
+    final client = GymBackend.instance.client;
 
     try {
       // پاک کردن subscription های قبلی اگر وجود داشته باشند

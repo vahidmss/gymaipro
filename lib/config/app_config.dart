@@ -22,10 +22,31 @@ class AppConfig {
     return normalized == 'true' || normalized == '1';
   }
 
+  /// NestJS API Base URL
+  static String get apiBaseUrl {
+    const envUrl = String.fromEnvironment('API_BASE_URL');
+    if (envUrl.isNotEmpty) return envUrl.replaceFirst(RegExp(r'/$'), '');
+    final dotenvUrl = dotenvValue('API_BASE_URL');
+    if (dotenvUrl != null) return dotenvUrl.replaceFirst(RegExp(r'/$'), '');
+    if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
+      return 'http://10.0.2.2:3000/api';
+    }
+    return 'http://localhost:3000/api';
+  }
+
+  /// Socket.IO Base URL (without /api)
+  static String get socketBaseUrl {
+    const envUrl = String.fromEnvironment('SOCKET_BASE_URL');
+    if (envUrl.isNotEmpty) return envUrl.replaceFirst(RegExp(r'/$'), '');
+    final dotenvUrl = dotenvValue('SOCKET_BASE_URL');
+    if (dotenvUrl != null) return dotenvUrl.replaceFirst(RegExp(r'/$'), '');
+    if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
+      return 'http://10.0.2.2:3000';
+    }
+    return 'http://localhost:3000';
+  }
+
   /// Health endpoint used to decide if "online app backend" is reachable.
-  ///
-  /// Prefer setting BACKEND_HEALTHCHECK_URL in .env / --dart-define.
-  /// Default is compatible with Supabase-compatible self-hosted auth.
   static String get backendHealthCheckUrl {
     const envUrl = String.fromEnvironment('BACKEND_HEALTHCHECK_URL');
     if (envUrl.isNotEmpty) {
@@ -33,63 +54,7 @@ class AppConfig {
     }
     final dotenvUrl = dotenvValue('BACKEND_HEALTHCHECK_URL');
     if (dotenvUrl != null) return dotenvUrl;
-    // Prefer URL without forced `:443` for plain HTTP health probes.
-    final base = supabaseUrl
-        .replaceFirst(RegExp(r':443(?=/|$)'), '')
-        .replaceFirst(RegExp(r'/$'), '');
-    return '$base/auth/v1/health';
-  }
-
-  // Supabase configuration
-  static String get supabaseUrl {
-    const envUrl = String.fromEnvironment('SUPABASE_URL');
-    if (envUrl.isNotEmpty) {
-      return _supabaseUrlWithExplicitPort(envUrl);
-    }
-    final dotenvUrl = dotenvValue('SUPABASE_URL');
-    if (dotenvUrl != null) return _supabaseUrlWithExplicitPort(dotenvUrl);
-    // Default fallback: production API domain.
-    // This avoids web mixed-content failures when .env is missing on hosting.
-    return _supabaseUrlWithExplicitPort('https://api.gymaipro.ir');
-  }
-
-  /// Dart reports port 0 for `wss://` without an explicit port, which breaks
-  /// Realtime WebSocket (`https://host:0/...`). Keep `:443` / `:80` in the
-  /// string so `replaceAll('http','ws')` yields `wss://host:443/...`.
-  static String _supabaseUrlWithExplicitPort(String url) {
-    final trimmed = url.trim().replaceFirst(RegExp(r'/$'), '');
-    if (RegExp(r'^https://[^/:]+$').hasMatch(trimmed)) {
-      return trimmed.replaceFirstMapped(
-        RegExp('^https://([^/]+)'),
-        (match) => 'https://${match.group(1)}:443',
-      );
-    }
-    if (RegExp(r'^http://[^/:]+$').hasMatch(trimmed)) {
-      return trimmed.replaceFirstMapped(
-        RegExp('^http://([^/]+)'),
-        (match) => 'http://${match.group(1)}:80',
-      );
-    }
-    return trimmed;
-  }
-
-  static String get supabaseAnonKey {
-    const envKey = String.fromEnvironment('SUPABASE_ANON_KEY');
-    if (envKey.isNotEmpty) {
-      return envKey;
-    }
-    return dotenvValue('SUPABASE_ANON_KEY') ?? '';
-  }
-
-  /// اگر روی self-hosted هنوز Edge Functions راه نیفتاده، در .env بگذار false تا فراخوانی نشود.
-  static bool get supabaseEdgeFunctionsEnabled {
-    const env = String.fromEnvironment('SUPABASE_EDGE_FUNCTIONS_ENABLED');
-    if (env.isNotEmpty) {
-      return _isTruthy(env);
-    }
-    final v = dotenvValue('SUPABASE_EDGE_FUNCTIONS_ENABLED');
-    if (v != null) return _isTruthy(v);
-    return true;
+    return '$apiBaseUrl/health';
   }
 
   /// FCM push — قابلیت push به‌صورت پیش‌فرض روشن است، اما تحویل واقعی به‌صورت
@@ -133,7 +98,7 @@ class AppConfig {
   /// نام فارسی دستیار هوش مصنوعی (یکدست در UI)
   static const String gymAiDisplayName = 'جیم اِی آی';
 
-  /// شناسه پروفایل مربی سیستم در Supabase (profiles.id).
+  /// شناسه پروفایل مربی سیستم در پایگاه‌داده (profiles.id).
   /// اگر در دیتابیس حساب `gymai_trainer` دارید، UUID آن را اینجا بگذارید.
   static String get aiTrainerProfileId {
     const env = String.fromEnvironment('AI_TRAINER_PROFILE_ID');
@@ -180,8 +145,7 @@ class AppConfig {
   /// ساخت برنامه تمرینی پولی — همین مدل قوی‌تر؛ چت روی Mini می‌ماند.
   static const String aiWorkoutProgramModel = aiReasoningModel;
 
-  /// OTP از Edge Function سرور (send-otp / verify-otp) — credential پیامک در کلاینت نیست.
-  /// روی وب همیشه true. روی موبایل: OTP_USE_SERVER=false برای مسیر legacy.
+  /// OTP از سرور NestJS (/auth/send-otp و /auth/verify-otp)
   static bool get otpUseServerRoute {
     if (kIsWeb) return true;
     const env = String.fromEnvironment('OTP_USE_SERVER');
@@ -190,7 +154,7 @@ class AppConfig {
     }
     final v = dotenvValue('OTP_USE_SERVER');
     if (v != null) return _isTruthy(v);
-    return supabaseEdgeFunctionsEnabled;
+    return true;
   }
 
   /// اگر true باشد، درخواست‌های AI از Edge Function سرور (`openai-chat`) می‌روند.

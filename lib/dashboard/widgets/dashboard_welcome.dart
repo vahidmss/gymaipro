@@ -4,7 +4,7 @@ import 'package:gymaipro/dashboard/widgets/dashboard_rank_chip.dart';
 import 'package:gymaipro/theme/app_theme.dart';
 import 'package:gymaipro/widgets/gymai_network_image.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:gymaipro/core/backend_client.dart';
 
 /// هویت یکپارچه: آواتار + سلام + نام + متای ساکت.
 class WelcomeCard extends StatelessWidget {
@@ -47,7 +47,7 @@ class WelcomeCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final name = _getDisplayName();
     final streakDays = (streak != null && streak! > 0) ? streak! : 0;
-    final userId = Supabase.instance.client.auth.currentUser?.id ?? '';
+    final userId = GymBackend.instance.client.auth.currentUser?.id ?? '';
 
     return Padding(
       padding: EdgeInsets.only(top: 6.h, bottom: 6.h),

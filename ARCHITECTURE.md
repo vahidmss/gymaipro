@@ -663,7 +663,7 @@ or workout generation flows back into Coach v2 yet.
     - Added read-only context adapters for profile, confidential info,
       questionnaire, unified user fields, workout, heatmap, and local API usage.
     - Connected goals, equipment, restrictions, and preferences to real project
-      sources without adding business logic or new Supabase queries.
+      sources without adding business logic or new backend queries.
     - Added `AIContextEngine.buildCoachContext()` and
       `buildCoachContextForQuestion()` for real dry-run context assembly.
     - Kept Chat, Prompt, OpenAI, navigation, and workout generator runtime
@@ -986,7 +986,7 @@ flutter test  → 105/105 passed
 
 | Item | Count | Classification |
 |------|------:|----------------|
-| Data adapters (`context/adapters/`) | 9 | Infrastructure — reads Supabase/repos |
+| Data adapters (`context/adapters/`) | 9 | Infrastructure — reads Backend/repos |
 | `AIIntentDefinitions` | 1 | Provider selection for `AIContextEngine` |
 | `CoachContextPatch` | 1 | Provider merge artifact (not runtime boundary) |
 | Deprecated providers (`Chat`, `Recovery`) | 2 | Registered but return minimal patches |
@@ -1678,7 +1678,7 @@ Fixture catalog: `test/ai/workout/fixtures/workout_exercise_catalog_fixture.dart
 ### Remaining TODO (EPIC 19+)
 
 - Register `WorkoutGenerationSkill` in pipeline with `AIExerciseReadService`
-  catalog adapter (Supabase `ai_exercises`).
+  catalog adapter (Backend `ai_exercises`).
 - Mapper from typed `lib/ai/workout/models/workout_program.dart` → legacy
   `workout_plan_builder` model for `WorkoutProgramService.createProgram()`.
 - Wire generator into skill executor for `AIIntent.workoutGeneration` when
@@ -3337,7 +3337,7 @@ Scanned `lib/features/{coach,workout_today,coach_chat,live_workout,product_exper
 | `Preview failed` in Coach Chat error card | Replaced with `ProductCopy.previewLoadFailed` |
 | Stale mock comment in `coach_home_domain.dart` | Updated to document facade integration |
 | `پیشنهاد من` in `ProductCopy` | Section label only (not mock content) |
-| Supabase log noise in tests when resolver falls back | Handled via noop `programLoader` in tests; production uses real loader |
+| Backend log noise in tests when resolver falls back | Handled via noop `programLoader` in tests; production uses real loader |
 
 No remaining mock workout copy, placeholder timelines, or hardcoded coach narratives in Coach feature UI.
 

@@ -25,7 +25,7 @@ class LiveWorkoutSessionPersistence {
 
   static String liveSessionNote(String sessionId) => 'live_workout:$sessionId';
 
-  /// Upsert current live session into today's daily log (cache + Supabase).
+  /// Upsert current live session into today's daily log (cache + GymBackend).
   Future<LiveWorkoutPersistenceResult> persistSession({
     required WorkoutSession session,
     required String userId,

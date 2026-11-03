@@ -2,7 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:gymaipro/config/app_config.dart';
 import 'package:gymaipro/core/client_secret_guard.dart';
 import 'package:gymaipro/services/pattern_sms_service.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:gymaipro/core/backend_client.dart';
 
 /// پیامک‌های الگویی مربوط به درخواست/دریافت برنامه مربی.
 class TrainerProgramSmsService {
@@ -39,7 +39,7 @@ class TrainerProgramSmsService {
   /// ارسال از Edge Function (اعتبار SMS روی سرور؛ قابل اطمینان‌تر از کلاینت)
   static Future<bool> _sendViaServer({required String subscriptionId}) async {
     try {
-      final response = await Supabase.instance.client.functions.invoke(
+      final response = await GymBackend.instance.client.functions.invoke(
         'send-program-sms',
         body: {'subscription_id': subscriptionId},
       );

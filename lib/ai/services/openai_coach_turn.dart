@@ -11,7 +11,7 @@ import 'package:gymaipro/ai/tools/coach_chat_tool_definitions.dart';
 import 'package:gymaipro/ai/tools/coach_chat_tool_executor.dart';
 import 'package:gymaipro/config/app_config.dart';
 import 'package:http/http.dart' as http;
-import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:gymaipro/core/backend_client.dart';
 
 /// One coach chat OpenAI turn: optional tool loop, then streamed/plain text.
 class OpenAiCoachTurn {
@@ -210,7 +210,7 @@ class OpenAiCoachTurn {
   }
 
   Stream<String> _proxyStream(Map<String, dynamic> body) async* {
-    final session = Supabase.instance.client.auth.currentSession;
+    final session = GymBackend.instance.client.auth.currentSession;
     if (session == null) {
       throw const OpenAIException(
         'برای استفاده از هوش مصنوعی ابتدا وارد حساب کاربری شوید.',
@@ -221,12 +221,12 @@ class OpenAiCoachTurn {
     try {
       final request = http.Request(
         'POST',
-        Uri.parse('${AppConfig.supabaseUrl}/functions/v1/openai-chat'),
+        Uri.parse('${AppConfig.apiBaseUrl}/functions/v1/openai-chat'),
       );
       request.headers.addAll(<String, String>{
         'Content-Type': 'application/json',
         'Authorization': 'Bearer ${session.accessToken}',
-        'apikey': AppConfig.supabaseAnonKey,
+        'apikey': AppConfig.apiBaseUrl,
         'Accept': 'text/event-stream',
       });
       request.body = jsonEncode(body);
@@ -331,7 +331,7 @@ class OpenAiCoachTurn {
     Map<String, dynamic> body,
     Duration timeout,
   ) async {
-    final client = Supabase.instance.client;
+    final client = GymBackend.instance.client;
     if (client.auth.currentSession == null) {
       throw const OpenAIException(
         'برای استفاده از هوش مصنوعی ابتدا وارد حساب کاربری شوید.',
@@ -410,8 +410,8 @@ class OpenAiCoachTurn {
     if (!AppConfig.openaiUseProxy || AiEngineConfig.usesServerProxyRoute) {
       return false;
     }
-    return AppConfig.supabaseEdgeFunctionsEnabled &&
-        Supabase.instance.client.auth.currentSession != null &&
+    return true &&
+        GymBackend.instance.client.auth.currentSession != null &&
         _isNetwork(error);
   }
 

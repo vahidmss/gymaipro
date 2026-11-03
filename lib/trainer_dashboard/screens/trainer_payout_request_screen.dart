@@ -8,7 +8,7 @@ import 'package:gymaipro/payment/utils/payment_constants.dart';
 import 'package:gymaipro/theme/app_theme.dart';
 import 'package:gymaipro/utils/widget_safety_utils.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:gymaipro/core/backend_client.dart';
 
 /// صفحه درخواست برداشت مربی
 class TrainerPayoutRequestScreen extends StatefulWidget {
@@ -50,7 +50,7 @@ class _TrainerPayoutRequestScreenState
   Future<void> _loadData() async {
     WidgetSafetyUtils.safeSetState(this, () => _isLoading = true);
     try {
-      final user = Supabase.instance.client.auth.currentUser;
+      final user = GymBackend.instance.client.auth.currentUser;
       if (user != null) {
         final withdrawable = await _payoutService.getTrainerWithdrawable(user.id);
         final requests = await _payoutService.getTrainerPayoutRequests(user.id);

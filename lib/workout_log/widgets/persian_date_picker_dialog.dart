@@ -6,7 +6,7 @@ import 'package:gymaipro/utils/safe_set_state.dart';
 import 'package:gymaipro/widgets/gold_button.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:shamsi_date/shamsi_date.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:gymaipro/core/backend_client.dart';
 
 class PersianDatePickerDialog extends StatefulWidget {
   const PersianDatePickerDialog({
@@ -59,7 +59,7 @@ class _PersianDatePickerDialogState extends State<PersianDatePickerDialog> {
   }
 
   Future<void> _loadWorkoutLogDates() async {
-    final user = Supabase.instance.client.auth.currentUser;
+    final user = GymBackend.instance.client.auth.currentUser;
     if (user == null) return;
 
     final gregorian = Gregorian.fromDateTime(_currentMonth);
@@ -74,7 +74,7 @@ class _PersianDatePickerDialogState extends State<PersianDatePickerDialog> {
     final endDate = endJalali.toGregorian().toDateTime();
 
     try {
-      final response = await Supabase.instance.client
+      final response = await GymBackend.instance.client
           .from('workout_daily_logs')
           .select('log_date')
           .eq('user_id', user.id)

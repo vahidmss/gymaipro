@@ -37,7 +37,7 @@ import 'package:gymaipro/utils/animation_utils.dart';
 import 'package:gymaipro/utils/safe_set_state.dart';
 import 'package:gymaipro/utils/widget_safety_utils.dart';
 import 'package:provider/provider.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:gymaipro/core/backend_client.dart';
 
 class DashboardScreen extends StatefulWidget {
   const DashboardScreen({super.key});
@@ -144,7 +144,7 @@ class _DashboardScreenState extends State<DashboardScreen>
 
     try {
       // Shell snapshot from cache — validate it belongs to the current user.
-      final currentUser = Supabase.instance.client.auth.currentUser;
+      final currentUser = GymBackend.instance.client.auth.currentUser;
       var cachedSnapshot = cacheService.getSnapshot();
 
       if (cachedSnapshot != null && currentUser != null) {
@@ -392,10 +392,7 @@ class _DashboardScreenState extends State<DashboardScreen>
     return Theme(
       data: Theme.of(context).copyWith(
         scaffoldBackgroundColor: context.backgroundColor,
-        appBarTheme: AppBarTheme(
-          backgroundColor: context.backgroundColor,
-          elevation: 0,
-        ),
+        appBarTheme: AppTheme.pageAppBarTheme(context),
       ),
       child: DecoratedBox(
         decoration: context.pageDecoration,

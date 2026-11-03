@@ -137,7 +137,7 @@ class MusicPlayerService extends ChangeNotifier {
     return _streamingSource(normalizedUrl);
   }
 
-  /// When HTML audio cannot stream cross-origin, fetch via Supabase proxy and play blob.
+  /// When HTML audio cannot stream cross-origin, fetch via GymBackend proxy and play blob.
   Future<bool> _tryWebProxyBlobPlayback(String normalizedUrl) async {
     if (!kIsWeb) return false;
     try {

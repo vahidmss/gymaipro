@@ -8,7 +8,7 @@ import 'package:gymaipro/services/weekly_weight_service.dart';
 import 'package:gymaipro/theme/app_theme.dart';
 import 'package:responsive_framework/responsive_framework.dart';
 // Third-party imports
-import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:gymaipro/core/backend_client.dart';
 
 class FitnessMetrics extends StatefulWidget {
   const FitnessMetrics({required this.profileData, super.key});
@@ -64,7 +64,7 @@ class _FitnessMetricsState extends State<FitnessMetrics> {
       }
 
       // بارگذاری از API
-      final user = Supabase.instance.client.auth.currentUser;
+      final user = GymBackend.instance.client.auth.currentUser;
       if (user != null) {
         final latestWeight = await WeeklyWeightService.getLatestWeight(user.id);
         if (latestWeight != null) {

@@ -33,7 +33,7 @@ import 'package:gymaipro/workout_log/services/workout_program_log_service.dart';
 import 'package:gymaipro/workout_log/utils/workout_day_identity.dart';
 import 'package:gymaipro/workout_plan_builder/models/workout_program.dart'
     hide WorkoutSession;
-import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:gymaipro/core/backend_client.dart';
 
 class LiveWorkoutViewModel extends ChangeNotifier {
   LiveWorkoutViewModel({
@@ -1058,7 +1058,7 @@ class LiveWorkoutViewModel extends ChangeNotifier {
     if (_isDisposed) return;
     final session = _state.session;
     final userId =
-        _state.userId ?? Supabase.instance.client.auth.currentUser?.id;
+        _state.userId ?? GymBackend.instance.client.auth.currentUser?.id;
     if (session == null || userId == null || userId.isEmpty) {
       _previousSetsByExerciseId.clear();
       _previousLogDateByExerciseId.clear();

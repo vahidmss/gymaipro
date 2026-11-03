@@ -5,13 +5,13 @@ import 'package:gymaipro/my_club/services/confidential_user_info_service.dart';
 import 'package:gymaipro/profile/repositories/profile_repository.dart';
 import 'package:gymaipro/services/weekly_weight_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:gymaipro/core/backend_client.dart';
 
 /// سرویس کش کردن اطلاعات کاربر برای استفاده در هوش مصنوعی
 /// این سرویس اطلاعات پروفایل، اطلاعات محرمانه و وزن را در حافظه داخلی ذخیره می‌کند
 /// تا سرعت پاسخ‌دهی هوش مصنوعی افزایش یابد
 class UserContextCacheService {
-  static final SupabaseClient _supabase = Supabase.instance.client;
+  static final BackendClient _backend = GymBackend.instance.client;
   
   // کلیدهای SharedPreferences
   static const String _cacheKey = 'ai_user_context_cache';
@@ -33,7 +33,7 @@ class UserContextCacheService {
       final cacheData = jsonDecode(cacheJson) as Map<String, dynamic>;
 
       // Refuse cache belonging to another account (logout clear safety net).
-      final currentId = _supabase.auth.currentUser?.id;
+      final currentId = _backend.auth.currentUser?.id;
       final cachedId = cacheData['user_id']?.toString();
       if (currentId == null ||
           cachedId == null ||
@@ -89,7 +89,7 @@ class UserContextCacheService {
 
   static Future<void> _refreshUserContextCacheInternal() async {
     try {
-      final userId = _supabase.auth.currentUser?.id;
+      final userId = _backend.auth.currentUser?.id;
       if (userId == null) {
         if (kDebugMode) {
           print('AI Context Cache: No user logged in, skipping cache refresh');

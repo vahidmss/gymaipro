@@ -9,7 +9,7 @@ import 'package:gymaipro/ranking/services/ranking_tracker_helper.dart';
 import 'package:gymaipro/services/connectivity_service.dart';
 import 'package:gymaipro/services/simple_profile_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:gymaipro/core/backend_client.dart';
 
 class MealLogService {
   MealLogService();
@@ -77,7 +77,7 @@ class MealLogService {
       }
     }
 
-    final authId = Supabase.instance.client.auth.currentUser?.id;
+    final authId = GymBackend.instance.client.auth.currentUser?.id;
     if (authId != null && authId.isNotEmpty) {
       _cachedProfileUserId = authId;
     }
@@ -87,7 +87,7 @@ class MealLogService {
   /// Get food log for a specific date
   Future<FoodLog?> getLogForDate(DateTime date) async {
     try {
-      final client = Supabase.instance.client;
+      final client = GymBackend.instance.client;
       final userId = await _getCurrentUserId();
       if (userId == null) throw Exception('User not authenticated');
 
@@ -125,7 +125,7 @@ class MealLogService {
   /// Save food log for a specific date
   Future<void> saveLog(FoodLog log, {bool trackRanking = true}) async {
     try {
-      final client = Supabase.instance.client;
+      final client = GymBackend.instance.client;
       final userId = await _getCurrentUserId();
       if (userId == null) throw Exception('User not authenticated');
 
@@ -299,7 +299,7 @@ class MealLogService {
     DateTime endDate,
   ) async {
     try {
-      final client = Supabase.instance.client;
+      final client = GymBackend.instance.client;
       final userId = await _getCurrentUserId();
       if (userId == null) throw Exception('User not authenticated');
 
@@ -341,7 +341,7 @@ class MealLogService {
   /// Delete food log for a specific date
   Future<void> deleteLogForDate(DateTime date) async {
     try {
-      final client = Supabase.instance.client;
+      final client = GymBackend.instance.client;
       final userId = await _getCurrentUserId();
       if (userId == null) throw Exception('User not authenticated');
 
@@ -369,7 +369,7 @@ class MealLogService {
   /// Get all food logs for current user
   Future<List<FoodLog>> getAllLogs() async {
     try {
-      final client = Supabase.instance.client;
+      final client = GymBackend.instance.client;
       final userId = await _getCurrentUserId();
       if (userId == null) throw Exception('User not authenticated');
 

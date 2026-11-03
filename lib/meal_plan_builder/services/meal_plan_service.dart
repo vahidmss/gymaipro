@@ -8,7 +8,7 @@ import 'package:gymaipro/payment/services/trainer_escrow_service.dart';
 import 'package:gymaipro/profile/repositories/profile_repository.dart';
 import 'package:gymaipro/services/connectivity_service.dart';
 import 'package:gymaipro/services/simple_profile_service.dart';
-import 'package:gymaipro/services/supabase_service.dart' as supabase_service;
+import 'package:gymaipro/auth/services/auth_service.dart' as backend_service;
 
 class MealPlanService {
   Future<List<MealPlan>> getPlans() async {
@@ -17,7 +17,7 @@ class MealPlanService {
       if (!isOnline) {
         return [];
       }
-      final response = await supabase_service.SupabaseService.client
+      final response = await backend_service.AuthService.client
           .from('meal_plans')
           .select()
           .order('created_at', ascending: false);
@@ -35,7 +35,7 @@ class MealPlanService {
       if (!isOnline) {
         return null;
       }
-      final response = await supabase_service.SupabaseService.client
+      final response = await backend_service.AuthService.client
           .from('meal_plans')
           .select()
           .eq('id', id)
@@ -54,7 +54,7 @@ class MealPlanService {
     debugPrint('Plan userId: ${plan.userId}');
     debugPrint('Trainer ID: $trainerId');
     debugPrint('Plan toJson: ${plan.toJson()}');
-    final client = supabase_service.SupabaseService.client;
+    final client = backend_service.AuthService.client;
 
     try {
       final isOnline = await ConnectivityService.instance.checkNow();
@@ -157,7 +157,7 @@ class MealPlanService {
     if (!isOnline) {
       throw Exception('عدم دسترسی به اینترنت. حذف برنامه غذایی بعداً تلاش شود');
     }
-    await supabase_service.SupabaseService.client
+    await backend_service.AuthService.client
         .from('meal_plans')
         .delete()
         .eq('id', id);
@@ -174,7 +174,7 @@ class MealPlanService {
         );
       }
       
-      final client = supabase_service.SupabaseService.client;
+      final client = backend_service.AuthService.client;
       final now = DateTime.now();
       
       // تنظیم sent_at به زمان فعلی
@@ -292,7 +292,7 @@ class MealPlanService {
   Future<MealPlan?> getPlanForDate(DateTime date) async {
     try {
       final isOnline = await ConnectivityService.instance.checkNow();
-      final user = supabase_service.SupabaseService.client.auth.currentUser;
+      final user = backend_service.AuthService.client.auth.currentUser;
       if (user == null) {
         return null;
       }
@@ -302,7 +302,7 @@ class MealPlanService {
       if (!isOnline) {
         return null;
       }
-      final response = await supabase_service.SupabaseService.client
+      final response = await backend_service.AuthService.client
           .from('meal_plans')
           .select()
           .eq('user_id', user.id)
@@ -332,7 +332,7 @@ class MealPlanService {
       if (!isOnline) {
         return null;
       }
-      final response = await supabase_service.SupabaseService.client
+      final response = await backend_service.AuthService.client
           .from('meal_plans')
           .select()
           .eq('user_id', targetUserId)
@@ -359,7 +359,7 @@ class MealPlanService {
       if (!isOnline) {
         return [];
       }
-      final response = await supabase_service.SupabaseService.client
+      final response = await backend_service.AuthService.client
           .from('meal_plans')
           .select()
           .eq('trainer_id', trainerId)
@@ -382,7 +382,7 @@ class MealPlanService {
     String? subscriptionId,
     String? paymentTransactionId,
   }) async {
-    final client = supabase_service.SupabaseService.client;
+    final client = backend_service.AuthService.client;
     final userId = targetUserId ?? plan.userId;
 
     try {
@@ -429,7 +429,7 @@ class MealPlanService {
         }
       }
 
-      // Insert into Supabase
+      // Insert into GymBackend
       try {
         await client.from('meal_plans').insert(dataToSave);
         debugPrint('Meal plan created successfully');
@@ -483,7 +483,7 @@ class MealPlanService {
     MealPlan plan, {
     String? trainerId,
   }) async {
-    final client = supabase_service.SupabaseService.client;
+    final client = backend_service.AuthService.client;
 
     try {
       final isOnline = await ConnectivityService.instance.checkNow();
@@ -536,7 +536,7 @@ class MealPlanService {
         }
       }
 
-      // Update in Supabase
+      // Update in GymBackend
       try {
         await client
             .from('meal_plans')
@@ -582,7 +582,7 @@ class MealPlanService {
     Map<String, dynamic>? planDataPreview,
   }) async {
     try {
-      final client = supabase_service.SupabaseService.client;
+      final client = backend_service.AuthService.client;
       Map<String, dynamic>? sub;
 
       if (subscriptionId != null && subscriptionId.isNotEmpty) {
@@ -657,7 +657,7 @@ class MealPlanService {
     required String trainerId,
   }) async {
     try {
-      final client = supabase_service.SupabaseService.client;
+      final client = backend_service.AuthService.client;
       String trainerName = 'مربی شما';
       try {
         final trainerProfile =

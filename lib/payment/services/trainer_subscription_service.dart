@@ -1,7 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:gymaipro/payment/models/trainer_subscription.dart';
 import 'package:gymaipro/payment/services/payout_service.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:gymaipro/core/backend_client.dart';
 
 /// سرویس مدیریت اشتراک‌های مربی
 class TrainerSubscriptionService {
@@ -10,7 +10,7 @@ class TrainerSubscriptionService {
   static final TrainerSubscriptionService _instance =
       TrainerSubscriptionService._internal();
 
-  final SupabaseClient _client = Supabase.instance.client;
+  final BackendClient _client = GymBackend.instance.client;
   final PayoutService _payoutService = PayoutService();
 
   /// ایجاد اشتراک جدید

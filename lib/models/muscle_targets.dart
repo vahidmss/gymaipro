@@ -1,7 +1,7 @@
 import 'dart:convert';
 import 'dart:ui';
 
-/// کلیدهای استاندارد هیت‌مپ (همان متاباکس وردپرس / Supabase).
+/// کلیدهای استاندارد هیت‌مپ (همان متاباکس وردپرس / GymBackend).
 class MuscleTargets {
   MuscleTargets._();
 

@@ -1,11 +1,11 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:gymaipro/notification/notification_service.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:gymaipro/core/backend_client.dart';
 
 /// سرویس مدیریت ارسال نوتیفیکیشن همگانی
 class AdminBroadcastService {
-  final SupabaseClient _supabase = Supabase.instance.client;
+  final BackendClient _backend = GymBackend.instance.client;
   final NotificationService _notificationService = NotificationService();
 
   /// ارسال نوتیفیکیشن به همه کاربران (topic: all)
@@ -17,7 +17,7 @@ class AdminBroadcastService {
     String? imageUrl,
   }) async {
     try {
-      final user = _supabase.auth.currentUser;
+      final user = _backend.auth.currentUser;
       if (user == null) {
         return {'success': false, 'error': 'کاربر احراز هویت نشده است'};
       }
@@ -39,7 +39,7 @@ class AdminBroadcastService {
 
       if (success) {
         // ثبت در تاریخچه
-        await _supabase.from('notification_broadcast_requests').insert({
+        await _backend.from('notification_broadcast_requests').insert({
           'created_by': user.id,
           'target_type': 'topic',
           'topic': 'all',
@@ -69,7 +69,7 @@ class AdminBroadcastService {
     String? imageUrl,
   }) async {
     try {
-      final user = _supabase.auth.currentUser;
+      final user = _backend.auth.currentUser;
       if (user == null) {
         return {'success': false, 'error': 'کاربر احراز هویت نشده است'};
       }
@@ -82,7 +82,7 @@ class AdminBroadcastService {
       };
 
       // ثبت در صف
-      final response = await _supabase
+      final response = await _backend
           .from('notification_broadcast_requests')
           .insert({
             'created_by': user.id,
@@ -119,7 +119,7 @@ class AdminBroadcastService {
     String? imageUrl,
   }) async {
     try {
-      final user = _supabase.auth.currentUser;
+      final user = _backend.auth.currentUser;
       if (user == null) {
         return {'success': false, 'error': 'کاربر احراز هویت نشده است'};
       }
@@ -141,7 +141,7 @@ class AdminBroadcastService {
 
       if (success) {
         // ثبت در تاریخچه
-        await _supabase.from('notification_broadcast_requests').insert({
+        await _backend.from('notification_broadcast_requests').insert({
           'created_by': user.id,
           'target_type': 'topic',
           'topic': topic,
@@ -167,7 +167,7 @@ class AdminBroadcastService {
     int limit = 50,
   }) async {
     try {
-      final response = await _supabase
+      final response = await _backend
           .from('notification_broadcast_requests')
           .select()
           .order('created_at', ascending: false)
@@ -185,7 +185,7 @@ class AdminBroadcastService {
   /// دریافت جزئیات یک ارسال
   Future<Map<String, dynamic>?> getBroadcastDetails(String requestId) async {
     try {
-      final response = await _supabase
+      final response = await _backend
           .from('notification_broadcast_requests')
           .select()
           .eq('id', requestId)

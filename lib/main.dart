@@ -1,7 +1,8 @@
-﻿import 'dart:async';
+import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_web_plugins/url_strategy.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
@@ -23,7 +24,7 @@ import 'package:gymaipro/notification/providers/notification_provider.dart';
 import 'package:gymaipro/services/route_service.dart';
 import 'package:gymaipro/academy/services/music_player_service.dart';
 import 'package:gymaipro/services/score_service.dart';
-import 'package:gymaipro/services/supabase_service.dart';
+import 'package:gymaipro/auth/services/auth_service.dart';
 import 'package:gymaipro/services/video_download_manager.dart';
 import 'package:gymaipro/theme/app_theme.dart';
 import 'package:gymaipro/theme/theme_provider.dart';
@@ -130,8 +131,8 @@ class _BootstrapAppState extends State<BootstrapApp> {
 
       if (result.success) {
         if (kDebugMode &&
-            !AppInitializer.isSupabaseReady &&
-            AppConfig.supabaseAnonKey.isEmpty) {
+            !AppInitializer.isBackendReady &&
+            AppConfig.apiBaseUrl.isEmpty) {
           setState(() {
             _phase = _BootPhase.failed;
             _failureReason = _BootFailureReason.missingConfig;
@@ -197,7 +198,7 @@ class _BootstrapAppState extends State<BootstrapApp> {
       return LifecycleObserver(
         child: MyApp(
           initialRoute: _result!.initialRoute,
-          supabaseService: _result!.supabaseService,
+          authService: _result!.authService,
         ),
       );
     }
@@ -465,12 +466,12 @@ class _SplashScreenState extends State<_SplashScreen>
 class MyApp extends StatefulWidget {
   const MyApp({
     required this.initialRoute,
-    required this.supabaseService,
+    required this.authService,
     super.key,
   });
 
   final String initialRoute;
-  final SupabaseService supabaseService;
+  final AuthService authService;
   static GlobalKey<NavigatorState> get navigatorKey => appNavigatorKey;
 
   @override
@@ -508,7 +509,7 @@ class _MyAppState extends State<MyApp> {
     _deeplinkService.handleInitialLink();
 
     Future<void>.delayed(const Duration(milliseconds: 300), () {
-      if (mounted) _chatUnreadNotifier.initialize(widget.supabaseService);
+      if (mounted) _chatUnreadNotifier.initialize(widget.authService);
     });
 
     Future<void>.delayed(const Duration(milliseconds: 800), () {
@@ -567,7 +568,7 @@ class _MyAppState extends State<MyApp> {
   Widget build(BuildContext context) {
     return MultiProvider(
       providers: [
-        Provider<SupabaseService>(create: (_) => widget.supabaseService),
+        Provider<AuthService>(create: (_) => widget.authService),
         ChangeNotifierProvider<ChatUnreadNotifier>(
           create: (_) => _chatUnreadNotifier,
         ),
@@ -613,9 +614,13 @@ class _MyAppState extends State<MyApp> {
                   // break fixed-height layouts or clip text silently.
                   final mq = MediaQuery.of(context);
                   final cappedScaler = mq.textScaler.clamp(maxScaleFactor: 1.2);
-                  return MediaQuery(
-                    data: mq.copyWith(textScaler: cappedScaler),
-                    child: ResponsiveBreakpoints.builder(
+                  return AnnotatedRegion<SystemUiOverlayStyle>(
+                    value: AppTheme.systemOverlayStyleFor(
+                      isDark ? Brightness.dark : Brightness.light,
+                    ),
+                    child: MediaQuery(
+                      data: mq.copyWith(textScaler: cappedScaler),
+                      child: ResponsiveBreakpoints.builder(
                       breakpoints: const [
                         Breakpoint(start: 0, end: 450, name: MOBILE),
                         Breakpoint(start: 451, end: 800, name: TABLET),
@@ -651,7 +656,8 @@ class _MyAppState extends State<MyApp> {
                         ),
                       ),
                     ),
-                  );
+                  ),
+                );
                 },
                 localizationsDelegates: const [
                   GlobalMaterialLocalizations.delegate,

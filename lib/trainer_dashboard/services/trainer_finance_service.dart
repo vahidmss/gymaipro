@@ -1,7 +1,7 @@
 ﻿import 'package:gymaipro/payment/services/commission_service.dart';
 import 'package:gymaipro/payment/services/trainer_escrow_service.dart';
 import 'package:shamsi_date/shamsi_date.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:gymaipro/core/backend_client.dart';
 
 class TrainerFinanceService {
   factory TrainerFinanceService() => _instance;
@@ -9,7 +9,7 @@ class TrainerFinanceService {
   static final TrainerFinanceService _instance =
       TrainerFinanceService._internal();
 
-  final SupabaseClient _client = Supabase.instance.client;
+  final BackendClient _client = GymBackend.instance.client;
   final TrainerEscrowService _escrowService = TrainerEscrowService();
   final CommissionService _commissionService = CommissionService();
 

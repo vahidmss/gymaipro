@@ -3,7 +3,7 @@ import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:gymaipro/theme/app_theme.dart';
 import 'package:gymaipro/utils/widget_safety_utils.dart';
 import 'package:gymaipro/trainer_dashboard/services/trainer_finance_service.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:gymaipro/core/backend_client.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 class TrainerStatsTab extends StatefulWidget {
@@ -27,7 +27,7 @@ class _TrainerStatsTabState extends State<TrainerStatsTab> {
   Future<void> _load() async {
     WidgetSafetyUtils.safeSetState(this, () => _loading = true);
     try {
-      final user = Supabase.instance.client.auth.currentUser;
+      final user = GymBackend.instance.client.auth.currentUser;
       if (user != null) {
         final s = await _finance.getTrainerStats(user.id);
         WidgetSafetyUtils.safeSetState(this, () => _stats = s);

@@ -22,17 +22,12 @@ import 'package:gymaipro/ai/state/coach_conversation_state.dart';
 import 'package:gymaipro/ai/state/coach_state_repository.dart';
 import 'package:gymaipro/services/weekly_muscle_heatmap_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   setUpAll(() async {
     SharedPreferences.setMockInitialValues(<String, Object>{});
-    await Supabase.initialize(
-      url: 'https://example.supabase.co',
-      anonKey: 'test-anon-key',
-    );
   });
 
   final metadata = CoachContextMetadata(

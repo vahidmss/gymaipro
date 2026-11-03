@@ -15,7 +15,7 @@ if (-not (Test-Path $EnvFile)) {
   Write-Host ""
   Write-Host "ERROR: .env not found" -ForegroundColor Red
   Write-Host "  copy .env.example .env"
-  Write-Host "  Then set SUPABASE_ANON_KEY and OPENAI_API_KEY"
+  Write-Host "  Then set API_BASE_URL and OPENAI_API_KEY"
   Write-Host ""
   exit 1
 }

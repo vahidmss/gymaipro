@@ -3,7 +3,7 @@
 import 'package:flutter/material.dart';
 import 'package:gymaipro/workout_log/models/workout_program_log.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:gymaipro/core/backend_client.dart';
 import 'package:uuid/uuid.dart';
 
 class WorkoutDailyLogService {
@@ -12,7 +12,7 @@ class WorkoutDailyLogService {
 
   Future<List<WorkoutDailyLog>> getUserDailyLogs(String userId) async {
     try {
-      final response = await Supabase.instance.client
+      final response = await GymBackend.instance.client
           .from(_tableName)
           .select()
           .eq('user_id', userId)
@@ -43,7 +43,7 @@ class WorkoutDailyLogService {
       // Then save to database
       try {
         // Check if a log already exists for this date
-        final existingLogs = await Supabase.instance.client
+        final existingLogs = await GymBackend.instance.client
             .from(_tableName)
             .select()
             .eq('user_id', log.userId)
@@ -61,7 +61,7 @@ class WorkoutDailyLogService {
             updatedAt: DateTime.now(),
           );
 
-          await Supabase.instance.client
+          await GymBackend.instance.client
               .from(_tableName)
               .update(dbUpdatedLog.toJson())
               .eq('id', dbUpdatedLog.id);
@@ -72,7 +72,7 @@ class WorkoutDailyLogService {
         } else {
           // Create new log
           final validatedLog = _ensureValidUuids(updatedLog);
-          final response = await Supabase.instance.client
+          final response = await GymBackend.instance.client
               .from(_tableName)
               .insert(validatedLog.toJson())
               .select()
@@ -115,7 +115,7 @@ class WorkoutDailyLogService {
       }
 
       // If not in cache, load from database
-      final response = await Supabase.instance.client
+      final response = await GymBackend.instance.client
           .from(_tableName)
           .select()
           .eq('user_id', userId)
@@ -156,7 +156,7 @@ class WorkoutDailyLogService {
   ) async {
     try {
       final dateString = date.toIso8601String().substring(0, 10);
-      final response = await Supabase.instance.client
+      final response = await GymBackend.instance.client
           .from(_tableName)
           .select()
           .eq('user_id', userId)
@@ -183,14 +183,14 @@ class WorkoutDailyLogService {
   Future<bool> deleteDailyLog(String logId) async {
     try {
       // First get the log to know which cache entry to delete
-      final logResponse = await Supabase.instance.client
+      final logResponse = await GymBackend.instance.client
           .from(_tableName)
           .select('user_id, log_date')
           .eq('id', logId)
           .maybeSingle();
 
       // Delete from database
-      await Supabase.instance.client.from(_tableName).delete().eq('id', logId);
+      await GymBackend.instance.client.from(_tableName).delete().eq('id', logId);
 
       // Delete from cache if we found the log
       if (logResponse != null) {
@@ -226,7 +226,7 @@ class WorkoutDailyLogService {
 
       // Then update database
       try {
-        await Supabase.instance.client
+        await GymBackend.instance.client
             .from(_tableName)
             .update(updatedLog.toJson())
             .eq('id', log.id);
@@ -306,7 +306,7 @@ class WorkoutDailyLogService {
     DateTime endDate,
   ) async {
     try {
-      final response = await Supabase.instance.client
+      final response = await GymBackend.instance.client
           .from(_tableName)
           .select()
           .eq('user_id', userId)
@@ -334,7 +334,7 @@ class WorkoutDailyLogService {
         beforeDate.day,
       ).toIso8601String().substring(0, 10);
 
-      final response = await Supabase.instance.client
+      final response = await GymBackend.instance.client
           .from(_tableName)
           .select()
           .eq('user_id', userId)

@@ -1,7 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:gymaipro/payment/services/trainer_escrow_service.dart';
 import 'package:gymaipro/profile/repositories/profile_repository.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:gymaipro/core/backend_client.dart';
 // removed unused import
 
 /// سرویس مدیریت برنامه‌های مربی
@@ -11,7 +11,7 @@ class TrainerProgramService {
   static final TrainerProgramService _instance =
       TrainerProgramService._internal();
 
-  final SupabaseClient _client = Supabase.instance.client;
+  final BackendClient _client = GymBackend.instance.client;
   final TrainerEscrowService _escrowService = TrainerEscrowService();
 
   /// ثبت برنامه توسط مربی

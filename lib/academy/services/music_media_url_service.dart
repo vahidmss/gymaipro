@@ -1,7 +1,7 @@
 import 'package:gymaipro/academy/models/workout_music.dart';
 import 'package:gymaipro/core/web_proxy_url.dart';
 
-/// Resolves coach-music URLs for browser/PWA (CORS) via Supabase Edge Function.
+/// Resolves coach-music URLs for browser/PWA (CORS) via GymBackend Edge Function.
 abstract final class MusicMediaUrlService {
   static String playbackUrl(String originalUrl) {
     final normalized = WorkoutMusic.normalizeAudioUrl(originalUrl);

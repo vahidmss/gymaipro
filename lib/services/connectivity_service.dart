@@ -1,8 +1,7 @@
 import 'dart:async';
 
 import 'package:connectivity_plus/connectivity_plus.dart';
-import 'package:gymaipro/config/app_config.dart';
-import 'package:http/http.dart' as http;
+import 'package:gymaipro/services/backend_reachability_service.dart';
 
 /// Service to monitor internet connectivity across the app.
 ///
@@ -85,8 +84,7 @@ class ConnectivityService {
       return false;
     }
     return results.any(
-      (r) =>
-          r == ConnectivityResult.wifi || r == ConnectivityResult.ethernet,
+      (r) => r == ConnectivityResult.wifi || r == ConnectivityResult.ethernet,
     );
   }
 
@@ -101,32 +99,9 @@ class ConnectivityService {
   /// Lightweight backend reachability check (health endpoint).
   Future<bool> canReachAppBackend() async {
     if (!await checkNow()) return false;
-    try {
-      // Avoid forced `:443` in the URL — it can hang/fail on some Android stacks.
-      final base = AppConfig.supabaseUrl
-          .replaceFirst(RegExp(r':443(?=/|$)'), '')
-          .replaceFirst(RegExp(r'/$'), '');
-      final uri = Uri.parse(
-        AppConfig.backendHealthCheckUrl.contains('://')
-            ? AppConfig.backendHealthCheckUrl
-                .replaceFirst(RegExp(r':443(?=/|$)'), '')
-            : '$base/auth/v1/health',
-      );
-      final headers = <String, String>{
-        'Accept': 'application/json',
-      };
-      final key = AppConfig.supabaseAnonKey;
-      if (key.isNotEmpty) {
-        headers['apikey'] = key;
-        headers['Authorization'] = 'Bearer $key';
-      }
-      final response = await http
-          .get(uri, headers: headers)
-          .timeout(const Duration(seconds: 3));
-      return response.statusCode >= 200 && response.statusCode < 500;
-    } catch (_) {
-      return false;
-    }
+    return BackendReachabilityService.isBackendReachable(
+      timeout: const Duration(seconds: 3),
+    );
   }
 
   void _updateStates(List<ConnectivityResult> results) {

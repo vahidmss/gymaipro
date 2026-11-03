@@ -17,7 +17,7 @@
 ## فایل‌ها
 
 - `achievement_service.dart` — کاتالوگ + unlock
-- `achievement_database_service.dart` — Supabase + cache
+- `achievement_database_service.dart` — GymBackend + cache
 - `achievement_hooks.dart` — هوک از سرویس‌های دامنه
 - `achievements_screen.dart` / widgets — UI
 

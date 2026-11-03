@@ -4,7 +4,7 @@ import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:gymaipro/theme/app_theme.dart';
 import 'package:gymaipro/trainer_ranking/services/trainer_ranking_service.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:gymaipro/core/backend_client.dart';
 
 class ReviewSubmissionWidget extends StatefulWidget {
   const ReviewSubmissionWidget({
@@ -57,7 +57,7 @@ class _ReviewSubmissionWidgetState extends State<ReviewSubmissionWidget> {
     });
 
     try {
-      final currentUser = Supabase.instance.client.auth.currentUser;
+      final currentUser = GymBackend.instance.client.auth.currentUser;
       if (currentUser == null) {
         _showErrorDialog('لطفاً ابتدا وارد حساب کاربری خود شوید');
         return;

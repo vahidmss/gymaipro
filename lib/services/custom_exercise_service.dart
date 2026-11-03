@@ -10,11 +10,11 @@ import 'package:gymaipro/services/exercise_image_upload_service.dart';
 import 'package:gymaipro/services/trainer_service.dart';
 import 'package:gymaipro/profile/repositories/profile_repository.dart';
 import 'package:image_picker/image_picker.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:gymaipro/core/backend_client.dart';
 
 /// سرویس مدیریت تمرین‌های اختصاصی
 class CustomExerciseService {
-  final SupabaseClient _supabase = Supabase.instance.client;
+  final BackendClient _backend = GymBackend.instance.client;
   final ProfileRepository _profiles = ProfileRepository.instance;
   final CoachVideoUploadService _videoUploadService = CoachVideoUploadService();
   final ExerciseImageUploadService _imageUploadService =
@@ -58,10 +58,10 @@ class CustomExerciseService {
   /// دریافت تمام تمرین‌های مربی
   Future<List<CustomExercise>> getMyExercises() async {
     try {
-      final user = _supabase.auth.currentUser;
+      final user = _backend.auth.currentUser;
       if (user == null) throw Exception('کاربر احراز هویت نشده است');
 
-      final response = await _supabase
+      final response = await _backend
           .from('custom_exercises')
           .select()
           .eq('created_by', user.id)
@@ -81,7 +81,7 @@ class CustomExerciseService {
   /// این متد تمرین‌هایی که مربی با shared_with_clients=true ساخته است را برمی‌گرداند
   Future<List<CustomExercise>> getTrainerExercisesById(String trainerId) async {
     try {
-      final response = await _supabase
+      final response = await _backend
           .from('custom_exercises')
           .select()
           .eq('created_by', trainerId)
@@ -107,7 +107,7 @@ class CustomExerciseService {
     bool requireApproval = false, // برای تست false می‌ذاریم
   }) async {
     try {
-      var query = _supabase
+      var query = _backend
           .from('custom_exercises')
           .select()
           .eq('visibility', 'public');
@@ -178,7 +178,7 @@ class CustomExerciseService {
     int? caloriesPer1000kg,
   }) async {
     try {
-      final user = _supabase.auth.currentUser;
+      final user = _backend.auth.currentUser;
       if (user == null) throw Exception('کاربر احراز هویت نشده است');
 
       final resolvedVideoUrls = videoUrls ??
@@ -220,7 +220,7 @@ class CustomExerciseService {
         'calories_per_1000kg': caloriesPer1000kg,
       };
 
-      final response = await _supabase
+      final response = await _backend
           .from('custom_exercises')
           .insert(data)
           .select()
@@ -273,7 +273,7 @@ class CustomExerciseService {
     int? caloriesPer1000kg,
   }) async {
     try {
-      final user = _supabase.auth.currentUser;
+      final user = _backend.auth.currentUser;
       if (user == null) throw Exception('کاربر احراز هویت نشده است');
 
       final data = <String, dynamic>{};
@@ -336,7 +336,7 @@ class CustomExerciseService {
       }
 
       // دریافت تمرین قبلی برای بررسی تغییر visibility
-      final oldExerciseResponse = await _supabase
+      final oldExerciseResponse = await _backend
           .from('custom_exercises')
           .select('visibility')
           .eq('id', exerciseId)
@@ -344,7 +344,7 @@ class CustomExerciseService {
           .single();
       final oldVisibility = oldExerciseResponse['visibility'] as String?;
 
-      final response = await _supabase
+      final response = await _backend
           .from('custom_exercises')
           .update(data)
           .eq('id', exerciseId)
@@ -377,11 +377,11 @@ class CustomExerciseService {
   /// حذف تمرین
   Future<bool> deleteExercise(String exerciseId) async {
     try {
-      final user = _supabase.auth.currentUser;
+      final user = _backend.auth.currentUser;
       if (user == null) throw Exception('کاربر احراز هویت نشده است');
 
       // دریافت تمرین برای بررسی visibility قبل از حذف
-      final exerciseResponse = await _supabase
+      final exerciseResponse = await _backend
           .from('custom_exercises')
           .select()
           .eq('id', exerciseId)
@@ -397,7 +397,7 @@ class CustomExerciseService {
         }
       }
 
-      await _supabase
+      await _backend
           .from('custom_exercises')
           .delete()
           .eq('id', exerciseId)
@@ -413,10 +413,10 @@ class CustomExerciseService {
   /// Sync تمرین اختصاصی به ai_exercises (برای تمرین‌های public)
   Future<void> _syncToAiExercises(CustomExercise customExercise) async {
     try {
-      // تبدیل CustomExercise به Exercise و سپس به فرمت Supabase
+      // تبدیل CustomExercise به Exercise و سپس به فرمت GymBackend
       final exercise = customExercise.toExercise();
       
-      final supabaseData = <String, dynamic>{
+      final backendData = <String, dynamic>{
         'id': exercise.id,
         'name': exercise.name,
         // 'title' column doesn't exist in ai_exercises table, using 'name' instead
@@ -448,8 +448,8 @@ class CustomExerciseService {
       };
 
       // استفاده از upsert برای insert یا update
-      await _supabase.from('ai_exercises').upsert(
-        supabaseData,
+      await _backend.from('ai_exercises').upsert(
+        backendData,
         onConflict: 'id',
       );
 
@@ -469,7 +469,7 @@ class CustomExerciseService {
         radix: 16,
       ) ?? 999999999;
 
-      await _supabase
+      await _backend
           .from('ai_exercises')
           .delete()
           .eq('id', uniqueId);
@@ -502,7 +502,7 @@ class CustomExerciseService {
       }
 
       // دریافت تمرین‌های اختصاصی که مربی‌ها با shared_with_clients=true ساخته‌اند
-      final response = await _supabase
+      final response = await _backend
           .from('custom_exercises')
           .select()
           .inFilter('created_by', activeTrainerIds)

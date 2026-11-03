@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:gymaipro/auth/utils/otp_autofill_helper.dart';
 import 'package:gymaipro/auth/screens/login_otp_verification_screen.dart';
-import 'package:gymaipro/auth/services/supabase_service.dart';
+import 'package:gymaipro/auth/services/auth_service.dart';
 import 'package:gymaipro/auth/utils/phone_utils.dart';
 import 'package:gymaipro/auth/widgets/auth_gradient_background.dart';
 import 'package:gymaipro/core/web_interaction.dart';
@@ -126,8 +126,8 @@ class _LoginScreenState extends State<LoginScreen>
 
       // بررسی وجود کاربر با شماره موبایل
       if (!mounted) return;
-      final supabaseService = SupabaseService();
-      final userExists = await supabaseService.doesUserExist(normalizedPhone);
+      final authService = AuthService();
+      final userExists = await authService.doesUserExist(normalizedPhone);
 
       if (!mounted) return;
       if (!userExists) {

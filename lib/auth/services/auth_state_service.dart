@@ -4,7 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:gymaipro/notification/notification_service.dart';
 import 'package:gymaipro/services/logout_cache_clear_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:gymaipro/core/backend_client.dart';
 
 class AuthStateService {
   factory AuthStateService() => _instance;
@@ -83,7 +83,7 @@ class AuthStateService {
   /// True only when there is a usable (non-expired) session.
   Future<bool> isLoggedIn() async {
     try {
-      final currentSession = Supabase.instance.client.auth.currentSession;
+      final currentSession = GymBackend.instance.client.auth.currentSession;
       if (currentSession == null) return false;
       return currentSession.accessToken.isNotEmpty && !currentSession.isExpired;
     } catch (e) {
@@ -100,7 +100,7 @@ class AuthStateService {
       } catch (e) {
         debugPrint('Error removing user ID: $e');
       }
-      await Supabase.instance.client.auth.signOut();
+      await GymBackend.instance.client.auth.signOut();
     } catch (e) {
       debugPrint('Error clearing auth state: $e');
     }
@@ -113,7 +113,7 @@ class AuthStateService {
       Session? currentSession;
       const maxAttempts = kIsWeb ? 12 : 3;
       for (var attempt = 0; attempt < maxAttempts; attempt++) {
-        currentSession = Supabase.instance.client.auth.currentSession;
+        currentSession = GymBackend.instance.client.auth.currentSession;
         if (currentSession != null) break;
         if (attempt < maxAttempts - 1) {
           await Future<void>.delayed(
@@ -169,7 +169,7 @@ class AuthStateService {
     Duration timeout = const Duration(seconds: 10),
   }) async {
     try {
-      final session = Supabase.instance.client.auth.currentSession;
+      final session = GymBackend.instance.client.auth.currentSession;
       if (session == null) return null;
       if (!session.isExpired) return session;
       if (session.refreshToken?.isEmpty ?? true) return null;
@@ -196,7 +196,7 @@ class AuthStateService {
       // Ensure GoTrue ticker is allowed to run before we refresh.
       resumeAutoRefresh();
 
-      final future = Supabase.instance.client.auth.refreshSession();
+      final future = GymBackend.instance.client.auth.refreshSession();
       _refreshInFlight = future;
       try {
         final response = await future.timeout(timeout);
@@ -226,14 +226,14 @@ class AuthStateService {
 
   static void _pauseAutoRefresh() {
     try {
-      Supabase.instance.client.auth.stopAutoRefresh();
+      GymBackend.instance.client.auth.stopAutoRefresh();
     } catch (_) {}
   }
 
   /// Call when backend is reachable again (e.g. offline screen reconnect).
   static void resumeAutoRefresh() {
     try {
-      Supabase.instance.client.auth.startAutoRefresh();
+      GymBackend.instance.client.auth.startAutoRefresh();
       _lastRefreshFailureAt = null;
     } catch (_) {}
   }

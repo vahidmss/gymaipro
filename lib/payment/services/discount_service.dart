@@ -5,7 +5,7 @@ import 'package:gymaipro/payment/models/discount_code.dart';
 import 'package:gymaipro/payment/utils/payment_constants.dart';
 import 'package:gymaipro/profile/repositories/profile_repository.dart';
 import 'package:gymaipro/utils/auth_helper.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:gymaipro/core/backend_client.dart';
 
 /// سرویس مدیریت کدهای تخفیف
 class DiscountService {
@@ -13,7 +13,7 @@ class DiscountService {
   DiscountService._internal();
   static final DiscountService _instance = DiscountService._internal();
 
-  final SupabaseClient _client = Supabase.instance.client;
+  final BackendClient _client = GymBackend.instance.client;
 
   /// اعتبارسنجی کد تخفیف
   Future<Map<String, dynamic>> validateDiscountCode({

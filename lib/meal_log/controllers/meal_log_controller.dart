@@ -5,7 +5,7 @@ import 'package:gymaipro/meal_log/models/food_log_item.dart';
 import 'package:gymaipro/meal_log/models/food_meal_log.dart';
 import 'package:gymaipro/meal_log/services/meal_log_service.dart';
 import 'package:gymaipro/models/food.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:gymaipro/core/backend_client.dart';
 
 class MealLogController {
   final MealLogService _foodLogService = MealLogService();
@@ -21,7 +21,7 @@ class MealLogController {
         currentLog ??
         FoodLog(
           id: DateTime.now().millisecondsSinceEpoch.toString(),
-          userId: Supabase.instance.client.auth.currentUser?.id ?? '',
+          userId: GymBackend.instance.client.auth.currentUser?.id ?? '',
           logDate: selectedDate,
           meals: [],
           supplements: [],

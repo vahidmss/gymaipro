@@ -24,7 +24,7 @@ class _TrainersChatSectionState extends State<TrainersChatSection> {
   @override
   void initState() {
     super.initState();
-    // _supabaseService removed - not used
+    // _authService removed - not used
     unawaited(_loadTrainers());
   }
 

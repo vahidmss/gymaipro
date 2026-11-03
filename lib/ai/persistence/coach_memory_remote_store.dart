@@ -1,17 +1,17 @@
 import 'package:gymaipro/ai/memory/coach_memory.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:gymaipro/core/backend_client.dart';
 
-/// Supabase persistence for [CoachMemory] rows.
+/// GymBackend persistence for [CoachMemory] rows.
 class CoachMemoryRemoteStore {
-  CoachMemoryRemoteStore({SupabaseClient? client}) : _clientOverride = client;
+  CoachMemoryRemoteStore({BackendClient? client}) : _clientOverride = client;
 
-  final SupabaseClient? _clientOverride;
+  final BackendClient? _clientOverride;
   static const _table = 'coach_memories';
 
-  SupabaseClient? get _client {
+  BackendClient? get _client {
     if (_clientOverride != null) return _clientOverride;
     try {
-      return Supabase.instance.client;
+      return GymBackend.instance.client;
     } on Object {
       return null;
     }

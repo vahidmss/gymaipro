@@ -4,7 +4,7 @@ import 'package:gymaipro/ai/entitlement/entitlement_registry.dart';
 import 'package:gymaipro/ai/entitlement/subscription_capability_map.dart';
 import 'package:gymaipro/payment/services/ai_program_access.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:gymaipro/core/backend_client.dart';
 
 /// Daily free-tier quota for coach consult chat.
 ///
@@ -28,7 +28,7 @@ class CoachChatDailyLimitService {
   }
 
   Future<CoachChatDailyLimitSnapshot> load({String? userId}) async {
-    final uid = userId ?? Supabase.instance.client.auth.currentUser?.id;
+    final uid = userId ?? GymBackend.instance.client.auth.currentUser?.id;
     if (uid == null || uid.isEmpty) {
       return CoachChatDailyLimitSnapshot(
         used: 0,
@@ -65,7 +65,7 @@ class CoachChatDailyLimitService {
   }
 
   Future<void> recordSuccessfulReply({String? userId}) async {
-    final uid = userId ?? Supabase.instance.client.auth.currentUser?.id;
+    final uid = userId ?? GymBackend.instance.client.auth.currentUser?.id;
     if (uid == null || uid.isEmpty) return;
 
     try {

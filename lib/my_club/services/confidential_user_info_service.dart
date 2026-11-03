@@ -2,10 +2,10 @@
 import 'package:gymaipro/achievements/services/achievement_service.dart';
 import 'package:gymaipro/main.dart';
 import 'package:gymaipro/services/simple_profile_service.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:gymaipro/core/backend_client.dart';
 
 class ConfidentialUserInfoService {
-  static final SupabaseClient _client = Supabase.instance.client;
+  static final BackendClient _client = GymBackend.instance.client;
 
   static const String tableName = 'confidential_user_info';
 

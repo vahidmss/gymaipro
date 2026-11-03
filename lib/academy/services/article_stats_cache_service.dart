@@ -1,5 +1,5 @@
-import 'package:gymaipro/academy/services/article_like_supabase_service.dart';
-import 'package:gymaipro/academy/services/article_rating_supabase_service.dart';
+import 'package:gymaipro/academy/services/article_like_service.dart';
+import 'package:gymaipro/academy/services/article_rating_service.dart';
 
 class ArticleStatsCacheService {
   static const Duration _cacheExpiry = Duration(minutes: 10);
@@ -27,8 +27,8 @@ class ArticleStatsCacheService {
     }
 
     try {
-      final likeState = await ArticleLikeSupabaseService.getState(articleId);
-      final rating = await ArticleRatingSupabaseService.getStats(articleId);
+      final likeState = await ArticleLikeService.getState(articleId);
+      final rating = await ArticleRatingService.getStats(articleId);
 
       final stats = ArticleStats(
         likeCount: likeState.likeCount,
@@ -91,8 +91,8 @@ class ArticleStatsCacheService {
 
   static Future<ArticleStats> _loadSingleStats(int articleId) async {
     try {
-      final likeState = await ArticleLikeSupabaseService.getState(articleId);
-      final rating = await ArticleRatingSupabaseService.getStats(articleId);
+      final likeState = await ArticleLikeService.getState(articleId);
+      final rating = await ArticleRatingService.getStats(articleId);
 
       return ArticleStats(
         likeCount: likeState.likeCount,

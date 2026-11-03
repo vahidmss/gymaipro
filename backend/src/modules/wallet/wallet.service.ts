@@ -1,0 +1,137 @@
+import { BadRequestException, Injectable } from '@nestjs/common';
+import { TransactionStatus, TransactionType } from '@prisma/client';
+import { PrismaService } from '../../prisma/prisma.service';
+
+@Injectable()
+export class WalletService {
+  constructor(private prisma: PrismaService) {}
+
+  /**
+   * Get wallet of user (or create if missing).
+   */
+  async getWallet(userId: string) {
+    let wallet = await this.prisma.wallet.findUnique({
+      where: { userId },
+      include: {
+        transactions: {
+          orderBy: { createdAt: 'desc' },
+          take: 20,
+        },
+      },
+    });
+
+    if (!wallet) {
+      wallet = await this.prisma.wallet.create({
+        data: { userId, balance: 0 },
+        include: { transactions: true },
+      });
+    }
+
+    return wallet;
+  }
+
+  /**
+   * Get transaction history for user.
+   */
+  async getTransactions(userId: string, page = 1, limit = 30) {
+    const wallet = await this.getWallet(userId);
+    const skip = (page - 1) * limit;
+
+    const [total, items] = await Promise.all([
+      this.prisma.walletTransaction.count({ where: { walletId: wallet.id } }),
+      this.prisma.walletTransaction.findMany({
+        where: { walletId: wallet.id },
+        orderBy: { createdAt: 'desc' },
+        skip,
+        take: limit,
+      }),
+    ]);
+
+    return {
+      total,
+      page,
+      limit,
+      totalPages: Math.ceil(total / limit),
+      items,
+    };
+  }
+
+  /**
+   * Top up wallet balance.
+   */
+  async creditBalance(
+    userId: string,
+    amount: number,
+    description: string,
+    trackingCode?: string,
+  ) {
+    if (amount <= 0) {
+      throw new BadRequestException('مبلغ باید بزرگتر از صفر باشد');
+    }
+
+    const wallet = await this.getWallet(userId);
+
+    const updated = await this.prisma.$transaction(async (tx) => {
+      const w = await tx.wallet.update({
+        where: { id: wallet.id },
+        data: { balance: { increment: amount } },
+      });
+
+      await tx.walletTransaction.create({
+        data: {
+          walletId: wallet.id,
+          amount,
+          type: TransactionType.DEPOSIT,
+          status: TransactionStatus.SUCCESS,
+          description,
+          trackingCode,
+        },
+      });
+
+      return w;
+    });
+
+    return updated;
+  }
+
+  /**
+   * Deduct wallet balance for a service.
+   */
+  async debitBalance(
+    userId: string,
+    amount: number,
+    type: TransactionType,
+    description: string,
+  ) {
+    if (amount <= 0) {
+      throw new BadRequestException('مبلغ باید بزرگتر از صفر باشد');
+    }
+
+    const wallet = await this.getWallet(userId);
+
+    if (wallet.balance < amount) {
+      throw new BadRequestException('موجودی کیف پول شما کافی نیست. لطفاً کیف پول خود را شارژ کنید.');
+    }
+
+    const updated = await this.prisma.$transaction(async (tx) => {
+      const w = await tx.wallet.update({
+        where: { id: wallet.id },
+        data: { balance: { decrement: amount } },
+      });
+
+      await tx.walletTransaction.create({
+        data: {
+          walletId: wallet.id,
+          amount: -amount,
+          type,
+          status: TransactionStatus.SUCCESS,
+          description,
+        },
+      });
+
+      return w;
+    });
+
+    return updated;
+  }
+}

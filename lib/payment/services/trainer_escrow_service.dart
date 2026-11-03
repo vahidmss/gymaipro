@@ -2,7 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:gymaipro/admin/services/admin_service.dart';
 import 'package:gymaipro/payment/services/commission_service.dart';
 import 'package:gymaipro/profile/repositories/profile_repository.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:gymaipro/core/backend_client.dart';
 
 /// وضعیت‌های چرخه عمر درآمد مربی (Escrow)
 enum TrainerEarningsEscrowStatus {
@@ -79,7 +79,7 @@ class TrainerEscrowService {
   TrainerEscrowService._internal();
   static final TrainerEscrowService _instance = TrainerEscrowService._internal();
 
-  final SupabaseClient _client = Supabase.instance.client;
+  final BackendClient _client = GymBackend.instance.client;
   final CommissionService _commissionService = CommissionService();
 
   static const int defaultEditWindowDays = 3;

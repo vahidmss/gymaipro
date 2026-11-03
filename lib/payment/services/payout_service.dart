@@ -8,7 +8,7 @@ import 'package:gymaipro/payment/services/trainer_escrow_service.dart';
 import 'package:gymaipro/payment/utils/card_encryption_helper.dart';
 import 'package:gymaipro/payment/utils/payment_constants.dart';
 import 'package:gymaipro/profile/repositories/profile_repository.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:gymaipro/core/backend_client.dart';
 
 /// سرویس مدیریت درخواست‌های برداشت
 class PayoutService {
@@ -16,7 +16,7 @@ class PayoutService {
   PayoutService._internal();
   static final PayoutService _instance = PayoutService._internal();
 
-  final SupabaseClient _client = Supabase.instance.client;
+  final BackendClient _client = GymBackend.instance.client;
   final TrainerEscrowService _escrowService = TrainerEscrowService();
 
   /// ایجاد درخواست برداشت

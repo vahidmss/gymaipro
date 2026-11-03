@@ -12,7 +12,7 @@ auth/
 │   ├── register_screen.dart       # User registration
 │   ├── login_screen.dart          # User login
 ├── services/              # Authentication services
-│   ├── supabase_service.dart   # Main authentication service
+│   ├── backend_service.dart   # Main authentication service
 │   ├── auth_state_service.dart # Authentication state management
 │   └── otp_service.dart        # OTP verification service
 └── widgets/               # Authentication widgets (future)
@@ -35,7 +35,7 @@ auth/
 
 ### 📱 Services
 
-#### SupabaseService
+#### AuthService
 - **Main auth service**: Handles registration and login
 - **Database operations**: User and profile management
 - **Clean architecture**: 487 lines of optimized code
@@ -56,7 +56,7 @@ auth/
 import 'package:gymaipro/auth/index.dart';
 
 // Registration
-final authService = SupabaseService();
+final authService = AuthService();
 final session = await authService.signUpWithPhone('09123456789', 'username');
 
 // Login
@@ -86,7 +86,7 @@ final loginSession = await authService.signInWithPhone('09123456789');
 
 ## Dependencies
 
-- `supabase_flutter`: Database and authentication
+- `backend_flutter`: Database and authentication
 - `shared_preferences`: Local storage
 - Custom services for OTP and state management
 

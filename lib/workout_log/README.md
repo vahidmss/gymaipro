@@ -193,7 +193,7 @@ The workout log module integrates seamlessly with the workout plan builder:
 
 ## Dependencies
 
-- `supabase_flutter`: Database operations
+- `backend_flutter`: Database operations
 - `uuid`: Unique ID generation
 - `flutter`: UI framework
 - `path_provider`: File system access for exports

@@ -5,7 +5,7 @@ import 'package:gymaipro/profile/repositories/profile_repository.dart';
 import 'package:gymaipro/trainer_ranking/models/trainer_ranking_model.dart';
 import 'package:gymaipro/trainer_ranking/services/trainer_league_points_service.dart';
 import 'package:gymaipro/utils/cache_service.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:gymaipro/core/backend_client.dart';
 
 class TrainerTopLeagueEntry {
   const TrainerTopLeagueEntry({
@@ -18,7 +18,7 @@ class TrainerTopLeagueEntry {
 }
 
 class TrainerRankingService {
-  final SupabaseClient _supabase = Supabase.instance.client;
+  final BackendClient _backend = GymBackend.instance.client;
   final ProfileRepository _profiles = ProfileRepository.instance;
   static const String _cacheKey = 'trainer_rankings_v2';
   static const Duration _cacheExpiry = Duration(minutes: 10);
@@ -73,7 +73,7 @@ class TrainerRankingService {
 
       // --- محاسبه تعداد شاگردان ---
       // 1) شاگردان حقیقی از جدول trainer_clients با وضعیت active
-      final trainerClients = await _supabase
+      final trainerClients = await _backend
           .from('trainer_clients')
           .select('trainer_id, client_id, status');
 
@@ -91,7 +91,7 @@ class TrainerRankingService {
       }
 
       // 2) شاگردان بر اساس برنامه‌های ساخته‌شده (برای سناریوی AI که رابطه مستقیم ندارند)
-      final workoutPrograms = await _supabase
+      final workoutPrograms = await _backend
           .from('workout_programs')
           .select('trainer_id, user_id');
 
@@ -159,7 +159,7 @@ class TrainerRankingService {
       debugPrint('🔍 محاسبه تعداد کل شاگردان برای مربی: $trainerId');
 
       // همه شاگردان از جدول trainer_clients (فعال و منقضی شده)
-      final trainerClients = await _supabase
+      final trainerClients = await _backend
           .from('trainer_clients')
           .select('client_id')
           .eq('trainer_id', trainerId);
@@ -178,7 +178,7 @@ class TrainerRankingService {
       debugPrint('🔍 محاسبه تعداد شاگردان فعال برای مربی: $trainerId');
 
       // شاگردان فعال از جدول trainer_clients
-      final trainerClients = await _supabase
+      final trainerClients = await _backend
           .from('trainer_clients')
           .select('client_id')
           .eq('trainer_id', trainerId)
@@ -196,7 +196,7 @@ class TrainerRankingService {
   Future<List<TrainerReview>> getTrainerReviews(String trainerId) async {
     try {
       // Join با جدول profiles برای دریافت اطلاعات کاربر
-      final response = await _supabase
+      final response = await _backend
           .from('trainer_reviews')
           .select('''
             id,
@@ -258,7 +258,7 @@ class TrainerRankingService {
   Future<bool> _checkIfStudent(String userId, String trainerId) async {
     try {
       // بررسی در جدول trainer_subscriptions
-      final subscriptionCheck = await _supabase
+      final subscriptionCheck = await _backend
           .from('trainer_subscriptions')
           .select('id')
           .eq('user_id', userId)
@@ -282,7 +282,7 @@ class TrainerRankingService {
   }) async {
     try {
       // همیشه نظر جدید ایجاد می‌کند (constraint حذف شده)
-      await _supabase.from('trainer_reviews').insert({
+      await _backend.from('trainer_reviews').insert({
         'trainer_id': trainerId,
         'client_id': clientId,
         'rating': rating.toInt(),
@@ -305,7 +305,7 @@ class TrainerRankingService {
   Future<void> _updateTrainerStats(String trainerId) async {
     try {
       // محاسبه میانگین امتیاز
-      final reviewsResponse = await _supabase
+      final reviewsResponse = await _backend
           .from('trainer_reviews')
           .select('rating')
           .eq('trainer_id', trainerId);
@@ -319,7 +319,7 @@ class TrainerRankingService {
           : 0.0;
 
       // به‌روزرسانی آمار در profiles
-      await _supabase
+      await _backend
           .from('profiles')
           .update({
             'rating': averageRating,
@@ -388,7 +388,7 @@ class TrainerRankingService {
         final score = scored[i]['score']! as int;
         final ranking = i + 1;
 
-        await _supabase
+        await _backend
             .from('profiles')
             .update({
               'ranking': ranking,
@@ -561,7 +561,7 @@ class TrainerRankingService {
   // دریافت آمار برنامه‌های مربی (فقط شمارش واقعی؛ تغذیه تا جدول آماده نباشد برنمی‌گردد)
   Future<Map<String, int>> getTrainerProgramStats(String trainerId) async {
     try {
-      final workoutPrograms = await _supabase
+      final workoutPrograms = await _backend
           .from('workout_programs')
           .select('id')
           .eq('trainer_id', trainerId)

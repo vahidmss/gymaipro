@@ -2,7 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:gymaipro/achievements/services/achievement_service.dart';
 import 'package:gymaipro/profile/repositories/profile_repository.dart';
 import 'package:gymaipro/services/simple_profile_service.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:gymaipro/core/backend_client.dart';
 
 /// سرویس مدیریت streak (روزهای پشت سر هم استفاده از اپ)
 class StreakService {
@@ -10,7 +10,7 @@ class StreakService {
   StreakService._internal();
   static final StreakService _instance = StreakService._internal();
 
-  final SupabaseClient _client = Supabase.instance.client;
+  final BackendClient _client = GymBackend.instance.client;
 
   static DateTime? _lastStreakSessionDay;
   static bool _membershipAchievementsUpdatedThisSession = false;

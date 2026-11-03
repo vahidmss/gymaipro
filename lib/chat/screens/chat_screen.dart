@@ -26,7 +26,7 @@ import 'package:gymaipro/core/user_presence.dart';
 import 'package:gymaipro/notification/notification_service.dart';
 import 'package:gymaipro/services/app_feedback_service.dart';
 import 'package:gymaipro/services/presence_service.dart';
-import 'package:gymaipro/services/supabase_service.dart';
+import 'package:gymaipro/auth/services/auth_service.dart';
 import 'package:gymaipro/theme/app_theme.dart';
 import 'package:gymaipro/user_profile/services/user_profile_service.dart';
 import 'package:gymaipro/utils/safe_set_state.dart';
@@ -36,7 +36,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:provider/provider.dart';
 import 'package:shamsi_date/shamsi_date.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:gymaipro/core/backend_client.dart';
 
 class ChatScreen extends StatefulWidget {
   const ChatScreen({
@@ -209,7 +209,7 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
   Future<void> _initializeChat() async {
     try {
       _chatService = ChatService();
-      _currentUserId = Supabase.instance.client.auth.currentUser?.id;
+      _currentUserId = GymBackend.instance.client.auth.currentUser?.id;
       _conversationId = widget.initialConversationId;
 
       if (mounted) {
@@ -335,7 +335,7 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
     final convId = _conversationId;
     if (convId == null || convId.isEmpty) return;
 
-    _peerPresenceChannel = Supabase.instance.client
+    _peerPresenceChannel = GymBackend.instance.client
         .channel('peer_presence_$convId')
         .onPostgresChanges(
           event: PostgresChangeEvent.all,
@@ -596,7 +596,7 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
         try {
           final notifier =
               Provider.of<ChatUnreadNotifier>(context, listen: false);
-          await notifier.ensureInitialized(SupabaseService());
+          await notifier.ensureInitialized(AuthService());
           if (_conversationId != null && _conversationId!.isNotEmpty) {
             notifier.acknowledgeConversationRead(_conversationId!);
           } else {

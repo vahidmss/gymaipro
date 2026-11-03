@@ -1,7 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:gymaipro/payment/models/payment_transaction.dart';
 import 'package:gymaipro/services/simple_profile_service.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:gymaipro/core/backend_client.dart';
 
 /// سرویس تاریخچه پرداخت‌ها
 /// از profileId استفاده می‌کند چون در این پروژه payment_transactions.user_id به profiles.id اشاره دارد.
@@ -11,7 +11,7 @@ class PaymentHistoryService {
   static final PaymentHistoryService _instance =
       PaymentHistoryService._internal();
 
-  final SupabaseClient _client = Supabase.instance.client;
+  final BackendClient _client = GymBackend.instance.client;
 
   /// دریافت پرداخت‌های مستقیم کاربر با صفحه‌بندی
   /// user_id در جدول = profileId است، نه auth.uid()

@@ -5,7 +5,7 @@ import 'package:gymaipro/models/meal_plan.dart';
 import 'package:gymaipro/profile/repositories/profile_repository.dart';
 import 'package:gymaipro/theme/app_theme.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:gymaipro/core/backend_client.dart';
 
 class TrainerSupervisionCard extends StatefulWidget {
   const TrainerSupervisionCard({
@@ -41,7 +41,7 @@ class _TrainerSupervisionCardState extends State<TrainerSupervisionCard> {
       debugPrint('Meal Plan ID: ${widget.mealPlanId}');
 
       // خواندن اطلاعات meal plan از دیتابیس برای گرفتن trainer_id
-      final client = Supabase.instance.client;
+      final client = GymBackend.instance.client;
       Map<String, dynamic>? response;
       
       try {

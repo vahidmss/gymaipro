@@ -4,10 +4,10 @@ import 'package:flutter/foundation.dart';
 import 'package:gymaipro/services/connectivity_service.dart';
 import 'package:gymaipro/services/simple_profile_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:gymaipro/core/backend_client.dart';
 
-/// سرویس دیتابیس برای ذخیره و بازیابی دستاوردهای کاربر
-/// از Supabase برای ذخیره‌سازی اصلی و SharedPreferences برای cache محلی استفاده می‌کند
+/// سرویس دریافت دستاوردهای کاربر از طریق API سرور
+/// و ذخیره‌سازی موقت در SharedPreferences برای حالت آفلاین
 class AchievementDatabaseService {
   AchievementDatabaseService();
   final String _tableName = 'achievements';
@@ -21,7 +21,7 @@ class AchievementDatabaseService {
       if (id != null && id.isNotEmpty) return id;
     } catch (_) {}
     // fallback: اگر پروفایل نداریم، حداقل auth id را برگردانیم
-    return Supabase.instance.client.auth.currentUser?.id;
+    return GymBackend.instance.client.auth.currentUser?.id;
   }
 
   /// ساخت کلید کش با user ID
@@ -46,7 +46,7 @@ class AchievementDatabaseService {
   /// دریافت تمام دستاوردهای کاربر از دیتابیس
   Future<Map<String, AchievementProgress>> getUserAchievements() async {
     try {
-      final client = Supabase.instance.client;
+      final client = GymBackend.instance.client;
       final profileId = await _getProfileId();
 
       if (profileId == null) {
@@ -94,7 +94,7 @@ class AchievementDatabaseService {
     int? bonusPoints,
   }) async {
     try {
-      final client = Supabase.instance.client;
+      final client = GymBackend.instance.client;
       final profileId = await _getProfileId();
 
       if (profileId == null) {
@@ -185,7 +185,7 @@ class AchievementDatabaseService {
     if (bonusPoints <= 0) return false;
 
     try {
-      final client = Supabase.instance.client;
+      final client = GymBackend.instance.client;
       final profileId = await _getProfileId();
       if (profileId == null) return false;
 
@@ -234,7 +234,7 @@ class AchievementDatabaseService {
   /// سینک cache محلی به دیتابیس (برای استفاده در زمان اتصال مجدد)
   Future<void> syncLocalCacheToDatabase() async {
     try {
-      final client = Supabase.instance.client;
+      final client = GymBackend.instance.client;
       final profileId = await _getProfileId();
 
       if (profileId == null) {
@@ -316,7 +316,7 @@ class AchievementDatabaseService {
   /// دریافت آمار دستاوردهای کاربر
   Future<AchievementStats> getUserAchievementStats() async {
     try {
-      final client = Supabase.instance.client;
+      final client = GymBackend.instance.client;
       final profileId = await _getProfileId();
 
       if (profileId == null) {

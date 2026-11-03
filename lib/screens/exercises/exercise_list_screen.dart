@@ -17,7 +17,7 @@ import 'package:gymaipro/theme/app_theme.dart';
 import 'package:gymaipro/trainer_dashboard/screens/custom_exercise_editor_screen.dart';
 import 'package:gymaipro/utils/widget_safety_utils.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:gymaipro/core/backend_client.dart';
 
 /// بخش تمرینات اساسی — کاتالوگ سریع با جستجو، فیلتر و سه تب.
 class ExerciseListScreen extends StatefulWidget {
@@ -538,7 +538,7 @@ class _ExerciseListScreenState extends State<ExerciseListScreen>
 
   Future<void> _loadUserRole() async {
     try {
-      if (Supabase.instance.client.auth.currentUser == null) return;
+      if (GymBackend.instance.client.auth.currentUser == null) return;
       final profile = await SimpleProfileService.queryCurrentUserProfile(
         select: 'role',
       );

@@ -4,7 +4,7 @@ import 'package:gymaipro/notification/models/notification_model.dart';
 import 'package:gymaipro/notification/repositories/notification_repository.dart';
 import 'package:gymaipro/notification/services/in_app_notification_delivery_service.dart';
 import 'package:gymaipro/notification/services/notification_sync_bus.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:gymaipro/core/backend_client.dart';
 
 /// Provider برای مدیریت state اعلان‌ها
 /// شامل realtime updates، pagination، filtering و search
@@ -14,7 +14,7 @@ class NotificationProvider extends ChangeNotifier {
       unawaited(refreshUnreadCount());
     });
     _authSubscription =
-        Supabase.instance.client.auth.onAuthStateChange.listen((event) {
+        GymBackend.instance.client.auth.onAuthStateChange.listen((event) {
       if (event.session != null) {
         attachForCurrentUser();
       } else {
@@ -98,7 +98,7 @@ class NotificationProvider extends ChangeNotifier {
   /// بعد از login یا resume — realtime و شمارنده unread را وصل می‌کند.
   void attachForCurrentUser() {
     try {
-      final user = Supabase.instance.client.auth.currentUser;
+      final user = GymBackend.instance.client.auth.currentUser;
       if (user == null) return;
       if (_attachedUserId == user.id && _realtimeChannel != null) {
         return;
@@ -124,7 +124,7 @@ class NotificationProvider extends ChangeNotifier {
 
   void _initializeRealtime(String authUserId) {
     try {
-      final client = Supabase.instance.client;
+      final client = GymBackend.instance.client;
 
       _realtimeChannel = client
           .channel('notifications_$authUserId')

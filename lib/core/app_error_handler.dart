@@ -24,10 +24,10 @@ class AppErrorHandler {
       final error = details.exception;
       final errorString = error.toString();
 
-      if (_isSupabaseNetworkError(errorString)) {
+      if (_isGymBackendNetworkError(errorString)) {
         if (kDebugMode) {
           debugPrint(
-            '=== GLOBAL ERROR HANDLER: Suppressed Supabase network error ===',
+            '=== GLOBAL ERROR HANDLER: Suppressed GymBackend network error ===',
           );
           debugPrint('Error: $error');
         }
@@ -101,10 +101,10 @@ class AppErrorHandler {
   /// the isolate. Network/auth noise is swallowed in every mode.
   static bool handleUncaughtError(Object error, StackTrace stack) {
     final errorString = error.toString();
-    if (_isSupabaseNetworkError(errorString)) {
+    if (_isGymBackendNetworkError(errorString)) {
       if (kDebugMode) {
         debugPrint(
-          '=== ZONE ERROR HANDLER: Suppressed Supabase network error ===',
+          '=== ZONE ERROR HANDLER: Suppressed GymBackend network error ===',
         );
         debugPrint('Error: $error');
       }
@@ -119,7 +119,7 @@ class AppErrorHandler {
     return true;
   }
 
-  static bool _isSupabaseNetworkError(String errorString) {
+  static bool _isGymBackendNetworkError(String errorString) {
     return errorString.contains('AuthRetryableFetchException') ||
         errorString.contains('SocketException') ||
         errorString.contains('Failed host lookup') ||

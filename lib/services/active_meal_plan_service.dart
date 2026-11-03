@@ -36,14 +36,14 @@ class ActiveMealPlanService {
       if (kDebugMode) {
         if (_isNetworkError(e)) {
           debugPrint('[ActiveMealPlan] getActiveMealPlanId network error: $e');
-          debugPrint('[ActiveMealPlan] مشکل اتصال به اینترنت یا سرور Supabase');
+          debugPrint('[ActiveMealPlan] مشکل اتصال به اینترنت یا سرور GymBackend');
         } else if (_isColumnNotFoundError(e)) {
           debugPrint('[ActiveMealPlan] getActiveMealPlanId column error: $e');
           debugPrint(
             '[ActiveMealPlan] ⚠️ ستون active_meal_plan_id در جدول profiles وجود ندارد!',
           );
           debugPrint(
-            '[ActiveMealPlan] لطفاً فایل SQL زیر را در Supabase SQL Editor اجرا کنید:',
+            '[ActiveMealPlan] لطفاً فایل SQL زیر را در GymBackend SQL Editor اجرا کنید:',
           );
           debugPrint(
             '[ActiveMealPlan] sql/add_active_meal_plan_id_to_profiles.sql',
@@ -68,14 +68,14 @@ class ActiveMealPlanService {
       if (kDebugMode) {
         if (_isNetworkError(e)) {
           debugPrint('[ActiveMealPlan] setActiveMealPlan network error: $e');
-          debugPrint('[ActiveMealPlan] مشکل اتصال به اینترنت یا سرور Supabase');
+          debugPrint('[ActiveMealPlan] مشکل اتصال به اینترنت یا سرور GymBackend');
         } else if (_isColumnNotFoundError(e)) {
           debugPrint('[ActiveMealPlan] setActiveMealPlan column error: $e');
           debugPrint(
             '[ActiveMealPlan] ⚠️ ستون active_meal_plan_id در جدول profiles وجود ندارد!',
           );
           debugPrint(
-            '[ActiveMealPlan] لطفاً فایل SQL زیر را در Supabase SQL Editor اجرا کنید:',
+            '[ActiveMealPlan] لطفاً فایل SQL زیر را در GymBackend SQL Editor اجرا کنید:',
           );
           debugPrint(
             '[ActiveMealPlan] sql/add_active_meal_plan_id_to_profiles.sql',
@@ -100,14 +100,14 @@ class ActiveMealPlanService {
       if (kDebugMode) {
         if (_isNetworkError(e)) {
           debugPrint('[ActiveMealPlan] clearActiveMealPlan network error: $e');
-          debugPrint('[ActiveMealPlan] مشکل اتصال به اینترنت یا سرور Supabase');
+          debugPrint('[ActiveMealPlan] مشکل اتصال به اینترنت یا سرور GymBackend');
         } else if (_isColumnNotFoundError(e)) {
           debugPrint('[ActiveMealPlan] clearActiveMealPlan column error: $e');
           debugPrint(
             '[ActiveMealPlan] ⚠️ ستون active_meal_plan_id در جدول profiles وجود ندارد!',
           );
           debugPrint(
-            '[ActiveMealPlan] لطفاً فایل SQL زیر را در Supabase SQL Editor اجرا کنید:',
+            '[ActiveMealPlan] لطفاً فایل SQL زیر را در GymBackend SQL Editor اجرا کنید:',
           );
           debugPrint(
             '[ActiveMealPlan] sql/add_active_meal_plan_id_to_profiles.sql',

@@ -1,5 +1,5 @@
 ﻿import 'package:flutter/foundation.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:gymaipro/core/backend_client.dart';
 
 class UserPreferencesService {
   factory UserPreferencesService() => _instance;
@@ -7,7 +7,7 @@ class UserPreferencesService {
   static final UserPreferencesService _instance =
       UserPreferencesService._internal();
 
-  final SupabaseClient _client = Supabase.instance.client;
+  final BackendClient _client = GymBackend.instance.client;
 
   // ===== FOOD FAVORITES =====
 

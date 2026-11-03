@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:gymaipro/academy/models/article.dart';
-import 'package:gymaipro/academy/services/article_read_supabase_service.dart';
+import 'package:gymaipro/academy/services/article_read_service.dart';
 import 'package:gymaipro/academy/services/article_service.dart';
 import 'package:gymaipro/dashboard/services/dashboard_cache_service.dart';
 import 'package:gymaipro/navigation/screens/main_navigation_screen.dart';
@@ -53,7 +53,7 @@ class _DashboardStoriesSectionState extends State<DashboardStoriesSection> {
           .toList();
 
       final ids = articles.map((a) => a.id).toList();
-      final readIds = await ArticleReadSupabaseService.getMyReadArticleIds();
+      final readIds = await ArticleReadService.getMyReadArticleIds();
       final relevantReadIds = readIds.where(ids.contains).toSet();
 
       if (mounted) {

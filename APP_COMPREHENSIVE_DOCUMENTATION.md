@@ -2,7 +2,7 @@
 
 ## 🎯 معرفی کلی
 
-**GymAI Pro** یک پلتفرم جامع و هوشمند برای مدیریت تناسب اندام است که با استفاده از فناوری‌های پیشرفته، تجربه‌ای کامل از تمرین، تغذیه، مربیگری و تعامل اجتماعی را برای کاربران فراهم می‌کند. این اپلیکیشن با معماری مدرن Flutter و بک‌اند Supabase ساخته شده و از یکپارچگی با WordPress برای مدیریت محتوا استفاده می‌کند.
+**GymAI Pro** یک پلتفرم جامع و هوشمند برای مدیریت تناسب اندام است که با استفاده از فناوری‌های پیشرفته، تجربه‌ای کامل از تمرین، تغذیه، مربیگری و تعامل اجتماعی را برای کاربران فراهم می‌کند. این اپلیکیشن با معماری مدرن Flutter و بک‌اند قدرتمند NestJS + PostgreSQL + Prisma ساخته شده است.
 
 ---
 
@@ -17,11 +17,13 @@
 - **Animation**: انیمیشن‌های سبک و سریع (light animations)
 
 ### **Backend & Database**
-- **Database**: Supabase (PostgreSQL)
-- **Authentication**: Supabase Auth با OTP
-- **Real-time**: Supabase Realtime برای چت و نوتیفیکیشن
-- **Storage**: Supabase Storage برای فایل‌ها و تصاویر
-- **Edge Functions**: Supabase Functions برای پردازش‌های سمت سرور
+- **Architecture**: NestJS Modular Monolith (TypeScript)
+- **ORM**: Prisma ORM
+- **Database**: PostgreSQL (Entities, Relations, Migrations, Seed)
+- **Authentication**: JWT Access/Refresh Tokens + Payamito SMS OTP
+- **Real-time**: Socket.IO WebSockets Gateway (چت بلادرنگ، پرزنس، تایپینگ)
+- **Storage**: Express Static Storage / S3-compatible Object Storage
+- **API Documentation**: Interactive Swagger OpenAPI (/api/docs)
 
 ### **Content Management**
 - **CMS**: WordPress REST API
@@ -64,7 +66,7 @@
 
 #### سرویس‌ها:
 - `AuthStateService`: مدیریت وضعیت احراز هویت
-- `SupabaseService`: عملیات اصلی احراز هویت
+- `AuthService`: عملیات اصلی احراز هویت
 - `OTPService`: مدیریت کدهای تایید
 
 ---
@@ -606,7 +608,7 @@
 
 ### **امنیت داده‌ها:**
 - ✅ رمزنگاری تمام اطلاعات حساس
-- ✅ Row Level Security (RLS) در Supabase
+- ✅ امنیت دسترسی و اعتبارسنجی با گاردها و سرویس‌های NestJS
 - ✅ اعتبارسنجی سمت سرور
 - ✅ لاگ امنیتی تراکنش‌ها
 - ✅ محافظت در برابر تقلب

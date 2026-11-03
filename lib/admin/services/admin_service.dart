@@ -3,12 +3,12 @@ import 'package:gymaipro/payment/utils/payment_constants.dart';
 import 'package:gymaipro/profile/models/user_profile.dart';
 import 'package:gymaipro/profile/repositories/profile_repository.dart';
 import 'package:gymaipro/services/simple_profile_service.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:gymaipro/core/backend_client.dart';
 
 /// سرویس مدیریت ادمین
 /// تمام عملیات‌های مدیریتی را انجام می‌دهد
 class AdminService {
-  final SupabaseClient _supabase = Supabase.instance.client;
+  final BackendClient _backend = GymBackend.instance.client;
 
   Future<Map<String, Map<String, dynamic>>> _fetchProfilesByIds(
     Iterable<String?> ids, {
@@ -91,7 +91,7 @@ class AdminService {
   /// از SimpleProfileService استفاده می‌کند (همان روشی که در منو کار می‌کند)
   Future<bool> isAdmin() async {
     try {
-      final user = _supabase.auth.currentUser;
+      final user = _backend.auth.currentUser;
       if (user == null) {
         return false;
       }
@@ -119,7 +119,7 @@ class AdminService {
     int offset = 0,
   }) async {
     try {
-      var query = _supabase.from('profiles').select();
+      var query = _backend.from('profiles').select();
 
       if (searchQuery != null && searchQuery.isNotEmpty) {
         query = query.or(
@@ -148,7 +148,7 @@ class AdminService {
   /// دریافت تعداد کل کاربران
   Future<int> getTotalUsersCount({String? roleFilter}) async {
     try {
-      var query = _supabase.from('profiles').select('id');
+      var query = _backend.from('profiles').select('id');
 
       if (roleFilter != null && roleFilter.isNotEmpty) {
         query = query.eq('role', roleFilter);
@@ -173,7 +173,7 @@ class AdminService {
         throw Exception('نقش نامعتبر است');
       }
 
-      await _supabase
+      await _backend
           .from('profiles')
           .update({'role': newRole})
           .eq('id', userId);
@@ -190,9 +190,9 @@ class AdminService {
     try {
       // حذف از auth.users باعث حذف cascade از profiles می‌شود
       // اما باید از service role key استفاده کنیم
-      // در اینجا فقط از client استفاده می‌کنیم، پس باید از Supabase Admin API استفاده شود
+      // در اینجا فقط از client استفاده می‌کنیم، پس باید از GymBackend Admin API استفاده شود
       // برای حالا، فقط پروفایل را حذف می‌کنیم
-      await _supabase.from('profiles').delete().eq('id', userId);
+      await _backend.from('profiles').delete().eq('id', userId);
       return true;
     } catch (e) {
       debugPrint('AdminService.deleteUserAccount error: $e');
@@ -205,7 +205,7 @@ class AdminService {
     try {
       // می‌توانیم یک جدول banned_users ایجاد کنیم یا از metadata استفاده کنیم
       // برای حالا، یک فیلد is_banned به profiles اضافه می‌کنیم (باید در SQL اضافه شود)
-      await _supabase
+      await _backend
           .from('profiles')
           .update({'is_banned': true, if (reason != null) 'ban_reason': reason})
           .eq('id', userId);
@@ -220,7 +220,7 @@ class AdminService {
   /// رفع مسدودیت کاربر
   Future<bool> unbanUser(String userId) async {
     try {
-      await _supabase
+      await _backend
           .from('profiles')
           .update({'is_banned': false, 'ban_reason': null})
           .eq('id', userId);
@@ -241,7 +241,7 @@ class AdminService {
     required String reason,
   }) async {
     try {
-      final admin = _supabase.auth.currentUser;
+      final admin = _backend.auth.currentUser;
       if (admin == null) return false;
 
        // برای رعایت FK، باید id پروفایل ادمین را ذخیره کنیم، نه auth.uid
@@ -250,7 +250,7 @@ class AdminService {
 
       final blockedUntil = DateTime.now().toUtc().add(duration).toIso8601String();
 
-      await _supabase.from('profiles').update({
+      await _backend.from('profiles').update({
         'public_chat_blocked_until': blockedUntil,
         'public_chat_block_reason': reason,
         'public_chat_block_created_at': DateTime.now().toUtc().toIso8601String(),
@@ -268,7 +268,7 @@ class AdminService {
   /// رفع بلاک چت عمومی
   Future<bool> unblockUserInPublicChat(String userId) async {
     try {
-      await _supabase.from('profiles').update({
+      await _backend.from('profiles').update({
         'public_chat_blocked_until': null,
         'public_chat_block_reason': null,
         'public_chat_block_created_at': null,
@@ -286,7 +286,7 @@ class AdminService {
   Future<List<Map<String, dynamic>>> getPublicChatBlockedUsers() async {
     try {
       final now = DateTime.now().toUtc().toIso8601String();
-      final response = await _supabase
+      final response = await _backend
           .from('profiles')
           .select(
             'id, username, first_name, last_name, phone_number, role, public_chat_blocked_until, public_chat_block_reason, public_chat_block_created_at, public_chat_block_created_by',
@@ -310,7 +310,7 @@ class AdminService {
   }) async {
     try {
       // ابتدا مکالمات را بدون join بگیریم
-      final conversations = await _supabase
+      final conversations = await _backend
           .from('chat_conversations')
           .select()
           .order('updated_at', ascending: false)
@@ -352,7 +352,7 @@ class AdminService {
     String conversationId,
   ) async {
     try {
-      final response = await _supabase
+      final response = await _backend
           .from('chat_conversations')
           .select('messages, user1_id, user2_id')
           .eq('id', conversationId)
@@ -425,7 +425,7 @@ class AdminService {
   /// حذف یک مکالمه خصوصی
   Future<bool> deletePrivateConversation(String conversationId) async {
     try {
-      await _supabase
+      await _backend
           .from('chat_conversations')
           .delete()
           .eq('id', conversationId);
@@ -444,7 +444,7 @@ class AdminService {
   ) async {
     try {
       // دریافت اطلاعات مکالمه
-      final conversation = await _supabase
+      final conversation = await _backend
           .from('chat_conversations')
           .select('user1_id, user2_id, messages')
           .eq('id', conversationId)
@@ -457,7 +457,7 @@ class AdminService {
           .toList();
 
       // ایجاد پیام هشدار از طرف ادمین
-      final adminUser = _supabase.auth.currentUser;
+      final adminUser = _backend.auth.currentUser;
       if (adminUser == null) return false;
 
       // دریافت نام ادمین
@@ -519,7 +519,7 @@ class AdminService {
       });
 
       // به‌روزرسانی مکالمه
-      await _supabase
+      await _backend
           .from('chat_conversations')
           .update({
             'messages': currentMessages,
@@ -545,7 +545,7 @@ class AdminService {
     bool includeDeleted = false,
   }) async {
     try {
-      var query = _supabase.from('public_chat_messages').select('''
+      var query = _backend.from('public_chat_messages').select('''
             *,
             sender:profiles!public_chat_messages_sender_id_fkey(id, username, first_name, last_name, avatar_url, role)
           ''');
@@ -568,7 +568,7 @@ class AdminService {
   /// حذف پیام از چت عمومی
   Future<bool> deletePublicChatMessage(String messageId) async {
     try {
-      await _supabase
+      await _backend
           .from('public_chat_messages')
           .update({'is_deleted': true})
           .eq('id', messageId);
@@ -583,7 +583,7 @@ class AdminService {
   /// بازیابی پیام حذف شده از چت عمومی
   Future<bool> restorePublicChatMessage(String messageId) async {
     try {
-      await _supabase
+      await _backend
           .from('public_chat_messages')
           .update({'is_deleted': false})
           .eq('id', messageId);
@@ -607,7 +607,7 @@ class AdminService {
 
       // جستجو در chat_conversations برای عکس‌های چت (از فیلد messages JSONB)
       try {
-        final conversations = await _supabase
+        final conversations = await _backend
             .from('chat_conversations')
             .select('messages, user1_id, user2_id')
             .range(offset, offset + limit - 1);
@@ -644,7 +644,7 @@ class AdminService {
 
       // جستجو در profiles برای avatar_url
       try {
-        final profileAvatars = await _supabase
+        final profileAvatars = await _backend
             .from('profiles')
             .select('id, username, avatar_url, created_at')
             .not('avatar_url', 'is', null)
@@ -666,7 +666,7 @@ class AdminService {
 
       // جستجو در confidential_user_info برای photo_album
       try {
-        final bodyPhotos = await _supabase
+        final bodyPhotos = await _backend
             .from('confidential_user_info')
             .select('profile_id, photo_album, created_at')
             .not('photo_album', 'is', null)
@@ -724,13 +724,13 @@ class AdminService {
       final totalAdmins = await getTotalUsersCount(roleFilter: 'admin');
 
       // تعداد مکالمات
-      final conversationsCount = await _supabase
+      final conversationsCount = await _backend
           .from('chat_conversations')
           .select('id');
       final totalConversations = conversationsCount.length;
 
       // تعداد پیام‌های چت عمومی
-      final publicMessagesCount = await _supabase
+      final publicMessagesCount = await _backend
           .from('public_chat_messages')
           .select('id')
           .eq('is_deleted', false);
@@ -739,44 +739,44 @@ class AdminService {
       // کاربران جدید امروز
       final today = DateTime.now();
       final startOfDay = DateTime(today.year, today.month, today.day);
-      final newUsersToday = await _supabase
+      final newUsersToday = await _backend
           .from('profiles')
           .select('id')
           .gte('created_at', startOfDay.toIso8601String());
       final newUsersCount = newUsersToday.length;
 
       // تعداد برنامه‌های تمرینی
-      final workoutProgramsCount = await _supabase
+      final workoutProgramsCount = await _backend
           .from('workout_programs')
           .select('id')
           .eq('is_deleted', false);
       final totalWorkoutPrograms = workoutProgramsCount.length;
 
       // تعداد برنامه‌های رژیمی
-      final mealPlansCount = await _supabase
+      final mealPlansCount = await _backend
           .from('meal_plans')
           .select('id')
           .eq('is_deleted', false);
       final totalMealPlans = mealPlansCount.length;
 
       // تعداد روابط مربی-شاگرد
-      final trainerClientsCount = await _supabase
+      final trainerClientsCount = await _backend
           .from('trainer_clients')
           .select('id');
       final totalTrainerClients = trainerClientsCount.length;
 
       // تعداد تراکنش‌های پرداخت
-      final transactionsCount = await _supabase
+      final transactionsCount = await _backend
           .from('payment_transactions')
           .select('id');
       final totalTransactions = transactionsCount.length;
 
       // تعداد کیف پول‌ها
-      final walletsCount = await _supabase.from('wallets').select('id');
+      final walletsCount = await _backend.from('wallets').select('id');
       final totalWallets = walletsCount.length;
 
       // تعداد کدهای تخفیف
-      final discountCodesCount = await _supabase
+      final discountCodesCount = await _backend
           .from('discount_codes')
           .select('id');
       final totalDiscountCodes = discountCodesCount.length;
@@ -816,7 +816,7 @@ class AdminService {
   }) async {
     try {
       final programs = List<Map<String, dynamic>>.from(
-        await _supabase
+        await _backend
             .from('workout_programs')
             .select()
             .order('created_at', ascending: false)
@@ -846,7 +846,7 @@ class AdminService {
   }) async {
     try {
       final plans = List<Map<String, dynamic>>.from(
-        await _supabase
+        await _backend
             .from('meal_plans')
             .select()
             .order('created_at', ascending: false)
@@ -872,7 +872,7 @@ class AdminService {
   /// حذف برنامه تمرینی
   Future<bool> deleteWorkoutProgram(String programId) async {
     try {
-      await _supabase
+      await _backend
           .from('workout_programs')
           .update({'is_deleted': true})
           .eq('id', programId);
@@ -887,7 +887,7 @@ class AdminService {
   /// حذف برنامه رژیمی
   Future<bool> deleteMealPlan(String mealPlanId) async {
     try {
-      await _supabase
+      await _backend
           .from('meal_plans')
           .update({'is_deleted': true})
           .eq('id', mealPlanId);
@@ -908,7 +908,7 @@ class AdminService {
     int offset = 0,
   }) async {
     try {
-      var query = _supabase.from('trainer_clients').select();
+      var query = _backend.from('trainer_clients').select();
 
       if (statusFilter != null && statusFilter.isNotEmpty) {
         query = query.eq('status', statusFilter);
@@ -942,7 +942,7 @@ class AdminService {
     String newStatus,
   ) async {
     try {
-      await _supabase
+      await _backend
           .from('trainer_clients')
           .update({'status': newStatus})
           .eq('id', relationshipId);
@@ -957,7 +957,7 @@ class AdminService {
   /// حذف رابطه مربی-شاگرد
   Future<bool> deleteTrainerClient(String relationshipId) async {
     try {
-      await _supabase.from('trainer_clients').delete().eq('id', relationshipId);
+      await _backend.from('trainer_clients').delete().eq('id', relationshipId);
 
       return true;
     } catch (e) {
@@ -975,7 +975,7 @@ class AdminService {
     int offset = 0,
   }) async {
     try {
-      var query = _supabase.from('payment_transactions').select();
+      var query = _backend.from('payment_transactions').select();
 
       if (statusFilter != null && statusFilter.isNotEmpty) {
         query = query.eq('status', statusFilter);
@@ -1007,7 +1007,7 @@ class AdminService {
   Future<bool> refundTransaction(String transactionId) async {
     try {
       // دریافت اطلاعات تراکنش
-      final transaction = await _supabase
+      final transaction = await _backend
           .from('payment_transactions')
           .select('user_id, amount, status')
           .eq('id', transactionId)
@@ -1018,7 +1018,7 @@ class AdminService {
       }
 
       // ایجاد تراکنش بازپرداخت
-      await _supabase.from('payment_transactions').insert({
+      await _backend.from('payment_transactions').insert({
         'user_id': transaction['user_id'],
         'amount': transaction['amount'],
         'type': 'refund',
@@ -1028,7 +1028,7 @@ class AdminService {
       });
 
       // به‌روزرسانی وضعیت تراکنش اصلی
-      await _supabase
+      await _backend
           .from('payment_transactions')
           .update({'status': 'refunded'})
           .eq('id', transactionId);
@@ -1049,7 +1049,7 @@ class AdminService {
   }) async {
     try {
       final wallets = List<Map<String, dynamic>>.from(
-        await _supabase
+        await _backend
             .from('wallets')
             .select()
             .order('balance', ascending: false)
@@ -1080,7 +1080,7 @@ class AdminService {
   ) async {
     try {
       // دریافت کیف پول کاربر
-      final wallet = await _supabase
+      final wallet = await _backend
           .from('wallets')
           .select('id, balance, available_balance, blocked_balance')
           .eq('user_id', userId)
@@ -1088,7 +1088,7 @@ class AdminService {
 
       if (wallet == null) {
         // ایجاد کیف پول اگر وجود ندارد
-        final newWallet = await _supabase
+        final newWallet = await _backend
             .from('wallets')
             .insert({
               'user_id': userId,
@@ -1106,7 +1106,7 @@ class AdminService {
 
         // ثبت تراکنش برای کیف پول جدید
         final transactionId = PaymentConstants.generateTransactionId();
-        await _supabase.from('wallet_transactions').insert({
+        await _backend.from('wallet_transactions').insert({
           'id': transactionId,
           'wallet_id': newWalletId,
           'user_id': userId,
@@ -1120,9 +1120,9 @@ class AdminService {
         });
 
         // ثبت عملیات ادمین
-        final adminUser = _supabase.auth.currentUser;
+        final adminUser = _backend.auth.currentUser;
         if (adminUser != null) {
-          await _supabase.from('admin_wallet_actions').insert({
+          await _backend.from('admin_wallet_actions').insert({
             'admin_id': adminUser.id,
             'target_user_id': userId,
             'action_type': 'charge',
@@ -1144,7 +1144,7 @@ class AdminService {
         final newBalance = balanceBefore + amount;
         final newAvailableBalance = availableBalanceBefore + amount;
 
-        await _supabase
+        await _backend
             .from('wallets')
             .update({
               'balance': newBalance,
@@ -1157,7 +1157,7 @@ class AdminService {
 
         // ثبت تراکنش
         final transactionId = PaymentConstants.generateTransactionId();
-        await _supabase.from('wallet_transactions').insert({
+        await _backend.from('wallet_transactions').insert({
           'id': transactionId,
           'wallet_id': walletId,
           'user_id': userId,
@@ -1171,9 +1171,9 @@ class AdminService {
         });
 
         // ثبت عملیات ادمین
-        final adminUser = _supabase.auth.currentUser;
+        final adminUser = _backend.auth.currentUser;
         if (adminUser != null) {
-          await _supabase.from('admin_wallet_actions').insert({
+          await _backend.from('admin_wallet_actions').insert({
             'admin_id': adminUser.id,
             'target_user_id': userId,
             'action_type': 'charge',
@@ -1204,7 +1204,7 @@ class AdminService {
   ) async {
     try {
       // دریافت کیف پول کاربر
-      final wallet = await _supabase
+      final wallet = await _backend
           .from('wallets')
           .select('id, balance, available_balance, blocked_balance')
           .eq('user_id', userId)
@@ -1216,7 +1216,7 @@ class AdminService {
 
       if (wallet == null) {
         // ایجاد کیف پول اگر وجود ندارد
-        final newWallet = await _supabase
+        final newWallet = await _backend
             .from('wallets')
             .insert({
               'user_id': userId,
@@ -1233,7 +1233,7 @@ class AdminService {
 
         // ثبت تراکنش
         final transactionId = PaymentConstants.generateTransactionId();
-        await _supabase.from('wallet_transactions').insert({
+        await _backend.from('wallet_transactions').insert({
           'id': transactionId,
           'wallet_id': newWalletId,
           'user_id': userId,
@@ -1248,9 +1248,9 @@ class AdminService {
         });
 
         // ثبت عملیات ادمین
-        final adminUser = _supabase.auth.currentUser;
+        final adminUser = _backend.auth.currentUser;
         if (adminUser != null) {
-          await _supabase.from('admin_wallet_actions').insert({
+          await _backend.from('admin_wallet_actions').insert({
             'admin_id': adminUser.id,
             'target_user_id': userId,
             'action_type': 'adjustment',
@@ -1283,7 +1283,7 @@ class AdminService {
           );
         }
 
-        await _supabase
+        await _backend
             .from('wallets')
             .update({
               'balance': newBalance,
@@ -1296,7 +1296,7 @@ class AdminService {
 
         // ثبت تراکنش
         final transactionId = PaymentConstants.generateTransactionId();
-        await _supabase.from('wallet_transactions').insert({
+        await _backend.from('wallet_transactions').insert({
           'id': transactionId,
           'wallet_id': walletId,
           'user_id': userId,
@@ -1311,11 +1311,11 @@ class AdminService {
         });
 
         // ثبت عملیات ادمین
-        final adminUser = _supabase.auth.currentUser;
+        final adminUser = _backend.auth.currentUser;
         if (adminUser != null) {
           final availableBalanceBefore =
               wallet['available_balance'] as int? ?? 0;
-          await _supabase.from('admin_wallet_actions').insert({
+          await _backend.from('admin_wallet_actions').insert({
             'admin_id': adminUser.id,
             'target_user_id': userId,
             'action_type': 'adjustment',
@@ -1345,7 +1345,7 @@ class AdminService {
     int offset = 0,
   }) async {
     try {
-      final response = await _supabase
+      final response = await _backend
           .from('wallet_transactions')
           .select()
           .eq('wallet_id', walletId)
@@ -1371,7 +1371,7 @@ class AdminService {
   }) async {
     try {
       // بدون join - اطلاعات کاربران را جداگانه می‌گیریم
-      var query = _supabase.from('admin_wallet_actions').select();
+      var query = _backend.from('admin_wallet_actions').select();
 
       if (adminId != null && adminId.isNotEmpty) {
         query = query.eq('admin_id', adminId);
@@ -1416,7 +1416,7 @@ class AdminService {
     int offset = 0,
   }) async {
     try {
-      final response = await _supabase
+      final response = await _backend
           .from('discount_codes')
           .select()
           .order('created_at', ascending: false)
@@ -1432,10 +1432,10 @@ class AdminService {
   /// ایجاد کد تخفیف جدید
   Future<bool> createDiscountCode(Map<String, dynamic> codeData) async {
     try {
-      final adminUser = _supabase.auth.currentUser;
+      final adminUser = _backend.auth.currentUser;
       if (adminUser == null) return false;
 
-      await _supabase.from('discount_codes').insert({
+      await _backend.from('discount_codes').insert({
         ...codeData,
         'created_by': adminUser.id,
       });
@@ -1453,7 +1453,7 @@ class AdminService {
     Map<String, dynamic> updates,
   ) async {
     try {
-      await _supabase.from('discount_codes').update(updates).eq('id', codeId);
+      await _backend.from('discount_codes').update(updates).eq('id', codeId);
 
       return true;
     } catch (e) {
@@ -1465,7 +1465,7 @@ class AdminService {
   /// حذف کد تخفیف
   Future<bool> deleteDiscountCode(String codeId) async {
     try {
-      await _supabase.from('discount_codes').delete().eq('id', codeId);
+      await _backend.from('discount_codes').delete().eq('id', codeId);
       return true;
     } catch (e) {
       debugPrint('AdminService.deleteDiscountCode error: $e');
@@ -1482,7 +1482,7 @@ class AdminService {
     int offset = 0,
   }) async {
     try {
-      var query = _supabase.from('subscriptions').select();
+      var query = _backend.from('subscriptions').select();
 
       if (statusFilter != null && statusFilter.isNotEmpty) {
         query = query.eq('status', statusFilter);
@@ -1516,7 +1516,7 @@ class AdminService {
     int additionalDays,
   ) async {
     try {
-      final subscription = await _supabase
+      final subscription = await _backend
           .from('subscriptions')
           .select('end_date')
           .eq('id', subscriptionId)
@@ -1527,7 +1527,7 @@ class AdminService {
       final currentEndDate = DateTime.parse(subscription['end_date'] as String);
       final newEndDate = currentEndDate.add(Duration(days: additionalDays));
 
-      await _supabase
+      await _backend
           .from('subscriptions')
           .update({
             'end_date': newEndDate.toIso8601String(),
@@ -1545,7 +1545,7 @@ class AdminService {
   /// لغو اشتراک
   Future<bool> cancelSubscription(String subscriptionId) async {
     try {
-      await _supabase
+      await _backend
           .from('subscriptions')
           .update({'status': 'cancelled'})
           .eq('id', subscriptionId);
@@ -1567,7 +1567,7 @@ class AdminService {
     Map<String, dynamic>? data,
   }) async {
     try {
-      // این باید از طریق Supabase Edge Function یا Firebase Cloud Messaging انجام شود
+      // این باید از طریق GymBackend Edge Function یا Firebase Cloud Messaging انجام شود
       // برای حالا فقط یک لاگ می‌کنیم
       debugPrint('AdminService.sendBroadcastNotification: $title - $body');
       debugPrint('Target role: $targetRole');
@@ -1590,7 +1590,7 @@ class AdminService {
     DateTime? endDate,
   }) async {
     try {
-      var query = _supabase
+      var query = _backend
           .from('payment_transactions')
           .select('amount, type, status, created_at');
 
@@ -1645,7 +1645,7 @@ class AdminService {
     int offset = 0,
   }) async {
     try {
-      var query = _supabase.from('certificates').select();
+      var query = _backend.from('certificates').select();
 
       if (statusFilter != null && statusFilter.isNotEmpty) {
         query = query.eq('status', statusFilter);
@@ -1683,22 +1683,22 @@ class AdminService {
   /// دریافت آمار مدارک
   Future<Map<String, dynamic>> getCertificateStats() async {
     try {
-      final total = await _supabase.from('certificates').select('id');
+      final total = await _backend.from('certificates').select('id');
       final totalCount = total.length;
 
-      final pending = await _supabase
+      final pending = await _backend
           .from('certificates')
           .select('id')
           .eq('status', 'pending');
       final pendingCount = pending.length;
 
-      final approved = await _supabase
+      final approved = await _backend
           .from('certificates')
           .select('id')
           .eq('status', 'approved');
       final approvedCount = approved.length;
 
-      final rejected = await _supabase
+      final rejected = await _backend
           .from('certificates')
           .select('id')
           .eq('status', 'rejected');
@@ -1719,10 +1719,10 @@ class AdminService {
   /// تایید مدرک
   Future<bool> approveCertificate(String certificateId) async {
     try {
-      final adminUser = _supabase.auth.currentUser;
+      final adminUser = _backend.auth.currentUser;
       if (adminUser == null) return false;
 
-      await _supabase
+      await _backend
           .from('certificates')
           .update({
             'status': 'approved',
@@ -1745,10 +1745,10 @@ class AdminService {
     String rejectionReason,
   ) async {
     try {
-      final adminUser = _supabase.auth.currentUser;
+      final adminUser = _backend.auth.currentUser;
       if (adminUser == null) return false;
 
-      await _supabase
+      await _backend
           .from('certificates')
           .update({
             'status': 'rejected',
@@ -1768,7 +1768,7 @@ class AdminService {
   /// حذف مدرک
   Future<bool> deleteCertificate(String certificateId) async {
     try {
-      await _supabase.from('certificates').delete().eq('id', certificateId);
+      await _backend.from('certificates').delete().eq('id', certificateId);
       return true;
     } catch (e) {
       debugPrint('AdminService.deleteCertificate error: $e');

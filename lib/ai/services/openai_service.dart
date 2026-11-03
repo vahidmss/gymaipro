@@ -7,7 +7,7 @@ import 'package:gymaipro/ai/services/openai_client_rate_limiter.dart';
 import 'package:gymaipro/ai/services/openai_http_client.dart';
 import 'package:gymaipro/config/app_config.dart';
 import 'package:http/http.dart' as http;
-import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:gymaipro/core/backend_client.dart';
 
 /// سرویس AI — مسیر proxy (`openai-chat`) یا مستقیم کلاینت بسته به OPENAI_USE_PROXY.
 class OpenAIService {
@@ -140,7 +140,7 @@ class OpenAIService {
     Map<String, dynamic> requestBody,
     Duration timeout,
   ) async {
-    final client = Supabase.instance.client;
+    final client = GymBackend.instance.client;
     if (client.auth.currentSession == null) {
       throw const OpenAIException(
         'برای استفاده از هوش مصنوعی ابتدا وارد حساب کاربری شوید.',
@@ -287,8 +287,8 @@ class OpenAIService {
     if (!AppConfig.openaiUseProxy || _useServerProxy || !_isNetworkError(e)) {
       return false;
     }
-    return AppConfig.supabaseEdgeFunctionsEnabled &&
-        Supabase.instance.client.auth.currentSession != null;
+    return true &&
+        GymBackend.instance.client.auth.currentSession != null;
   }
 
   String _networkErrorMessage(Object e) {
@@ -339,7 +339,7 @@ class OpenAIService {
   Future<bool> testConnection() async {
     try {
       if (_useServerProxy) {
-        return Supabase.instance.client.auth.currentSession != null;
+        return GymBackend.instance.client.auth.currentSession != null;
       }
       if (!_canUseDirect) return false;
 

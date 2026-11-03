@@ -11,7 +11,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:shamsi_date/shamsi_date.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:gymaipro/core/backend_client.dart';
 
 import 'package:gymaipro/my_club/services/confidential_user_info_service.dart';
 import 'package:gymaipro/meal_log/widgets/nutrition_goal_sheet.dart';
@@ -1739,7 +1739,7 @@ class _ConfidentialUserInfoScreenState
       if (processedImage == null) return;
       if (!mounted) return;
 
-      final userId = Supabase.instance.client.auth.currentUser?.id;
+      final userId = GymBackend.instance.client.auth.currentUser?.id;
       if (userId == null) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
@@ -1760,13 +1760,13 @@ class _ConfidentialUserInfoScreenState
           '${now.millisecondsSinceEpoch}.$ext';
       final filePath = 'public/$fileName'; // مسیر کامل مثل profile_images
 
-      // Upload to Supabase Storage (bucket: confidential_photos)
+      // Upload to GymBackend Storage (bucket: confidential_photos)
       try {
         _openUploadingDialog(processedImage);
         final bytes = await processedImage.readAsBytes();
         final contentType = processedImage.mimeType ??
             (ext == 'png' ? 'image/png' : 'image/jpeg');
-        await Supabase.instance.client.storage
+        await GymBackend.instance.client.storage
             .from('confidential_photos')
             .uploadBinary(
               filePath,
@@ -1797,7 +1797,7 @@ class _ConfidentialUserInfoScreenState
         unawaited(Navigator.of(context, rootNavigator: true).maybePop());
       }
 
-      final publicUrl = Supabase.instance.client.storage
+      final publicUrl = GymBackend.instance.client.storage
           .from('confidential_photos')
           .getPublicUrl(filePath);
 

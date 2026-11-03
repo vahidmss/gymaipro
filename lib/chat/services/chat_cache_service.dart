@@ -3,7 +3,7 @@ import 'dart:convert';
 
 import 'package:gymaipro/chat/models/user_chat_message.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:gymaipro/core/backend_client.dart';
 
 /// کش لایه‌ای چت خصوصی: حافظه + دیسک (SharedPreferences).
 /// stale-while-revalidate برای لیست گفتگوها و پیام‌های هر thread.
@@ -21,7 +21,7 @@ class ChatCacheService {
   static const String _conversationsTsPrefix = 'chat_cache_conversations_ts_';
 
   String? _currentUserId() =>
-      Supabase.instance.client.auth.currentUser?.id;
+      GymBackend.instance.client.auth.currentUser?.id;
 
   String _messagesKey(String userId, String otherUserId) =>
       '$_messagesPrefix${userId}_$otherUserId';

@@ -5,7 +5,7 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:image_picker/image_picker.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:gymaipro/core/backend_client.dart';
 
 /// آپلود پیوست چت خصوصی روی dl.gymaipro.ir
 /// مسیر: chat/{conversationId}/{images|voice|files}/
@@ -92,10 +92,10 @@ class ChatMediaUploadService {
       throw Exception('حجم فایل بیش از ۲۰ مگابایت است');
     }
 
-    Session? session = Supabase.instance.client.auth.currentSession;
+    Session? session = GymBackend.instance.client.auth.currentSession;
     if (session == null || session.accessToken.isEmpty) {
       try {
-        final refreshed = await Supabase.instance.client.auth.refreshSession();
+        final refreshed = await GymBackend.instance.client.auth.refreshSession();
         session = refreshed.session;
       } catch (_) {}
       if (session == null || session.accessToken.isEmpty) {
@@ -180,10 +180,10 @@ class ChatMediaUploadService {
       throw Exception('فایل وجود ندارد');
     }
 
-    Session? session = Supabase.instance.client.auth.currentSession;
+    Session? session = GymBackend.instance.client.auth.currentSession;
     if (session == null || session.accessToken.isEmpty) {
       try {
-        final refreshed = await Supabase.instance.client.auth.refreshSession();
+        final refreshed = await GymBackend.instance.client.auth.refreshSession();
         session = refreshed.session;
       } catch (_) {}
       if (session == null || session.accessToken.isEmpty) {
