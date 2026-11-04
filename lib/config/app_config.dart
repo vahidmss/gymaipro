@@ -22,38 +22,50 @@ class AppConfig {
     return normalized == 'true' || normalized == '1';
   }
 
+  static String _backendUrl(String value) {
+    final url = value.trim().replaceFirst(RegExp(r'/$'), '');
+    // Keep Android's explicit loopback choice for adb reverse. Other platforms
+    // reach the same machine through 127.0.0.1, not the emulator-only alias.
+    if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) return url;
+    final uri = Uri.tryParse(url);
+    if (uri == null || !uri.hasScheme) return url;
+    if (const {'10.0.2.2', 'localhost', '0.0.0.0'}.contains(uri.host)) {
+      return uri.replace(host: '127.0.0.1').toString();
+    }
+    return url;
+  }
+
   /// NestJS API Base URL
   static String get apiBaseUrl {
     const envUrl = String.fromEnvironment('API_BASE_URL');
-    if (envUrl.isNotEmpty) return envUrl.replaceFirst(RegExp(r'/$'), '');
+    if (envUrl.isNotEmpty) return _backendUrl(envUrl);
     final dotenvUrl = dotenvValue('API_BASE_URL');
-    if (dotenvUrl != null) return dotenvUrl.replaceFirst(RegExp(r'/$'), '');
+    if (dotenvUrl != null) return _backendUrl(dotenvUrl);
     if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
-      return 'http://10.0.2.2:3000/api';
+      return 'http://10.0.2.2:3001/api';
     }
-    return 'http://localhost:3000/api';
+    return 'http://127.0.0.1:3001/api';
   }
 
   /// Socket.IO Base URL (without /api)
   static String get socketBaseUrl {
     const envUrl = String.fromEnvironment('SOCKET_BASE_URL');
-    if (envUrl.isNotEmpty) return envUrl.replaceFirst(RegExp(r'/$'), '');
+    if (envUrl.isNotEmpty) return _backendUrl(envUrl);
     final dotenvUrl = dotenvValue('SOCKET_BASE_URL');
-    if (dotenvUrl != null) return dotenvUrl.replaceFirst(RegExp(r'/$'), '');
-    if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
-      return 'http://10.0.2.2:3000';
-    }
-    return 'http://localhost:3000';
+    if (dotenvUrl != null) return _backendUrl(dotenvUrl);
+    return Uri.parse(
+      apiBaseUrl,
+    ).replace(path: '', query: null, fragment: null).toString();
   }
 
   /// Health endpoint used to decide if "online app backend" is reachable.
   static String get backendHealthCheckUrl {
     const envUrl = String.fromEnvironment('BACKEND_HEALTHCHECK_URL');
     if (envUrl.isNotEmpty) {
-      return envUrl;
+      return _backendUrl(envUrl);
     }
     final dotenvUrl = dotenvValue('BACKEND_HEALTHCHECK_URL');
-    if (dotenvUrl != null) return dotenvUrl;
+    if (dotenvUrl != null) return _backendUrl(dotenvUrl);
     return '$apiBaseUrl/health';
   }
 

@@ -1,0 +1,27 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "GymAI - Emulator (local + hot reload)",
+      "request": "launch",
+      "type": "dart",
+      "program": "lib/main.dart",
+      "deviceId": "emulator-5554",
+      "flutterMode": "debug",
+      "preLaunchTask": "GymAI: ensure local backend",
+      "toolArgs": [
+        "--dart-define=API_BASE_URL=http://10.0.2.2:3001/api",
+        "--dart-define=SOCKET_BASE_URL=http://10.0.2.2:3001",
+        "--dart-define=BACKEND_HEALTHCHECK_URL=http://10.0.2.2:3001/api/health",
+        "--dart-define=FIREBASE_PUSH_ENABLED=false",
+        "--dart-define=ONLINE_PAYMENT_ENABLED=false"
+      ]
+    },
+    {
+      "name": "GymAI - Attach (hot reload)",
+      "request": "attach",
+      "type": "dart"
+    }
+  ]
+}
+

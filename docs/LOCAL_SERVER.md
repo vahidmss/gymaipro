@@ -15,6 +15,41 @@ node scripts/serve-local-web.cjs
 
 ## اجرا
 
+### Run مستقیم از VS Code یا Cursor و Hot Reload
+
+الگوی اجرای Niventa برای این پروژه تنظیم شده است. در Run and Debug، پروفایل
+`GymAI - Emulator (local + hot reload)` را انتخاب کنید و `F5` بزنید.
+این پروفایل روی امولاتور فعلی `emulator-5554` اجرا می‌شود؛ اگر شناسه
+امولاتورتان عوض شد، `deviceId` در `.vscode/launch.json` را تغییر دهید.
+
+قبل از اجرای Flutter، Task مربوط به `scripts/ensure-local-backend.ps1`
+سلامت API و PostgreSQL را بررسی می‌کند و اگر سرور اجرا نباشد، بک‌اند را
+build و در پس‌زمینه اجرا می‌کند. اپ در حالت Debug به
+`http://10.0.2.2:3001/api` وصل می‌شود. ذخیره فایل Dart در نشست Debug،
+Hot Reload را فعال می‌کند؛ برای تغییر `dart-define` یا تنظیمات راه‌اندازی
+باید نشست را متوقف کرده و دوباره Run کنید.
+
+پروفایل `GymAI - Android / USB (local via adb reverse)` برای دستگاه انتخاب‌شده
+در IDE است و قبل از اجرا، پورت ۳۰۰۱ دستگاه‌های Android متصل را forward
+می‌کند. پروفایل `GymAI - Chrome (local + hot reload)` هم برای وب آماده است.
+
+ابزار Android نیز با تنظیمات پروژه Niventa و Flutter نصب‌شده هماهنگ شده:
+Gradle `9.3.1`، AGP `8.11.1`، Kotlin `2.2.20` و JVM target `17`.
+محدودیت `arm64-v8a` فقط برای release اعمال می‌شود تا build دیباگ روی
+امولاتور `x86_64` هم قابل اجرا باشد.
+
+این پروفایل با build و نصب واقعی روی `emulator-5554` بررسی شده و Hot Reload
+با موفقیت اجرا شده است. تحلیل تنظیمات شبکه بدون خطا و هشدار و ۱۳ تست مرتبط
+با آدرس‌ها و health check نیز پاس شده‌اند. پیام‌های ۴۰۴ بعضی APIهای قدیمی
+مثل `app_runtime_controls` و `exec_sql` از بخش‌های باقی‌مانده مهاجرت بک‌اند
+هستند؛ اتصال Run به API و مسیر اصلی شروع اپ برقرار است.
+
+تنظیمات Run از `.env` ریشه یا `env.web.json` استفاده نمی‌کنند؛ آدرس API،
+Socket و health به‌صورت یکسان در پروفایل‌های محلی تعریف شده‌اند. بدون
+`dart-define` هم پیش‌فرض Android روی `10.0.2.2:3001` و پیش‌فرض دسکتاپ و وب
+روی `127.0.0.1:3001` است. برای اجرای CLI، بک‌اند باید قبلاً اجرا شده باشد
+یا از اسکریپت زیر استفاده شود.
+
 از ریشه پروژه در PowerShell:
 
 ```powershell
@@ -55,6 +90,29 @@ adb reverse tcp:3001 tcp:3001
 Git کنار گذاشته شده‌اند. لاگ اجرای پس‌زمینه در `backend/.local/` است.
 
 ## بررسی سرویس و تست
+
+### دیدن لاگ و کد OTP
+
+اگر بک‌اند را Run در IDE در پس‌زمینه روشن کرده است، در یک ترمینال جدا:
+
+```powershell
+Get-Content D:\gymaipro\backend\.local\server.log -Tail 30 -Wait
+```
+
+وقتی از اپ درخواست کد می‌دهید، خط `[LOCAL OTP] شماره -> کد` ظاهر می‌شود.
+این نمایش فقط با `NODE_ENV=development` و `SMS_TRANSPORT=console` فعال است.
+برای اجرای بک‌اند در ترمینال خودتان، ابتدا نمونه پس‌زمینه را متوقف کنید:
+
+```powershell
+cd D:\gymaipro
+.\scripts\stop-local-backend.ps1
+cd backend
+npm.cmd run start:dev
+```
+
+این حالت تغییرات TypeScript را watch می‌کند و لاگ‌ها را همان‌جا نشان می‌دهد.
+برای توقف آن `Ctrl+C` بزنید. اگر نمونه watch دیگری در ترمینال دارید، ابتدا
+همان نشست را با `Ctrl+C` ببندید.
 
 - سلامت واقعی دیتابیس و API: `http://127.0.0.1:3001/api/health`
 - مستندات API: `http://127.0.0.1:3001/api/docs`

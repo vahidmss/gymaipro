@@ -95,6 +95,10 @@ export class SmsService {
    * Sends OTP verification code.
    */
   async sendOtp(phone: string, code: string): Promise<boolean> {
+    if (this.configService.get('NODE_ENV') === 'development' &&
+        this.configService.get('SMS_TRANSPORT') === 'console') {
+      this.logger.log(`[LOCAL OTP] ${this.normalizePhone(phone)} -> ${code}`);
+    }
     return this.sendPattern(phone, this.otpBodyId, [code]);
   }
 

@@ -22,13 +22,15 @@ android {
     ndkVersion = "28.2.13676358"
 
     compileOptions {
-        sourceCompatibility = JavaVersion.VERSION_11
-        targetCompatibility = JavaVersion.VERSION_11
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
         isCoreLibraryDesugaringEnabled = true
     }
 
-    kotlinOptions {
-        jvmTarget = JavaVersion.VERSION_11.toString()
+    kotlin {
+        compilerOptions {
+            jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)
+        }
     }
 
     defaultConfig {
@@ -39,10 +41,6 @@ android {
         versionCode = flutter.versionCode
         versionName = flutter.versionName
 
-        // Gym sideload: arm64-only APK. Covers essentially all Android phones in Iran since ~2018.
-        ndk {
-            abiFilters += listOf("arm64-v8a")
-        }
     }
 
     signingConfigs {
@@ -63,6 +61,10 @@ android {
 
     buildTypes {
         release {
+            // Keep the release APK arm64-only; debug must also support x86_64 emulators.
+            ndk {
+                abiFilters += listOf("arm64-v8a")
+            }
             // Prefer android/key.properties + upload-keystore.jks when present.
             signingConfig = if (keystorePropertiesFile.exists()) {
                 signingConfigs.getByName("release")

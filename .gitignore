@@ -26,7 +26,11 @@ gymaipro-web-release.zip
 .idea/
 
 # Editor settings
-.vscode/
+.vscode/*
+!.vscode/launch.json
+!.vscode/launch.json.example
+!.vscode/tasks.json
+!.vscode/settings.json
 
 # Flutter/Dart/Pub related
 **/doc/api/
@@ -66,6 +70,7 @@ app.*.map.json
 .env.local
 backend/.local/
 backend/dist/
+*.tsbuildinfo
 backend/uploads/
 .env.*.local
 env.web.json
