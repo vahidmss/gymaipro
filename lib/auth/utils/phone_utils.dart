@@ -1,12 +1,15 @@
+import 'package:gymaipro/utils/localized_digits.dart';
+
 /// Utility functions for phone number validation and normalization
 class PhoneUtils {
   /// Normalize phone number to standard format (09xxxxxxxxx)
   static String normalize(String phoneNumber) {
-    String normalized = phoneNumber.replaceAll(RegExp(r'\s+'), '');
+    String normalized = toLatinDigits(phoneNumber)
+        .replaceAll(RegExp(r'\s+'), '');
     normalized = normalized.replaceAll(RegExp(r'[^\d]'), '');
 
-    if (normalized.startsWith('+98')) {
-      normalized = '0${normalized.substring(3)}';
+    if (normalized.startsWith('0098')) {
+      normalized = '0${normalized.substring(4)}';
     } else if (normalized.startsWith('98')) {
       normalized = '0${normalized.substring(2)}';
     } else if (!normalized.startsWith('0')) {

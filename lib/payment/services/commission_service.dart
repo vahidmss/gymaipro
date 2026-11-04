@@ -41,7 +41,9 @@ class CommissionService {
           .order('created_at', ascending: false);
 
       return (response as List<dynamic>)
-          .map((json) => CommissionSettings.fromJson(json as Map<String, dynamic>))
+          .map(
+            (json) => CommissionSettings.fromJson(json as Map<String, dynamic>),
+          )
           .toList();
     } catch (e) {
       if (kDebugMode) {
@@ -64,10 +66,6 @@ class CommissionService {
       }
 
       // غیرفعال کردن تنظیمات قبلی
-      await _client
-          .from('commission_settings')
-          .update({'is_active': false})
-          .eq('is_active', true);
 
       // ایجاد تنظیمات جدید
       final response = await _client
@@ -117,10 +115,7 @@ class CommissionService {
 
       if (updateData.isEmpty) return true;
 
-      await _client
-          .from('commission_settings')
-          .update(updateData)
-          .eq('id', id);
+      await _client.from('commission_settings').update(updateData).eq('id', id);
 
       return true;
     } catch (e) {
@@ -137,10 +132,7 @@ class CommissionService {
       final settings = await getActiveSettings();
       if (settings == null) {
         // اگر تنظیمات وجود نداشت، کمیسیون 0% در نظر می‌گیریم
-        return {
-          'platform_revenue': 0,
-          'trainer_earnings': finalAmount,
-        };
+        return {'platform_revenue': 0, 'trainer_earnings': finalAmount};
       }
 
       final commissionAmount =
@@ -155,10 +147,7 @@ class CommissionService {
       if (kDebugMode) {
         print('خطا در محاسبه کمیسیون: $e');
       }
-      return {
-        'platform_revenue': 0,
-        'trainer_earnings': finalAmount,
-      };
+      return {'platform_revenue': 0, 'trainer_earnings': finalAmount};
     }
   }
 
@@ -170,24 +159,12 @@ class CommissionService {
     required int amount,
     required double commissionPercentage,
   }) async {
-    try {
-      await _client.rpc<void>(
-        'record_platform_revenue',
-        params: {
-          'p_transaction_id': transactionId,
-          'p_subscription_id': subscriptionId,
-          'p_trainer_id': trainerId,
-          'p_amount': amount,
-          'p_commission_percentage': commissionPercentage,
-        },
-      );
-      return true;
-    } catch (e) {
-      if (kDebugMode) {
-        print('خطا در ثبت درآمد پلتفرم: $e');
-      }
-      return false;
-    }
+    final rows = await _client
+        .from('platform_revenue')
+        .select()
+        .eq('transaction_id', transactionId)
+        .eq('trainer_id', trainerId);
+    return rows.isNotEmpty;
   }
 
   /// دریافت مجموع درآمد پلتفرم
@@ -221,4 +198,3 @@ class CommissionService {
     }
   }
 }
-

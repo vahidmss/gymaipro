@@ -1,9 +1,9 @@
-﻿import 'dart:convert';
+import 'package:gymaipro/payment/services/finance_api.dart';
+
+import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 import 'package:gymaipro/payment/models/discount_code.dart';
-import 'package:gymaipro/payment/utils/payment_constants.dart';
-import 'package:gymaipro/profile/repositories/profile_repository.dart';
 import 'package:gymaipro/utils/auth_helper.dart';
 import 'package:gymaipro/core/backend_client.dart';
 
@@ -21,89 +21,12 @@ class DiscountService {
     required int originalAmount,
     String? userId,
   }) async {
-    try {
-      userId ??= await AuthHelper.getCurrentUserId();
-      if (userId == null) {
-        return {'valid': false, 'error': 'کاربر وارد نشده است'};
-      }
-
-      // جستجوی کد تخفیف
-      final discountCode = await _getDiscountCode(code);
-      if (discountCode == null) {
-        return {'valid': false, 'error': PaymentConstants.invalidDiscountCode};
-      }
-
-      // بررسی قابلیت استفاده
-      if (!discountCode.isUsable) {
-        if (discountCode.isExpired) {
-          return {
-            'valid': false,
-            'error': PaymentConstants.expiredDiscountCode,
-          };
-        } else if (discountCode.isUsedUp) {
-          return {'valid': false, 'error': 'کد تخفیف تمام شده است'};
-        } else {
-          return {'valid': false, 'error': 'کد تخفیف غیرفعال است'};
-        }
-      }
-
-      // بررسی حداقل مبلغ خرید
-      if (originalAmount < discountCode.minPurchaseAmount) {
-        return {
-          'valid': false,
-          'error': 'حداقل مبلغ خرید ${discountCode.formattedMinPurchase} است',
-        };
-      }
-
-      // بررسی قابلیت استفاده برای کاربر
-      final userUsageCount = await _getUserDiscountUsageCount(
-        discountCode.id,
-        userId,
-      );
-      final isNewUser = await _isNewUser(userId);
-
-      if (!discountCode.canUseForUser(
-        userId,
-        userUsageCount: userUsageCount,
-        isNewUser: isNewUser,
-      )) {
-        if (discountCode.newUsersOnly && !isNewUser) {
-          return {
-            'valid': false,
-            'error': 'این کد تخفیف فقط برای کاربران جدید است',
-          };
-        } else if (discountCode.maxUsagePerUser != null &&
-            userUsageCount >= discountCode.maxUsagePerUser!) {
-          return {'valid': false, 'error': PaymentConstants.usedDiscountCode};
-        } else {
-          return {
-            'valid': false,
-            'error': 'شما مجاز به استفاده از این کد تخفیف نیستید',
-          };
-        }
-      }
-
-      // محاسبه تخفیف
-      final discountAmount = discountCode.calculateDiscount(originalAmount);
-      final finalAmount = originalAmount - discountAmount;
-
-      return {
-        'valid': true,
-        'discount_code': discountCode.toJson(),
-        'original_amount': originalAmount,
-        'discount_amount': discountAmount,
-        'final_amount': finalAmount,
-        'discount_percentage': discountCode.type == DiscountType.percentage
-            ? discountCode.value
-            : null,
-        'message': 'کد تخفیف اعمال شد',
-      };
-    } catch (e) {
-      if (kDebugMode) {
-        print('خطا در اعتبارسنجی کد تخفیف: $e');
-      }
-      return {'valid': false, 'error': 'خطا در بررسی کد تخفیف'};
-    }
+    if (userId != null && userId != _client.auth.currentUser?.id)
+      return {'valid': false, 'error': 'UNAUTHENTICATED'};
+    return FinanceApi.post('discounts/validate', {
+      'code': code,
+      'originalAmount': originalAmount,
+    });
   }
 
   /// اعمال کد تخفیف و ثبت استفاده
@@ -114,40 +37,9 @@ class DiscountService {
     required int originalAmount,
     required int discountAmount,
   }) async {
-    try {
-      final discountCode = await _getDiscountCode(code);
-      if (discountCode == null) return false;
-
-      // ثبت استفاده از کد تخفیف
-      await _client.from('discount_usages').insert({
-        'discount_code_id': discountCode.id,
-        'user_id': userId,
-        'transaction_id': transactionId,
-        'original_amount': originalAmount,
-        'discount_amount': discountAmount,
-        'used_at': DateTime.now().toIso8601String(),
-      });
-
-      // به‌روزرسانی تعداد استفاده
-      await _client
-          .from('discount_codes')
-          .update({
-            'used_count': discountCode.usedCount + 1,
-            'updated_at': DateTime.now().toIso8601String(),
-          })
-          .eq('id', discountCode.id);
-
-      if (kDebugMode) {
-        print('کد تخفیف $code اعمال شد');
-      }
-
-      return true;
-    } catch (e) {
-      if (kDebugMode) {
-        print('خطا در اعمال کد تخفیف: $e');
-      }
-      return false;
-    }
+    final receipt = await FinanceApi.get('orders/$transactionId');
+    return receipt['status'] == 'completed' &&
+        receipt['discount_code'] == code.trim().toUpperCase();
   }
 
   /// ایجاد کد تخفیف جدید
@@ -389,37 +281,6 @@ class DiscountService {
         print('خطا در دریافت کد تخفیف: $e');
       }
       return null;
-    }
-  }
-
-  Future<int> _getUserDiscountUsageCount(
-    String discountCodeId,
-    String userId,
-  ) async {
-    try {
-      final response = await _client
-          .from('discount_usages')
-          .select('count')
-          .eq('discount_code_id', discountCodeId)
-          .eq('user_id', userId);
-
-      return response.length;
-    } catch (e) {
-      return 0;
-    }
-  }
-
-  Future<bool> _isNewUser(String userId) async {
-    try {
-      final thirtyDaysAgo = DateTime.now().subtract(const Duration(days: 30));
-      final profile = await ProfileRepository.instance.fetchProfile(userId);
-      final createdAtRaw = profile?['created_at'] as String?;
-      if (createdAtRaw == null) return false;
-
-      final createdAt = DateTime.parse(createdAtRaw);
-      return createdAt.isAfter(thirtyDaysAgo);
-    } catch (e) {
-      return false;
     }
   }
 }

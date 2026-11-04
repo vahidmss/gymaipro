@@ -24,7 +24,9 @@
     "test:social": "node scripts/smoke-social.cjs",
     "test:data": "node scripts/smoke-data.cjs",
     "test:trainer-community": "node scripts/smoke-trainer-community.cjs",
-    "test:gamification": "node scripts/smoke-gamification.cjs"
+    "test:gamification": "node scripts/smoke-gamification.cjs",
+    "test:finance": "node scripts/smoke-finance.cjs",
+    "test:finance-http": "node scripts/smoke-finance-http.cjs"
   },
   "dependencies": {
     "@nestjs/common": "^12.3.3",

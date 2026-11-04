@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gymaipro/ai/coach/coach_brain.dart';
-import 'package:gymaipro/ai/coach/coach_rules.dart';
+import 'package:gymaipro/features/coach_chat/application/coach_chat_program_policy.dart';
 import 'package:gymaipro/ai/context/coach_context.dart';
 import 'package:gymaipro/ai/context/coach_context_metadata.dart';
 import 'package:gymaipro/ai/context/intent_detector.dart';
@@ -10,8 +10,8 @@ import 'package:gymaipro/ai/knowledge/runtime/coach_knowledge_result.dart';
 import 'package:gymaipro/ai/knowledge/runtime/coach_knowledge_trace.dart';
 
 void main() {
-  group('CoachBrain workout generation guided Q&A', () {
-    test('asks for age first when profile is incomplete', () {
+  group('CoachBrain directs program creation to the dedicated flow', () {
+    test('redirects when profile is incomplete', () {
       final decision = const CoachBrain().decide(
         context: _context(
           profile: const <String, Object?>{'first_name': 'وحید'},
@@ -20,12 +20,12 @@ void main() {
       );
 
       expect(decision.shouldCallAI, isFalse);
-      expect(decision.requiresFollowUp, isTrue);
-      expect(decision.followUpQuestion, CoachRules.followUpPromptFor('age'));
-      expect(decision.missingData, contains('age'));
+      expect(decision.requiresFollowUp, isFalse);
+      expect(decision.localResponse, CoachChatProgramPolicy.redirectMessage);
+      expect(decision.missingData, isEmpty);
     });
 
-    test('asks for equipment after profile and goal are present', () {
+    test('redirects when only equipment is missing', () {
       final decision = const CoachBrain().decide(
         context: _context(
           profile: const <String, Object?>{
@@ -41,11 +41,12 @@ void main() {
       );
 
       expect(decision.shouldCallAI, isFalse);
-      expect(decision.followUpQuestion, CoachRules.followUpPromptFor('equipment'));
-      expect(decision.missingData, contains('equipment'));
+      expect(decision.followUpQuestion, isNull);
+      expect(decision.localResponse, CoachChatProgramPolicy.redirectMessage);
+      expect(decision.missingData, isEmpty);
     });
 
-    test('allows AI when generation fields are complete', () {
+    test('complete profile still cannot generate a program inside chat', () {
       final decision = const CoachBrain().decide(
         context: _context(
           profile: const <String, Object?>{
@@ -61,7 +62,8 @@ void main() {
         knowledgeResult: _knowledge(),
       );
 
-      expect(decision.shouldCallAI, isTrue);
+      expect(decision.shouldCallAI, isFalse);
+      expect(decision.localResponse, CoachChatProgramPolicy.redirectMessage);
       expect(decision.missingData, isEmpty);
       expect(decision.followUpQuestion, isNull);
     });

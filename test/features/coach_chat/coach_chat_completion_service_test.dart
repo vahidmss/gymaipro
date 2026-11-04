@@ -41,56 +41,65 @@ void main() {
     expect(text, contains('سلام وحید'));
   });
 
-  test('CoachChatCompletionService filters technical knowledge notes', () async {
-    final service = CoachChatCompletionService();
-    final result = _integrationResult(
-      shouldCallAI: false,
-      knowledgeReasons: const <String>[
-        'No knowledge node met the minimum ranking threshold',
-      ],
-    );
+  test(
+    'CoachChatCompletionService filters technical knowledge notes',
+    () async {
+      final service = CoachChatCompletionService();
+      final result = _integrationResult(
+        shouldCallAI: false,
+        knowledgeReasons: const <String>[
+          'No knowledge node met the minimum ranking threshold',
+        ],
+      );
 
-    final text = await service.resolveResponse(
-      result: result,
-      userMessage: 'چطوری؟',
-    );
+      final text = await service.resolveResponse(
+        result: result,
+        userMessage: 'چطوری؟',
+      );
 
-    expect(text, isNot(contains('knowledge node')));
-  });
+      expect(text, isNot(contains('knowledge node')));
+    },
+  );
 
-  test('CoachChatCompletionService falls back when skill message is technical', () async {
-    final service = CoachChatCompletionService();
-    final result = _integrationResult(
-      shouldCallAI: false,
-      isLocalResponse: true,
-      skillMessage: 'No knowledge node met the minimum ranking threshold',
-    );
+  test(
+    'CoachChatCompletionService falls back when skill message is technical',
+    () async {
+      final service = CoachChatCompletionService();
+      final result = _integrationResult(
+        shouldCallAI: false,
+        isLocalResponse: true,
+        skillMessage: 'No knowledge node met the minimum ranking threshold',
+      );
 
-    final text = await service.resolveResponse(
-      result: result,
-      userMessage: 'سلام',
-    );
+      final text = await service.resolveResponse(
+        result: result,
+        userMessage: 'سلام',
+      );
 
-    expect(text, contains('سلام'));
-    expect(text, isNot(contains('knowledge node')));
-  });
+      expect(text, contains('سلام'));
+      expect(text, isNot(contains('knowledge node')));
+    },
+  );
 
-  test('CoachChatCompletionService localizes entitlement upgrade message', () async {
-    final service = CoachChatCompletionService();
-    final result = _integrationResult(
-      shouldCallAI: false,
-      status: CoachDecisionStatus.upgradeRequired,
-      localResponse: 'Upgrade to coach_pro to use this coach capability.',
-    );
+  test(
+    'CoachChatCompletionService localizes entitlement upgrade message',
+    () async {
+      final service = CoachChatCompletionService();
+      final result = _integrationResult(
+        shouldCallAI: false,
+        status: CoachDecisionStatus.upgradeRequired,
+        localResponse: 'Upgrade to coach_pro to use this coach capability.',
+      );
 
-    final text = await service.resolveResponse(
-      result: result,
-      userMessage: 'تحلیل کامل پیشرفتم رو بگو',
-    );
+      final text = await service.resolveResponse(
+        result: result,
+        userMessage: 'تحلیل کامل پیشرفتم رو بگو',
+      );
 
-    expect(text, contains('قابلیت‌های پیشرفتهٔ مربی'));
-    expect(text, isNot(contains('coach_pro')));
-  });
+      expect(text, contains('قابلیت‌های پیشرفتهٔ مربی'));
+      expect(text, isNot(contains('coach_pro')));
+    },
+  );
 
   test('blocked entitlement never calls OpenAI', () async {
     var called = false;
@@ -136,9 +145,7 @@ void main() {
   });
 
   test('weight-trend questions are not BMI short-circuited', () async {
-    final service = CoachChatCompletionService(
-      coachTurn: _SpyCoachTurn(() {}),
-    );
+    final service = CoachChatCompletionService(coachTurn: _SpyCoachTurn(() {}));
     final result = _integrationResult(
       shouldCallAI: true,
       withPromptPackage: true,
@@ -172,58 +179,63 @@ void main() {
     expect(text, contains('مربیان'));
   });
 
-  test('CoachChatCompletionService returns follow-up when data is missing', () async {
-    final service = CoachChatCompletionService();
-    final result = _integrationResult(
-      shouldCallAI: true,
-      followUpQuestion: 'برای ساخت برنامه دقیق، سنت چند سال است؟',
-      missingData: const <String>['age', 'height'],
-    );
+  test(
+    'CoachChatCompletionService returns follow-up when data is missing',
+    () async {
+      final service = CoachChatCompletionService();
+      final result = _integrationResult(
+        shouldCallAI: true,
+        followUpQuestion: 'برای ساخت برنامه دقیق، سنت چند سال است؟',
+        missingData: const <String>['age', 'height'],
+      );
 
-    final text = await service.resolveResponse(
-      result: result,
-      userMessage: 'شونه‌هام ضعیفه، چی کار کنم؟',
-    );
+      final text = await service.resolveResponse(
+        result: result,
+        userMessage: 'شونه‌هام ضعیفه، چی کار کنم؟',
+      );
 
-    expect(text, contains('سنت چند سال'));
-  });
+      expect(text, contains('سنت چند سال'));
+    },
+  );
 
-  test('nutrition-today answers from engine, never invents fetch failure', () async {
-    var openAiCalled = false;
-    final service = CoachChatCompletionService(
-      coachTurn: _SpyCoachTurn(() => openAiCalled = true),
-      toolExecutor: _FakeNutritionToolExecutor(),
-    );
-    final result = _integrationResult(
-      shouldCallAI: true,
-      withPromptPackage: true,
-      intent: AIIntent.nutrition,
-      isLocalResponse: true,
-      skillMessage: 'متاسفانه نتونستم اطلاعات تغذیه رو بگیرم',
-      nutrition: const <String, Object?>{
-        'summary_fa':
-            'هدف کالری روزانه‌ات 2200 است (برای حفظ وزن فعلی حدود 2500 لازم داری)؛ پروتئین هدف حدود 160 گرم.',
-        'daily_targets': <String, Object?>{
-          'calories_kcal': 2200,
-          'protein_g': 160,
-          'maintenance_kcal': 2500,
-          'has_active_goal': true,
+  test(
+    'nutrition-today answers from engine, never invents fetch failure',
+    () async {
+      var openAiCalled = false;
+      final service = CoachChatCompletionService(
+        coachTurn: _SpyCoachTurn(() => openAiCalled = true),
+        toolExecutor: _FakeNutritionToolExecutor(),
+      );
+      final result = _integrationResult(
+        shouldCallAI: true,
+        withPromptPackage: true,
+        intent: AIIntent.nutrition,
+        isLocalResponse: true,
+        skillMessage: 'متاسفانه نتونستم اطلاعات تغذیه رو بگیرم',
+        nutrition: const <String, Object?>{
+          'summary_fa': 'هدف کالری روزانه‌ات 2200 است (برای حفظ وزن فعلی حدود 2500 لازم داری)؛ پروتئین هدف حدود 160 گرم.',
+          'daily_targets': <String, Object?>{
+            'calories_kcal': 2200,
+            'protein_g': 160,
+            'maintenance_kcal': 2500,
+            'has_active_goal': true,
+          },
         },
-      },
-    );
+      );
 
-    final text = await service.resolveResponse(
-      result: result,
-      userMessage: 'امروز از نظر کالری و پروتئین کجام؟',
-      intent: AIIntent.nutrition,
-    );
+      final text = await service.resolveResponse(
+        result: result,
+        userMessage: 'امروز از نظر کالری و پروتئین کجام؟',
+        intent: AIIntent.nutrition,
+      );
 
-    expect(openAiCalled, isFalse);
-    expect(text, isNot(contains('نتونستم')));
-    expect(text, contains('2200'));
-    expect(text, contains('هدف کالری'));
-    expect(text, contains('تا هدف'));
-  });
+      expect(openAiCalled, isFalse);
+      expect(text, isNot(contains('نتونستم')));
+      expect(text, contains('2200'));
+      expect(text, contains('هدف کالری'));
+      expect(text, contains('تا هدف'));
+    },
+  );
 
   test('nutrition-today without goal does not invent هدف for TDEE', () async {
     var openAiCalled = false;
@@ -269,11 +281,8 @@ void main() {
         userMessage: 'سلام',
       );
 
-      // In test environments without backend session, AuthHelper.currentUserIdSync
-      // throws before OpenAI is reached. The error fallback proves the code
-      // entered the OpenAI block, which only happens for callOpenAI.
-      expect(text, 'الان نتوانستم به سرور هوش مصنوعی وصل شوم. لطفاً دوباره امتحان کن.');
-      expect(called, isFalse);
+      expect(text, 'should_not_appear');
+      expect(called, isTrue);
     });
 
     test('blocked never enters the OpenAI execution block', () async {
@@ -293,7 +302,12 @@ void main() {
       );
 
       expect(called, isFalse);
-      expect(text, isNot('الان نتوانستم به سرور هوش مصنوعی وصل شوم. لطفاً دوباره امتحان کن.'));
+      expect(
+        text,
+        isNot(
+          'الان نتوانستم به سرور هوش مصنوعی وصل شوم. لطفاً دوباره امتحان کن.',
+        ),
+      );
     });
 
     test('previewOnly never enters the OpenAI execution block', () async {
@@ -313,7 +327,12 @@ void main() {
       );
 
       expect(called, isFalse);
-      expect(text, isNot('الان نتوانستم به سرور هوش مصنوعی وصل شوم. لطفاً دوباره امتحان کن.'));
+      expect(
+        text,
+        isNot(
+          'الان نتوانستم به سرور هوش مصنوعی وصل شوم. لطفاً دوباره امتحان کن.',
+        ),
+      );
     });
 
     test('localResponse never enters the OpenAI execution block', () async {
@@ -395,9 +414,7 @@ CoachIntegrationResult _integrationResult({
     requiresAI: shouldCallAI,
     requiredProviders: const <AIContextProviderKey>{},
     missingProviders: const <AIContextProviderKey>{},
-    followUpQuestions: <String>[
-      if (followUpQuestion != null) followUpQuestion,
-    ],
+    followUpQuestions: <String>[if (followUpQuestion != null) followUpQuestion],
     contextKeys: const <AIContextProviderKey>{},
     confidence: 0.5,
     estimatedTokens: 0,
@@ -543,15 +560,9 @@ class _FakeNutritionToolExecutor extends CoachChatToolExecutor {
       },
       'today': <String, Object?>{
         'logged': true,
-        'consumed': <String, Object?>{
-          'calories_kcal': 1400,
-          'protein_g': 95,
-        },
+        'consumed': <String, Object?>{'calories_kcal': 1400, 'protein_g': 95},
       },
-      'remaining': <String, Object?>{
-        'calories_kcal': 800,
-        'protein_g': 70,
-      },
+      'remaining': <String, Object?>{'calories_kcal': 800, 'protein_g': 70},
       'summary_fa':
           'هدف کالری روزانه‌ات 2200 است (برای حفظ وزن فعلی حدود 2500 لازم داری)؛ '
           'امروز تا الان 1400 کالری و 95 گرم پروتئین ثبت شده؛ '

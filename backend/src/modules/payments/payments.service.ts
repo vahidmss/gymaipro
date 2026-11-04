@@ -4,9 +4,11 @@ import axios from 'axios';
 import { PrismaService } from '../../prisma/prisma.service';
 import { WalletService } from '../wallet/wallet.service';
 import { RequestPaymentDto } from './dto/payments.dto';
+import { Optional } from '@nestjs/common';
+import { FinanceService } from '../finance/finance.service';
 @Injectable()
 export class PaymentsService {
-  constructor(private prisma: PrismaService, private config: ConfigService, private wallet: WalletService) {}
+  constructor(private prisma: PrismaService, private config: ConfigService, private wallet: WalletService, @Optional() private finance?: FinanceService) {}
   private enabled() {
     if (this.config.get('PAYMENTS_ENABLED') !== 'true' || !this.config.get('ZIBAL_MERCHANT_ID')) throw new ServiceUnavailableException('پرداخت آنلاین در این محیط فعال نشده است');
   }
@@ -34,6 +36,26 @@ export class PaymentsService {
     }
   }
   async verifyZibalCallback(trackId: string, success: string, status: string) {
+    if (this.finance) {
+      const current = await this.prisma.financeOrder.findUnique({ where: { trackId: trackId || '' } });
+      if (current) {
+        let result = this.finance.receipt(current);
+        if (!['completed', 'refunded'].includes(current.status) && success === '1') {
+          try { result = await this.finance.verifyTrack(trackId); }
+          catch {
+            // A gateway timeout does not cancel the intent or grant an entitlement.
+            result = this.finance.receipt(await this.prisma.financeOrder.findUniqueOrThrow({ where: { id: current.id } }));
+            if (!['completed', 'refunded'].includes(result.status)) result.message = 'تأیید درگاه هنوز انجام نشده است؛ در اپ دوباره بررسی کنید';
+          }
+        }
+        const ok = result.status === 'completed';
+        const path = current.kind === 'WALLET_TOPUP' ? 'gymaipro://wallet/topup' : current.kind === 'COACH_PLAN' ? 'gymaipro://payment/coach-plan' : 'gymaipro://payment/trainer';
+        const query = new URLSearchParams({ status: ok ? 'success' : result.status === 'refunded' ? 'refunded' : 'pending',
+          transaction_id: current.id, orderId: current.id, session_id: current.id, trackId, success: ok ? '1' : '0' });
+        return { status: ok ? 'SUCCESS' : result.status === 'refunded' ? 'REFUNDED' : 'PENDING', message: result.message, refNumber: result.refNumber,
+          deepLink: `${path}?${query.toString()}` };
+      }
+    }
     const failed = { status: 'FAILED', message: 'پرداخت تأیید نشد', refNumber: null as string | null };
     if (!/^\d{1,30}$/.test(trackId || '')) return failed;
     const session = await this.prisma.paymentSession.findFirst({ where: { trackId, gateway: 'ZIBAL' } });

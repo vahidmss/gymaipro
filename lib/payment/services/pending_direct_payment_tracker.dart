@@ -1,5 +1,5 @@
-import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:gymaipro/core/backend_client.dart';
 
 /// Persists an in-flight coach/trainer gateway payment so web/PWA (and native)
 /// can still call verifyDirectPayment after return even if the deeplink is lost.
@@ -14,6 +14,7 @@ class PendingDirectPaymentTracker {
   static const _kTrainer = 'pending_direct_payment_trainer';
   static const _kReturnTarget = 'pending_direct_payment_return_target';
   static const _kAt = 'pending_direct_payment_at';
+  static const _kOwner = 'pending_direct_payment_owner';
 
   /// Resume the workout program builder after coach-plan gateway return.
   static const returnTargetWorkoutBuilder = 'workout_program_builder';
@@ -28,7 +29,10 @@ class PendingDirectPaymentTracker {
     String? trainerId,
     String? returnTarget,
   }) async {
+    final owner = GymBackend.instance.client.auth.currentUser?.id;
+    if (owner == null) return;
     final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_kOwner, owner);
     await prefs.setString(_kType, type);
     await prefs.setString(_kTx, transactionId);
     await prefs.setString(_kTrack, trackId);
@@ -43,16 +47,14 @@ class PendingDirectPaymentTracker {
       await prefs.remove(_kReturnTarget);
     }
     await prefs.setInt(_kAt, DateTime.now().millisecondsSinceEpoch);
-    if (kDebugMode) {
-      debugPrint(
-        'PendingDirectPaymentTracker: tracked type=$type tx=$transactionId '
-        'track=$trackId return=$returnTarget',
-      );
-    }
   }
 
   Future<PendingDirectPayment?> load() async {
     final prefs = await SharedPreferences.getInstance();
+    if (prefs.getString(_kOwner) !=
+            GymBackend.instance.client.auth.currentUser?.id ||
+        prefs.getString(_kOwner) == null)
+      return null;
     final type = prefs.getString(_kType);
     final tx = prefs.getString(_kTx);
     final track = prefs.getString(_kTrack);
@@ -76,12 +78,15 @@ class PendingDirectPaymentTracker {
 
   /// Read return target without requiring a full pending payment payload.
   Future<String?> peekReturnTarget() async {
-    final prefs = await SharedPreferences.getInstance();
-    return prefs.getString(_kReturnTarget);
+    return (await load())?.returnTarget;
   }
 
   Future<void> clear() async {
     final prefs = await SharedPreferences.getInstance();
+    if (prefs.getString(_kOwner) !=
+        GymBackend.instance.client.auth.currentUser?.id)
+      return;
+    await prefs.remove(_kOwner);
     await prefs.remove(_kType);
     await prefs.remove(_kTx);
     await prefs.remove(_kTrack);

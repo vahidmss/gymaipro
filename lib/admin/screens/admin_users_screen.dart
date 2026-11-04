@@ -121,9 +121,9 @@ class _AdminUsersScreenState extends State<AdminUsersScreen> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('حذف اکانت کاربر'),
+        title: const Text('غیرفعال کردن حساب کاربر'),
         content: Text(
-          'آیا مطمئن هستید که می‌خواهید اکانت ${user.username} را حذف کنید؟\n\nاین عمل غیرقابل بازگشت است!',
+          'حساب ${user.username} غیرفعال شود؟ دسترسی او قطع می‌شود و سوابق خرید و پرداخت حفظ می‌شوند.',
         ),
         actions: [
           TextButton(
@@ -133,7 +133,7 @@ class _AdminUsersScreenState extends State<AdminUsersScreen> {
           TextButton(
             onPressed: () => Navigator.pop(context, true),
             style: TextButton.styleFrom(foregroundColor: AppTheme.errorColor),
-            child: const Text('حذف'),
+            child: const Text('غیرفعال کردن'),
           ),
         ],
       ),
@@ -146,7 +146,7 @@ class _AdminUsersScreenState extends State<AdminUsersScreen> {
       if (success) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
-            content: Text('اکانت کاربر با موفقیت حذف شد'),
+            content: Text('حساب کاربر غیرفعال شد'),
             backgroundColor: AppTheme.successColor,
           ),
         );
@@ -154,7 +154,7 @@ class _AdminUsersScreenState extends State<AdminUsersScreen> {
       } else {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
-            content: Text('خطا در حذف اکانت کاربر'),
+            content: Text('حساب کاربر غیرفعال نشد'),
             backgroundColor: AppTheme.errorColor,
           ),
         );
@@ -442,7 +442,7 @@ class _AdminUsersScreenState extends State<AdminUsersScreen> {
                   ),
                   SizedBox(width: 8.w),
                   const Text(
-                    'حذف اکانت',
+                    'غیرفعال کردن حساب',
                     style: TextStyle(color: AppTheme.errorColor),
                   ),
                 ],

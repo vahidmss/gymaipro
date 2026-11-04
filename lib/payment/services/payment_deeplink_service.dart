@@ -14,6 +14,8 @@ import 'package:gymaipro/payment/services/wallet_service.dart';
 import 'package:gymaipro/payment/utils/wallet_refresh_notifier.dart';
 import 'package:gymaipro/payment/widgets/purchase_success_dialog.dart';
 import 'package:gymaipro/utils/external_url_launcher.dart';
+import 'package:gymaipro/payment/services/finance_api.dart';
+import 'package:gymaipro/core/backend_client.dart';
 
 /// سرویس مدیریت deeplink های پرداخت
 class PaymentDeeplinkService {
@@ -153,6 +155,10 @@ class PaymentDeeplinkService {
   void _handleTrainerPayment(Uri uri) {
     uri = _normalizeDeeplinkUri(uri);
     ForegroundResumeCoordinator.markPaymentReturnHandling();
+    if (['pending', 'refunded'].contains(uri.queryParameters['status'])) {
+      unawaited(_recoverDeferredReturn(uri, coach: false));
+      return;
+    }
 
     // خواندن پارامترها با نام‌های ممکن مختلف
     final status = uri.queryParameters['status'];
@@ -200,9 +206,7 @@ class PaymentDeeplinkService {
           context: ctx,
           builder: (d) => AlertDialog(
             title: const Text('پرداخت ناموفق'),
-            content: const Text(
-              'پرداخت ناموفق بود. لطفاً مجدد تلاش کنید.',
-            ),
+            content: const Text('پرداخت ناموفق بود. لطفاً مجدد تلاش کنید.'),
             actions: [
               TextButton(
                 onPressed: () => Navigator.of(d, rootNavigator: true).pop(),
@@ -242,7 +246,8 @@ class PaymentDeeplinkService {
             final txData = txStatus?['transaction'] as Map<String, dynamic>?;
             final meta = txData?['metadata'] as Map<String, dynamic>?;
             serviceName = (meta?['service_name'] as String?) ?? serviceName;
-            trainerNameStr = (meta?['trainer_name'] as String?) ?? trainerNameStr;
+            trainerNameStr =
+                (meta?['trainer_name'] as String?) ?? trainerNameStr;
             if (meta?['kind']?.toString() == 'program_renewal') {
               serviceName = 'تمدید $serviceName';
             }
@@ -294,7 +299,10 @@ class PaymentDeeplinkService {
                 TextButton(
                   onPressed: () => Navigator.of(d, rootNavigator: true).pop(),
                   style: TextButton.styleFrom(
-                    padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 24,
+                      vertical: 12,
+                    ),
                   ),
                   child: const Text(
                     'باشه',
@@ -316,6 +324,10 @@ class PaymentDeeplinkService {
   void _handleCoachPlanPayment(Uri uri) {
     uri = _normalizeDeeplinkUri(uri);
     ForegroundResumeCoordinator.markPaymentReturnHandling();
+    if (['pending', 'refunded'].contains(uri.queryParameters['status'])) {
+      unawaited(_recoverDeferredReturn(uri, coach: true));
+      return;
+    }
 
     final status = uri.queryParameters['status'];
     final transactionId =
@@ -391,9 +403,7 @@ class PaymentDeeplinkService {
             // and put the user back on the program builder as paid.
             ScaffoldMessenger.of(ctx).showSnackBar(
               const SnackBar(
-                content: Text(
-                  'پرداختت ثبت شد — حالا «بساز برنامه‌ام» را بزن.',
-                ),
+                content: Text('پرداختت ثبت شد — حالا «بساز برنامه‌ام» را بزن.'),
                 behavior: SnackBarBehavior.floating,
                 backgroundColor: Color(0xFF2E7D32),
               ),
@@ -410,10 +420,9 @@ class PaymentDeeplinkService {
               onViewPrograms: () {
                 _collapseTransientPaymentRoutes(ctx);
                 try {
-                  Navigator.of(ctx).pushNamedAndRemoveUntil(
-                    '/coach',
-                    (route) => route.isFirst,
-                  );
+                  Navigator.of(
+                    ctx,
+                  ).pushNamedAndRemoveUntil('/coach', (route) => route.isFirst);
                 } catch (_) {}
               },
             );
@@ -454,8 +463,7 @@ class PaymentDeeplinkService {
     final now = DateTime.now();
     if (_lastTopupDeeplinkKey == dedupeKey &&
         _lastTopupHandledAt != null &&
-        now.difference(_lastTopupHandledAt!) <
-            const Duration(seconds: 4)) {
+        now.difference(_lastTopupHandledAt!) < const Duration(seconds: 4)) {
       return;
     }
     _lastTopupDeeplinkKey = dedupeKey;
@@ -478,7 +486,31 @@ class PaymentDeeplinkService {
       // صبر تا route شیم app_links روی پشته قرار گیرد، بعد جمع‌آوری UI
       await Future<void>.delayed(const Duration(milliseconds: 120));
       if (!ctx.mounted) return;
-      await _settleAfterTopup(ctx, status);
+      final owner = GymBackend.instance.client.auth.currentUser?.id;
+      final id =
+          uri.queryParameters['transaction_id'] ??
+          uri.queryParameters['transactionId'] ??
+          uri.queryParameters['orderId'] ??
+          uri.queryParameters['session_id'] ??
+          PaymentResumeTracker.instance.pendingSessionId;
+      var verifiedStatus = 'pending';
+      if (id != null) {
+        try {
+          final receipt = await FinanceApi.recoverReceipt(
+            id,
+            kind: 'WALLET_TOPUP',
+          );
+          verifiedStatus = receipt['status'] == 'completed'
+              ? 'success'
+              : receipt['status']?.toString() ?? 'pending';
+        } catch (_) {
+          /* Keep uncertain payments pending for the next resume. */
+        }
+      }
+      if (GymBackend.instance.client.auth.currentUser?.id != owner ||
+          !ctx.mounted)
+        return;
+      await _settleAfterTopup(ctx, verifiedStatus);
     });
   }
 
@@ -488,7 +520,7 @@ class PaymentDeeplinkService {
     _collapseTransientWalletRoutes(ctx);
 
     if (status == 'success') {
-      PaymentResumeTracker.instance.clear();
+      await PaymentResumeTracker.instance.clear();
       try {
         await WalletService().refreshUserWallet();
         WalletRefreshNotifier.notifyRefresh(balanceAlreadyRefreshed: true);
@@ -502,6 +534,19 @@ class PaymentDeeplinkService {
       _showTopupSnack(ctx, 'شارژ موفق — موجودی به‌روز شد');
     } else if (status == 'failed') {
       _showTopupSnack(ctx, 'شارژ انجام نشد. دوباره تلاش کنید.');
+    } else if (status == 'refunded') {
+      await PaymentResumeTracker.instance.clear();
+      await WalletService().refreshUserWallet();
+      if (ctx.mounted)
+        _showTopupSnack(ctx, 'مبلغ پرداخت به کیف پول بازگردانده شد');
+    } else if (status == 'cancelled') {
+      await PaymentResumeTracker.instance.clear();
+      _showTopupSnack(ctx, 'این درخواست شارژ لغو شده است');
+    } else if (status == 'pending' || status == 'processing') {
+      _showTopupSnack(
+        ctx,
+        'پرداخت هنوز تأیید نشده است؛ پس از چند لحظه دوباره بررسی می‌شود',
+      );
     } else if (kDebugMode) {
       print('وضعیت نامعتبر شارژ: $status');
     }
@@ -542,10 +587,7 @@ class PaymentDeeplinkService {
       messenger = ScaffoldMessenger.maybeOf(rootCtx);
     }
     messenger?.showSnackBar(
-      SnackBar(
-        content: Text(message),
-        behavior: SnackBarBehavior.floating,
-      ),
+      SnackBar(content: Text(message), behavior: SnackBarBehavior.floating),
     );
   }
 
@@ -566,7 +608,8 @@ class PaymentDeeplinkService {
     // Zibal/WP may land on /app/ with trackId + orderId
     final hasTrack =
         params.containsKey('trackId') || params.containsKey('track_id');
-    final hasOrder = params.containsKey('orderId') ||
+    final hasOrder =
+        params.containsKey('orderId') ||
         params.containsKey('transactionId') ||
         params.containsKey('tx');
     if (hasTrack && hasOrder) return true;
@@ -585,7 +628,8 @@ class PaymentDeeplinkService {
     final type = params['payment'] ?? params['type'];
 
     // Zibal sends success=1; WP/native deeplink uses status=success
-    final status = params['status'] ??
+    final status =
+        params['status'] ??
         (params['success'] == '1' ? 'success' : null) ??
         params['result'];
 
@@ -615,7 +659,7 @@ class PaymentDeeplinkService {
           scheme: 'gymaipro',
           host: 'wallet',
           pathSegments: const ['topup'],
-          queryParameters: {'status': status ?? 'unknown'},
+          queryParameters: {...params, 'status': status ?? 'unknown'},
         ),
       );
       return;
@@ -629,13 +673,62 @@ class PaymentDeeplinkService {
           scheme: 'gymaipro',
           host: 'wallet',
           pathSegments: const ['topup'],
-          queryParameters: {'status': status},
+          queryParameters: {...params, 'status': status},
         ),
       );
     }
   }
 
   /// After a successful verify, clear any pending web payment tracker.
+  Future<void> _recoverDeferredReturn(Uri uri, {required bool coach}) async {
+    final id =
+        uri.queryParameters['transaction_id'] ??
+        uri.queryParameters['transactionId'] ??
+        uri.queryParameters['orderId'];
+    final owner = GymBackend.instance.client.auth.currentUser?.id;
+    if (id == null || owner == null) return;
+    Map<String, dynamic>? receipt;
+    try {
+      receipt = await FinanceApi.recoverReceipt(id);
+    } catch (_) {}
+    if (GymBackend.instance.client.auth.currentUser?.id != owner) return;
+    if (receipt?['status'] == 'completed') {
+      final recovered = uri.replace(
+        queryParameters: {
+          ...uri.queryParameters,
+          'status': 'success',
+          'transactionId': id,
+          'trackId': receipt?['trackId']?.toString() ?? '',
+        },
+      );
+      if (coach) {
+        _handleCoachPlanPayment(recovered);
+      } else {
+        _handleTrainerPayment(recovered);
+      }
+      return;
+    }
+    final refunded = receipt?['status'] == 'refunded';
+    if (refunded) {
+      final pending = await PendingDirectPaymentTracker.instance.load();
+      if (pending?.transactionId == id)
+        await PendingDirectPaymentTracker.instance.clear();
+      await WalletService().refreshUserWallet();
+    }
+    await _withNavigatorContext((ctx) async {
+      if (!ctx.mounted ||
+          GymBackend.instance.client.auth.currentUser?.id != owner)
+        return;
+      _collapseTransientPaymentRoutes(ctx);
+      _showTopupSnack(
+        ctx,
+        refunded
+            ? 'مبلغ پرداخت به کیف پول بازگردانده شد'
+            : 'پرداخت هنوز تأیید نشده است؛ دوباره بررسی می‌شود',
+      );
+    });
+  }
+
   Future<void> clearPendingDirectPayment() {
     return PendingDirectPaymentTracker.instance.clear();
   }
@@ -645,6 +738,20 @@ class PaymentDeeplinkService {
   Future<void> resumePendingDirectPaymentIfAny() async {
     final pending = await PendingDirectPaymentTracker.instance.load();
     if (pending == null) return;
+    try {
+      final receipt = await FinanceApi.recoverReceipt(pending.transactionId);
+      if (receipt['status'] == 'pending' || receipt['status'] == 'processing')
+        return;
+      if (receipt['status'] != 'completed') {
+        if (receipt['status'] == 'refunded' ||
+            receipt['status'] == 'failed' ||
+            receipt['status'] == 'cancelled')
+          await PendingDirectPaymentTracker.instance.clear();
+        return;
+      }
+    } catch (_) {
+      return;
+    }
 
     if (kDebugMode) {
       print(
@@ -705,7 +812,8 @@ class PaymentDeeplinkService {
   Future<bool> _shouldOpenWorkoutBuilderAfterCoachPlan() async {
     final pending = await PendingDirectPaymentTracker.instance.load();
     if (pending?.shouldOpenWorkoutBuilder == true) return true;
-    final target = await PendingDirectPaymentTracker.instance.peekReturnTarget();
+    final target = await PendingDirectPaymentTracker.instance
+        .peekReturnTarget();
     return target == PendingDirectPaymentTracker.returnTargetWorkoutBuilder;
   }
 }

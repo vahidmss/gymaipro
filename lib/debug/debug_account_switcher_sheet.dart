@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import 'package:gymaipro/core/user_facing_error.dart';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
@@ -104,10 +106,15 @@ class _DebugAccountSwitcherSheetState extends State<DebugAccountSwitcherSheet> {
       ScaffoldMessenger.of(host).showSnackBar(
         SnackBar(
           content: Text(
-            'سوییچ ناموفق: $e',
+            'ورود به حساب آزمایشی انجام نشد. حساب فعلی شما حفظ شده است.',
             style: const TextStyle(fontFamily: AppTheme.fontFamily),
           ),
           backgroundColor: Colors.redAccent,
+          behavior: SnackBarBehavior.floating,
+          action: SnackBarAction(
+            label: 'بستن',
+            onPressed: () => ScaffoldMessenger.of(host).hideCurrentSnackBar(),
+          ),
         ),
       );
     }
@@ -140,7 +147,7 @@ class _DebugAccountSwitcherSheetState extends State<DebugAccountSwitcherSheet> {
       if (!mounted) return;
       setState(() {
         _premiumBusy = false;
-        _error = e.toString();
+        _error = UserFacingError.message(e);
       });
     }
   }
@@ -170,7 +177,7 @@ class _DebugAccountSwitcherSheetState extends State<DebugAccountSwitcherSheet> {
       if (!mounted) return;
       setState(() {
         _premiumBusy = false;
-        _error = e.toString();
+        _error = UserFacingError.message(e);
       });
     }
   }
@@ -221,10 +228,7 @@ class _DebugAccountSwitcherSheetState extends State<DebugAccountSwitcherSheet> {
                     height: 24.w,
                     child: const CircularProgressIndicator(strokeWidth: 2),
                   )
-                : Icon(
-                    _iconForRole(account.role),
-                    color: AppTheme.goldColor,
-                  ),
+                : Icon(_iconForRole(account.role), color: AppTheme.goldColor),
             title: Text(
               account.labelFa,
               style: TextStyle(
@@ -318,9 +322,9 @@ class _DebugAccountSwitcherSheetState extends State<DebugAccountSwitcherSheet> {
             SizedBox(height: 10.h),
             _DebugActionTile(
               icon: LucideIcons.clipboardList,
-              title: 'فعال‌سازی برنامه مربی هوشمند',
+              title: 'خرید برنامه مربی هوشمند با کیف پول',
               subtitle:
-                  '${CoachPlanCatalog.defaultValidityDays} روز دسترسی کامل ابزارها',
+                  'مبلغ و مدت از سرور خوانده می‌شود؛ موجودی کیف پول کسر می‌شود',
               busy: _premiumBusy,
               enabled: !locked,
               onTap: () => _grantPremium(planId: CoachPlanCatalog.coachProId),
@@ -369,10 +373,7 @@ class _DebugAccountSwitcherSheetState extends State<DebugAccountSwitcherSheet> {
               SizedBox(height: 8.h),
               Text(
                 _error!,
-                style: TextStyle(
-                  color: Colors.redAccent,
-                  fontSize: 12.sp,
-                ),
+                style: TextStyle(color: Colors.redAccent, fontSize: 12.sp),
               ),
             ],
           ],
@@ -417,10 +418,7 @@ class _DebugActionTile extends StatelessWidget {
           ? SizedBox(
               width: 24.w,
               height: 24.w,
-              child: CircularProgressIndicator(
-                strokeWidth: 2,
-                color: accent,
-              ),
+              child: CircularProgressIndicator(strokeWidth: 2, color: accent),
             )
           : Icon(icon, color: accent),
       title: Text(

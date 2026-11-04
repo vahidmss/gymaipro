@@ -15,7 +15,8 @@
         "--dart-define=SOCKET_BASE_URL=http://10.0.2.2:3001",
         "--dart-define=BACKEND_HEALTHCHECK_URL=http://10.0.2.2:3001/api/health",
         "--dart-define=FIREBASE_PUSH_ENABLED=false",
-        "--dart-define=ONLINE_PAYMENT_ENABLED=false"
+        "--dart-define=ONLINE_PAYMENT_ENABLED=false",
+        "--dart-define=OPENAI_USE_PROXY=true"
       ]
     },
     {
@@ -31,7 +32,8 @@
         "--dart-define=SOCKET_BASE_URL=http://127.0.0.1:3001",
         "--dart-define=BACKEND_HEALTHCHECK_URL=http://127.0.0.1:3001/api/health",
         "--dart-define=FIREBASE_PUSH_ENABLED=false",
-        "--dart-define=ONLINE_PAYMENT_ENABLED=false"
+        "--dart-define=ONLINE_PAYMENT_ENABLED=false",
+        "--dart-define=OPENAI_USE_PROXY=true"
       ]
     },
     {
@@ -48,7 +50,8 @@
         "--dart-define=SOCKET_BASE_URL=http://127.0.0.1:3001",
         "--dart-define=BACKEND_HEALTHCHECK_URL=http://127.0.0.1:3001/api/health",
         "--dart-define=FIREBASE_PUSH_ENABLED=false",
-        "--dart-define=ONLINE_PAYMENT_ENABLED=false"
+        "--dart-define=ONLINE_PAYMENT_ENABLED=false",
+        "--dart-define=OPENAI_USE_PROXY=true"
       ]
     }
   ]

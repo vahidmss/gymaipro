@@ -1,12 +1,10 @@
-import 'dart:convert';
+import 'package:gymaipro/payment/services/finance_api.dart';
 import 'package:flutter/material.dart';
-import 'package:gymaipro/notification/notification_service.dart';
 import 'package:gymaipro/core/backend_client.dart';
 
 /// سرویس مدیریت ارسال نوتیفیکیشن همگانی
 class AdminBroadcastService {
   final BackendClient _backend = GymBackend.instance.client;
-  final NotificationService _notificationService = NotificationService();
 
   /// ارسال نوتیفیکیشن به همه کاربران (topic: all)
   Future<Map<String, dynamic>> sendToAll({
@@ -16,48 +14,17 @@ class AdminBroadcastService {
     String? backgroundColor,
     String? imageUrl,
   }) async {
-    try {
-      final user = _backend.auth.currentUser;
-      if (user == null) {
-        return {'success': false, 'error': 'کاربر احراز هویت نشده است'};
-      }
+    return FinanceApi.command('/admin/broadcasts', {
+      'target_type': 'all',
+      'title': title,
+      'body': body,
 
-      // ساخت data با اطلاعات طراحی (آیکون همیشه لوگو اصلی اپ است)
-      final notificationData = {
+      'data': {
         ...?data,
         if (backgroundColor != null) 'background_color': backgroundColor,
         if (imageUrl != null) 'image_url': imageUrl,
-      };
-
-      // ارسال مستقیم به topic
-      final success = await _notificationService.sendDirectToTopic(
-        topic: 'all',
-        title: title,
-        body: body,
-        data: notificationData,
-      );
-
-      if (success) {
-        // ثبت در تاریخچه
-        await _backend.from('notification_broadcast_requests').insert({
-          'created_by': user.id,
-          'target_type': 'topic',
-          'topic': 'all',
-          'title': title,
-          'body': body,
-          'data': jsonEncode(notificationData),
-          'status': 'sent',
-          'processed_at': DateTime.now().toIso8601String(),
-        });
-
-        return {'success': true, 'message': 'نوتیفیکیشن با موفقیت ارسال شد'};
-      } else {
-        return {'success': false, 'error': 'خطا در ارسال نوتیفیکیشن'};
-      }
-    } catch (e) {
-      debugPrint('Error in sendToAll: $e');
-      return {'success': false, 'error': 'خطا: $e'};
-    }
+      },
+    });
   }
 
   /// ارسال نوتیفیکیشن به کاربران غیرفعال 7 روزه
@@ -68,45 +35,17 @@ class AdminBroadcastService {
     String? backgroundColor,
     String? imageUrl,
   }) async {
-    try {
-      final user = _backend.auth.currentUser;
-      if (user == null) {
-        return {'success': false, 'error': 'کاربر احراز هویت نشده است'};
-      }
+    return FinanceApi.command('/admin/broadcasts', {
+      'target_type': 'inactive_7d',
+      'title': title,
+      'body': body,
 
-      // ساخت data با اطلاعات طراحی (آیکون همیشه لوگو اصلی اپ است)
-      final notificationData = {
+      'data': {
         ...?data,
         if (backgroundColor != null) 'background_color': backgroundColor,
         if (imageUrl != null) 'image_url': imageUrl,
-      };
-
-      // ثبت در صف
-      final response = await _backend
-          .from('notification_broadcast_requests')
-          .insert({
-            'created_by': user.id,
-            'target_type': 'inactive_7d',
-            'title': title,
-            'body': body,
-            'data': jsonEncode(notificationData),
-            'status': 'queued',
-          })
-          .select()
-          .single();
-
-      // پردازش صف
-      await _notificationService.processBroadcastQueue();
-
-      return {
-        'success': true,
-        'message': 'درخواست ارسال به کاربران غیرفعال ثبت شد و در صف پردازش قرار گرفت',
-        'request_id': response['id'],
-      };
-    } catch (e) {
-      debugPrint('Error in sendToInactiveUsers: $e');
-      return {'success': false, 'error': 'خطا: $e'};
-    }
+      },
+    });
   }
 
   /// ارسال نوتیفیکیشن به تاپیک خاص
@@ -118,48 +57,17 @@ class AdminBroadcastService {
     String? backgroundColor,
     String? imageUrl,
   }) async {
-    try {
-      final user = _backend.auth.currentUser;
-      if (user == null) {
-        return {'success': false, 'error': 'کاربر احراز هویت نشده است'};
-      }
-
-      // ساخت data با اطلاعات طراحی (آیکون همیشه لوگو اصلی اپ است)
-      final notificationData = {
+    return FinanceApi.command('/admin/broadcasts', {
+      'target_type': 'topic',
+      'title': title,
+      'body': body,
+      'topic': topic,
+      'data': {
         ...?data,
         if (backgroundColor != null) 'background_color': backgroundColor,
         if (imageUrl != null) 'image_url': imageUrl,
-      };
-
-      // ارسال مستقیم به topic
-      final success = await _notificationService.sendDirectToTopic(
-        topic: topic,
-        title: title,
-        body: body,
-        data: notificationData,
-      );
-
-      if (success) {
-        // ثبت در تاریخچه
-        await _backend.from('notification_broadcast_requests').insert({
-          'created_by': user.id,
-          'target_type': 'topic',
-          'topic': topic,
-          'title': title,
-          'body': body,
-          'data': jsonEncode(notificationData),
-          'status': 'sent',
-          'processed_at': DateTime.now().toIso8601String(),
-        });
-
-        return {'success': true, 'message': 'نوتیفیکیشن با موفقیت ارسال شد'};
-      } else {
-        return {'success': false, 'error': 'خطا در ارسال نوتیفیکیشن'};
-      }
-    } catch (e) {
-      debugPrint('Error in sendToTopic: $e');
-      return {'success': false, 'error': 'خطا: $e'};
-    }
+      },
+    });
   }
 
   /// دریافت تاریخچه ارسال‌ها
@@ -198,4 +106,3 @@ class AdminBroadcastService {
     }
   }
 }
-

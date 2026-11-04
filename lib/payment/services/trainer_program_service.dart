@@ -1,7 +1,8 @@
+import 'package:gymaipro/payment/services/finance_api.dart';
 import 'package:flutter/foundation.dart';
-import 'package:gymaipro/payment/services/trainer_escrow_service.dart';
 import 'package:gymaipro/profile/repositories/profile_repository.dart';
 import 'package:gymaipro/core/backend_client.dart';
+
 // removed unused import
 
 /// سرویس مدیریت برنامه‌های مربی
@@ -12,7 +13,6 @@ class TrainerProgramService {
       TrainerProgramService._internal();
 
   final BackendClient _client = GymBackend.instance.client;
-  final TrainerEscrowService _escrowService = TrainerEscrowService();
 
   /// ثبت برنامه توسط مربی
   Future<bool> registerProgram({
@@ -21,64 +21,19 @@ class TrainerProgramService {
     String? programDescription,
     Map<String, dynamic>? programData,
   }) async {
-    try {
-      if (kDebugMode) {
-        print(
-          'ثبت برنامه توسط مربی - اشتراک: $subscriptionId, مربی: $trainerId',
-        );
-      }
-
-      // بررسی اینکه مربی صاحب این اشتراک است
-      final subscription = await _client
-          .from('trainer_subscriptions')
-          .select('trainer_id, status')
-          .eq('id', subscriptionId)
-          .eq('trainer_id', trainerId)
-          .maybeSingle();
-
-      if (subscription == null) {
-        if (kDebugMode) {
-          print('اشتراک یافت نشد یا مربی مجاز نیست');
-        }
-        return false;
-      }
-
-      if (subscription['status'] != 'active' &&
-          subscription['status'] != 'paid') {
-        if (kDebugMode) {
-          print('اشتراک فعال نیست');
-        }
-        return false;
-      }
-
-      final now = DateTime.now();
-      await _escrowService.onProgramSent(
-        subscriptionId: subscriptionId,
-        sentAt: now,
-      );
-
-      if (programDescription != null || programData != null) {
-        await _client.from('trainer_subscriptions').update({
-          'metadata': {
-            'program_description': programDescription,
-            'program_data': programData,
-            'registered_by_trainer': true,
-          },
-          'updated_at': now.toIso8601String(),
-        }).eq('id', subscriptionId);
-      }
-
-      if (kDebugMode) {
-        print('برنامه با موفقیت ثبت شد');
-      }
-
-      return true;
-    } catch (e) {
-      if (kDebugMode) {
-        print('خطا در ثبت برنامه: $e');
-      }
-      return false;
-    }
+    final row = await _client
+        .from('trainer_subscriptions')
+        .select()
+        .eq('id', subscriptionId)
+        .single();
+    final programId =
+        programData?['id'] ?? programData?['program_id'] ?? row['program_id'];
+    if (programId == null) return false;
+    await FinanceApi.post('trainer-purchases/$subscriptionId/deliver', {
+      'programId': programId,
+      'programKind': row['service_type'] == 'diet' ? 'food' : 'workout',
+    });
+    return true;
   }
 
   /// ثبت اولین استفاده توسط کاربر
@@ -86,54 +41,10 @@ class TrainerProgramService {
     required String subscriptionId,
     required String userId,
   }) async {
-    try {
-      if (kDebugMode) {
-        print('ثبت اولین استفاده - اشتراک: $subscriptionId, کاربر: $userId');
-      }
-
-      // بررسی اینکه کاربر صاحب این اشتراک است
-      final subscription = await _client
-          .from('trainer_subscriptions')
-          .select('user_id, first_usage_date')
-          .eq('id', subscriptionId)
-          .eq('user_id', userId)
-          .maybeSingle();
-
-      if (subscription == null) {
-        if (kDebugMode) {
-          print('اشتراک یافت نشد یا کاربر مجاز نیست');
-        }
-        return false;
-      }
-
-      if (subscription['first_usage_date'] != null) {
-        if (kDebugMode) {
-          print('اولین استفاده قبلاً ثبت شده');
-        }
-        return true; // قبلاً ثبت شده
-      }
-
-      // ثبت اولین استفاده
-      final now = DateTime.now();
-      await _client
-          .from('trainer_subscriptions')
-          .update({
-            'first_usage_date': now.toIso8601String(),
-            'updated_at': now.toIso8601String(),
-          })
-          .eq('id', subscriptionId);
-
-      if (kDebugMode) {
-        print('اولین استفاده با موفقیت ثبت شد');
-      }
-
-      return true;
-    } catch (e) {
-      if (kDebugMode) {
-        print('خطا در ثبت اولین استفاده: $e');
-      }
-      return false;
-    }
+    await FinanceApi.post('trainer-purchases/$subscriptionId/action', {
+      'action': 'first_usage',
+    });
+    return true;
   }
 
   /// تکمیل برنامه
@@ -142,58 +53,10 @@ class TrainerProgramService {
     required String trainerId,
     String? completionNotes,
   }) async {
-    try {
-      if (kDebugMode) {
-        print('تکمیل برنامه - اشتراک: $subscriptionId, مربی: $trainerId');
-      }
-
-      // بررسی مجوز مربی
-      final subscription = await _client
-          .from('trainer_subscriptions')
-          .select('trainer_id, program_status')
-          .eq('id', subscriptionId)
-          .eq('trainer_id', trainerId)
-          .maybeSingle();
-
-      if (subscription == null) {
-        if (kDebugMode) {
-          print('اشتراک یافت نشد یا مربی مجاز نیست');
-        }
-        return false;
-      }
-
-      if (subscription['program_status'] != 'in_progress') {
-        if (kDebugMode) {
-          print('برنامه در حال انجام نیست');
-        }
-        return false;
-      }
-
-      // تکمیل برنامه
-      final now = DateTime.now();
-      await _client
-          .from('trainer_subscriptions')
-          .update({
-            'program_status': 'completed',
-            'updated_at': now.toIso8601String(),
-            'metadata': {
-              'completion_notes': completionNotes,
-              'completed_at': now.toIso8601String(),
-            },
-          })
-          .eq('id', subscriptionId);
-
-      if (kDebugMode) {
-        print('برنامه با موفقیت تکمیل شد');
-      }
-
-      return true;
-    } catch (e) {
-      if (kDebugMode) {
-        print('خطا در تکمیل برنامه: $e');
-      }
-      return false;
-    }
+    await FinanceApi.post('trainer-purchases/$subscriptionId/action', {
+      'action': 'complete',
+    });
+    return true;
   }
 
   /// دریافت اشتراک‌های در انتظار برنامه
@@ -213,11 +76,11 @@ class TrainerProgramService {
             trainer_delay_days
           ''')
           .eq('trainer_id', trainerId)
-          .or('status.eq.paid,status.eq.active')
-          .or('program_status.eq.not_started,program_status.eq.delayed')
+          .inFilter('status', ['paid', 'active'])
+          .inFilter('program_status', ['not_started', 'delayed'])
           .order('purchase_date', ascending: true);
 
-      return _attachBuyerProfileSnapshots(
+      return await _attachBuyerProfileSnapshots(
         (response as List).cast<Map<String, dynamic>>(),
       );
     } catch (e) {
@@ -286,42 +149,7 @@ class TrainerProgramService {
 
   /// بررسی تاخیر برنامه‌ها
   Future<void> checkDelayedPrograms() async {
-    try {
-      final now = DateTime.now();
-      final oneDayAgo = now.subtract(const Duration(days: 1));
-
-      // یافتن برنامه‌هایی که بیش از 1 روز از خرید گذشته و هنوز ثبت نشده‌اند
-      final delayedPrograms = await _client
-          .from('trainer_subscriptions')
-          .select('id, trainer_id, user_id, purchase_date')
-          .eq('program_status', 'not_started')
-          .lt('purchase_date', oneDayAgo.toIso8601String())
-          .or('status.eq.paid,status.eq.active');
-
-      for (final program in delayedPrograms) {
-        final purchaseDate = DateTime.parse(program['purchase_date'] as String);
-        final delayDays = now.difference(purchaseDate).inDays - 1;
-
-        await _client
-            .from('trainer_subscriptions')
-            .update({
-              'program_status': 'delayed',
-              'trainer_delay_days': delayDays,
-              'updated_at': now.toIso8601String(),
-            })
-            .eq('id', program['id'] as String);
-
-        if (kDebugMode) {
-          print(
-            'برنامه تاخیردار شناسایی شد: ${program['id']} - تاخیر: $delayDays روز',
-          );
-        }
-      }
-    } catch (e) {
-      if (kDebugMode) {
-        print('خطا در بررسی برنامه‌های تاخیردار: $e');
-      }
-    }
+    await FinanceApi.post('escrow/refresh', {});
   }
 
   /// دریافت تاریخچه برنامه‌های مربی
@@ -356,7 +184,7 @@ class TrainerProgramService {
 
       final ordered = filter.order('purchase_date', ascending: false);
       final response = await (limit != null ? ordered.limit(limit) : ordered);
-      return _attachBuyerProfileSnapshots(
+      return await _attachBuyerProfileSnapshots(
         (response as List).cast<Map<String, dynamic>>(),
       );
     } catch (e) {

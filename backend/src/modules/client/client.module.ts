@@ -7,6 +7,9 @@ import { PersonalDataService } from './personal-data.service';
 import { Module } from '@nestjs/common';
 import { ClientController } from './client.controller';
 import { ClientService } from './client.service';
+import { FinanceModule } from '../finance/finance.module';
+import { CatalogWriteController, CatalogWriteService } from './catalog-write';
+import { ReferralDataController, ReferralDataService } from './referrals';
 
-@Module({ controllers: [ClientController, PersonalDataController, TrainerDataController, CommunityDataController], providers: [ClientService, PersonalDataService, TrainerDataService, CommunityDataService], exports: [TrainerDataService] })
+@Module({ imports: [FinanceModule], controllers: [ClientController, PersonalDataController, TrainerDataController, CommunityDataController, CatalogWriteController, ReferralDataController], providers: [ClientService, PersonalDataService, TrainerDataService, CommunityDataService, CatalogWriteService, ReferralDataService], exports: [TrainerDataService, ClientService] })
 export class ClientModule {}

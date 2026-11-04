@@ -30,12 +30,13 @@ export class RankingService {
   async snapshot(userId: string) {
     const user = await this.prisma.user.findUnique({ where: { id: userId }, select: { ...identitySelect, createdAt: true, profile: true } });
     if (!user) throw new NotFoundException();
-    const [workouts, foods, docs, programs, diets] = await Promise.all([
+    const [workouts, foods, docs, programs, diets, referrals] = await Promise.all([
       this.prisma.workoutDailyLog.findMany({ where: { userId } }),
       this.prisma.foodDailyLog.findMany({ where: { userId } }),
       this.prisma.clientDocument.findMany({ where: { userId, kind: { in: ['login_streak', 'user_activity_tracking', 'article_reads', 'confidential_user_info', 'achievement_unlock'] } } }),
       this.prisma.workoutProgram.count({ where: { athleteId: userId } }),
       this.prisma.mealPlan.count({ where: { athleteId: userId } }),
+      this.prisma.clientDocument.count({ where: { kind: 'validated_referrals', data: { path: ['referrer_id'], equals: userId }, user: { isActive: true, isBanned: false, isSystem: false } } }),
     ]);
     const activities = new Map<string, any>();
     const activity = (date: string) => { if (!activities.has(date)) activities.set(date, {}); return activities.get(date); };
@@ -67,7 +68,7 @@ export class RankingService {
     const complete = [p.firstName, p.lastName, p.gender, p.birthDate, p.height, p.weight, p.activityLevel, p.fitnessGoal].filter(Boolean).length === 8;
     const metrics: Record<string, number> = { first_login: 1, profile_complete: complete ? 100 : 0, confidential_info: docs.some(d => d.kind === 'confidential_user_info') ? 1 : 0, get_exercise_program: programs, get_diet_program: diets, log_exercise: totalWorkouts, log_diet: totalMeals, log_calorie: totalMeals > 0 ? 1 : 0 };
     const achievements = definitions.map(d => {
-      const value = d.code.startsWith('membership_') ? membership : d.code.startsWith('streak_') ? longestStreak : metrics[d.code] || 0;
+      const value = d.code.startsWith('membership_') ? membership : d.code.startsWith('streak_') ? longestStreak : d.code.startsWith('invite_') ? referrals : metrics[d.code] || 0;
       const unlocked = value >= d.target || docs.some(x => x.kind === 'achievement_unlock' && x.key === d.code);
       return { id: d.code, achievement_id: d.code, user_id: userId, title: d.title, current_value: value, target_value: d.target, bonus_points: unlocked ? d.points : 0, unlocked_at: unlocked ? (docs.find(x => x.kind === 'achievement_unlock' && x.key === d.code)?.createdAt || new Date()).toISOString() : null };
     });

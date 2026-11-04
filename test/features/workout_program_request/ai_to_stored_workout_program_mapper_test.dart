@@ -67,8 +67,9 @@ void main() {
     expect(mapped.name, 'برنامه تست');
     expect(mapped.isSelfServiceAi, isTrue);
     expect(mapped.sessions, hasLength(1));
-    expect(mapped.sessions.first.day, 'سینه');
-    final exercise = mapped.sessions.first.exercises.first as stored.NormalExercise;
+    expect(mapped.sessions.first.day, 'روز ۱ — سینه');
+    final exercise =
+        mapped.sessions.first.exercises.first as stored.NormalExercise;
     expect(exercise.exerciseId, 42);
     expect(exercise.sets, hasLength(2));
     expect(exercise.sets.first.reps, 10);

@@ -38,15 +38,21 @@ class CustomExerciseService {
   }
 
   /// تبدیل CustomExercise به Exercise با author
-  Future<Exercise> customExerciseToExercise(CustomExercise customExercise) async {
+  Future<Exercise> customExerciseToExercise(
+    CustomExercise customExercise,
+  ) async {
     final authorName = await _getAuthorName(customExercise.createdBy);
     final exercise = customExercise.toExercise(authorName: authorName);
-    debugPrint('=== CustomExerciseService: Converting "${customExercise.name}" - createdBy: ${customExercise.createdBy}, exercise.createdBy: ${exercise.createdBy} ===');
+    debugPrint(
+      '=== CustomExerciseService: Converting "${customExercise.name}" - createdBy: ${customExercise.createdBy}, exercise.createdBy: ${exercise.createdBy} ===',
+    );
     return exercise;
   }
 
   /// تبدیل لیست CustomExercise به لیست Exercise با author
-  Future<List<Exercise>> customExercisesToExercises(List<CustomExercise> customExercises) async {
+  Future<List<Exercise>> customExercisesToExercises(
+    List<CustomExercise> customExercises,
+  ) async {
     final exercises = <Exercise>[];
     for (final ce in customExercises) {
       final exercise = await customExerciseToExercise(ce);
@@ -111,7 +117,7 @@ class CustomExerciseService {
           .from('custom_exercises')
           .select()
           .eq('visibility', 'public');
-      
+
       // فقط اگر requireApproval true باشه، approved رو چک می‌کنیم
       if (requireApproval) {
         query = query.eq('approved', true);
@@ -129,17 +135,21 @@ class CustomExerciseService {
           .order('created_at', ascending: false)
           .limit(limit);
 
-      debugPrint('=== CustomExerciseService.getPublicExercises: Query executed ===');
+      debugPrint(
+        '=== CustomExerciseService.getPublicExercises: Query executed ===',
+      );
       final responseList = response as List;
-      debugPrint('=== Found ${responseList.length} public custom exercises ===');
-      
-      return responseList
-          .map((e) {
-            final exData = e as Map<String, dynamic>;
-            debugPrint('Parsing: ${exData['title']} (visibility: ${exData['visibility']}, approved: ${exData['approved']})');
-            return CustomExercise.fromJson(exData);
-          })
-          .toList();
+      debugPrint(
+        '=== Found ${responseList.length} public custom exercises ===',
+      );
+
+      return responseList.map((e) {
+        final exData = e as Map<String, dynamic>;
+        debugPrint(
+          'Parsing: ${exData['title']} (visibility: ${exData['visibility']}, approved: ${exData['approved']})',
+        );
+        return CustomExercise.fromJson(exData);
+      }).toList();
     } catch (e, stackTrace) {
       debugPrint('Error fetching public exercises: $e');
       debugPrint('Stack trace: $stackTrace');
@@ -151,7 +161,8 @@ class CustomExerciseService {
   Future<CustomExercise> createExercise({
     required String title,
     required String name,
-    required String mainMuscle, String? description,
+    required String mainMuscle,
+    String? description,
     String? detailedDescription,
     String secondaryMuscles = '',
     String difficulty = 'متوسط',
@@ -181,10 +192,16 @@ class CustomExerciseService {
       final user = _backend.auth.currentUser;
       if (user == null) throw Exception('کاربر احراز هویت نشده است');
 
-      final resolvedVideoUrls = videoUrls ??
-          (videoUrl != null && videoUrl.isNotEmpty ? [videoUrl] : const <String>[]);
-      final resolvedImageUrls = imageUrls ??
-          (imageUrl != null && imageUrl.isNotEmpty ? [imageUrl] : const <String>[]);
+      final resolvedVideoUrls =
+          videoUrls ??
+          (videoUrl != null && videoUrl.isNotEmpty
+              ? [videoUrl]
+              : const <String>[]);
+      final resolvedImageUrls =
+          imageUrls ??
+          (imageUrl != null && imageUrl.isNotEmpty
+              ? [imageUrl]
+              : const <String>[]);
 
       final data = {
         'created_by': user.id,
@@ -210,12 +227,15 @@ class CustomExerciseService {
         'muscle_targets_json': Map<String, int>.from(muscleTargets),
         'met': met,
         'typical_rpe': typicalRpe,
-        'movement_pattern':
-            movementPattern.trim().isEmpty ? null : movementPattern.trim(),
-        'body_engagement':
-            bodyEngagement.trim().isEmpty ? null : bodyEngagement.trim(),
-        'mechanics_type':
-            mechanicsType.trim().isEmpty ? null : mechanicsType.trim(),
+        'movement_pattern': movementPattern.trim().isEmpty
+            ? null
+            : movementPattern.trim(),
+        'body_engagement': bodyEngagement.trim().isEmpty
+            ? null
+            : bodyEngagement.trim(),
+        'mechanics_type': mechanicsType.trim().isEmpty
+            ? null
+            : mechanicsType.trim(),
         'force_type': forceType.trim().isEmpty ? null : forceType.trim(),
         'calories_per_1000kg': caloriesPer1000kg,
       };
@@ -284,7 +304,8 @@ class CustomExerciseService {
         data['detailed_description'] = detailedDescription;
       }
       if (mainMuscle != null) data['main_muscle'] = mainMuscle;
-      if (secondaryMuscles != null) data['secondary_muscles'] = secondaryMuscles;
+      if (secondaryMuscles != null)
+        data['secondary_muscles'] = secondaryMuscles;
       if (difficulty != null) data['difficulty'] = difficulty;
       if (equipment != null) data['equipment'] = equipment;
       if (exerciseType != null) data['exercise_type'] = exerciseType;
@@ -316,20 +337,22 @@ class CustomExerciseService {
       if (met != null) data['met'] = met;
       if (typicalRpe != null) data['typical_rpe'] = typicalRpe;
       if (movementPattern != null) {
-        data['movement_pattern'] =
-            movementPattern.trim().isEmpty ? null : movementPattern.trim();
+        data['movement_pattern'] = movementPattern.trim().isEmpty
+            ? null
+            : movementPattern.trim();
       }
       if (bodyEngagement != null) {
-        data['body_engagement'] =
-            bodyEngagement.trim().isEmpty ? null : bodyEngagement.trim();
+        data['body_engagement'] = bodyEngagement.trim().isEmpty
+            ? null
+            : bodyEngagement.trim();
       }
       if (mechanicsType != null) {
-        data['mechanics_type'] =
-            mechanicsType.trim().isEmpty ? null : mechanicsType.trim();
+        data['mechanics_type'] = mechanicsType.trim().isEmpty
+            ? null
+            : mechanicsType.trim();
       }
       if (forceType != null) {
-        data['force_type'] =
-            forceType.trim().isEmpty ? null : forceType.trim();
+        data['force_type'] = forceType.trim().isEmpty ? null : forceType.trim();
       }
       if (caloriesPer1000kg != null) {
         data['calories_per_1000kg'] = caloriesPer1000kg;
@@ -390,7 +413,7 @@ class CustomExerciseService {
 
       if (exerciseResponse != null) {
         final customExercise = CustomExercise.fromJson(exerciseResponse);
-        
+
         // اگر تمرین public بود، از ai_exercises هم حذف می‌کنیم
         if (customExercise.visibility == 'public') {
           await _removeFromAiExercises(customExercise);
@@ -415,9 +438,10 @@ class CustomExerciseService {
     try {
       // تبدیل CustomExercise به Exercise و سپس به فرمت GymBackend
       final exercise = customExercise.toExercise();
-      
+
       final backendData = <String, dynamic>{
         'id': exercise.id,
+        'source_custom_id': customExercise.id,
         'name': exercise.name,
         // 'title' column doesn't exist in ai_exercises table, using 'name' instead
         'content': exercise.content,
@@ -431,8 +455,8 @@ class CustomExerciseService {
         'equipment': exercise.equipment,
         'exercise_type': exercise.exerciseType,
         'estimated_duration': exercise.estimatedDuration,
-        'target_area': exercise.targetArea.isNotEmpty 
-            ? exercise.targetArea 
+        'target_area': exercise.targetArea.isNotEmpty
+            ? exercise.targetArea
             : exercise.mainMuscle,
         if (MuscleTargets.hasData(customExercise.muscleTargets))
           'muscle_targets_json': customExercise.muscleTargets,
@@ -448,12 +472,11 @@ class CustomExerciseService {
       };
 
       // استفاده از upsert برای insert یا update
-      await _backend.from('ai_exercises').upsert(
-        backendData,
-        onConflict: 'id',
-      );
+      await _backend.from('ai_exercises').upsert(backendData, onConflict: 'id');
 
-      debugPrint('Synced custom exercise ${customExercise.title} to ai_exercises');
+      debugPrint(
+        'Synced custom exercise ${customExercise.title} to ai_exercises',
+      );
     } catch (e) {
       debugPrint('Error syncing custom exercise to ai_exercises: $e');
       // خطا رو throw نمی‌کنیم تا عملیات اصلی (create/update) موفق باشه
@@ -464,17 +487,13 @@ class CustomExerciseService {
   Future<void> _removeFromAiExercises(CustomExercise customExercise) async {
     try {
       // ساخت ID منحصر به فرد از UUID
-      final uniqueId = int.tryParse(
-        customExercise.id.replaceAll('-', '').substring(0, 8),
-        radix: 16,
-      ) ?? 999999999;
+      final uniqueId = customExercise.catalogId;
 
-      await _backend
-          .from('ai_exercises')
-          .delete()
-          .eq('id', uniqueId);
+      await _backend.from('ai_exercises').delete().eq('id', uniqueId);
 
-      debugPrint('Removed custom exercise ${customExercise.title} from ai_exercises');
+      debugPrint(
+        'Removed custom exercise ${customExercise.title} from ai_exercises',
+      );
     } catch (e) {
       debugPrint('Error removing custom exercise from ai_exercises: $e');
       // خطا رو throw نمی‌کنیم تا عملیات اصلی (update/delete) موفق باشه
@@ -489,8 +508,10 @@ class CustomExerciseService {
     try {
       // ابتدا مربی‌های فعال کاربر را پیدا می‌کنیم
       final trainerService = TrainerService();
-      final trainerRelationships = await trainerService.getClientTrainers(clientId);
-      
+      final trainerRelationships = await trainerService.getClientTrainers(
+        clientId,
+      );
+
       // فقط مربی‌های active را در نظر می‌گیریم
       final activeTrainerIds = trainerRelationships
           .where((rel) => rel.status == 'active')
@@ -510,7 +531,7 @@ class CustomExerciseService {
           .order('created_at', ascending: false);
 
       final responseList = response as List;
-      
+
       return responseList
           .map((e) => CustomExercise.fromJson(e as Map<String, dynamic>))
           .toList();
@@ -538,11 +559,6 @@ class CustomExerciseService {
     XFile imageFile, {
     void Function(double progress)? onProgress,
   }) {
-    return _imageUploadService.uploadImage(
-      imageFile,
-      onProgress: onProgress,
-    );
+    return _imageUploadService.uploadImage(imageFile, onProgress: onProgress);
   }
 }
-
-

@@ -19,6 +19,7 @@ import { ClientModule } from './modules/client/client.module';
 import { HealthController } from './health.controller';
 import { RealtimeModule } from './common/realtime.module';
 import { SocialModule } from './modules/social/social.module';
+import { FinanceModule } from './modules/finance/finance.module';
 
 @Module({
   controllers: [HealthController],
@@ -27,6 +28,7 @@ import { SocialModule } from './modules/social/social.module';
     PrismaModule,
     RealtimeModule,
     SocialModule,
+    FinanceModule,
     ClientModule,
     SmsModule,
     StorageModule,

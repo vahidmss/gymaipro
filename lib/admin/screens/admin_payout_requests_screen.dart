@@ -16,8 +16,7 @@ class AdminPayoutRequestsScreen extends StatefulWidget {
       _AdminPayoutRequestsScreenState();
 }
 
-class _AdminPayoutRequestsScreenState
-    extends State<AdminPayoutRequestsScreen> {
+class _AdminPayoutRequestsScreenState extends State<AdminPayoutRequestsScreen> {
   final PayoutService _payoutService = PayoutService();
   final TextEditingController _searchController = TextEditingController();
   List<PayoutRequest> _requests = [];
@@ -48,10 +47,11 @@ class _AdminPayoutRequestsScreenState
       final trainerIds = _requests.map((r) => r.trainerId).toSet().toList();
       if (trainerIds.isEmpty) return;
 
-      final profilesMap = await ProfileRepository.instance.fetchProfilesByIdsMap(
-        trainerIds,
-        columns: 'id, username, first_name, last_name',
-      );
+      final profilesMap = await ProfileRepository.instance
+          .fetchProfilesByIdsMap(
+            trainerIds,
+            columns: 'id, username, first_name, last_name',
+          );
       if (!mounted) return;
       setState(() => _trainerProfiles = profilesMap);
     } catch (_) {
@@ -87,11 +87,11 @@ class _AdminPayoutRequestsScreenState
           final trainer = _trainerProfiles[request.trainerId];
           final trainerName = trainer != null
               ? '${trainer['first_name'] ?? ''} ${trainer['last_name'] ?? ''} ${trainer['username'] ?? ''}'
-                  .toLowerCase()
+                    .toLowerCase()
               : '';
           final cardNumber = request.maskedCardNumber.toLowerCase();
           final cardOwner = request.cardOwnerName.toLowerCase();
-          
+
           if (!trainerName.contains(searchQuery) &&
               !cardNumber.contains(searchQuery) &&
               !cardOwner.contains(searchQuery)) {
@@ -303,20 +303,44 @@ class _AdminPayoutRequestsScreenState
   }
 
   Future<void> _completePayout(PayoutRequest request) async {
-    final confirmed = await showDialog<bool>(
+    var reference = '';
+    final form = GlobalKey<FormState>();
+    final confirmedReference = await showDialog<String>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('تکمیل پرداخت'),
-        content: Text(
-          'آیا مطمئن هستید که مبلغ ${request.formattedFinalAmount} به حساب مربی واریز شده است؟',
+        title: const Text('ثبت تسویه بانکی'),
+        content: Form(
+          key: form,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                'پس از واریز ${request.formattedFinalAmount} به حساب مربی، شماره پیگیری بانکی را ثبت کنید.',
+              ),
+              const SizedBox(height: 16),
+              TextFormField(
+                decoration: const InputDecoration(
+                  labelText: 'شماره پیگیری بانکی',
+                ),
+                maxLength: 100,
+                onChanged: (value) => reference = value.trim(),
+                validator: (value) => (value?.trim().length ?? 0) >= 4
+                    ? null
+                    : 'شماره پیگیری معتبر وارد کنید',
+              ),
+            ],
+          ),
         ),
         actions: [
           TextButton(
-            onPressed: () => Navigator.pop(context, false),
+            onPressed: () => Navigator.pop(context),
             child: const Text('انصراف'),
           ),
           ElevatedButton(
-            onPressed: () => Navigator.pop(context, true),
+            onPressed: () {
+              if (form.currentState!.validate())
+                Navigator.pop(context, reference);
+            },
             style: ElevatedButton.styleFrom(
               backgroundColor: Colors.green,
               foregroundColor: Colors.white,
@@ -327,16 +351,17 @@ class _AdminPayoutRequestsScreenState
       ),
     );
 
-    if (confirmed ?? false) {
+    if (confirmedReference != null) {
       final completeResult = await _payoutService.completePayout(
         requestId: request.id,
+        reference: confirmedReference,
       );
 
       if (mounted) {
         if (completeResult['success'] == true) {
           ScaffoldMessenger.of(context).showSnackBar(
             const SnackBar(
-              content: Text('پرداخت با موفقیت تکمیل شد'),
+              content: Text('تسویه بانکی ثبت شد'),
               backgroundColor: Colors.green,
             ),
           );
@@ -396,9 +421,7 @@ class _AdminPayoutRequestsScreenState
                       isExpanded: true,
                       hint: const Text('وضعیت'),
                       items: [
-                        const DropdownMenuItem(
-                          child: Text('همه وضعیت‌ها'),
-                        ),
+                        const DropdownMenuItem(child: Text('همه وضعیت‌ها')),
                         ...PayoutRequestStatus.values.map(
                           (status) => DropdownMenuItem(
                             value: status,
@@ -416,13 +439,12 @@ class _AdminPayoutRequestsScreenState
                   Expanded(
                     child: OutlinedButton.icon(
                       onPressed: () async {
-                        final DateTimeRange? picked =
-                            await showDateRangePicker(
+                        final DateTimeRange? picked = await showDateRangePicker(
                           context: context,
                           firstDate: DateTime(2020),
                           lastDate: DateTime.now(),
-                          initialDateRange: _startDate != null &&
-                                  _endDate != null
+                          initialDateRange:
+                              _startDate != null && _endDate != null
                               ? DateTimeRange(
                                   start: _startDate!,
                                   end: _endDate!,
@@ -469,7 +491,7 @@ class _AdminPayoutRequestsScreenState
             ],
           ),
         ),
-        
+
         // لیست درخواست‌ها
         Expanded(
           child: _isLoading
@@ -477,60 +499,60 @@ class _AdminPayoutRequestsScreenState
                   child: CircularProgressIndicator(color: AppTheme.goldColor),
                 )
               : _filteredRequests.isEmpty
-                  ? Center(
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Icon(
-                            LucideIcons.searchX,
-                            size: 64.sp,
-                            color: isDark
-                                ? AppTheme.darkTextColor.withValues(alpha: 0.3)
-                                : AppTheme.lightTextSecondary,
-                          ),
-                          SizedBox(height: 16.h),
-                          Text(
-                            'درخواستی یافت نشد',
-                            style: TextStyle(
-                              color: isDark
-                                  ? AppTheme.darkTextColor.withValues(alpha: 0.5)
-                                  : AppTheme.lightTextSecondary,
-                              fontSize: 16.sp,
-                            ),
-                          ),
-                          if (_filterStatus != null ||
-                              _startDate != null ||
-                              _endDate != null ||
-                              _searchController.text.isNotEmpty) ...[
-                            SizedBox(height: 8.h),
-                            TextButton(
-                              onPressed: () {
-                                setState(() {
-                                  _filterStatus = null;
-                                  _startDate = null;
-                                  _endDate = null;
-                                  _searchController.clear();
-                                });
-                                _filterRequests();
-                              },
-                              child: const Text('حذف فیلترها'),
-                            ),
-                          ],
-                        ],
+              ? Center(
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Icon(
+                        LucideIcons.searchX,
+                        size: 64.sp,
+                        color: isDark
+                            ? AppTheme.darkTextColor.withValues(alpha: 0.3)
+                            : AppTheme.lightTextSecondary,
                       ),
-                    )
-                  : RefreshIndicator(
-                      onRefresh: _loadRequests,
-                      color: AppTheme.goldColor,
-                      child: ListView.builder(
-                        padding: EdgeInsets.all(16.w),
-                        itemCount: _filteredRequests.length,
-                        itemBuilder: (context, index) {
-                          final request = _filteredRequests[index];
-                          return _buildRequestCard(context, request, isDark);
-                        },
+                      SizedBox(height: 16.h),
+                      Text(
+                        'درخواستی یافت نشد',
+                        style: TextStyle(
+                          color: isDark
+                              ? AppTheme.darkTextColor.withValues(alpha: 0.5)
+                              : AppTheme.lightTextSecondary,
+                          fontSize: 16.sp,
+                        ),
                       ),
-                    ),
+                      if (_filterStatus != null ||
+                          _startDate != null ||
+                          _endDate != null ||
+                          _searchController.text.isNotEmpty) ...[
+                        SizedBox(height: 8.h),
+                        TextButton(
+                          onPressed: () {
+                            setState(() {
+                              _filterStatus = null;
+                              _startDate = null;
+                              _endDate = null;
+                              _searchController.clear();
+                            });
+                            _filterRequests();
+                          },
+                          child: const Text('حذف فیلترها'),
+                        ),
+                      ],
+                    ],
+                  ),
+                )
+              : RefreshIndicator(
+                  onRefresh: _loadRequests,
+                  color: AppTheme.goldColor,
+                  child: ListView.builder(
+                    padding: EdgeInsets.all(16.w),
+                    itemCount: _filteredRequests.length,
+                    itemBuilder: (context, index) {
+                      final request = _filteredRequests[index];
+                      return _buildRequestCard(context, request, isDark);
+                    },
+                  ),
+                ),
         ),
       ],
     );
@@ -554,7 +576,9 @@ class _AdminPayoutRequestsScreenState
         color: isDark ? AppTheme.darkCardColor : AppTheme.lightCardColor,
         borderRadius: BorderRadius.circular(12.r),
         border: Border.all(
-          color: Color(int.parse(request.statusColor.replaceFirst('#', '0xFF'))),
+          color: Color(
+            int.parse(request.statusColor.replaceFirst('#', '0xFF')),
+          ),
           width: 2,
         ),
       ),
@@ -591,10 +615,7 @@ class _AdminPayoutRequestsScreenState
                       SizedBox(height: 4.h),
                       Text(
                         'جریمه: ${request.formattedPenaltyAmount}',
-                        style: TextStyle(
-                          color: Colors.red,
-                          fontSize: 14.sp,
-                        ),
+                        style: TextStyle(color: Colors.red, fontSize: 14.sp),
                       ),
                       if (request.penaltyReason != null) ...[
                         SizedBox(height: 2.h),
@@ -624,16 +645,17 @@ class _AdminPayoutRequestsScreenState
               Container(
                 padding: EdgeInsets.symmetric(horizontal: 12.w, vertical: 6.h),
                 decoration: BoxDecoration(
-                  color: Color(int.parse(
-                          request.statusColor.replaceFirst('#', '0xFF')))
-                      .withValues(alpha: 0.1),
+                  color: Color(
+                    int.parse(request.statusColor.replaceFirst('#', '0xFF')),
+                  ).withValues(alpha: 0.1),
                   borderRadius: BorderRadius.circular(8.r),
                 ),
                 child: Text(
                   request.statusText,
                   style: TextStyle(
-                    color: Color(int.parse(
-                        request.statusColor.replaceFirst('#', '0xFF'))),
+                    color: Color(
+                      int.parse(request.statusColor.replaceFirst('#', '0xFF')),
+                    ),
                     fontSize: 12.sp,
                     fontWeight: FontWeight.bold,
                   ),
@@ -711,7 +733,7 @@ class _AdminPayoutRequestsScreenState
             ),
           ],
           SizedBox(height: 12.h),
-          
+
           // دکمه‌های عملیات
           if (request.status == PayoutRequestStatus.pending) ...[
             Row(
@@ -776,4 +798,3 @@ class _AdminPayoutRequestsScreenState
     return '${date.year}/${date.month.toString().padLeft(2, '0')}/${date.day.toString().padLeft(2, '0')} ${date.hour.toString().padLeft(2, '0')}:${date.minute.toString().padLeft(2, '0')}';
   }
 }
-

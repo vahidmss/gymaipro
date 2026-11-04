@@ -46,10 +46,7 @@ class MealPlanService {
     }
   }
 
-  Future<void> savePlan(
-    MealPlan plan, {
-    String? trainerId,
-  }) async {
+  Future<void> savePlan(MealPlan plan, {String? trainerId}) async {
     debugPrint('=== MEAL PLAN SERVICE SAVE ===');
     debugPrint('Plan userId: ${plan.userId}');
     debugPrint('Trainer ID: $trainerId');
@@ -63,10 +60,10 @@ class MealPlanService {
           'عدم دسترسی به اینترنت. ذخیره برنامه غذایی بعداً تلاش شود',
         );
       }
-      
+
       // ساخت داده‌های ذخیره‌سازی
       final dataToSave = Map<String, dynamic>.from(plan.toJson());
-      
+
       // اگر مربی برنامه را می‌سازد (trainerId وجود دارد)
       if (trainerId != null && trainerId.isNotEmpty) {
         dataToSave['trainer_id'] = trainerId;
@@ -77,7 +74,7 @@ class MealPlanService {
           dataToSave['trainer_id'] = null;
         }
       }
-      
+
       // تلاش برای ذخیره برنامه
       try {
         if (plan.id.isEmpty) {
@@ -91,7 +88,9 @@ class MealPlanService {
 
           if (existing != null && existing['id'] != null) {
             // If exists, update it
-            debugPrint('Plan with same name exists, updating instead of inserting...');
+            debugPrint(
+              'Plan with same name exists, updating instead of inserting...',
+            );
             await client
                 .from('meal_plans')
                 .update(dataToSave)
@@ -110,16 +109,20 @@ class MealPlanService {
       } catch (e) {
         // اگر خطا مربوط به ستون‌های missing بود، بدون آن‌ها دوباره تلاش می‌کنیم
         final errorMessage = e.toString();
-        if (errorMessage.contains('editable_until') || 
+        if (errorMessage.contains('editable_until') ||
             errorMessage.contains('expiry_date') ||
             errorMessage.contains('PGRST204')) {
-          debugPrint('ستون‌های expiry_date یا editable_until در دیتابیس وجود ندارند. ذخیره بدون آن‌ها...');
-          
+          debugPrint(
+            'ستون‌های expiry_date یا editable_until در دیتابیس وجود ندارند. ذخیره بدون آن‌ها...',
+          );
+
           // حذف فیلدهای مشکل‌دار از dataToSave
-          final dataToSaveWithoutOptionalFields = Map<String, dynamic>.from(dataToSave);
+          final dataToSaveWithoutOptionalFields = Map<String, dynamic>.from(
+            dataToSave,
+          );
           dataToSaveWithoutOptionalFields.remove('expiry_date');
           dataToSaveWithoutOptionalFields.remove('editable_until');
-          
+
           // دوباره تلاش برای ذخیره
           if (plan.id.isEmpty) {
             final existing = await client
@@ -135,12 +138,19 @@ class MealPlanService {
                   .update(dataToSaveWithoutOptionalFields)
                   .eq('id', existing['id'] as String);
             } else {
-              await client.from('meal_plans').insert(dataToSaveWithoutOptionalFields);
+              await client
+                  .from('meal_plans')
+                  .insert(dataToSaveWithoutOptionalFields);
             }
           } else {
-            await client.from('meal_plans').update(dataToSaveWithoutOptionalFields).eq('id', plan.id);
+            await client
+                .from('meal_plans')
+                .update(dataToSaveWithoutOptionalFields)
+                .eq('id', plan.id);
           }
-          debugPrint('Meal plan saved successfully (without optional date fields)');
+          debugPrint(
+            'Meal plan saved successfully (without optional date fields)',
+          );
         } else {
           // اگر خطا مربوط به چیز دیگری بود، دوباره throw می‌کنیم
           rethrow;
@@ -173,48 +183,44 @@ class MealPlanService {
           'عدم دسترسی به اینترنت. ارسال برنامه غذایی بعداً تلاش شود',
         );
       }
-      
+
       final client = backend_service.AuthService.client;
       final now = DateTime.now();
-      
+
       // تنظیم sent_at به زمان فعلی
       // تنظیم editable_until به 3 روز از sent_at
       // تنظیم expiry_date به 33 روز از sent_at
       final sentAt = now;
       final editableUntil = sentAt.add(const Duration(days: 3));
       final expiryDate = sentAt.add(const Duration(days: 33));
-      
+
       // همیشه هر سه فیلد را با هم set می‌کنیم
       final updateData = <String, dynamic>{
         'sent_at': sentAt.toIso8601String(),
         'editable_until': editableUntil.toIso8601String(),
         'expiry_date': expiryDate.toIso8601String(),
       };
-      
-      await client
-          .from('meal_plans')
-          .update(updateData)
-          .eq('id', planId);
-      
+
+      await client.from('meal_plans').update(updateData).eq('id', planId);
+
       // دریافت اطلاعات برنامه برای ارسال نوتیفیکیشن و محاسبه زمان انتظار
       final planData = await client
           .from('meal_plans')
           .select('user_id, trainer_id')
           .eq('id', planId)
           .maybeSingle();
-      
+
       // محاسبه و ذخیره زمان انتظار تا ارسال برنامه (program_response_time)
-      if (planData != null && 
-          planData['trainer_id'] != null && 
+      if (planData != null &&
+          planData['trainer_id'] != null &&
           planData['user_id'] != null) {
         final userId = planData['user_id'] as String;
         final trainerId = planData['trainer_id'] as String;
-        
-        try {
 
+        try {
           // پیدا کردن subscription مرتبط
           Map<String, dynamic>? sub;
-          
+
           if (subscriptionId != null && subscriptionId.isNotEmpty) {
             sub = await client
                 .from('trainer_subscriptions')
@@ -226,33 +232,17 @@ class MealPlanService {
           }
 
           sub ??= await client
-                .from('trainer_subscriptions')
-                .select('id, created_at')
-                .eq('trainer_id', trainerId)
-                .eq('user_id', userId)
-                .eq('service_type', 'diet')
-                .order('created_at', ascending: false)
-                .limit(1)
-                .maybeSingle();
+              .from('trainer_subscriptions')
+              .select('id, created_at')
+              .eq('trainer_id', trainerId)
+              .eq('user_id', userId)
+              .eq('service_type', 'diet')
+              .order('created_at', ascending: false)
+              .limit(1)
+              .maybeSingle();
 
           // محاسبه زمان انتظار (از created_at subscription تا sent_at plan)
-          if (sub != null && sub['created_at'] != null) {
-            final subscriptionCreatedAt = DateTime.parse(
-              sub['created_at'] as String,
-            );
-            final responseTimeSeconds = sentAt.difference(subscriptionCreatedAt).inSeconds;
-            
-            // ذخیره زمان انتظار در subscription
-            await client
-                .from('trainer_subscriptions')
-                .update({
-                  'program_response_time': responseTimeSeconds,
-                  'updated_at': now.toIso8601String(),
-                })
-                .eq('id', sub['id'] as String);
-            
-            debugPrint('زمان انتظار تا ارسال برنامه: $responseTimeSeconds ثانیه (${(responseTimeSeconds / 3600).toStringAsFixed(2)} ساعت)');
-          }
+
           // به‌روزرسانی escrow و subscription پس از ارسال برنامه
           if (sub != null) {
             await _updatePendingSubscriptionAfterPlan(
@@ -277,7 +267,7 @@ class MealPlanService {
           debugPrint('⚠️ خطا در ارسال نوتیفیکیشن: $e');
         }
       }
-      
+
       debugPrint('Plan sent successfully');
       debugPrint('sent_at: $sentAt');
       debugPrint('editable_until: $editableUntil');
@@ -364,7 +354,7 @@ class MealPlanService {
           .select()
           .eq('trainer_id', trainerId)
           .order('created_at', ascending: false);
-      
+
       return (response as List<dynamic>)
           .map((json) => MealPlan.fromJson(json as Map<String, dynamic>))
           .toList();
@@ -400,7 +390,9 @@ class MealPlanService {
         userId: userId,
         planName: plan.planName,
         days: plan.days,
-        createdAt: plan.createdAt.isBefore(DateTime(2000)) ? now : plan.createdAt,
+        createdAt: plan.createdAt.isBefore(DateTime(2000))
+            ? now
+            : plan.createdAt,
         updatedAt: now,
       );
 
@@ -436,18 +428,26 @@ class MealPlanService {
       } catch (e) {
         // اگر خطا مربوط به ستون‌های missing بود، بدون آن‌ها دوباره تلاش می‌کنیم
         final errorMessage = e.toString();
-        if (errorMessage.contains('editable_until') || 
+        if (errorMessage.contains('editable_until') ||
             errorMessage.contains('expiry_date') ||
             errorMessage.contains('PGRST204')) {
-          debugPrint('ستون‌های expiry_date یا editable_until در دیتابیس وجود ندارند. ذخیره بدون آن‌ها...');
-          
+          debugPrint(
+            'ستون‌های expiry_date یا editable_until در دیتابیس وجود ندارند. ذخیره بدون آن‌ها...',
+          );
+
           // حذف فیلدهای مشکل‌دار از dataToSave
-          final dataToSaveWithoutOptionalFields = Map<String, dynamic>.from(dataToSave);
+          final dataToSaveWithoutOptionalFields = Map<String, dynamic>.from(
+            dataToSave,
+          );
           dataToSaveWithoutOptionalFields.remove('expiry_date');
           dataToSaveWithoutOptionalFields.remove('editable_until');
-          
-          await client.from('meal_plans').insert(dataToSaveWithoutOptionalFields);
-          debugPrint('Meal plan created successfully (without optional date fields)');
+
+          await client
+              .from('meal_plans')
+              .insert(dataToSaveWithoutOptionalFields);
+          debugPrint(
+            'Meal plan created successfully (without optional date fields)',
+          );
         } else {
           rethrow;
         }
@@ -479,10 +479,7 @@ class MealPlanService {
   }
 
   /// Update an existing meal plan (similar to updateProgram in workout_program_service)
-  Future<MealPlan> updatePlan(
-    MealPlan plan, {
-    String? trainerId,
-  }) async {
+  Future<MealPlan> updatePlan(MealPlan plan, {String? trainerId}) async {
     final client = backend_service.AuthService.client;
 
     try {
@@ -520,9 +517,11 @@ class MealPlanService {
               .select('editable_until')
               .eq('id', plan.id)
               .maybeSingle();
-          
+
           if (planData != null && planData['editable_until'] != null) {
-            final editableUntil = DateTime.parse(planData['editable_until'] as String);
+            final editableUntil = DateTime.parse(
+              planData['editable_until'] as String,
+            );
             final now = DateTime.now();
             if (now.isAfter(editableUntil)) {
               throw Exception('مهلت ویرایش این برنامه به پایان رسیده است');
@@ -538,29 +537,32 @@ class MealPlanService {
 
       // Update in GymBackend
       try {
-        await client
-            .from('meal_plans')
-            .update(dataToSave)
-            .eq('id', plan.id);
+        await client.from('meal_plans').update(dataToSave).eq('id', plan.id);
         debugPrint('Meal plan updated successfully');
       } catch (e) {
         // اگر خطا مربوط به ستون‌های missing بود، بدون آن‌ها دوباره تلاش می‌کنیم
         final errorMessage = e.toString();
-        if (errorMessage.contains('editable_until') || 
+        if (errorMessage.contains('editable_until') ||
             errorMessage.contains('expiry_date') ||
             errorMessage.contains('PGRST204')) {
-          debugPrint('ستون‌های expiry_date یا editable_until در دیتابیس وجود ندارند. ذخیره بدون آن‌ها...');
-          
+          debugPrint(
+            'ستون‌های expiry_date یا editable_until در دیتابیس وجود ندارند. ذخیره بدون آن‌ها...',
+          );
+
           // حذف فیلدهای مشکل‌دار از dataToSave
-          final dataToSaveWithoutOptionalFields = Map<String, dynamic>.from(dataToSave);
+          final dataToSaveWithoutOptionalFields = Map<String, dynamic>.from(
+            dataToSave,
+          );
           dataToSaveWithoutOptionalFields.remove('expiry_date');
           dataToSaveWithoutOptionalFields.remove('editable_until');
-          
+
           await client
               .from('meal_plans')
               .update(dataToSaveWithoutOptionalFields)
               .eq('id', plan.id);
-          debugPrint('Meal plan updated successfully (without optional date fields)');
+          debugPrint(
+            'Meal plan updated successfully (without optional date fields)',
+          );
         } else {
           rethrow;
         }
@@ -577,9 +579,10 @@ class MealPlanService {
   Future<void> _updatePendingSubscriptionAfterPlan({
     required String trainerId,
     required String userId,
-    required DateTime sentAt, required DateTime editableUntil, String? subscriptionId,
+    required DateTime sentAt,
+    required DateTime editableUntil,
+    String? subscriptionId,
     String? paymentTransactionId,
-    Map<String, dynamic>? planDataPreview,
   }) async {
     try {
       final client = backend_service.AuthService.client;
@@ -614,8 +617,12 @@ class MealPlanService {
             .eq('trainer_id', trainerId)
             .eq('user_id', userId)
             // در حالت fallback، pending را هم در نظر بگیر تا درخواست‌های ثبت‌شده بدون پرداخت قبلی هم منتقل شوند
-            .or('status.eq.pending,status.eq.paid,status.eq.active')
-            .or('program_status.eq.not_started,program_status.eq.delayed')
+            .inFilter('status', ['paid', 'active'])
+            .inFilter('program_status', [
+              'not_started',
+              'in_progress',
+              'delayed',
+            ])
             .order('created_at', ascending: false)
             .limit(1);
         sub = await q.maybeSingle();
@@ -636,16 +643,6 @@ class MealPlanService {
         sentAt: sentAt,
         editableUntil: editableUntil,
       );
-
-      if (planDataPreview != null) {
-        await client.from('trainer_subscriptions').update({
-          'metadata': {
-            'registered_by_trainer': true,
-            'program_preview': planDataPreview,
-          },
-          'updated_at': DateTime.now().toIso8601String(),
-        }).eq('id', subId);
-      }
     } catch (e) {
       debugPrint('خطا در به‌روزرسانی وضعیت اشتراک پس از ایجاد برنامه: $e');
     }
@@ -660,8 +657,9 @@ class MealPlanService {
       final client = backend_service.AuthService.client;
       String trainerName = 'مربی شما';
       try {
-        final trainerProfile =
-            await ProfileRepository.instance.fetchProfile(trainerId);
+        final trainerProfile = await ProfileRepository.instance.fetchProfile(
+          trainerId,
+        );
         trainerName = ProfileRepository.instance.displayNameFromMap(
           trainerProfile,
           fallback: trainerName,

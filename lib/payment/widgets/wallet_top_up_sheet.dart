@@ -2,7 +2,6 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
-import 'package:gymaipro/config/app_config.dart';
 import 'package:gymaipro/payment/services/payment_resume_tracker.dart';
 import 'package:gymaipro/payment/services/payment_session_service.dart';
 import 'package:gymaipro/payment/utils/payment_constants.dart';
@@ -10,6 +9,7 @@ import 'package:gymaipro/theme/app_theme.dart';
 import 'package:gymaipro/utils/external_url_launcher.dart';
 import 'package:gymaipro/utils/payment_guard.dart';
 import 'package:gymaipro/utils/text_controller_utils.dart';
+import 'package:gymaipro/utils/localized_digits.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 /// شیت شارژ کیف پول — الگوی Revolut / Apple Cash
@@ -57,16 +57,17 @@ class _WalletTopUpSheetState extends State<WalletTopUpSheet> {
   String _formatInputAmount(int rial) {
     final toman = (rial / 10).round();
     return toman.toString().replaceAllMapped(
-          RegExp(r'(\d{1,3})(?=(\d{3})+(?!\d))'),
-          (m) => '${m[1]},',
-        );
+      RegExp(r'(\d{1,3})(?=(\d{3})+(?!\d))'),
+      (m) => '${m[1]},',
+    );
   }
 
   void _onAmountChanged() {
     if (!_amountController.isSafe) return;
-    final clean = _amountController.safeText.replaceAll(RegExp(r'[^\d]'), '');
-    final toman = int.tryParse(clean) ?? 0;
-    final rial = toman * 10;
+    final toman = parseTomanAmount(_amountController.safeText) ?? 0;
+    final rial = toman > PaymentConstants.maxWalletCharge ~/ 10
+        ? PaymentConstants.maxWalletCharge + 1
+        : toman * 10;
     if (rial == _selectedAmount) return;
     setState(() {
       _selectedAmount = rial;
@@ -91,11 +92,12 @@ class _WalletTopUpSheetState extends State<WalletTopUpSheet> {
       _selectedAmount <= PaymentConstants.maxWalletCharge;
 
   Future<void> _pay() async {
-    if (!_isValid || _isProcessing) return;
+    if (_isProcessing) return;
     if (PaymentGuard.blocksOnlineCheckout) {
       if (mounted) await PaymentGuard.showManualPaymentDialog(context);
       return;
     }
+    if (!_isValid) return;
 
     setState(() {
       _isProcessing = true;
@@ -103,16 +105,16 @@ class _WalletTopUpSheetState extends State<WalletTopUpSheet> {
     });
 
     try {
-      final amountInToman = (_selectedAmount / 10).round();
       final sessionId = await _sessionService.createPaymentSession(
-        amount: amountInToman,
+        amount: _selectedAmount,
         expirationMinutes: 30,
       );
       if (sessionId == null) throw Exception('خطا در ایجاد جلسه پرداخت');
 
       PaymentResumeTracker.instance.track(sessionId);
-      final url =
-          '${AppConfig.wordpressApiOrigin}/pay/topup?session_id=$sessionId';
+      final receipt = await _sessionService.getSessionStatus(sessionId);
+      final url = receipt?['payment_url'] as String?;
+      if (url == null) throw StateError('Payment URL unavailable');
 
       final launched = await ExternalUrlLauncher.openPaymentUrl(url);
       if (!launched) {
@@ -129,9 +131,10 @@ class _WalletTopUpSheetState extends State<WalletTopUpSheet> {
         );
       }
     } catch (e) {
-      setState(() {
-        _errorMessage = e.toString().replaceFirst('Exception: ', '');
-      });
+      if (mounted)
+        setState(() {
+          _errorMessage = e.toString().replaceFirst('Exception: ', '');
+        });
     } finally {
       if (mounted) setState(() => _isProcessing = false);
     }
@@ -184,6 +187,17 @@ class _WalletTopUpSheetState extends State<WalletTopUpSheet> {
                     color: context.textColor,
                   ),
                 ),
+                if (PaymentGuard.blocksOnlineCheckout) ...[
+                  SizedBox(height: 12.h),
+                  Text(
+                    'شارژ آنلاین فعلاً در دسترس نیست. برای هماهنگی پرداخت با پشتیبانی تماس بگیرید.',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      fontFamily: AppTheme.fontFamily,
+                      color: context.textSecondary,
+                    ),
+                  ),
+                ],
                 SizedBox(height: 20.h),
                 Text(
                   PaymentConstants.formatAmount(_selectedAmount),
@@ -193,7 +207,9 @@ class _WalletTopUpSheetState extends State<WalletTopUpSheet> {
                     fontSize: 36.sp,
                     fontWeight: FontWeight.w800,
                     height: 1.1,
-                    color: _isValid ? AppTheme.goldColor : context.textSecondary,
+                    color: _isValid
+                        ? AppTheme.goldColor
+                        : context.textSecondary,
                     letterSpacing: -1,
                   ),
                 ),
@@ -298,11 +314,16 @@ class _WalletTopUpSheetState extends State<WalletTopUpSheet> {
                 SizedBox(
                   height: 52.h,
                   child: FilledButton(
-                    onPressed: _isValid && !_isProcessing ? _pay : null,
+                    onPressed:
+                        !_isProcessing &&
+                            (PaymentGuard.blocksOnlineCheckout || _isValid)
+                        ? _pay
+                        : null,
                     style: FilledButton.styleFrom(
                       backgroundColor: AppTheme.goldColor,
-                      disabledBackgroundColor:
-                          AppTheme.goldColor.withValues(alpha: 0.3),
+                      disabledBackgroundColor: AppTheme.goldColor.withValues(
+                        alpha: 0.3,
+                      ),
                       foregroundColor: AppTheme.onGoldColor,
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(16.r),
@@ -324,7 +345,9 @@ class _WalletTopUpSheetState extends State<WalletTopUpSheet> {
                               Icon(LucideIcons.lock, size: 16.sp),
                               SizedBox(width: 8.w),
                               Text(
-                                'ادامه به درگاه امن',
+                                PaymentGuard.blocksOnlineCheckout
+                                    ? 'راهنمای پرداخت'
+                                    : 'ادامه به درگاه امن',
                                 style: TextStyle(
                                   fontFamily: AppTheme.fontFamily,
                                   fontSize: 15.sp,
@@ -337,7 +360,9 @@ class _WalletTopUpSheetState extends State<WalletTopUpSheet> {
                 ),
                 SizedBox(height: 8.h),
                 Text(
-                  'پرداخت از طریق درگاه بانکی زیبال',
+                  PaymentGuard.blocksOnlineCheckout
+                      ? 'موجودی و تاریخچهٔ کیف پول همچنان قابل مشاهده‌اند'
+                      : 'پرداخت از طریق درگاه بانکی زیبال',
                   textAlign: TextAlign.center,
                   style: TextStyle(
                     fontFamily: AppTheme.fontFamily,

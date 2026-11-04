@@ -1,339 +1,80 @@
-import 'package:flutter/foundation.dart';
-import 'package:gymaipro/payment/services/subscription_service.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+import 'package:gymaipro/payment/services/finance_api.dart';
 import 'package:gymaipro/core/backend_client.dart';
 
 /// سرویس مدیریت محدودیت استفاده از تحلیل پیشرفت
 class ProgressAnalysisLimitService {
-  static const String _freeUsageCountKey = 'progress_analysis_free_usage_count';
-  static const String _lastUsageDateKey = 'progress_analysis_last_usage_date';
   static const int _maxFreeUsage = 3; // حداکثر 3 بار استفاده رایگان
   static const String _featureName = 'progress_analysis';
-  static const String _usageType = 'total';
 
-  final SubscriptionService _subscriptionService = SubscriptionService();
   final BackendClient _backend = GymBackend.instance.client;
-  final String _tableName = 'user_feature_usage';
 
   /// بررسی امکان استفاده از تحلیل پیشرفت
   Future<ProgressAnalysisLimitResult> canUseAnalysis() async {
-    try {
-      final userId = GymBackend.instance.client.auth.currentUser?.id;
-      if (userId == null) {
-        return const ProgressAnalysisLimitResult(
-          canUse: false,
-          reason: ProgressAnalysisLimitReason.notLoggedIn,
-          remainingFree: 0,
-          message: 'لطفاً ابتدا وارد حساب کاربری خود شوید',
-        );
-      }
-
-      // بررسی اشتراک فعال
-      final hasSubscription = await _subscriptionService.hasFeatureAccess(
-        featureName: 'progress_analysis',
-      );
-
-      if (hasSubscription) {
-        // کاربر اشتراک دارد - دسترسی نامحدود
-        return const ProgressAnalysisLimitResult(
-          canUse: true,
-          remainingFree: 0,
-          hasSubscription: true,
-        );
-      }
-
-      // بررسی استفاده رایگان (اول از دیتابیس، سپس از لوکال)
-      int freeUsageCount = 0;
-      try {
-        // تلاش برای دریافت از دیتابیس
-        final response = await _backend
-            .from(_tableName)
-            .select('usage_count')
-            .eq('user_id', userId)
-            .eq('feature_name', _featureName)
-            .eq('usage_type', _usageType)
-            .maybeSingle();
-
-        if (response != null && response['usage_count'] != null) {
-          freeUsageCount = response['usage_count'] as int;
-          // همگام‌سازی با لوکال
-          final prefs = await SharedPreferences.getInstance();
-          await prefs.setInt(_freeUsageCountKey, freeUsageCount);
-        } else {
-          // اگر در دیتابیس نبود، از لوکال بگیر
-          final prefs = await SharedPreferences.getInstance();
-          freeUsageCount = prefs.getInt(_freeUsageCountKey) ?? 0;
-          // همگام‌سازی با دیتابیس
-          await _syncToDatabase(userId, freeUsageCount);
-        }
-      } catch (e) {
-        // در صورت خطا، از لوکال بگیر
-        if (kDebugMode) {
-          print('Error getting usage from database, using local: $e');
-        }
-        final prefs = await SharedPreferences.getInstance();
-        freeUsageCount = prefs.getInt(_freeUsageCountKey) ?? 0;
-      }
-
-      if (freeUsageCount >= _maxFreeUsage) {
-        // استفاده رایگان تمام شده
-        return const ProgressAnalysisLimitResult(
-          canUse: false,
-          reason: ProgressAnalysisLimitReason.freeLimitExceeded,
-          remainingFree: 0,
-          message:
-              'شما از $_maxFreeUsage استفاده رایگان خود استفاده کرده‌اید. برای استفاده نامحدود، اشتراک تهیه کنید.',
-        );
-      }
-
-      // هنوز می‌تواند استفاده کند
-      final remaining = _maxFreeUsage - freeUsageCount;
-      return ProgressAnalysisLimitResult(
-        canUse: true,
-        remainingFree: remaining,
-      );
-    } catch (e) {
-      if (kDebugMode) {
-        print('Error checking analysis limit: $e');
-      }
-      // در صورت خطا، اجازه استفاده بده
+    final user = _backend.auth.currentUser;
+    if (user == null)
       return const ProgressAnalysisLimitResult(
-        canUse: true,
-        remainingFree: _maxFreeUsage,
+        canUse: false,
+        remainingFree: 0,
+        reason: ProgressAnalysisLimitReason.notLoggedIn,
+      );
+    try {
+      final state = await FinanceApi.get('features/status');
+      final paid = state['has_pass'] == true;
+      final remaining = (state['analysis_remaining'] as num).toInt();
+      return ProgressAnalysisLimitResult(
+        canUse: paid || remaining > 0,
+        remainingFree: remaining,
+        hasSubscription: paid,
+        reason: !paid && remaining == 0
+            ? ProgressAnalysisLimitReason.freeLimitExceeded
+            : null,
+      );
+    } catch (error) {
+      return ProgressAnalysisLimitResult(
+        canUse: false,
+        remainingFree: 0,
+        message: FinanceApi.message(error),
       );
     }
   }
 
   /// ثبت استفاده از تحلیل
-  Future<void> recordUsage() async {
-    try {
-      final userId = GymBackend.instance.client.auth.currentUser?.id;
-      if (userId == null) return;
-
-      // بررسی اشتراک - اگر اشتراک دارد، نیازی به ثبت استفاده نیست
-      final hasSubscription = await _subscriptionService.hasFeatureAccess(
-        featureName: 'progress_analysis',
-      );
-
-      if (hasSubscription) {
-        return; // کاربر اشتراک دارد - نیازی به ثبت استفاده نیست
-      }
-
-      // دریافت مقدار فعلی از دیتابیس (source of truth) برای جلوگیری از race condition
-      int currentCount = 0;
-      try {
-        final response = await _backend
-            .from(_tableName)
-            .select('usage_count')
-            .eq('user_id', userId)
-            .eq('feature_name', _featureName)
-            .eq('usage_type', _usageType)
-            .maybeSingle();
-
-        if (response != null && response['usage_count'] != null) {
-          currentCount = response['usage_count'] as int;
-        } else {
-          // اگر در دیتابیس نبود، از لوکال بگیر
-          final prefs = await SharedPreferences.getInstance();
-          currentCount = prefs.getInt(_freeUsageCountKey) ?? 0;
-        }
-      } catch (e) {
-        // در صورت خطا، از لوکال بگیر
-        if (kDebugMode) {
-          print('Error getting usage from database, using local: $e');
-        }
-        final prefs = await SharedPreferences.getInstance();
-        currentCount = prefs.getInt(_freeUsageCountKey) ?? 0;
-      }
-
-      // بررسی محدودیت قبل از افزایش
-      if (currentCount >= _maxFreeUsage) {
-        if (kDebugMode) {
-          print(
-            'Progress Analysis: Usage limit already reached. Current: $currentCount/$_maxFreeUsage',
-          );
-        }
-        return;
-      }
-
-      final newCount = currentCount + 1;
-
-      // ذخیره در دیتابیس اول (source of truth)
-      try {
-        await _updateUsageInDatabase(userId, newCount);
-      } catch (e) {
-        if (kDebugMode) {
-          print('Failed to save usage to database: $e');
-        }
-        // اگر دیتابیس خطا داد، throw کنیم تا تحلیل دوباره انجام نشود
-        throw Exception('خطا در ثبت استفاده در دیتابیس');
-      }
-
-      // ذخیره در لوکال برای همگام‌سازی
-      final prefs = await SharedPreferences.getInstance();
-      await prefs.setInt(_freeUsageCountKey, newCount);
-      await prefs.setString(
-        _lastUsageDateKey,
-        DateTime.now().toIso8601String(),
-      );
-
-      if (kDebugMode) {
-        print(
-          'Progress Analysis: Recorded usage. Total: $newCount/$_maxFreeUsage',
-        );
-      }
-    } catch (e) {
-      if (kDebugMode) {
-        print('Error recording usage: $e');
-      }
-      rethrow; // rethrow برای اطلاع به caller
-    }
+  Future<void> recordUsage({required String requestKey}) async {
+    final result = await FinanceApi.post('features/consume', {
+      'feature': _featureName,
+      'requestKey': requestKey,
+    });
+    if (result['success'] != true)
+      throw StateError(result['error']?.toString() ?? 'Usage not recorded');
   }
 
   /// دریافت آمار استفاده
   Future<ProgressAnalysisLimitStats> getUsageStats() async {
-    try {
-      final userId = GymBackend.instance.client.auth.currentUser?.id;
-      if (userId == null) {
-        return const ProgressAnalysisLimitStats(
-          freeUsed: 0,
-          freeLimit: _maxFreeUsage,
-          remainingFree: _maxFreeUsage,
-          hasSubscription: false,
-        );
-      }
-
-      final hasSubscription = await _subscriptionService.hasFeatureAccess(
-        featureName: 'progress_analysis',
-      );
-
-      if (hasSubscription) {
-        return const ProgressAnalysisLimitStats(
-          freeUsed: 0,
-          freeLimit: _maxFreeUsage,
-          remainingFree: 0,
-          hasSubscription: true,
-        );
-      }
-
-      // دریافت از دیتابیس یا لوکال
-      int freeUsed = 0;
-      try {
-        final response = await _backend
-            .from(_tableName)
-            .select('usage_count')
-            .eq('user_id', userId)
-            .eq('feature_name', _featureName)
-            .eq('usage_type', _usageType)
-            .maybeSingle();
-
-        if (response != null && response['usage_count'] != null) {
-          freeUsed = response['usage_count'] as int;
-          // همگام‌سازی با لوکال
-          final prefs = await SharedPreferences.getInstance();
-          await prefs.setInt(_freeUsageCountKey, freeUsed);
-        } else {
-          final prefs = await SharedPreferences.getInstance();
-          freeUsed = prefs.getInt(_freeUsageCountKey) ?? 0;
-          // همگام‌سازی با دیتابیس
-          await _syncToDatabase(userId, freeUsed);
-        }
-      } catch (e) {
-        if (kDebugMode) {
-          print('Error getting usage stats from database: $e');
-        }
-        final prefs = await SharedPreferences.getInstance();
-        freeUsed = prefs.getInt(_freeUsageCountKey) ?? 0;
-      }
-
-      return ProgressAnalysisLimitStats(
-        freeUsed: freeUsed,
-        freeLimit: _maxFreeUsage,
-        remainingFree: _maxFreeUsage - freeUsed,
-        hasSubscription: false,
-      );
-    } catch (e) {
-      if (kDebugMode) {
-        print('Error getting usage stats: $e');
-      }
-      return const ProgressAnalysisLimitStats(
-        freeUsed: 0,
-        freeLimit: _maxFreeUsage,
-        remainingFree: _maxFreeUsage,
-        hasSubscription: false,
-      );
-    }
+    final state = await FinanceApi.get('features/status');
+    return ProgressAnalysisLimitStats(
+      freeUsed: (state['analysis_used'] as num).toInt(),
+      freeLimit: _maxFreeUsage,
+      remainingFree: (state['analysis_remaining'] as num).toInt(),
+      hasSubscription: state['has_pass'] == true,
+    );
   }
 
   /// ریست استفاده رایگان (برای تست یا مدیریت)
   Future<void> resetFreeUsage() async {
-    try {
-      final userId = _backend.auth.currentUser?.id;
-
-      // ریست در لوکال
-      final prefs = await SharedPreferences.getInstance();
-      await prefs.remove(_freeUsageCountKey);
-      await prefs.remove(_lastUsageDateKey);
-
-      // ریست در دیتابیس
-      if (userId != null) {
-        try {
-          await _updateUsageInDatabase(userId, 0);
-        } catch (e) {
-          if (kDebugMode) {
-            print('Error resetting usage in database: $e');
-          }
-        }
-      }
-    } catch (e) {
-      if (kDebugMode) {
-        print('Error resetting free usage: $e');
-      }
-    }
+    await FinanceApi.post('features/reset', {'feature': _featureName});
   }
 
   /// همگام‌سازی با دیتابیس (upsert)
-  Future<void> _syncToDatabase(String userId, int count) async {
-    try {
-      await _backend.from(_tableName).upsert({
-        'user_id': userId,
-        'feature_name': _featureName,
-        'usage_type': _usageType,
-        'usage_count': count,
-        'updated_at': DateTime.now().toIso8601String(),
-      }, onConflict: 'user_id,feature_name,usage_type');
-    } catch (e) {
-      if (kDebugMode) {
-        print('Error syncing to database: $e');
-      }
-      rethrow;
-    }
-  }
 
   /// به‌روزرسانی استفاده در دیتابیس
-  Future<void> _updateUsageInDatabase(String userId, int count) async {
-    try {
-      await _backend.from(_tableName).upsert({
-        'user_id': userId,
-        'feature_name': _featureName,
-        'usage_type': _usageType,
-        'usage_count': count,
-        'updated_at': DateTime.now().toIso8601String(),
-      }, onConflict: 'user_id,feature_name,usage_type');
-    } catch (e) {
-      if (kDebugMode) {
-        print('Error updating usage in database: $e');
-      }
-      rethrow;
-    }
-  }
 }
 
 /// نتیجه بررسی محدودیت
 class ProgressAnalysisLimitResult {
   const ProgressAnalysisLimitResult({
     required this.canUse,
-    required this.remainingFree, this.reason,
+    required this.remainingFree,
+    this.reason,
     this.message,
     this.hasSubscription = false,
   });

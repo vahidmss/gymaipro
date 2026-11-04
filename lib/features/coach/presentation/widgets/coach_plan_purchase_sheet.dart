@@ -17,6 +17,11 @@ import 'package:gymaipro/payment/widgets/purchase_success_dialog.dart';
 import 'package:gymaipro/theme/app_theme.dart';
 import 'package:gymaipro/utils/external_url_launcher.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:gymaipro/config/app_config.dart';
+import 'package:gymaipro/payment/services/finance_api.dart';
+import 'package:gymaipro/core/user_facing_error.dart';
+import 'package:gymaipro/core/backend_client.dart';
+import 'package:gymaipro/utils/support_launcher.dart';
 
 /// شیت خرید «برنامه مربی هوشمند» (تک‌محصول)
 Future<bool?> showCoachPlanPurchaseSheet(
@@ -55,7 +60,7 @@ class CoachPlanPurchaseSheet extends StatefulWidget {
   State<CoachPlanPurchaseSheet> createState() => _CoachPlanPurchaseSheetState();
 }
 
-enum _PayPhase { idle, processing, success, error }
+enum _PayPhase { idle, processing, success }
 
 class _CoachPlanPurchaseSheetState extends State<CoachPlanPurchaseSheet> {
   final AiCoachPlanPriceService _priceService = AiCoachPlanPriceService();
@@ -65,7 +70,12 @@ class _CoachPlanPurchaseSheetState extends State<CoachPlanPurchaseSheet> {
 
   List<AiCoachPlanPrice> _prices = const [];
   String? _selectedPlanId;
-  int _walletBalance = 0;
+  int? _walletBalance;
+  Map<String, dynamic>? _quote;
+  String? _quotedCode;
+  String _inputCode = '';
+  bool _isQuoting = false;
+  int _quoteVersion = 0;
   bool _loading = true;
   _PayPhase _phase = _PayPhase.idle;
   String? _errorMessage;
@@ -74,38 +84,44 @@ class _CoachPlanPurchaseSheetState extends State<CoachPlanPurchaseSheet> {
   @override
   void initState() {
     super.initState();
+    _discountController.addListener(_onCodeChanged);
     unawaited(_load());
   }
 
   @override
   void dispose() {
+    _quoteVersion++;
     _discountController.dispose();
     super.dispose();
   }
 
   Future<void> _load() async {
-    setState(() => _loading = true);
+    _quoteVersion++;
+    setState(() {
+      _loading = true;
+      _quote = null;
+      _errorMessage = null;
+      _phase = _PayPhase.idle;
+    });
     try {
       final prices = await _priceService.getActiveSellablePrices();
       final wallet = await _walletService.getUserWallet();
       if (!mounted) return;
-
-      // Single sellable product — always the first (and only) price.
-      final selected =
-          prices.isNotEmpty ? prices.first.planId : CoachPlanCatalog.coachProId;
-
+      final active = prices.where((p) => p.isActive).toList();
       setState(() {
-        _prices = prices;
-        _selectedPlanId = selected;
-        _walletBalance = wallet?.availableBalance ?? 0;
+        _prices = active;
+        _selectedPlanId = active.isEmpty ? null : active.first.planId;
+        _walletBalance = wallet?.availableBalance;
         _loading = false;
       });
-    } catch (e) {
+      await _refreshQuote();
+    } catch (error) {
       if (!mounted) return;
       setState(() {
         _loading = false;
-        _errorMessage = 'خطا در بارگذاری قیمت برنامه: $e';
-        _phase = _PayPhase.error;
+        _prices = [];
+        _selectedPlanId = null;
+        _errorMessage = UserFacingError.message(error);
       });
     }
   }
@@ -119,90 +135,154 @@ class _CoachPlanPurchaseSheetState extends State<CoachPlanPurchaseSheet> {
     return null;
   }
 
+  int? get _finalAmount => (_quote?['final_amount'] as num?)?.toInt();
+  bool get _busy =>
+      _phase == _PayPhase.processing || _phase == _PayPhase.success;
+  bool get _canPay =>
+      !_busy &&
+      !_isQuoting &&
+      _selectedPrice?.isActive == true &&
+      _finalAmount != null;
+  bool get _hasSupport => [
+    AppConfig.supportPhone,
+    AppConfig.supportWhatsApp,
+    AppConfig.supportTelegram,
+  ].any((v) => v.trim().isNotEmpty);
+
+  void _onCodeChanged() {
+    final code = _discountController.text.trim().toUpperCase();
+    if (code == _inputCode) return;
+    _inputCode = code;
+    if (_quote != null && code == (_quotedCode ?? '')) return;
+    _quoteVersion++;
+    setState(() {
+      _quote = null;
+      _isQuoting = false;
+      _errorMessage = null;
+    });
+    if (code.isEmpty) unawaited(_refreshQuote());
+  }
+
+  Future<void> _refreshQuote() async {
+    final price = _selectedPrice;
+    if (price == null || !price.isActive || _busy) return;
+    final version = ++_quoteVersion;
+    final code = _discountController.text.trim().toUpperCase();
+    setState(() {
+      _isQuoting = true;
+      _quote = null;
+      _errorMessage = null;
+    });
+    try {
+      final result = await FinanceApi.post('quote', {
+        'kind': 'COACH_PLAN',
+        'sku': price.planId,
+        'paymentMethod': 'wallet',
+        if (code.isNotEmpty) 'discountCode': code,
+      });
+      if (!mounted || version != _quoteVersion) return;
+      setState(() {
+        _quote = result;
+        _quotedCode = code;
+        _isQuoting = false;
+      });
+    } catch (error) {
+      if (!mounted || version != _quoteVersion) return;
+      setState(() {
+        _isQuoting = false;
+        _errorMessage = FinanceApi.message(error);
+      });
+    }
+  }
+
+  void _openFreeWorkout() {
+    final navigator = Navigator.of(context);
+    navigator.pop(false);
+    navigator.pushNamed('/workout-log');
+  }
+
   Future<void> _pay(String method) async {
     final price = _selectedPrice;
-    if (price == null || _phase == _PayPhase.processing) return;
-
+    final amount = _finalAmount;
+    if (!_canPay || price == null || amount == null) return;
+    if (method == 'direct' && !AppConfig.onlinePaymentEnabled) return;
+    if (method == 'wallet' &&
+        amount > 0 &&
+        (_walletBalance == null || _walletBalance! < amount))
+      return;
     setState(() {
       _phase = _PayPhase.processing;
       _tappedMethod = method;
       _errorMessage = null;
     });
-    await HapticFeedback.lightImpact();
-
-    final result = await _paymentService.purchasePlan(
-      planId: price.planId,
-      paymentMethod: method,
-      discountCode: _discountController.text.trim().isEmpty
-          ? null
-          : _discountController.text.trim(),
-    );
-
-    if (!mounted) return;
-
-    if (result['success'] == true) {
-      if (method == 'wallet') {
+    try {
+      final result = await _paymentService.purchasePlan(
+        planId: price.planId,
+        paymentMethod: method,
+        discountCode: _quotedCode?.isNotEmpty == true ? _quotedCode : null,
+        expectedOriginalAmountRial: (_quote!['original_amount'] as num).toInt(),
+        expectedAmountRial: amount,
+      );
+      if (!mounted) return;
+      if (result['status'] == 'completed') {
         await HapticFeedback.heavyImpact();
-        setState(() => _phase = _PayPhase.success);
-        await Future<void>.delayed(const Duration(milliseconds: 700));
         if (!mounted) return;
+        setState(() => _phase = _PayPhase.success);
         final navigator = Navigator.of(context);
+        final parentContext = navigator.context;
+        final openBuilder = widget.openProgramBuilderOnSuccess;
         navigator.pop(true);
-
-        // When paying from Build, stay on the same form and let the caller continue.
-        if (!widget.openProgramBuilderOnSuccess) return;
-
+        if (!openBuilder || !parentContext.mounted) return;
         await PurchaseSuccessDialog.show(
-          context,
-          serviceName: price.title.isNotEmpty
-              ? price.title
-              : CoachPlanCatalog.productTitle,
-          trainerName: 'مربی هوشمند',
+          parentContext,
+          serviceName: price.title,
+          trainerName: 'GymAI',
           onViewPrograms: () {
-            try {
-              navigator.pushNamedAndRemoveUntil(
-                '/coach',
-                (route) => route.isFirst,
-              );
-            } catch (_) {}
+            navigator.pushNamed('/coach');
           },
         );
-        if (context.mounted) {
-          await WorkoutProgramRequestNavigation.open(context);
-        }
-      } else {
-        final paymentUrl = result['payment_url']?.toString();
-        final trackId = result['track_id']?.toString();
-        final transactionId = result['transaction_id']?.toString();
-        Navigator.of(context).pop(false);
-        if (paymentUrl != null && paymentUrl.isNotEmpty) {
-          if (transactionId != null &&
-              trackId != null &&
-              transactionId.isNotEmpty &&
-              trackId.isNotEmpty) {
-            await PendingDirectPaymentTracker.instance.track(
-              type: 'coach_plan',
-              transactionId: transactionId,
-              trackId: trackId,
-              returnTarget: widget.returnTarget,
-            );
-          }
-          await ExternalUrlLauncher.openPaymentUrl(paymentUrl);
-        }
+        if (parentContext.mounted)
+          await WorkoutProgramRequestNavigation.open(parentContext);
+        return;
       }
-    } else {
-      await HapticFeedback.heavyImpact();
-      setState(() {
-        _phase = _PayPhase.error;
-        _errorMessage = result['error']?.toString() ?? 'خطا در پردازش پرداخت';
-      });
-      await Future<void>.delayed(const Duration(seconds: 2));
-      if (!mounted) return;
-      setState(() {
-        _phase = _PayPhase.idle;
-        _errorMessage = null;
-        _tappedMethod = null;
-      });
+      final url = result['payment_url']?.toString();
+      final id = result['transaction_id']?.toString();
+      final track = result['trackId']?.toString();
+      if (result['success'] == true &&
+          url != null &&
+          id != null &&
+          track != null) {
+        await PendingDirectPaymentTracker.instance.track(
+          type: 'coach_plan',
+          transactionId: id,
+          trackId: track,
+          returnTarget: widget.returnTarget,
+        );
+        final launched = await ExternalUrlLauncher.openPaymentUrl(url);
+        if (launched) {
+          if (mounted) Navigator.of(context).pop(false);
+          return;
+        }
+        if (!mounted) return;
+        setState(() {
+          _phase = _PayPhase.idle;
+          _errorMessage = 'مرورگر باز نشد؛ دوباره پرداخت آنلاین را بزن. درخواست قبلی برای پیگیری حفظ شده است.';
+        });
+        return;
+      }
+      if (mounted)
+        setState(() {
+          _phase = _PayPhase.idle;
+          _errorMessage = UserFacingError.message(
+            BackendException(result['error']?.toString() ?? ''),
+          );
+        });
+    } catch (error) {
+      if (mounted)
+        setState(() {
+          _phase = _PayPhase.idle;
+          _errorMessage = FinanceApi.message(error);
+        });
     }
   }
 
@@ -253,8 +333,8 @@ class _CoachPlanPurchaseSheetState extends State<CoachPlanPurchaseSheet> {
                       SizedBox(height: 8.h),
                       Text(
                         CoachPlanCatalog.isPaidAiProgramPlan(widget.currentPlan)
-                            ? 'دسترسی فعال داری — خرید مجدد = تمدید دوره'
-                            : 'مثل خرید برنامه از مربی؛ یک محصول، یک قیمت',
+                            ? 'خرید دوباره به اعتبار برنامه‌ات اضافه می‌کند'
+                            : 'پیش از پرداخت، مبلغ نهایی و مدت اعتبار را ببین',
                         textAlign: TextAlign.center,
                         style: TextStyle(
                           fontSize: 13.sp,
@@ -271,85 +351,181 @@ class _CoachPlanPurchaseSheetState extends State<CoachPlanPurchaseSheet> {
                         ),
                       ),
                       SizedBox(height: 20.h),
-                      if (_prices.isEmpty)
-                        Text(
-                          'قیمت برنامه هنوز تنظیم نشده. از پشتیبانی بپرس.',
+                      if (_prices.isEmpty) ...[
+                        const Text(
+                          'خرید این برنامه فعلاً در دسترس نیست. می‌توانی دوباره بررسی کنی یا با برنامهٔ رایگان شروع کنی.',
                           textAlign: TextAlign.center,
-                          style: TextStyle(
-                            fontSize: 13.sp,
-                            color: Colors.red.shade700,
-                          ),
-                        )
-                      else
+                        ),
+                        TextButton.icon(
+                          onPressed: _load,
+                          icon: const Icon(LucideIcons.refreshCw),
+                          label: const Text('بررسی دوباره'),
+                        ),
+                        TextButton(
+                          onPressed: _openFreeWorkout,
+                          child: const Text('شروع تمرین رایگان'),
+                        ),
+                      ] else ...[
                         _buildPlanCard(_prices.first),
-                      SizedBox(height: 12.h),
-                      TextField(
-                        controller: _discountController,
-                        enabled: _phase == _PayPhase.idle,
-                        decoration: InputDecoration(
-                          labelText: 'کد تخفیف (اختیاری)',
-                          border: const OutlineInputBorder(),
-                          prefixIcon: Icon(
-                            LucideIcons.ticket,
-                            color: context.gymTextSecondary,
-                          ),
-                        ),
-                      ),
-                      SizedBox(height: 8.h),
-                      Text(
-                        'موجودی کیف پول: ${PaymentConstants.formatAmount(_walletBalance)}',
-                        style: TextStyle(
-                          fontSize: 12.sp,
-                          color: context.gymTextSecondary,
-                        ),
-                      ),
-                      if (_errorMessage != null) ...[
                         SizedBox(height: 12.h),
-                        Container(
-                          padding: EdgeInsets.all(12.w),
-                          decoration: BoxDecoration(
-                            color: Colors.red.withValues(alpha: 0.12),
-                            borderRadius: BorderRadius.circular(12.r),
-                          ),
-                          child: Text(
-                            _errorMessage!,
-                            style: TextStyle(
-                              color: Colors.red.shade700,
-                              fontSize: 13.sp,
+                        TextField(
+                          controller: _discountController,
+                          enabled: !_busy,
+                          textInputAction: TextInputAction.done,
+                          onSubmitted: (_) {
+                            FocusScope.of(context).unfocus();
+                            _refreshQuote();
+                          },
+                          decoration: InputDecoration(
+                            labelText: 'کد تخفیف (اختیاری)',
+                            border: const OutlineInputBorder(),
+                            prefixIcon: Icon(
+                              LucideIcons.ticket,
+                              color: context.gymTextSecondary,
                             ),
                           ),
                         ),
-                      ],
-                      SizedBox(height: 16.h),
-                      if (_phase == _PayPhase.success)
-                        Center(
-                          child: Icon(
-                            LucideIcons.circleCheck,
-                            color: Colors.green,
-                            size: 48.sp,
+                        Align(
+                          alignment: AlignmentDirectional.centerEnd,
+                          child: TextButton.icon(
+                            onPressed: _busy || _isQuoting
+                                ? null
+                                : _refreshQuote,
+                            icon: _isQuoting
+                                ? const SizedBox(
+                                    width: 16,
+                                    height: 16,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                    ),
+                                  )
+                                : const Icon(LucideIcons.ticketCheck),
+                            label: Text(
+                              _discountController.text.trim().isEmpty
+                                  ? 'به‌روزرسانی مبلغ'
+                                  : 'بررسی کد تخفیف',
+                            ),
                           ),
-                        )
-                      else ...[
-                        _PayButton(
-                          label: 'پرداخت از کیف پول',
-                          icon: LucideIcons.wallet,
-                          loading:
-                              _phase == _PayPhase.processing &&
-                              _tappedMethod == 'wallet',
-                          enabled: _phase == _PayPhase.idle,
-                          onTap: () => _pay('wallet'),
                         ),
-                        SizedBox(height: 10.h),
-                        _PayButton(
-                          label: 'پرداخت آنلاین (زیبال)',
-                          icon: LucideIcons.creditCard,
-                          loading:
-                              _phase == _PayPhase.processing &&
-                              _tappedMethod == 'direct',
-                          enabled: _phase == _PayPhase.idle,
-                          outlined: true,
-                          onTap: () => _pay('direct'),
+                        if (_finalAmount != null) ...[
+                          if (((_quote?['discount_amount'] as num?)?.toInt() ??
+                                  0) >
+                              0)
+                            Text(
+                              'تخفیف اعمال‌شده: ${PaymentConstants.formatAmount((_quote!['discount_amount'] as num).toInt())}',
+                              style: TextStyle(color: context.gymPrimary),
+                            ),
+                          Text(
+                            'مبلغ قابل پرداخت: ${PaymentConstants.formatAmount(_finalAmount!)}',
+                            style: TextStyle(
+                              fontWeight: FontWeight.w800,
+                              color: context.gymTextPrimary,
+                              fontSize: 15.sp,
+                            ),
+                          ),
+                        ] else if (!_isQuoting)
+                          const Text(
+                            'برای دیدن مبلغ نهایی، کد تخفیف را بررسی کن یا آن را پاک کن.',
+                          ),
+                        SizedBox(height: 8.h),
+                        Text(
+                          _walletBalance == null
+                              ? 'موجودی کیف پول دریافت نشد'
+                              : 'موجودی کیف پول: ${PaymentConstants.formatAmount(_walletBalance!)}',
+                          style: TextStyle(
+                            fontSize: 12.sp,
+                            color: context.gymTextSecondary,
+                          ),
                         ),
+                        if (_walletBalance == null)
+                          TextButton(
+                            onPressed: _busy ? null : _load,
+                            child: const Text('دریافت دوبارهٔ موجودی'),
+                          ),
+                        if (_finalAmount != null &&
+                            _walletBalance != null &&
+                            _walletBalance! < _finalAmount!)
+                          Text(
+                            '${PaymentConstants.formatAmount(_finalAmount! - _walletBalance!)} تا پرداخت با کیف پول کم داری',
+                            style: TextStyle(color: context.gymTextSecondary),
+                          ),
+                        if (_errorMessage != null) ...[
+                          SizedBox(height: 12.h),
+                          Container(
+                            padding: EdgeInsets.all(12.w),
+                            decoration: BoxDecoration(
+                              color: Colors.red.withValues(alpha: 0.12),
+                              borderRadius: BorderRadius.circular(12.r),
+                            ),
+                            child: Text(
+                              _errorMessage!,
+                              style: TextStyle(
+                                color: Colors.red.shade700,
+                                fontSize: 13.sp,
+                              ),
+                            ),
+                          ),
+                        ],
+                        SizedBox(height: 16.h),
+                        if (_phase == _PayPhase.success)
+                          Center(
+                            child: Icon(
+                              LucideIcons.circleCheck,
+                              color: Colors.green,
+                              size: 48.sp,
+                            ),
+                          )
+                        else ...[
+                          _PayButton(
+                            label: _finalAmount == null
+                                ? 'پرداخت از کیف پول'
+                                : 'پرداخت ${PaymentConstants.formatAmount(_finalAmount!)} از کیف پول',
+                            icon: LucideIcons.wallet,
+                            loading:
+                                _phase == _PayPhase.processing &&
+                                _tappedMethod == 'wallet',
+                            enabled:
+                                _canPay &&
+                                (_finalAmount == 0 ||
+                                    _walletBalance != null &&
+                                        _walletBalance! >= _finalAmount!),
+                            onTap: () => _pay('wallet'),
+                          ),
+                          SizedBox(height: 10.h),
+                          _PayButton(
+                            label: AppConfig.onlinePaymentEnabled
+                                ? 'پرداخت آنلاین (زیبال)'
+                                : 'پرداخت آنلاین فعلاً غیرفعال است',
+                            icon: LucideIcons.creditCard,
+                            loading:
+                                _phase == _PayPhase.processing &&
+                                _tappedMethod == 'direct',
+                            enabled: _canPay && AppConfig.onlinePaymentEnabled,
+                            outlined: true,
+                            onTap: () => _pay('direct'),
+                          ),
+                          if (!AppConfig.onlinePaymentEnabled &&
+                              _walletBalance != null &&
+                              _finalAmount != null &&
+                              _walletBalance! < _finalAmount!) ...[
+                            SizedBox(height: 8.h),
+                            if (_hasSupport)
+                              TextButton(
+                                onPressed: () =>
+                                    SupportLauncher.openBestContact(context),
+                                child: const Text('راهنمایی برای شارژ کیف پول'),
+                              ),
+                            if (!CoachPlanCatalog.isPaidAiProgramPlan(
+                              widget.currentPlan,
+                            ))
+                              TextButton(
+                                onPressed: _openFreeWorkout,
+                                child: const Text(
+                                  'فعلاً تمرین رایگان را امتحان کن',
+                                ),
+                              ),
+                          ],
+                        ],
                       ],
                     ],
                   ),
@@ -364,8 +540,9 @@ class _CoachPlanPurchaseSheetState extends State<CoachPlanPurchaseSheet> {
     final features = price.features.isNotEmpty
         ? price.features
         : CoachPlanCatalog.productFeatures;
-    final title =
-        price.title.isNotEmpty ? price.title : CoachPlanCatalog.productTitle;
+    final title = price.title.isNotEmpty
+        ? price.title
+        : CoachPlanCatalog.productTitle;
     final description = price.description.isNotEmpty
         ? price.description
         : CoachPlanCatalog.productDescription;
@@ -408,7 +585,7 @@ class _CoachPlanPurchaseSheetState extends State<CoachPlanPurchaseSheet> {
                       borderRadius: BorderRadius.circular(8.r),
                     ),
                     child: Text(
-                      'فعال · قابل تمدید',
+                      'قابل تمدید',
                       style: TextStyle(
                         fontSize: 11.sp,
                         color: AppTheme.goldColor,
@@ -430,39 +607,49 @@ class _CoachPlanPurchaseSheetState extends State<CoachPlanPurchaseSheet> {
             ),
             SizedBox(height: 8.h),
             Text(
-              '${PaymentConstants.formatAmount(price.priceRial)} / $days روز',
+              '${PaymentConstants.formatAmount((_quote?['original_amount'] as num?)?.toInt() ?? price.priceRial)} / $days روز',
               style: TextStyle(
                 fontSize: 14.sp,
                 fontWeight: FontWeight.w700,
                 color: context.gymPrimary,
               ),
             ),
-            SizedBox(height: 8.h),
-            ...features.take(6).map(
-              (f) => Padding(
-                padding: EdgeInsets.only(bottom: 4.h),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Icon(
-                      LucideIcons.check,
-                      size: 14.sp,
-                      color: context.gymPrimary,
-                    ),
-                    SizedBox(width: 6.w),
-                    Expanded(
-                      child: Text(
-                        f,
-                        style: TextStyle(
-                          fontSize: 12.sp,
-                          color: context.gymTextPrimary,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
+            SizedBox(height: 6.h),
+            Text(
+              'اعتبار از آماده‌شدن برنامه شروع می‌شود؛ تمدید خودکار نداریم.',
+              style: TextStyle(
+                fontSize: 12.sp,
+                color: context.gymTextSecondary,
               ),
             ),
+            SizedBox(height: 8.h),
+            ...features
+                .take(6)
+                .map(
+                  (f) => Padding(
+                    padding: EdgeInsets.only(bottom: 4.h),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Icon(
+                          LucideIcons.check,
+                          size: 14.sp,
+                          color: context.gymPrimary,
+                        ),
+                        SizedBox(width: 6.w),
+                        Expanded(
+                          child: Text(
+                            f,
+                            style: TextStyle(
+                              fontSize: 12.sp,
+                              color: context.gymTextPrimary,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
           ],
         ),
       ),
@@ -503,7 +690,7 @@ class _PayButton extends StatelessWidget {
             children: [
               Icon(icon, size: 18.sp),
               SizedBox(width: 8.w),
-              Text(label),
+              Flexible(child: Text(label, textAlign: TextAlign.center)),
             ],
           );
 

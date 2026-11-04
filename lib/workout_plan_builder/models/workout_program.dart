@@ -1,4 +1,4 @@
-﻿import 'package:flutter/foundation.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:uuid/uuid.dart';
 
@@ -42,6 +42,7 @@ class WorkoutProgram {
     this.sentAt,
     this.expiryDate,
     this.isSelfServiceAi = false,
+    this.generatedBy,
   }) : id = _normalizeUuid(id),
        createdAt = createdAt ?? DateTime.now(),
        updatedAt = updatedAt ?? DateTime.now();
@@ -142,6 +143,7 @@ class WorkoutProgram {
       isSelfServiceAi:
           json['is_self_service_ai'] == true &&
           json['generated_by'] != 'gymai_starter',
+      generatedBy: json['generated_by'] as String?,
     );
   }
 
@@ -166,6 +168,7 @@ class WorkoutProgram {
   DateTime? sentAt; // Date when program was sent to the user
   DateTime? expiryDate; // null = بدون انقضا (مثل برنامه رایگان starter)
   bool isSelfServiceAi;
+  final String? generatedBy;
 
   Map<String, dynamic> toJson() {
     return {
@@ -175,10 +178,11 @@ class WorkoutProgram {
       'user_id': userId,
       'trainer_id': trainerId,
       'created_at': createdAt.toIso8601String(),
-      'updated_at': DateTime.now().toIso8601String(),
+      'updated_at': updatedAt.toIso8601String(),
       if (sentAt != null) 'sent_at': sentAt!.toIso8601String(),
       if (expiryDate != null) 'expiry_date': expiryDate!.toIso8601String(),
       'is_self_service_ai': isSelfServiceAi,
+      if (generatedBy != null) 'generated_by': generatedBy,
     };
   }
 
@@ -206,6 +210,7 @@ class WorkoutProgram {
       sentAt: sentAt ?? this.sentAt,
       expiryDate: expiryDate ?? this.expiryDate,
       isSelfServiceAi: isSelfServiceAi ?? this.isSelfServiceAi,
+      generatedBy: generatedBy,
     );
   }
 }
@@ -337,6 +342,7 @@ class NormalExercise extends WorkoutExercise {
   int exerciseId;
   List<ExerciseSet> sets;
   String? note;
+
   /// Rest between sets (seconds). Null = athlete default.
   int? restSeconds;
 
@@ -384,6 +390,7 @@ class SupersetExercise extends WorkoutExercise {
   }
   List<SupersetItem> exercises;
   String? note;
+
   /// Rest between rounds (seconds). Null = athlete default.
   int? restSeconds;
 

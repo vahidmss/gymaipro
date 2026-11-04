@@ -68,6 +68,8 @@ class OpenAIService {
   Future<ChatMessage> sendMessage({
     required List<ChatMessage> messages,
     String? systemPrompt,
+    String? feature,
+    String? requestKey,
   }) async {
     try {
       if (kDebugMode) {
@@ -84,13 +86,19 @@ class OpenAIService {
         'messages': _buildMessages(messages, systemPrompt),
         'temperature': _settings.temperature,
         'max_tokens': _settings.maxTokens,
+        if (feature != null) 'feature': feature,
+        if (requestKey != null) 'requestKey': requestKey,
       };
-      if (!_useServerProxy && _settings.streamResponse) {
+      if (!_useServerProxy &&
+          _settings.streamResponse &&
+          feature != 'progress_analysis') {
         requestBody['stream'] = true;
       }
 
       final timeout = const Duration(seconds: 90);
-      final content = await _complete(requestBody, timeout);
+      final content = feature == 'progress_analysis'
+          ? await _proxyCompletion(requestBody, timeout)
+          : await _complete(requestBody, timeout);
 
       if (kDebugMode) {
         debugPrint(
@@ -287,8 +295,7 @@ class OpenAIService {
     if (!AppConfig.openaiUseProxy || _useServerProxy || !_isNetworkError(e)) {
       return false;
     }
-    return true &&
-        GymBackend.instance.client.auth.currentSession != null;
+    return true && GymBackend.instance.client.auth.currentSession != null;
   }
 
   String _networkErrorMessage(Object e) {

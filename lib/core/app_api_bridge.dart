@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
+
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 import 'package:gymaipro/config/app_config.dart';
@@ -55,7 +56,8 @@ class BackendClient {
     final api = ApiClient.instance;
     final values = params ?? <String, dynamic>{};
     final owner = auth.currentUser?.id;
-    if (owner == null || (values['user_uuid'] != null && values['user_uuid'] != owner)) {
+    if (owner == null ||
+        (values['user_uuid'] != null && values['user_uuid'] != owner)) {
       throw BackendException('Session does not own this operation');
     }
     dynamic result;
@@ -63,42 +65,88 @@ class BackendClient {
       case 'get_unread_notification_count':
         result = (await api.get<int>('/notifications/unread-count')).data;
       case 'mark_notification_as_read':
-        result = (await api.patch<bool>('/notifications/${values['notification_uuid']}/read')).data;
+        result = (await api.patch<bool>(
+          '/notifications/${values['notification_uuid']}/read',
+        )).data;
       case 'mark_all_notifications_as_read':
         result = (await api.patch<int>('/notifications/read-all')).data;
       case 'delete_notification':
-        result = (await api.delete<bool>('/notifications/${values['notification_uuid']}')).data;
+        result = (await api.delete<bool>(
+          '/notifications/${values['notification_uuid']}',
+        )).data;
       case 'delete_read_notifications':
         result = (await api.delete<int>('/notifications/read')).data;
       case 'approve_certificate':
-        await api.patch<dynamic>('/client/trainers/certificates/${values['cert_id']}', data: {'status': values['new_status'], 'rejection_reason': values['rejection_reason']});
+        await api.patch<dynamic>(
+          '/client/trainers/certificates/${values['cert_id']}',
+          data: {
+            'status': values['new_status'],
+            'rejection_reason': values['rejection_reason'],
+          },
+        );
         return null as T;
       case 'delete_certificate':
-        result = (await api.delete<bool>('/client/trainers/certificates/${values['cert_id']}')).data;
+        result = (await api.delete<bool>(
+          '/client/trainers/certificates/${values['cert_id']}',
+        )).data;
       case 'ai_exercises_list':
-        result = (await api.get<List<dynamic>>('/client/exercises', queryParameters: {'limit': values['limit_count'] ?? 1000})).data;
+        result = (await api.get<List<dynamic>>(
+          '/client/exercises',
+          queryParameters: {'limit': values['limit_count'] ?? 1000},
+        )).data;
       case 'trainer_channel_soft_delete_post':
-        await api.patch<dynamic>('/client/community/trainer_channel_posts/${values['p_post_id']}', data: {'is_deleted': true});
+        await api.patch<dynamic>(
+          '/client/community/trainer_channel_posts/${values['p_post_id']}',
+          data: {'is_deleted': true},
+        );
         result = true;
       case 'get_trainer_certificate_stats':
-        result = (await api.get<List<dynamic>>('/client/trainers/certificate-statistics', queryParameters: {'trainer_id': values['trainer_uuid']})).data;
+        result = (await api.get<List<dynamic>>(
+          '/client/trainers/certificate-statistics',
+          queryParameters: {'trainer_id': values['trainer_uuid']},
+        )).data;
       case 'get_user_achievement_stats':
-        if (values['p_user_id'] != owner) throw BackendException('Session does not own this operation');
-        final rows = (await api.get<List<dynamic>>('/gamification/achievement-progress')).data ?? [];
-        result = [{'total_achievements': rows.length, 'unlocked_count': rows.where((r) => r['unlocked_at'] != null).length, 'total_points': rows.fold<int>(0, (n, r) => n + ((r['bonus_points'] as num?)?.toInt() ?? 0))}];
+        if (values['p_user_id'] != owner)
+          throw BackendException('Session does not own this operation');
+        final rows =
+            (await api.get<List<dynamic>>('/gamification/achievement-progress'))
+                .data ??
+            [];
+        result = [
+          {
+            'total_achievements': rows.length,
+            'unlocked_count': rows
+                .where((r) => r['unlocked_at'] != null)
+                .length,
+            'total_points': rows.fold<int>(
+              0,
+              (n, r) => n + ((r['bonus_points'] as num?)?.toInt() ?? 0),
+            ),
+          },
+        ];
       case 'get_pending_certificates':
-        result = (await api.get<List<dynamic>>('/client/trainers/certificates', queryParameters: {'status': 'pending'})).data;
+        result = (await api.get<List<dynamic>>(
+          '/client/trainers/certificates',
+          queryParameters: {'status': 'pending'},
+        )).data;
       case 'create_user_notification':
-        result = (await api.post<Map<String, dynamic>>('/notifications', data: {
-          'user_id': values['p_user_id'], 'title': values['p_title'], 'message': values['p_message'],
-          'type': values['p_type'], 'priority': values['p_priority'], 'data': values['p_data'], 'action_url': values['p_action_url'],
-        })).data?['id'];
+        result = (await api.post<Map<String, dynamic>>(
+          '/notifications',
+          data: {
+            'user_id': values['p_user_id'],
+            'title': values['p_title'],
+            'message': values['p_message'],
+            'type': values['p_type'],
+            'priority': values['p_priority'],
+            'data': values['p_data'],
+            'action_url': values['p_action_url'],
+          },
+        )).data?['id'];
       default:
         result = (await api.post<dynamic>('/rpc/$fn', data: params)).data;
     }
     return result as T;
   }
-
 }
 
 /// Client-side session and JWT manager
@@ -118,7 +166,9 @@ class BackendAuth {
     if (await ApiClient.instance.refreshAccessToken()) {
       final session = currentSession;
       if (session != null) {
-        _authStateController.add(BackendAuthState(BackendAuthEvent.tokenRefreshed, session));
+        _authStateController.add(
+          BackendAuthState(BackendAuthEvent.tokenRefreshed, session),
+        );
         return BackendSessionResponse(session: session, user: session.user);
       }
     }
@@ -563,22 +613,48 @@ class BackendFilterBuilder<T> implements Future<T> {
     final owner = BackendAuth.instance.currentUser?.id;
     Future<void> reload() async {
       if (cancelled || BackendAuth.instance.currentUser?.id != owner) return;
-      if (busy) { again = true; return; }
+      if (busy) {
+        again = true;
+        return;
+      }
       busy = true;
       try {
         final data = await execute();
         if (!cancelled && BackendAuth.instance.currentUser?.id == owner) {
-          controller.add(data is List ? data.map((r) => Map<String, dynamic>.from(r as Map)).toList() : []);
+          controller.add(
+            data is List
+                ? data.map((r) => Map<String, dynamic>.from(r as Map)).toList()
+                : [],
+          );
         }
-      } catch (error, stack) { if (!cancelled) controller.addError(error, stack); }
-      finally { busy = false; if (again) { again = false; unawaited(reload()); } }
+      } catch (error, stack) {
+        if (!cancelled) controller.addError(error, stack);
+      } finally {
+        busy = false;
+        if (again) {
+          again = false;
+          unawaited(reload());
+        }
+      }
     }
-    controller = StreamController<List<Map<String, dynamic>>>(onListen: () {
-      subscription = SocketService.instance.eventStream.listen((event) {
-        if (event['event'] == 'connected' || (table == 'notifications' && event['event'] == 'notification_changed')) unawaited(reload());
-      });
-      unawaited(reload());
-    }, onCancel: () async { cancelled = true; await subscription?.cancel(); });
+
+    controller = StreamController<List<Map<String, dynamic>>>(
+      onListen: () {
+        subscription = SocketService.instance.eventStream.listen((event) {
+          if (event['event'] == 'connected' ||
+              (table == 'notifications' &&
+                  event['event'] == 'notification_changed') ||
+              (_mapTableToEndpoint().startsWith('/finance/') &&
+                  event['event'] == 'finance_changed'))
+            unawaited(reload());
+        });
+        unawaited(reload());
+      },
+      onCancel: () async {
+        cancelled = true;
+        await subscription?.cancel();
+      },
+    );
     return BackendStreamBuilder(this, controller.stream);
   }
 
@@ -680,12 +756,29 @@ class BackendFilterBuilder<T> implements Future<T> {
       case 'profiles':
       case 'user_profiles':
         return '/client/profiles';
+      case 'notification_broadcast_requests':
+        return '/admin/broadcasts';
       case 'wallets':
       case 'wallet':
-        return '/wallet';
+        return '/finance/resources/wallets';
+      case 'payment_transactions':
+      case 'payment_sessions':
+      case 'subscriptions':
+      case 'subscription_history':
+      case 'trainer_subscriptions':
+      case 'ai_coach_plan_prices':
+      case 'commission_settings':
+      case 'discount_codes':
+      case 'discount_usages':
+      case 'payout_requests':
+      case 'platform_revenue':
+      case 'admin_wallet_actions':
+      case 'trainer_escrow_admin_actions':
+      case 'user_feature_usage':
+        return '/finance/resources/$table';
       case 'wallet_transactions':
       case 'transactions':
-        return '/wallet/transactions';
+        return '/finance/resources/wallet_transactions';
       case 'trainers':
         return '/trainers';
       case 'trainer_clients':
@@ -724,7 +817,8 @@ class BackendFilterBuilder<T> implements Future<T> {
     final endpoint = _mapTableToEndpoint();
     final owner = BackendAuth.instance.currentUser?.id;
     void ensureSession() {
-      if (BackendAuth.instance.currentUser?.id != owner) throw BackendException('Session changed during request');
+      if (BackendAuth.instance.currentUser?.id != owner)
+        throw BackendException('Session changed during request');
     }
 
     try {
@@ -734,8 +828,12 @@ class BackendFilterBuilder<T> implements Future<T> {
           if (offsetVal != null) 'offset': offsetVal,
           if (orderColumn != null) 'orderBy': orderColumn,
           if (orderColumn != null) 'orderDir': orderAsc ? 'asc' : 'desc',
-            ...filters.map((key, value) => MapEntry(
-              key, value is List ? jsonEncode(value) : value ?? 'null')),
+          ...filters.map(
+            (key, value) => MapEntry(
+              key,
+              value is List ? jsonEncode(value) : value ?? 'null',
+            ),
+          ),
         };
 
         final res = await ApiClient.instance.get<dynamic>(
@@ -804,7 +902,13 @@ class BackendFilterBuilder<T> implements Future<T> {
         return _mutationResult(res.data);
       } else if (action == 'update') {
         final id = filters['id'] ?? (payload is Map ? payload['id'] : null);
-        if (endpoint.startsWith('/client/') && !endpoint.startsWith('/client/data/') && !['/client/trainers/relations', '/client/trainers/reviews'].contains(endpoint) && id == null) {
+        if (endpoint.startsWith('/client/') &&
+            !endpoint.startsWith('/client/data/') &&
+            ![
+              '/client/trainers/relations',
+              '/client/trainers/reviews',
+            ].contains(endpoint) &&
+            id == null) {
           throw BackendException('شناسه رکورد برای ویرایش الزامی است');
         }
         final targetUrl = id != null ? '$endpoint/$id' : endpoint;
@@ -914,8 +1018,13 @@ class BackendStorageBucket {
   }
 
   Future<String> createSignedUrl(String path, int expiresIn) async {
-    final response = await ApiClient.instance.post<Map<String, dynamic>>('/storage/sign', data: {'bucket': bucket, 'path': path, 'expires_in': expiresIn});
-    return Uri.parse(AppConfig.apiBaseUrl).resolve(response.data!['url'] as String).toString();
+    final response = await ApiClient.instance.post<Map<String, dynamic>>(
+      '/storage/sign',
+      data: {'bucket': bucket, 'path': path, 'expires_in': expiresIn},
+    );
+    return Uri.parse(AppConfig.apiBaseUrl)
+        .resolve(response.data!['url'] as String)
+        .toString();
   }
 
   Future<String> upload(
@@ -953,7 +1062,9 @@ class BackendStorageBucket {
         data: formData,
       );
 
-      return Uri.parse(AppConfig.apiBaseUrl).resolve(res.data!['url'] as String).toString();
+      return Uri.parse(AppConfig.apiBaseUrl)
+          .resolve(res.data!['url'] as String)
+          .toString();
     } catch (e) {
       rethrow;
     }
@@ -997,44 +1108,83 @@ class BackendRealtimeChannel {
   final _rooms = <String>{};
   BackendRealtimeChannel(this.topic);
   void _listen(String name, void Function(dynamic) listener) {
-    void guarded(dynamic data) { if (BackendAuth.instance.currentUser?.id == _owner) listener(data); }
+    void guarded(dynamic data) {
+      if (BackendAuth.instance.currentUser?.id == _owner) listener(data);
+    }
+
     _listeners.putIfAbsent(name, () => []).add(guarded);
     SocketService.instance.on(name, guarded);
   }
+
   BackendRealtimeChannel on(String event, dynamic filter, Function callback) {
-    _listen(event, (data) => callback(data)); return this;
+    _listen(event, (data) => callback(data));
+    return this;
   }
-  BackendRealtimeChannel onPostgresChanges({required dynamic event, String? schema, String? table,
-      dynamic filter, required void Function(BackendPostgresChangePayload payload) callback}) {
+
+  BackendRealtimeChannel onPostgresChanges({
+    required dynamic event,
+    String? schema,
+    String? table,
+    dynamic filter,
+    required void Function(BackendPostgresChangePayload payload) callback,
+  }) {
     final socketEvent = switch (table) {
-      'notifications' => 'notification_changed', 'chat_presence' => 'chat_presence_changed',
-      'chat_messages' => 'message_updated', 'chat_conversations' => 'conversation_changed',
+      'notifications' => 'notification_changed',
+      'chat_presence' => 'chat_presence_changed',
+      'chat_messages' => 'message_updated',
+      'chat_conversations' => 'conversation_changed',
       _ => '$table:${event.toString().split('.').last}',
     };
-    if (table == 'chat_presence' && filter is BackendPostgresChangeFilter && filter.value is String) _rooms.add(filter.value as String);
+    if (table == 'chat_presence' &&
+        filter is BackendPostgresChangeFilter &&
+        filter.value is String)
+      _rooms.add(filter.value as String);
     _listen(socketEvent, (dynamic raw) {
       if (raw is! Map) return;
       final data = Map<String, dynamic>.from(raw);
-      if (filter is BackendPostgresChangeFilter && filter.column != null && data[filter.column] != filter.value && data['refresh'] != true) return;
-      callback(BackendPostgresChangePayload(eventType: data['refresh'] == true ? 'refresh' : 'update', newRecord: data, raw: data));
+      if (filter is BackendPostgresChangeFilter &&
+          filter.column != null &&
+          data[filter.column] != filter.value &&
+          data['refresh'] != true)
+        return;
+      callback(
+        BackendPostgresChangePayload(
+          eventType: data['refresh'] == true ? 'refresh' : 'update',
+          newRecord: data,
+          raw: data,
+        ),
+      );
     });
     return this;
   }
+
   BackendRealtimeChannel subscribe([Function? callback]) {
-    for (final room in _rooms) { SocketService.instance.joinRoom(room); }
+    for (final room in _rooms) {
+      SocketService.instance.joinRoom(room);
+    }
     unawaited(SocketService.instance.connect());
     if (callback != null) callback('SUBSCRIBED', null);
     return this;
   }
+
   Future<void> unsubscribe() async {
     for (final entry in _listeners.entries) {
-      for (final listener in entry.value) { SocketService.instance.off(entry.key, listener); }
+      for (final listener in entry.value) {
+        SocketService.instance.off(entry.key, listener);
+      }
     }
     _listeners.clear();
-    for (final room in _rooms) { SocketService.instance.leaveRoom(room); }
+    for (final room in _rooms) {
+      SocketService.instance.leaveRoom(room);
+    }
     _rooms.clear();
   }
-  Future<void> send({required String type, required String event, Map<String, dynamic>? payload}) async {
+
+  Future<void> send({
+    required String type,
+    required String event,
+    Map<String, dynamic>? payload,
+  }) async {
     SocketService.instance.emit(event, payload ?? {});
   }
 }
@@ -1089,17 +1239,27 @@ class BackendFunctions {
     Map<String, String>? headers,
     dynamic method,
   }) async {
+    final owner = BackendAuth.instance.currentUser?.id;
     try {
       final res = await ApiClient.instance.post<dynamic>(
         '/functions/$functionName',
         data: body,
+        options: functionName == 'openai-chat'
+            ? Options(receiveTimeout: const Duration(seconds: 95))
+            : null,
       );
+      if (BackendAuth.instance.currentUser?.id != owner)
+        throw BackendException('Session changed during request');
       return BackendFunctionResponse(
         data: res.data,
         status: res.statusCode ?? 200,
       );
     } catch (e) {
-      return BackendFunctionResponse(data: e is DioException ? e.response?.data : null, status: e is DioException ? (e.response?.statusCode ?? 503) : 500, error: e);
+      return BackendFunctionResponse(
+        data: e is DioException ? e.response?.data : null,
+        status: e is DioException ? (e.response?.statusCode ?? 503) : 500,
+        error: e,
+      );
     }
   }
 }

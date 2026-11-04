@@ -1,6 +1,6 @@
+import 'package:gymaipro/payment/services/finance_api.dart';
 import 'package:flutter/foundation.dart';
 import 'package:gymaipro/payment/models/trainer_subscription.dart';
-import 'package:gymaipro/payment/services/payout_service.dart';
 import 'package:gymaipro/core/backend_client.dart';
 
 /// سرویس مدیریت اشتراک‌های مربی
@@ -11,7 +11,6 @@ class TrainerSubscriptionService {
       TrainerSubscriptionService._internal();
 
   final BackendClient _client = GymBackend.instance.client;
-  final PayoutService _payoutService = PayoutService();
 
   /// ایجاد اشتراک جدید
   Future<TrainerSubscription?> createSubscription({
@@ -25,44 +24,12 @@ class TrainerSubscriptionService {
     String? paymentTransactionId,
     Map<String, dynamic>? metadata,
   }) async {
-    try {
-      if (kDebugMode) {
-        print(
-          'ایجاد اشتراک مربی - کاربر: $userId, مربی: $trainerId, نوع: $serviceType',
-        );
-      }
-
-      final subscription = TrainerSubscriptionBuilder()
-          .setUserId(userId)
-          .setTrainerId(trainerId)
-          .setServiceType(serviceType)
-          .setOriginalAmount(originalAmount)
-          .setFinalAmount(finalAmount)
-          .setDiscountCode(discountCode ?? '')
-          .setDiscountPercentage(discountPercentage ?? 0.0)
-          .setPaymentTransactionId(paymentTransactionId ?? '')
-          .setMetadata(metadata ?? {})
-          .build();
-
-      final response = await _client
-          .from('trainer_subscriptions')
-          .insert(subscription.toJson())
-          .select()
-          .single();
-
-      if (kDebugMode) {
-        print('اشتراک مربی با موفقیت ایجاد شد: ${subscription.id}');
-      }
-
-      final createdSubscription = TrainerSubscription.fromJson(response);
-
-      return createdSubscription;
-    } catch (e) {
-      if (kDebugMode) {
-        print('خطا در ایجاد اشتراک مربی: $e');
-      }
+    if (paymentTransactionId == null)
+      throw StateError('A server receipt is required');
+    final receipt = await FinanceApi.get('orders/$paymentTransactionId');
+    if (receipt['status'] != 'completed' || receipt['subscription_id'] == null)
       return null;
-    }
+    return getSubscription(receipt['subscription_id'] as String);
   }
 
   /// دریافت اشتراک بر اساس شناسه
@@ -143,113 +110,31 @@ class TrainerSubscriptionService {
     ProgramStatus? programStatus,
     Map<String, dynamic>? metadata,
   }) async {
-    try {
-      final updateData = <String, dynamic>{
-        'status': status.toString().split('.').last,
-        'updated_at': DateTime.now().toIso8601String(),
-      };
-
-      if (programRegistrationDate != null) {
-        updateData['program_registration_date'] = programRegistrationDate
-            .toIso8601String();
-
-        // محاسبه تاخیر مربی
-        final subscription = await getSubscription(id);
-        if (subscription != null) {
-          final expectedDate = subscription.purchaseDate.add(
-            const Duration(days: 1),
-          );
-          if (programRegistrationDate.isAfter(expectedDate)) {
-            final delayDays = programRegistrationDate
-                .difference(expectedDate)
-                .inDays;
-            updateData['trainer_delay_days'] = delayDays;
-            updateData['program_status'] = ProgramStatus.delayed
-                .toString()
-                .split('.')
-                .last;
-          } else {
-            updateData['program_status'] = ProgramStatus.inProgress
-                .toString()
-                .split('.')
-                .last;
-          }
-        }
-      }
-
-      if (firstUsageDate != null) {
-        updateData['first_usage_date'] = firstUsageDate.toIso8601String();
-      }
-
-      if (programStatus != null) {
-        updateData['program_status'] = programStatus.toString().split('.').last;
-      }
-
-      if (metadata != null) {
-        updateData['metadata'] = metadata;
-      }
-
-      await _client
-          .from('trainer_subscriptions')
-          .update(updateData)
-          .eq('id', id);
-
-      // اگر program_registration_date ثبت شد، trainer_withdrawable را به‌روزرسانی کن
-      if (programRegistrationDate != null) {
-        try {
-          final subscription = await getSubscription(id);
-          if (subscription != null) {
-            await _payoutService.updateTrainerWithdrawable(
-              subscription.trainerId,
-            );
-          }
-        } catch (e) {
-          if (kDebugMode) {
-            print('⚠️ خطا در به‌روزرسانی موجودی قابل برداشت: $e');
-          }
-          // خطا در به‌روزرسانی نباید جریان اصلی را متوقف کند
-        }
-      }
-
-      if (kDebugMode) {
-        print('وضعیت اشتراک به‌روزرسانی شد: $id -> $status');
-      }
-
-      return true;
-    } catch (e) {
-      if (kDebugMode) {
-        print('خطا در به‌روزرسانی وضعیت اشتراک: $e');
-      }
-      return false;
-    }
+    final action = firstUsageDate != null
+        ? 'first_usage'
+        : programStatus == ProgramStatus.completed
+        ? 'complete'
+        : status == TrainerSubscriptionStatus.active
+        ? 'accept'
+        : status == TrainerSubscriptionStatus.cancelled
+        ? 'cancel'
+        : null;
+    if (action == null)
+      throw StateError('Financial status is managed by the server');
+    await FinanceApi.post('trainer-purchases/$id/action', {
+      'action': action,
+      if (metadata?['reason'] != null) 'reason': metadata!['reason'],
+    });
+    return true;
   }
 
   /// لغو اشتراک
   Future<bool> cancelSubscription(String id, {String? reason}) async {
-    try {
-      await _client
-          .from('trainer_subscriptions')
-          .update({
-            'status': TrainerSubscriptionStatus.cancelled
-                .toString()
-                .split('.')
-                .last,
-            'cancellation_reason': reason,
-            'updated_at': DateTime.now().toIso8601String(),
-          })
-          .eq('id', id);
-
-      if (kDebugMode) {
-        print('اشتراک لغو شد: $id');
-      }
-
-      return true;
-    } catch (e) {
-      if (kDebugMode) {
-        print('خطا در لغو اشتراک: $e');
-      }
-      return false;
-    }
+    await FinanceApi.post('trainer-purchases/$id/action', {
+      'action': 'cancel',
+      if (reason != null) 'reason': reason,
+    });
+    return true;
   }
 
   /// بررسی وجود اشتراک فعال
@@ -265,7 +150,7 @@ class TrainerSubscriptionService {
           .eq('user_id', userId)
           .eq('trainer_id', trainerId)
           .eq('service_type', serviceType.toString().split('.').last)
-          .or('status.eq.paid,status.eq.active');
+          .inFilter('status', ['paid', 'active']);
 
       if (response.isNotEmpty) {
         for (final subscription in response) {
@@ -342,7 +227,7 @@ class TrainerSubscriptionService {
           .from('trainer_subscriptions')
           .select()
           .lt('expiry_date', DateTime.now().toIso8601String())
-          .or('status.eq.active,status.eq.paid');
+          .inFilter('status', ['paid', 'active']);
 
       return (response as List<dynamic>)
           .map(
@@ -359,54 +244,10 @@ class TrainerSubscriptionService {
   }
 
   /// تمدید اشتراک
-  Future<bool> renewSubscription(String id, {int days = 30}) async {
-    try {
-      final subscription = await getSubscription(id);
-      if (subscription == null) return false;
-
-      final newExpiryDate = subscription.expiryDate.add(Duration(days: days));
-
-      await _client
-          .from('trainer_subscriptions')
-          .update({
-            'expiry_date': newExpiryDate.toIso8601String(),
-            'status': TrainerSubscriptionStatus.active
-                .toString()
-                .split('.')
-                .last,
-            'updated_at': DateTime.now().toIso8601String(),
-          })
-          .eq('id', id);
-
-      if (kDebugMode) {
-        print('اشتراک تمدید شد: $id -> ${newExpiryDate.toIso8601String()}');
-      }
-
-      return true;
-    } catch (e) {
-      if (kDebugMode) {
-        print('خطا در تمدید اشتراک: $e');
-      }
-      return false;
-    }
-  }
 
   /// حذف اشتراک
   Future<bool> deleteSubscription(String id) async {
-    try {
-      await _client.from('trainer_subscriptions').delete().eq('id', id);
-
-      if (kDebugMode) {
-        print('اشتراک حذف شد: $id');
-      }
-
-      return true;
-    } catch (e) {
-      if (kDebugMode) {
-        print('خطا در حذف اشتراک: $e');
-      }
-      return false;
-    }
+    return cancelSubscription(id);
   }
 
   /// جستجوی اشتراک‌ها

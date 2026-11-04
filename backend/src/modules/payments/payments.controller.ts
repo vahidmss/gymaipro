@@ -36,6 +36,10 @@ export class PaymentsController {
 
     // Render clean Persian HTML receipt
     const isSuccess = result.status === 'SUCCESS';
+    const isPending = result.status === 'PENDING';
+    const isRefunded = result.status === 'REFUNDED';
+    const escape = (value: unknown) => String(value ?? '').replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]!);
+    const deepLink = 'deepLink' in result ? String(result.deepLink) : `gymaipro://wallet/topup?status=${isSuccess ? 'success' : 'failed'}`;
     const html = `
       <!DOCTYPE html>
       <html dir="rtl" lang="fa">
@@ -55,11 +59,11 @@ export class PaymentsController {
       </head>
       <body>
         <div class="card">
-          <div class="icon">${isSuccess ? '✓' : '✗'}</div>
-          <h2>${isSuccess ? 'پرداخت موفقیت‌آمیز بود' : 'پرداخت ناموفق'}</h2>
-          <p>${result.message}</p>
-          ${result.refNumber ? `<div class="ref">شماره پیگیری: ${result.refNumber}</div>` : ''}
-          <a href="gymaipro://payment?status=${result.status}" class="btn">بازگشت به اپلیکیشن GymAI Pro</a>
+          <div class="icon">${isSuccess ? '✓' : isPending ? '…' : isRefunded ? '↩' : '✗'}</div>
+          <h2>${isSuccess ? 'پرداخت موفقیت‌آمیز بود' : isPending ? 'در انتظار تأیید پرداخت' : isRefunded ? 'بازپرداخت به کیف پول' : 'پرداخت ناموفق'}</h2>
+          <p>${escape(result.message)}</p>
+          ${result.refNumber ? `<div class="ref">شماره پیگیری: ${escape(result.refNumber)}</div>` : ''}
+          <a href="${escape(deepLink)}" class="btn">بازگشت به اپلیکیشن GymAI Pro</a>
         </div>
       </body>
       </html>

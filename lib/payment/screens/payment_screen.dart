@@ -1,11 +1,12 @@
+import 'package:gymaipro/payment/services/finance_api.dart';
+import 'package:gymaipro/payment/services/pending_direct_payment_tracker.dart';
+import 'package:gymaipro/payment/services/payment_resume_tracker.dart';
+import 'package:gymaipro/utils/external_url_launcher.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
-import 'package:gymaipro/config/app_config.dart';
 import 'package:gymaipro/payment/models/discount_code.dart';
 import 'package:gymaipro/payment/models/payment_plan.dart';
 import 'package:gymaipro/payment/models/payment_transaction.dart';
-import 'package:gymaipro/payment/services/discount_service.dart';
-import 'package:gymaipro/payment/services/payment_gateway_service.dart';
 import 'package:gymaipro/payment/services/wallet_service.dart';
 import 'package:gymaipro/payment/utils/payment_constants.dart';
 import 'package:gymaipro/payment/widgets/discount_input.dart';
@@ -25,9 +26,7 @@ class PaymentScreen extends StatefulWidget {
 }
 
 class _PaymentScreenState extends State<PaymentScreen> {
-  final PaymentGatewayService _paymentService = PaymentGatewayService();
   final WalletService _walletService = WalletService();
-  final DiscountService _discountService = DiscountService();
 
   PaymentMethod _selectedPaymentMethod = PaymentMethod.direct;
   PaymentGateway _selectedGateway = PaymentGateway.zibal;
@@ -38,6 +37,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
 
   DiscountCode? _appliedDiscount;
   bool _isProcessing = false;
+  bool _quoteReady = false;
   bool _paymentSuccess = false;
   bool _hasWalletBalance = false;
   int _walletBalance = 0;
@@ -48,6 +48,43 @@ class _PaymentScreenState extends State<PaymentScreen> {
     _originalAmount = widget.plan.price;
     _finalAmount = _originalAmount;
     _loadWalletInfo();
+    _loadQuote();
+  }
+
+  Map<String, dynamic> _cart() => {
+    'kind': widget.plan.type == PaymentPlanType.walletCharge
+        ? 'WALLET_TOPUP'
+        : widget.plan.type == PaymentPlanType.trainerService
+        ? 'TRAINER_SERVICE'
+        : 'COACH_PLAN',
+    'paymentMethod': _selectedPaymentMethod == PaymentMethod.wallet
+        ? 'wallet'
+        : 'direct',
+    if (widget.plan.type == PaymentPlanType.walletCharge)
+      'amountRial': widget.plan.price,
+    if (widget.plan.type != PaymentPlanType.walletCharge &&
+        widget.plan.type != PaymentPlanType.trainerService)
+      'sku': widget.plan.id,
+    if (widget.plan.type == PaymentPlanType.trainerService) ...{
+      'trainerId': widget.metadata?['trainer_id'],
+      'serviceType': widget.metadata?['service_type'],
+    },
+    if (_appliedDiscount != null) 'discountCode': _appliedDiscount!.code,
+  };
+
+  Future<void> _loadQuote() async {
+    try {
+      final quote = await FinanceApi.post('quote', _cart());
+      if (!mounted) return;
+      setState(() {
+        _originalAmount = (quote['original_amount'] as num).toInt();
+        _finalAmount = (quote['final_amount'] as num).toInt();
+        _discountAmount = (quote['discount_amount'] as num).toInt();
+        _quoteReady = true;
+      });
+    } catch (error) {
+      if (mounted) _showErrorDialog(FinanceApi.message(error));
+    }
   }
 
   Future<void> _loadWalletInfo() async {
@@ -85,156 +122,68 @@ class _PaymentScreenState extends State<PaymentScreen> {
   }
 
   Future<void> _processPayment() async {
-    if (_isProcessing) return;
-
-    WidgetSafetyUtils.safeSetState(this, () {
-      _isProcessing = true;
-    });
-
+    if (_isProcessing || !_quoteReady) return;
+    setState(() => _isProcessing = true);
     try {
-      // ایجاد تراکنش
-      final transaction = PaymentTransaction(
-        id: PaymentConstants.generateTransactionId(),
-        userId: 'current_user_id', // باید از AuthHelper دریافت شود
-        amount: _originalAmount,
-        finalAmount: _finalAmount,
-        discountAmount: _discountAmount,
-        discountCode: _appliedDiscount?.code,
-        type: _getTransactionType(),
-        status: TransactionStatus.pending,
-        paymentMethod: _selectedPaymentMethod,
-        gateway: _selectedGateway,
-        description: _getTransactionDescription(),
-        metadata: widget.metadata,
-        createdAt: DateTime.now(),
-        updatedAt: DateTime.now(),
-        expiresAt: PaymentConstants.getTransactionExpiry(),
-      );
-
-      Map<String, dynamic>? result;
-
-      if (_selectedPaymentMethod == PaymentMethod.wallet) {
-        // پرداخت از کیف پول
-        result = await _processWalletPayment(transaction);
-      } else if (_selectedPaymentMethod == PaymentMethod.mixed) {
-        // پرداخت ترکیبی
-        result = await _processMixedPayment(transaction);
-      } else {
-        // پرداخت مستقیم
-        result = await _processDirectPayment(transaction);
+      final walletCharge = widget.plan.type == PaymentPlanType.walletCharge;
+      final trainer = widget.plan.type == PaymentPlanType.trainerService;
+      final quote = await FinanceApi.post('quote', _cart());
+      if (!mounted) return;
+      final amount = (quote['final_amount'] as num).toInt();
+      if (amount != _finalAmount) {
+        setState(() {
+          _originalAmount = (quote['original_amount'] as num).toInt();
+          _finalAmount = amount;
+          _discountAmount = (quote['discount_amount'] as num).toInt();
+        });
+        _showErrorDialog(
+          'قیمت به‌روزرسانی شد؛ مبلغ جدید را بررسی و دوباره پرداخت را بزنید',
+        );
+        return;
       }
-
-      if (result != null && result['success'] == true) {
-        if (mounted) {
-          WidgetSafetyUtils.safeSetState(this, () {
-            _paymentSuccess = true;
-            _isProcessing = false;
-          });
-          await Future<void>.delayed(const Duration(milliseconds: 650));
-          if (!mounted) return;
-          _showSuccessDialog(
-            (result['message'] as String?) ?? 'پرداخت با موفقیت انجام شد',
+      final result = await FinanceApi.checkout({
+        ..._cart(),
+        'expectedAmountRial': _finalAmount,
+      });
+      if (!mounted) return;
+      if (result['status'] == 'completed') {
+        await _walletService.refreshUserWallet();
+        if (!mounted) return;
+        setState(() => _paymentSuccess = true);
+        _showSuccessDialog(
+          result['message']?.toString() ?? 'خرید با موفقیت ثبت شد',
+        );
+      } else if (result['success'] == true && result['payment_url'] is String) {
+        final id = result['transaction_id'] as String;
+        if (walletCharge) {
+          PaymentResumeTracker.instance.track(id);
+        } else {
+          await PendingDirectPaymentTracker.instance.track(
+            type: trainer ? 'trainer' : 'coach_plan',
+            transactionId: id,
+            trackId: result['trackId'].toString(),
+            trainerId: widget.metadata?['trainer_id'] as String?,
+          );
+        }
+        if (!await ExternalUrlLauncher.openPaymentUrl(
+          result['payment_url'] as String,
+        )) {
+          await ExternalUrlLauncher.copyToClipboard(
+            result['payment_url'] as String,
           );
         }
       } else {
         _showErrorDialog(
-          (result?['error'] as String?) ?? 'خطا در پردازش پرداخت',
+          result['error']?.toString() ??
+              result['message']?.toString() ??
+              'پرداخت انجام نشد',
         );
       }
-    } catch (e) {
-      _showErrorDialog('خطا در پردازش پرداخت: $e');
+    } catch (error) {
+      if (mounted) _showErrorDialog(FinanceApi.message(error));
     } finally {
-      WidgetSafetyUtils.safeSetState(this, () {
-        _isProcessing = false;
-      });
+      if (mounted) setState(() => _isProcessing = false);
     }
-  }
-
-  Future<Map<String, dynamic>?> _processWalletPayment(
-    PaymentTransaction transaction,
-  ) async {
-    final success = await _walletService.payFromWallet(
-      amount: _finalAmount,
-      description: transaction.description,
-      referenceId: transaction.id,
-      metadata: transaction.metadata ?? {},
-    );
-
-    if (success) {
-      // اعمال کد تخفیف در صورت وجود
-      if (_appliedDiscount != null) {
-        await _discountService.applyDiscountCode(
-          code: _appliedDiscount!.code,
-          userId: transaction.userId,
-          transactionId: transaction.id,
-          originalAmount: _originalAmount,
-          discountAmount: _discountAmount,
-        );
-      }
-
-      return {
-        'success': true,
-        'message': PaymentConstants.paymentSuccess,
-        'method': 'wallet',
-      };
-    } else {
-      return {'success': false, 'error': PaymentConstants.insufficientBalance};
-    }
-  }
-
-  Future<Map<String, dynamic>?> _processMixedPayment(
-    PaymentTransaction transaction,
-  ) async {
-    // محاسبه مبلغ قابل پرداخت از کیف پول
-    final walletAmount = _walletBalance < _finalAmount
-        ? _walletBalance
-        : _finalAmount;
-    final remainingAmount = _finalAmount - walletAmount;
-
-    if (remainingAmount > 0) {
-      // پرداخت باقی‌مانده از درگاه
-      final gatewayResult = await _paymentService.processPayment(
-        transaction: transaction.copyWith(finalAmount: remainingAmount),
-        gateway: _selectedGateway,
-        callbackUrl:
-            '${AppConfig.zibalCallbackUrl}?orderId=${transaction.id}${AppConfig.zibalCallbackPlatformQuery}',
-      );
-
-      return gatewayResult;
-    } else {
-      // تمام مبلغ از کیف پول
-      return _processWalletPayment(transaction);
-    }
-  }
-
-  Future<Map<String, dynamic>?> _processDirectPayment(
-    PaymentTransaction transaction,
-  ) async {
-    return _paymentService.processPayment(
-      transaction: transaction,
-      gateway: _selectedGateway,
-      callbackUrl:
-          '${AppConfig.zibalCallbackUrl}?orderId=${transaction.id}${AppConfig.zibalCallbackPlatformQuery}',
-    );
-  }
-
-  TransactionType _getTransactionType() {
-    switch (widget.plan.type) {
-      case PaymentPlanType.aiProgram:
-        return TransactionType.aiProgram;
-      case PaymentPlanType.subscription:
-        return TransactionType.subscription;
-      case PaymentPlanType.trainerService:
-        return TransactionType.trainerService;
-      case PaymentPlanType.walletCharge:
-        return TransactionType.walletCharge;
-      default:
-        return TransactionType.payment;
-    }
-  }
-
-  String _getTransactionDescription() {
-    return 'خرید ${widget.plan.name}';
   }
 
   void _showSuccessDialog(String message) {
@@ -244,14 +193,16 @@ class _PaymentScreenState extends State<PaymentScreen> {
         title: Text(
           'پرداخت موفق',
           style: TextStyle(
-    fontFamily: AppTheme.fontFamily,
+            fontFamily: AppTheme.fontFamily,
             fontSize: 18.sp,
             fontWeight: FontWeight.bold,
             color: AppTheme.goldColor,
           ),
         ),
-        content: Text(message, style: const TextStyle(
-    fontFamily: AppTheme.fontFamily,fontSize: 14)),
+        content: Text(
+          message,
+          style: const TextStyle(fontFamily: AppTheme.fontFamily, fontSize: 14),
+        ),
         actions: [
           TextButton(
             onPressed: () {
@@ -261,7 +212,9 @@ class _PaymentScreenState extends State<PaymentScreen> {
             child: const Text(
               'باشه',
               style: TextStyle(
-    fontFamily: AppTheme.fontFamily,color: AppTheme.goldColor),
+                fontFamily: AppTheme.fontFamily,
+                color: AppTheme.goldColor,
+              ),
             ),
           ),
         ],
@@ -276,21 +229,25 @@ class _PaymentScreenState extends State<PaymentScreen> {
         title: Text(
           'خطا در پرداخت',
           style: TextStyle(
-    fontFamily: AppTheme.fontFamily,
+            fontFamily: AppTheme.fontFamily,
             fontSize: 18.sp,
             fontWeight: FontWeight.bold,
             color: AppTheme.goldColor,
           ),
         ),
-        content: Text(message, style: const TextStyle(
-    fontFamily: AppTheme.fontFamily,fontSize: 14)),
+        content: Text(
+          message,
+          style: const TextStyle(fontFamily: AppTheme.fontFamily, fontSize: 14),
+        ),
         actions: [
           TextButton(
             onPressed: () => WidgetSafetyUtils.safePop(context),
             child: const Text(
               'متوجه شدم',
               style: TextStyle(
-    fontFamily: AppTheme.fontFamily,color: AppTheme.goldColor),
+                fontFamily: AppTheme.fontFamily,
+                color: AppTheme.goldColor,
+              ),
             ),
           ),
         ],
@@ -308,7 +265,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
           title: Text(
             'پرداخت',
             style: TextStyle(
-    fontFamily: AppTheme.fontFamily,
+              fontFamily: AppTheme.fontFamily,
               fontSize: 20.sp,
               fontWeight: FontWeight.bold,
               color: AppTheme.goldColor,
@@ -379,7 +336,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
                 child: Text(
                   widget.plan.name,
                   style: TextStyle(
-    fontFamily: AppTheme.fontFamily,
+                    fontFamily: AppTheme.fontFamily,
                     fontSize: 18.sp,
                     fontWeight: FontWeight.bold,
                     color: AppTheme.goldColor,
@@ -396,7 +353,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
                   child: Text(
                     'محبوب',
                     style: TextStyle(
-    fontFamily: AppTheme.fontFamily,
+                      fontFamily: AppTheme.fontFamily,
                       fontSize: 12.sp,
                       color: AppTheme.goldColor,
                     ),
@@ -408,7 +365,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
           Text(
             widget.plan.shortDescription,
             style: TextStyle(
-    fontFamily: AppTheme.fontFamily,
+              fontFamily: AppTheme.fontFamily,
               fontSize: 14.sp,
               color: Colors.white70,
             ),
@@ -420,7 +377,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
               Text(
                 'قیمت:',
                 style: TextStyle(
-    fontFamily: AppTheme.fontFamily,
+                  fontFamily: AppTheme.fontFamily,
                   fontSize: 16.sp,
                   color: Colors.white70,
                 ),
@@ -432,7 +389,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
                     Text(
                       widget.plan.formattedOriginalPrice,
                       style: TextStyle(
-    fontFamily: AppTheme.fontFamily,
+                        fontFamily: AppTheme.fontFamily,
                         fontSize: 14.sp,
                         color: Colors.white54,
                         decoration: TextDecoration.lineThrough,
@@ -443,7 +400,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
                   Text(
                     widget.plan.formattedPrice,
                     style: TextStyle(
-    fontFamily: AppTheme.fontFamily,
+                      fontFamily: AppTheme.fontFamily,
                       fontSize: 18.sp,
                       fontWeight: FontWeight.bold,
                       color: AppTheme.goldColor,
@@ -465,7 +422,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
         Text(
           'روش پرداخت',
           style: TextStyle(
-    fontFamily: AppTheme.fontFamily,
+            fontFamily: AppTheme.fontFamily,
             fontSize: 18.sp,
             fontWeight: FontWeight.bold,
             color: AppTheme.goldColor,
@@ -505,23 +462,8 @@ class _PaymentScreenState extends State<PaymentScreen> {
 
         if (_hasWalletBalance) const SizedBox(height: 12),
 
-        // پرداخت ترکیبی
-        if (_hasWalletBalance && _walletBalance < _finalAmount)
-          PaymentMethodCard(
-            title: 'پرداخت ترکیبی',
-            subtitle: 'کیف پول + کارت بانکی',
-            icon: LucideIcons.shuffle,
-            isSelected: _selectedPaymentMethod == PaymentMethod.mixed,
-            onTap: () {
-              setState(() {
-                _selectedPaymentMethod = PaymentMethod.mixed;
-              });
-            },
-          ),
-
         // پرداخت آنلاین فقط از طریق زیبال
-        if (_selectedPaymentMethod == PaymentMethod.direct ||
-            _selectedPaymentMethod == PaymentMethod.mixed) ...[
+        if (_selectedPaymentMethod == PaymentMethod.direct) ...[
           const SizedBox(height: 24),
           Text(
             'درگاه پرداخت',
@@ -581,7 +523,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
                 child: Text(
                   name[0],
                   style: TextStyle(
-    fontFamily: AppTheme.fontFamily,
+                    fontFamily: AppTheme.fontFamily,
                     fontSize: 18.sp,
                     fontWeight: FontWeight.bold,
                     color: Colors.black87,
@@ -593,7 +535,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
             Text(
               name,
               style: TextStyle(
-    fontFamily: AppTheme.fontFamily,
+                fontFamily: AppTheme.fontFamily,
                 fontSize: 14.sp,
                 color: isSelected ? AppTheme.goldColor : Colors.white70,
               ),
@@ -612,25 +554,27 @@ class _PaymentScreenState extends State<PaymentScreen> {
       width: double.infinity,
       height: 56.h,
       child: ElevatedButton.icon(
-        onPressed: isProcessing || isSuccess ? null : _processPayment,
+        onPressed: isProcessing || isSuccess || !_quoteReady
+            ? null
+            : _processPayment,
         icon: isSuccess
             ? Icon(LucideIcons.check, size: 22.sp, color: Colors.white)
             : isProcessing
-                ? SizedBox(
-                    width: 22.w,
-                    height: 22.h,
-                    child: const CircularProgressIndicator(
-                      strokeWidth: 2,
-                      valueColor: AlwaysStoppedAnimation<Color>(Colors.black),
-                    ),
-                  )
-                : const SizedBox.shrink(),
+            ? SizedBox(
+                width: 22.w,
+                height: 22.h,
+                child: const CircularProgressIndicator(
+                  strokeWidth: 2,
+                  valueColor: AlwaysStoppedAnimation<Color>(Colors.black),
+                ),
+              )
+            : const SizedBox.shrink(),
         label: Text(
           isSuccess
               ? 'موفق'
               : isProcessing
-                  ? 'لطفا صبر کنید...'
-                  : 'پرداخت ${PaymentConstants.formatAmount(_finalAmount)}',
+              ? 'لطفا صبر کنید...'
+              : 'پرداخت ${PaymentConstants.formatAmount(_finalAmount)}',
           style: TextStyle(
             fontFamily: AppTheme.fontFamily,
             fontSize: 16.sp,

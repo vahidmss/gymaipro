@@ -94,7 +94,7 @@ function routeMatches(route, method, endpoint) {
   // A collection like /trainers/reviews must not count as implemented merely
   // because /trainers/{id} catches the word "reviews" as a trainer ID.
   return a.length === b.length && a.every((part, i) => /^\{.+\}$/.test(part)
-    ? /^(\{|\$)/.test(b[i]) || (part === '{kind}' && a.slice(0, i).join('/') === '/api/client/catalog-likes' && ['exercise', 'food'].includes(b[i])) || (part === '{kind}' && a.slice(0, i).join('/') === '/api/client/data' && privateKinds.has(b[i])) || (part === '{kind}' && a.slice(0, i).join('/') === '/api/client/community' && communityKinds.has(b[i])) : part === b[i]);
+    ? /^(\{|\$)/.test(b[i]) || (part === '{kind}' && a.slice(0, i).join('/') === '/api/finance/resources' && ['wallets', 'wallet_transactions', 'payment_transactions', 'payment_sessions', 'subscriptions', 'trainer_subscriptions', 'payout_requests', 'ai_coach_plan_prices', 'commission_settings', 'discount_codes', 'discount_usages', 'user_feature_usage', 'platform_revenue', 'admin_wallet_actions', 'trainer_escrow_admin_actions', 'subscription_history'].includes(b[i])) || (part === '{kind}' && a.slice(0, i).join('/') === '/api/client/catalog-likes' && ['exercise', 'food'].includes(b[i])) || (part === '{kind}' && a.slice(0, i).join('/') === '/api/client/data' && privateKinds.has(b[i])) || (part === '{kind}' && a.slice(0, i).join('/') === '/api/client/community' && communityKinds.has(b[i])) : part === b[i]);
 }
 function sourceRoutes() {
   const result = [];
@@ -147,7 +147,8 @@ function sourceRoutes() {
   const dbUrl = new URL(env.DATABASE_URL);
   if (['127.0.0.1', 'localhost'].includes(dbUrl.hostname) && decodeURIComponent(dbUrl.pathname) === '/GymAI') {
     const { PrismaClient, Prisma } = require(path.join(backend, 'node_modules/@prisma/client'));
-    const p = new PrismaClient({ datasources: { db: { url: dbUrl.toString() } }, log: [] });
+    const { PrismaPg } = require(path.join(backend, 'node_modules/@prisma/adapter-pg'));
+    const p = new PrismaClient({ adapter: new PrismaPg({ connectionString: dbUrl.toString() }), log: [] });
     try {
       for (const model of Prisma.dmmf.datamodel.models) {
         try {

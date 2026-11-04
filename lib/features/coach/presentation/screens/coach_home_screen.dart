@@ -139,6 +139,7 @@ class _CoachHomeScreenState extends State<CoachHomeScreen>
     final guidance = RecoveryGuidance.fromSnapshot(state.recovery);
     final postSession = guidance.scenario == RecoveryScenario.postSessionToday;
     final freeTeaser = !CoachPlanCatalog.isPaidAiProgramPlan(state.plan);
+    final startFree = freeTeaser && !hasWorkout && !postSession;
 
     return RefreshIndicator(
       color: context.gymPrimary,
@@ -185,7 +186,9 @@ class _CoachHomeScreenState extends State<CoachHomeScreen>
                   CoachMessageCard(message: message),
                   GymSpacing.gapLg,
                   CoachPrimaryStartButton(
-                    label: postSession
+                    label: startFree
+                        ? 'شروع تمرین رایگان'
+                        : postSession
                         ? ProductCopy.recovery
                         : hasWorkout
                         ? ProductCopy.goToTodayWorkout
@@ -195,7 +198,9 @@ class _CoachHomeScreenState extends State<CoachHomeScreen>
                         : hasWorkout
                         ? LucideIcons.calendarDays
                         : LucideIcons.clipboardList,
-                    onPressed: postSession
+                    onPressed: startFree
+                        ? _openFreeWorkout
+                        : postSession
                         ? _openRecovery
                         : hasWorkout
                         ? _openToday
@@ -295,6 +300,15 @@ class _CoachHomeScreenState extends State<CoachHomeScreen>
     final guidance = RecoveryGuidance.fromSnapshot(state.recovery);
     if (guidance.scenario == RecoveryScenario.postSessionToday) {
       return 'جلسه امروزت ثبت شده — آفرین. الان روی ریکاوری تمرکز کن.';
+    }
+    if (guidance.scenario == RecoveryScenario.unknown) {
+      if (state.todayWorkout != null) {
+        return 'برنامه امروزت آماده است؛ از «تمرین امروز» جلسه‌ات را باز کن.';
+      }
+      if (!CoachPlanCatalog.isPaidAiProgramPlan(state.plan)) {
+        return 'برای شروع، برنامهٔ مبتدی رایگان را امتحان کن. اگر برنامهٔ اختصاصی می‌خواهی، از «درخواست برنامه» وارد شو.';
+      }
+      return 'از «درخواست برنامه» هدف و امکاناتت را مشخص کن تا برنامهٔ اختصاصی‌ات آماده شود.';
     }
 
     final brief = ProductCopy.buildCoachBrief(state).trim();
@@ -409,6 +423,10 @@ class _CoachHomeScreenState extends State<CoachHomeScreen>
   void _openConsult() {
     unawaited(HapticFeedback.selectionClick());
     unawaited(CoachChatNavigation.open(context, quickActionId: 'ask_coach'));
+  }
+
+  void _openFreeWorkout() {
+    unawaited(Navigator.of(context).pushNamed('/workout-log'));
   }
 
   void _openProgress() {

@@ -5,6 +5,7 @@ import 'package:gymaipro/ai/entitlement/subscription_capability_map.dart';
 import 'package:gymaipro/payment/services/ai_program_access.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:gymaipro/core/backend_client.dart';
+import 'package:gymaipro/payment/services/finance_api.dart';
 
 /// Daily free-tier quota for coach consult chat.
 ///
@@ -48,7 +49,16 @@ class CoachChatDailyLimitService {
       );
     }
 
-    final used = await _readUsedToday(uid);
+    var used = await _readUsedToday(uid);
+    if (GymBackend.instance.client.auth.currentUser?.id == uid) {
+      try {
+        final server = await FinanceApi.get('chat/status');
+        final count = (server['used'] as num).toInt();
+        used = count > used ? count : used;
+      } catch (_) {
+        /* Local counter remains a UI hint when offline. */
+      }
+    }
     return CoachChatDailyLimitSnapshot(
       used: used,
       limit: dailyLimit,
@@ -88,9 +98,8 @@ class CoachChatDailyLimitService {
       final access = await AiProgramAccess().load(userId: userId);
       // Unlimited chat only after the program is delivered and the clock started.
       if (!access.hasPass) return false;
-      return SubscriptionCapabilityMap.forPlan(
-        access.plan,
-      ).contains(CoachCapability.unlimitedMessages);
+      return SubscriptionCapabilityMap.forPlan(access.plan)
+          .contains(CoachCapability.unlimitedMessages);
     } on Object {
       return false;
     }

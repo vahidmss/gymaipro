@@ -39,7 +39,7 @@ export class AdminController {
 
   @Patch('users/:id/ban')
   @ApiOperation({ summary: 'مسدود یا رفع مسدودیت کاربر' })
-  async toggleBan(@Param('id') userId: string) {
-    return this.adminService.toggleBanUser(userId);
+  async toggleBan(@Param('id') userId: string, @CurrentUser('id') actor: string) {
+    return this.adminService.toggleBanUser(userId, actor);
   }
 }

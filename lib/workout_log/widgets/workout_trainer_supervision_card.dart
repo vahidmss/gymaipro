@@ -1,12 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:gymaipro/profile/repositories/profile_repository.dart';
-import 'package:gymaipro/theme/app_theme.dart';
+import 'package:gymaipro/services/ai_trainer_service.dart';
 import 'package:gymaipro/widgets/gymai_trainer_avatar.dart';
 import 'package:gymaipro/workout_log/widgets/workout_log_colors.dart';
 import 'package:gymaipro/workout_plan_builder/models/workout_program.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:gymaipro/core/backend_client.dart';
+import 'package:gymaipro/workout_log/services/beginner_starter_program_service.dart';
 
 /// کارت خلوت مربی + انتخاب جلسه — بدون نقشه.
 class WorkoutTrainerSupervisionCard extends StatefulWidget {
@@ -34,6 +35,10 @@ class _WorkoutTrainerSupervisionCardState
     extends State<WorkoutTrainerSupervisionCard> {
   Map<String, dynamic>? _trainerInfo;
   bool _isLoading = true;
+  bool _isStarter = false;
+  bool _isAi = false;
+  bool _isPersonal = false;
+  int _loadId = 0;
 
   @override
   void initState() {
@@ -48,106 +53,95 @@ class _WorkoutTrainerSupervisionCardState
       setState(() {
         _trainerInfo = null;
         _isLoading = true;
+        _isStarter = false;
+        _isAi = false;
+        _isPersonal = false;
       });
       _loadTrainerInfo();
     }
   }
 
   Future<void> _loadTrainerInfo() async {
+    final loadId = ++_loadId;
+    final programId = widget.programId;
+    _isStarter =
+        widget.selectedProgram?.generatedBy ==
+        BeginnerStarterProgramService.generatedByKey;
+    _isAi = _isStarter || widget.selectedProgram?.isSelfServiceAi == true;
+    final client = GymBackend.instance.client;
+    final owner = client.auth.currentUser?.id;
+    bool current() =>
+        mounted &&
+        loadId == _loadId &&
+        widget.programId == programId &&
+        client.auth.currentUser?.id == owner;
     try {
-      final client = GymBackend.instance.client;
-      Map<String, dynamic>? response;
-
-      try {
-        final result = await client
-            .from('workout_programs')
-            .select('trainer_id, user_id')
-            .eq('id', widget.programId)
-            .maybeSingle();
-        response = result != null
-            ? Map<String, dynamic>.from(result as Map)
-            : null;
-      } catch (_) {
-        try {
-          final result = await client
-              .from('workout_programs')
-              .select('user_id')
-              .eq('id', widget.programId)
-              .maybeSingle();
-          response = result != null
-              ? Map<String, dynamic>.from(result as Map)
-              : null;
-        } catch (_) {
-          if (mounted) setState(() => _isLoading = false);
-          return;
-        }
-      }
-
-      if (response == null) {
-        if (mounted) setState(() => _isLoading = false);
-        return;
-      }
-
-      final trainerId = response['trainer_id'] as String?;
-      final userId = response['user_id'] as String?;
-      final targetTrainerId = trainerId ?? userId;
-
-      if (targetTrainerId != null && targetTrainerId.isNotEmpty) {
-        final trainerProfile = await ProfileRepository.instance.fetchProfile(
-          targetTrainerId,
-        );
-        if (!mounted) return;
-        setState(() {
-          _trainerInfo = trainerProfile;
-          _isLoading = false;
-        });
-      } else if (mounted) {
-        setState(() => _isLoading = false);
-      }
-    } catch (e) {
-      debugPrint('Error loading trainer info: $e');
-      if (mounted) setState(() => _isLoading = false);
+      final row = await client
+          .from('workout_programs')
+          .select()
+          .eq('id', programId)
+          .maybeSingle();
+      if (!current()) return;
+      final data = row?['data'];
+      final starter =
+          widget.selectedProgram?.generatedBy ==
+              BeginnerStarterProgramService.generatedByKey ||
+          BeginnerStarterProgramService.isStarterProgramData(data);
+      final ai =
+          starter ||
+          (widget.selectedProgram?.isSelfServiceAi == true ||
+              data is Map && data['is_self_service_ai'] == true);
+      final trainerId =
+          row?['trainer_id']?.toString() ?? widget.selectedProgram?.trainerId;
+      final personal =
+          !starter &&
+          !ai &&
+          (trainerId == null ||
+              trainerId.isEmpty ||
+              trainerId == row?['user_id']);
+      setState(() {
+        _isStarter = starter;
+        _isAi = ai;
+        _isPersonal = personal;
+        _isLoading = false;
+      });
+      if (personal) return;
+      final profile = ai
+          ? await AITrainerService.getAITrainerProfile()
+          : trainerId == null
+          ? null
+          : await ProfileRepository.instance.fetchProfile(trainerId);
+      if (current()) setState(() => _trainerInfo = profile);
+    } catch (_) {
+      if (current()) setState(() => _isLoading = false);
     }
   }
 
   String _getTrainerName() {
-    if (_trainerInfo == null) return 'مربی شما';
+    if (_isAi || widget.selectedProgram?.isSelfServiceAi == true) {
+      return AITrainerService.displayNameFromProfile(_trainerInfo);
+    }
+    if (_isPersonal) return 'برنامه شخصی شما';
+    if (_trainerInfo == null)
+      return _isLoading ? 'در حال دریافت اطلاعات برنامه…' : 'مربی برنامه';
     final first = _trainerInfo!['first_name'] as String? ?? '';
     final last = _trainerInfo!['last_name'] as String? ?? '';
     final username = _trainerInfo!['username'] as String? ?? '';
     final full = '$first $last'.trim();
     if (full.isNotEmpty) return full;
     if (username.isNotEmpty) return username;
-    return 'مربی شما';
+    return 'مربی برنامه';
   }
 
   @override
   Widget build(BuildContext context) {
-    if (_isLoading) {
-      return Padding(
-        padding: EdgeInsets.symmetric(vertical: 12.h),
-        child: Center(
-          child: SizedBox(
-            width: 22.w,
-            height: 22.w,
-            child: CircularProgressIndicator(
-              color: AppTheme.goldColor,
-              strokeWidth: 2.w,
-            ),
-          ),
-        ),
-      );
-    }
-
     return Container(
       margin: EdgeInsets.only(bottom: 4.h),
       padding: EdgeInsets.fromLTRB(12.w, 12.h, 12.w, 12.h),
       decoration: BoxDecoration(
         color: WorkoutLogColors.sectionBackground(context),
         borderRadius: BorderRadius.circular(14.r),
-        border: Border.all(
-          color: WorkoutLogColors.inputBorder(context),
-        ),
+        border: Border.all(color: WorkoutLogColors.inputBorder(context)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -158,7 +152,9 @@ class _WorkoutTrainerSupervisionCardState
                 size: 36.w,
                 avatarUrl: _trainerInfo?['avatar_url'] as String?,
                 userId: _trainerInfo?['id'] as String?,
-                username: _trainerInfo?['username'] as String?,
+                username: _isAi
+                    ? AITrainerService.systemUsername
+                    : _trainerInfo?['username'] as String?,
                 firstName: _trainerInfo?['first_name'] as String?,
                 lastName: _trainerInfo?['last_name'] as String?,
                 fallback: Icon(
@@ -173,7 +169,13 @@ class _WorkoutTrainerSupervisionCardState
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'تحت نظارت',
+                      _isStarter
+                          ? 'مربی هوشمند · برنامهٔ رایگان'
+                          : _isAi
+                          ? 'مربی هوشمند برنامه'
+                          : _isPersonal
+                          ? 'منبع برنامه'
+                          : 'برنامه ارائه‌شده توسط',
                       style: WorkoutLogTypography.caption(
                         context,
                         color: WorkoutLogColors.mutedText(context),
@@ -181,9 +183,8 @@ class _WorkoutTrainerSupervisionCardState
                     ),
                     Text(
                       _getTrainerName(),
-                      style: WorkoutLogTypography.sectionTitle(
-                        context,
-                      ).copyWith(fontSize: 13.5.sp),
+                      style: WorkoutLogTypography.sectionTitle(context)
+                          .copyWith(fontSize: 13.5.sp),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                     ),
@@ -193,9 +194,20 @@ class _WorkoutTrainerSupervisionCardState
             ],
           ),
           if (widget.selectedProgram != null) ...[
+            if (widget.selectedProgram!.name.trim().isNotEmpty) ...[
+              SizedBox(height: 8.h),
+              Text(
+                widget.selectedProgram!.name,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: WorkoutLogTypography.caption(context),
+              ),
+            ],
             SizedBox(height: 12.h),
             Text(
-              'جلسه امروز',
+              widget.selectedSession == null
+                  ? 'برای شروع، جلسه‌ات را انتخاب کن'
+                  : 'جلسه انتخاب‌شده',
               style: WorkoutLogTypography.caption(
                 context,
                 fontWeight: FontWeight.w800,
@@ -210,8 +222,7 @@ class _WorkoutTrainerSupervisionCardState
                 separatorBuilder: (_, __) => SizedBox(width: 8.w),
                 itemBuilder: (context, index) {
                   final session = widget.selectedProgram!.sessions[index];
-                  final isSelected =
-                      widget.selectedSession?.day == session.day;
+                  final isSelected = widget.selectedSession?.day == session.day;
                   return Material(
                     color: Colors.transparent,
                     child: InkWell(
@@ -316,9 +327,8 @@ class _DayNotesCollapsedState extends State<_DayNotesCollapsed> {
               Expanded(
                 child: Text(
                   widget.notes,
-                  style: WorkoutLogTypography.note(
-                    context,
-                  ).copyWith(fontSize: 12.sp),
+                  style: WorkoutLogTypography.note(context)
+                      .copyWith(fontSize: 12.sp),
                   maxLines: _expanded ? 12 : 1,
                   overflow: TextOverflow.ellipsis,
                 ),

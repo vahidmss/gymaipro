@@ -115,6 +115,7 @@ Get-Content D:\gymaipro\backend\.local\server.log -Tail 30 -Wait
 ```powershell
 cd D:\gymaipro
 .\scripts\stop-local-backend.ps1
+. .\scripts\use-local-node.ps1
 cd backend
 npm.cmd run start:dev
 ```
@@ -142,6 +143,20 @@ npm.cmd run test:local
 Flutter دیده می‌شود. از همان کد شش‌رقمی برای ورود استفاده کنید. شبیه‌ساز
 پیامک در حالت production فعال نمی‌شود. پرداخت و Firebase در `.env.local`
 خاموش هستند.
+
+پروفایل‌های Run محلی `OPENAI_USE_PROXY=true` دارند. برای فعال شدن پاسخ ابری، فقط `OPENAI_API_KEY` در `backend/.env` تنظیم شود و بک‌اند دوباره اجرا شود. مدل باید در فهرست مجاز سرور باشد. کلید در فایل Flutter قرار نمی‌گیرد. نبود کلید روی مسیر ابری پاسخ 503 دارد؛ بخش‌هایی که موتور محلی دارند از fallback استفاده می‌کنند.
+
+خرید AI و مربی، کیف پول، تخفیف و برداشت از `/api/finance` استفاده می‌کنند. برای اجرای تست‌های مالی با حساب‌های موقت:
+
+```powershell
+cd D:\gymaipro
+. .\scripts\use-local-node.ps1
+cd backend
+npm.cmd run test:finance
+npm.cmd run test:finance-http
+```
+
+این تست‌ها فقط دیتابیس محلی توسعه با نام `GymAI` را می‌پذیرند. تست HTTP به بک‌اند روشن نیاز دارد. نتیجهٔ فعلی بررسی‌ها در [LOCAL_MIGRATION_STATUS.md](LOCAL_MIGRATION_STATUS.md) است.
 
 در نسخه وب release، کد در ترمینال Flutter چاپ نمی‌شود؛ در DevTools مرورگر،
 بخش Network، پاسخ درخواست `send-otp` شامل `devCode` است. برای تست راحت‌تر

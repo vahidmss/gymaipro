@@ -18,6 +18,7 @@ class PaymentHistoryService {
   Future<List<PaymentTransaction>> getDirectPayments({
     int limit = 20,
     int offset = 0,
+    bool throwOnError = false,
   }) async {
     try {
       final profile = await SimpleProfileService.getCurrentProfile();
@@ -28,6 +29,7 @@ class PaymentHistoryService {
           .from('payment_transactions')
           .select()
           .eq('user_id', userId)
+          .eq('payment_method', 'direct')
           .order('created_at', ascending: false)
           .range(offset, offset + limit - 1);
 
@@ -49,6 +51,7 @@ class PaymentHistoryService {
       if (kDebugMode) {
         print('خطا در دریافت پرداخت‌های مستقیم: $e');
       }
+      if (throwOnError) rethrow;
       return [];
     }
   }

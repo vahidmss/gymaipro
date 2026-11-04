@@ -12,27 +12,21 @@ import 'package:gymaipro/ai/tools/coach_chat_tool_executor.dart';
 import 'package:gymaipro/config/app_config.dart';
 import 'package:http/http.dart' as http;
 import 'package:gymaipro/core/backend_client.dart';
+import 'package:uuid/uuid.dart';
 
 /// One coach chat OpenAI turn: optional tool loop, then streamed/plain text.
 class OpenAiCoachTurn {
-  OpenAiCoachTurn({
-    ChatSettings? settings,
-    CoachChatToolExecutor? toolExecutor,
-  }) : _settings =
-           settings ??
-           const ChatSettings(
-             maxTokens: 2000,
-             streamResponse: true,
-           ),
-       _toolExecutorOrNull = toolExecutor;
+  OpenAiCoachTurn({ChatSettings? settings, CoachChatToolExecutor? toolExecutor})
+    : _settings =
+          settings ?? const ChatSettings(maxTokens: 2000, streamResponse: true),
+      _toolExecutorOrNull = toolExecutor;
 
   final ChatSettings _settings;
   final CoachChatToolExecutor? _toolExecutorOrNull;
   CoachChatToolExecutor? _lazyToolExecutor;
 
   CoachChatToolExecutor get _toolExecutor =>
-      _toolExecutorOrNull ??
-      (_lazyToolExecutor ??= CoachChatToolExecutor());
+      _toolExecutorOrNull ?? (_lazyToolExecutor ??= CoachChatToolExecutor());
 
   static const int _maxToolRounds = 3;
   static const int _directMaxAttempts = 3;
@@ -44,12 +38,14 @@ class OpenAiCoachTurn {
     required String systemPrompt,
     bool enableTools = true,
   }) async* {
+    final requestKey = const Uuid().v4();
     final apiMessages = _buildMessages(messages, systemPrompt);
     var working = List<Map<String, dynamic>>.from(apiMessages);
 
     if (enableTools) {
       for (var round = 0; round < _maxToolRounds; round++) {
         final turn = await _requestTurn(
+          requestKey: requestKey,
           messages: working,
           tools: CoachChatToolDefinitions.tools,
           stream: false,
@@ -86,11 +82,12 @@ class OpenAiCoachTurn {
     }
 
     if (_settings.streamResponse) {
-      yield* _streamFinal(messages: working);
+      yield* _streamFinal(messages: working, requestKey: requestKey);
       return;
     }
 
     final finalTurn = await _requestTurn(
+      requestKey: requestKey,
       messages: working,
       tools: null,
       stream: false,
@@ -116,14 +113,16 @@ class OpenAiCoachTurn {
 
   Stream<String> _streamFinal({
     required List<Map<String, dynamic>> messages,
+    required String requestKey,
   }) async* {
     try {
-      yield* _streamCompletion(messages);
+      yield* _streamCompletion(messages, requestKey: requestKey);
     } on Object catch (error) {
       if (kDebugMode) {
         debugPrint('OpenAiCoachTurn: stream failed ($error) — fallback');
       }
       final fallback = await _requestTurn(
+        requestKey: requestKey,
         messages: messages,
         tools: null,
         stream: false,
@@ -135,11 +134,14 @@ class OpenAiCoachTurn {
   }
 
   Future<_CoachTurnResult> _requestTurn({
+    required String requestKey,
     required List<Map<String, dynamic>> messages,
     required List<Map<String, Object?>>? tools,
     required bool stream,
   }) async {
     final body = <String, dynamic>{
+      'feature': 'coach_chat',
+      'requestKey': requestKey,
       'model': _settings.model,
       'messages': messages,
       'temperature': _settings.temperature,
@@ -154,9 +156,12 @@ class OpenAiCoachTurn {
   }
 
   Stream<String> _streamCompletion(
-    List<Map<String, dynamic>> messages,
-  ) async* {
+    List<Map<String, dynamic>> messages, {
+    required String requestKey,
+  }) async* {
     final body = <String, dynamic>{
+      'feature': 'coach_chat',
+      'requestKey': requestKey,
       'model': _settings.model,
       'messages': messages,
       'temperature': _settings.temperature,
@@ -181,6 +186,9 @@ class OpenAiCoachTurn {
   }
 
   Stream<String> _directStream(Map<String, dynamic> body) async* {
+    body = Map<String, dynamic>.from(body)
+      ..remove('feature')
+      ..remove('requestKey');
     await OpenAiClientRateLimiter.instance.acquire();
     final client = createOpenAiHttpClient();
     try {
@@ -210,48 +218,12 @@ class OpenAiCoachTurn {
   }
 
   Stream<String> _proxyStream(Map<String, dynamic> body) async* {
-    final session = GymBackend.instance.client.auth.currentSession;
-    if (session == null) {
-      throw const OpenAIException(
-        'برای استفاده از هوش مصنوعی ابتدا وارد حساب کاربری شوید.',
-      );
-    }
-
-    final client = createOpenAiHttpClient();
-    try {
-      final request = http.Request(
-        'POST',
-        Uri.parse('${AppConfig.apiBaseUrl}/functions/v1/openai-chat'),
-      );
-      request.headers.addAll(<String, String>{
-        'Content-Type': 'application/json',
-        'Authorization': 'Bearer ${session.accessToken}',
-        'apikey': AppConfig.apiBaseUrl,
-        'Accept': 'text/event-stream',
-      });
-      request.body = jsonEncode(body);
-
-      final streamed = await client
-          .send(request)
-          .timeout(const Duration(seconds: 90));
-      if (streamed.statusCode != 200) {
-        final errBody = await streamed.stream.bytesToString();
-        throw OpenAIException('خطا در استریم AI: ${_extractError(errBody)}');
-      }
-
-      final contentType = streamed.headers['content-type'] ?? '';
-      if (contentType.contains('text/event-stream')) {
-        yield* _parseSse(streamed.stream);
-        return;
-      }
-
-      // Proxy may still return a full JSON payload.
-      final raw = await streamed.stream.bytesToString();
-      final turn = _CoachTurnResult.fromPayload(jsonDecode(raw));
-      if (turn.content.trim().isNotEmpty) yield turn.content;
-    } finally {
-      client.close();
-    }
+    final payload = await _proxyJson({
+      ...body,
+      'stream': false,
+    }, const Duration(seconds: 90));
+    final turn = _CoachTurnResult.fromPayload(payload);
+    if (turn.content.trim().isNotEmpty) yield* _emitTyped(turn.content);
   }
 
   Stream<String> _parseSse(Stream<List<int>> byteStream) async* {
@@ -332,14 +304,20 @@ class OpenAiCoachTurn {
     Duration timeout,
   ) async {
     final client = GymBackend.instance.client;
+    final owner = client.auth.currentUser?.id;
     if (client.auth.currentSession == null) {
       throw const OpenAIException(
         'برای استفاده از هوش مصنوعی ابتدا وارد حساب کاربری شوید.',
       );
     }
     final response = await client.functions
-        .invoke('openai-chat', body: body)
+        .invoke(
+          'openai-chat',
+          body: {...body, 'stream': false, 'expectedUserId': owner},
+        )
         .timeout(timeout);
+    if (client.auth.currentUser?.id != owner)
+      throw const OpenAIException('حساب کاربری هنگام پاسخ تغییر کرد');
     return response.data;
   }
 
@@ -347,6 +325,9 @@ class OpenAiCoachTurn {
     Map<String, dynamic> body,
     Duration timeout,
   ) async {
+    body = Map<String, dynamic>.from(body)
+      ..remove('feature')
+      ..remove('requestKey');
     await OpenAiClientRateLimiter.instance.acquire();
     Object? lastError;
     for (var attempt = 1; attempt <= _directMaxAttempts; attempt++) {
@@ -358,9 +339,7 @@ class OpenAiCoachTurn {
         client = createOpenAiHttpClient();
         final response = await client
             .post(
-              Uri.parse(
-                '${AppConfig.openaiDirectBaseUrl}/v1/chat/completions',
-              ),
+              Uri.parse('${AppConfig.openaiDirectBaseUrl}/v1/chat/completions'),
               headers: <String, String>{
                 'Content-Type': 'application/json',
                 'Authorization': 'Bearer ${AppConfig.openaiApiKey}',
@@ -452,10 +431,7 @@ class OpenAiCoachTurn {
 }
 
 class _CoachTurnResult {
-  const _CoachTurnResult({
-    required this.content,
-    required this.toolCalls,
-  });
+  const _CoachTurnResult({required this.content, required this.toolCalls});
 
   factory _CoachTurnResult.fromPayload(dynamic payload) {
     dynamic decoded = payload;

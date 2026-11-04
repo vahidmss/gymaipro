@@ -99,9 +99,11 @@ class _PaymentHistoryScreenState extends State<PaymentHistoryScreen> {
         limit: _pageSize,
         offset: _walletOffset,
         type: _selectedType,
+        throwOnError: true,
       );
       final paymentList = await _paymentHistoryService.getDirectPayments(
         limit: 100,
+        throwOnError: true,
       );
 
       if (mounted) {
@@ -159,6 +161,7 @@ class _PaymentHistoryScreenState extends State<PaymentHistoryScreen> {
         limit: _pageSize,
         offset: _walletOffset,
         type: _selectedType,
+        throwOnError: true,
       );
       if (mounted) {
         WidgetSafetyUtils.safeSetState(this, () {
@@ -198,7 +201,7 @@ class _PaymentHistoryScreenState extends State<PaymentHistoryScreen> {
           title: Text(
             'تاریخچه تراکنش‌ها',
             style: TextStyle(
-    fontFamily: AppTheme.fontFamily,
+              fontFamily: AppTheme.fontFamily,
               fontSize: 20.sp,
               fontWeight: FontWeight.bold,
               color: AppTheme.goldColor,
@@ -248,7 +251,7 @@ class _PaymentHistoryScreenState extends State<PaymentHistoryScreen> {
                           Text(
                             'تراکنش‌ها',
                             style: TextStyle(
-    fontFamily: AppTheme.fontFamily,
+                              fontFamily: AppTheme.fontFamily,
                               fontSize: 18.sp,
                               fontWeight: FontWeight.bold,
                               color: context.textColor,
@@ -304,7 +307,7 @@ class _PaymentHistoryScreenState extends State<PaymentHistoryScreen> {
           Text(
             'فیلتر:',
             style: TextStyle(
-    fontFamily: AppTheme.fontFamily,
+              fontFamily: AppTheme.fontFamily,
               fontSize: 13.sp,
               color: context.textSecondary,
             ),
@@ -315,7 +318,9 @@ class _PaymentHistoryScreenState extends State<PaymentHistoryScreen> {
               value: _selectedType,
               dropdownColor: context.cardColor,
               style: TextStyle(
-    fontFamily: AppTheme.fontFamily,color: context.textColor),
+                fontFamily: AppTheme.fontFamily,
+                color: context.textColor,
+              ),
               iconEnabledColor: AppTheme.goldColor,
               items: [
                 const DropdownMenuItem<WalletTransactionType?>(
@@ -338,7 +343,7 @@ class _PaymentHistoryScreenState extends State<PaymentHistoryScreen> {
               child: Text(
                 'حذف فیلتر',
                 style: TextStyle(
-    fontFamily: AppTheme.fontFamily,
+                  fontFamily: AppTheme.fontFamily,
                   color: AppTheme.goldColor,
                   fontSize: 13.sp,
                 ),
@@ -385,7 +390,7 @@ class _PaymentHistoryScreenState extends State<PaymentHistoryScreen> {
                   ? Text(
                       'همه تراکنش‌ها بارگذاری شد',
                       style: TextStyle(
-    fontFamily: AppTheme.fontFamily,
+                        fontFamily: AppTheme.fontFamily,
                         fontSize: 12.sp,
                         color: context.textSecondary,
                       ),
@@ -428,7 +433,7 @@ class _PaymentHistoryScreenState extends State<PaymentHistoryScreen> {
                   ? 'تاریخچه تراکنش‌ها بارگذاری نشد'
                   : 'هنوز تراکنشی انجام نداده‌اید',
               style: TextStyle(
-    fontFamily: AppTheme.fontFamily,
+                fontFamily: AppTheme.fontFamily,
                 fontSize: 16.sp,
                 color: context.textColor,
                 fontWeight: FontWeight.w600,
@@ -436,12 +441,10 @@ class _PaymentHistoryScreenState extends State<PaymentHistoryScreen> {
             ),
             SizedBox(height: 8.h),
             Text(
-              _loadFailed
-                  ? 'اتصال را بررسی کنید و صفحه را دوباره بکشید.'
-                  : 'پس از انجام اولین تراکنش یا پرداخت، تاریخچه آن اینجا نمایش داده می‌شود',
+              _loadFailed ? 'اتصال را بررسی کنید و صفحه را دوباره بکشید.' : 'پس از انجام اولین تراکنش یا پرداخت، تاریخچه آن اینجا نمایش داده می‌شود',
               textAlign: TextAlign.center,
               style: TextStyle(
-    fontFamily: AppTheme.fontFamily,
+                fontFamily: AppTheme.fontFamily,
                 fontSize: 13.sp,
                 color: context.textSecondary,
                 height: 1.6,
@@ -536,7 +539,7 @@ class _PaymentHistoryScreenState extends State<PaymentHistoryScreen> {
                           Text(
                             transaction.typeText,
                             style: TextStyle(
-    fontFamily: AppTheme.fontFamily,
+                              fontFamily: AppTheme.fontFamily,
                               fontSize: 18.sp,
                               fontWeight: FontWeight.bold,
                               color: context.textColor,
@@ -549,7 +552,7 @@ class _PaymentHistoryScreenState extends State<PaymentHistoryScreen> {
                                   transaction.amount,
                                 ),
                             style: TextStyle(
-    fontFamily: AppTheme.fontFamily,
+                              fontFamily: AppTheme.fontFamily,
                               fontSize: 16.sp,
                               fontWeight: FontWeight.w600,
                               color: transactionColor,
@@ -592,7 +595,7 @@ class _PaymentHistoryScreenState extends State<PaymentHistoryScreen> {
                     child: Text(
                       'بستن',
                       style: TextStyle(
-    fontFamily: AppTheme.fontFamily,
+                        fontFamily: AppTheme.fontFamily,
                         fontSize: 14.sp,
                         fontWeight: FontWeight.w600,
                         color: AppTheme.goldColor,
@@ -658,7 +661,7 @@ class _PaymentHistoryScreenState extends State<PaymentHistoryScreen> {
                           Text(
                             transaction.description,
                             style: TextStyle(
-    fontFamily: AppTheme.fontFamily,
+                              fontFamily: AppTheme.fontFamily,
                               fontSize: 18.sp,
                               fontWeight: FontWeight.bold,
                               color: context.textColor,
@@ -670,7 +673,7 @@ class _PaymentHistoryScreenState extends State<PaymentHistoryScreen> {
                               transaction.finalAmount,
                             ),
                             style: TextStyle(
-    fontFamily: AppTheme.fontFamily,
+                              fontFamily: AppTheme.fontFamily,
                               fontSize: 16.sp,
                               fontWeight: FontWeight.w600,
                               color: amountColor,
@@ -725,7 +728,7 @@ class _PaymentHistoryScreenState extends State<PaymentHistoryScreen> {
                     child: Text(
                       'بستن',
                       style: TextStyle(
-    fontFamily: AppTheme.fontFamily,
+                        fontFamily: AppTheme.fontFamily,
                         fontSize: 14.sp,
                         fontWeight: FontWeight.w600,
                         color: AppTheme.goldColor,
@@ -752,7 +755,7 @@ class _PaymentHistoryScreenState extends State<PaymentHistoryScreen> {
             child: Text(
               label,
               style: TextStyle(
-    fontFamily: AppTheme.fontFamily,
+                fontFamily: AppTheme.fontFamily,
                 fontSize: 13.sp,
                 color: context.textSecondary,
                 fontWeight: FontWeight.w500,
@@ -763,7 +766,7 @@ class _PaymentHistoryScreenState extends State<PaymentHistoryScreen> {
             child: Text(
               value,
               style: TextStyle(
-    fontFamily: AppTheme.fontFamily,
+                fontFamily: AppTheme.fontFamily,
                 fontSize: 14.sp,
                 color: context.textColor,
                 height: 1.4,
@@ -833,7 +836,7 @@ class _PaymentHistoryScreenState extends State<PaymentHistoryScreen> {
                     Text(
                       transaction.typeText,
                       style: TextStyle(
-    fontFamily: AppTheme.fontFamily,
+                        fontFamily: AppTheme.fontFamily,
                         fontSize: 15.sp,
                         fontWeight: FontWeight.w600,
                         color: context.textColor,
@@ -843,7 +846,7 @@ class _PaymentHistoryScreenState extends State<PaymentHistoryScreen> {
                     Text(
                       transaction.description,
                       style: TextStyle(
-    fontFamily: AppTheme.fontFamily,
+                        fontFamily: AppTheme.fontFamily,
                         fontSize: 13.sp,
                         color: context.textSecondary,
                       ),
@@ -863,7 +866,7 @@ class _PaymentHistoryScreenState extends State<PaymentHistoryScreen> {
                           child: Text(
                             _formatDateTime(transaction.createdAt),
                             style: TextStyle(
-    fontFamily: AppTheme.fontFamily,
+                              fontFamily: AppTheme.fontFamily,
                               fontSize: 11.sp,
                               color: context.textSecondary,
                             ),
@@ -892,7 +895,7 @@ class _PaymentHistoryScreenState extends State<PaymentHistoryScreen> {
                       (transaction.isPositive ? '+' : '-') +
                           PaymentConstants.formatAmount(transaction.amount),
                       style: TextStyle(
-    fontFamily: AppTheme.fontFamily,
+                        fontFamily: AppTheme.fontFamily,
                         fontSize: 15.sp,
                         fontWeight: FontWeight.bold,
                         color: transactionColor,
@@ -913,7 +916,7 @@ class _PaymentHistoryScreenState extends State<PaymentHistoryScreen> {
                         child: Text(
                           'موجودی: ${PaymentConstants.formatAmount(transaction.balanceAfter)}',
                           style: TextStyle(
-    fontFamily: AppTheme.fontFamily,
+                            fontFamily: AppTheme.fontFamily,
                             fontSize: 11.sp,
                             color: context.textSecondary,
                           ),
@@ -997,7 +1000,7 @@ class _PaymentHistoryScreenState extends State<PaymentHistoryScreen> {
                     Text(
                       transaction.description,
                       style: TextStyle(
-    fontFamily: AppTheme.fontFamily,
+                        fontFamily: AppTheme.fontFamily,
                         fontSize: 15.sp,
                         fontWeight: FontWeight.w600,
                         color: context.textColor,
@@ -1007,7 +1010,7 @@ class _PaymentHistoryScreenState extends State<PaymentHistoryScreen> {
                     Text(
                       transaction.statusText,
                       style: TextStyle(
-    fontFamily: AppTheme.fontFamily,
+                        fontFamily: AppTheme.fontFamily,
                         fontSize: 13.sp,
                         color: statusColor,
                       ),
@@ -1025,7 +1028,7 @@ class _PaymentHistoryScreenState extends State<PaymentHistoryScreen> {
                           child: Text(
                             _formatDateTime(transaction.createdAt),
                             style: TextStyle(
-    fontFamily: AppTheme.fontFamily,
+                              fontFamily: AppTheme.fontFamily,
                               fontSize: 11.sp,
                               color: context.textSecondary,
                             ),
@@ -1056,7 +1059,7 @@ class _PaymentHistoryScreenState extends State<PaymentHistoryScreen> {
                     child: Text(
                       PaymentConstants.formatAmount(transaction.finalAmount),
                       style: TextStyle(
-    fontFamily: AppTheme.fontFamily,
+                        fontFamily: AppTheme.fontFamily,
                         fontSize: 16.sp,
                         fontWeight: FontWeight.bold,
                         color: amountColor,

@@ -14,6 +14,7 @@ import 'package:gymaipro/services/weekly_weight_service.dart';
 import 'package:gymaipro/workout_log/models/workout_program_log.dart';
 import 'package:gymaipro/workout_log/services/workout_program_log_service.dart';
 import 'package:gymaipro/core/backend_client.dart';
+import 'package:uuid/uuid.dart';
 
 /// سرویس تحلیل پیشرفت با هوش مصنوعی
 class AIProgressAnalysisService {
@@ -44,7 +45,12 @@ class AIProgressAnalysisService {
 
       // جمع‌آوری داده‌ها
       final progressData = await _collectProgressData(userId, days ?? 30);
-      final analysisText = await _generateAnalysisText(progressData);
+      final requestKey = const Uuid().v4();
+      await _limitService.recordUsage(requestKey: requestKey);
+      final analysisText = await _generateAnalysisText(
+        progressData,
+        requestKey: requestKey,
+      );
 
       final analysis = ProgressAnalysis(
         userId: userId,
@@ -55,18 +61,6 @@ class AIProgressAnalysisService {
 
       // ذخیره تحلیل
       await _storageService.saveAnalysis(analysis);
-
-      // ثبت استفاده (فقط بعد از ذخیره موفقیت‌آمیز تحلیل)
-      try {
-        await _limitService.recordUsage();
-      } catch (e) {
-        // اگر ثبت استفاده خطا داد، تحلیل را ذخیره کرده‌ایم اما استفاده ثبت نشده
-        // این حالت نباید رخ دهد، اما برای اطمینان لاگ می‌کنیم
-        if (kDebugMode) {
-          print('Warning: Analysis saved but usage not recorded: $e');
-        }
-        // تحلیل را برمی‌گردانیم چون ذخیره شده است
-      }
 
       return analysis;
     } catch (e) {
@@ -91,8 +85,9 @@ class AIProgressAnalysisService {
   }
 
   Future<String> _generateAnalysisText(
-    Map<String, dynamic> progressData,
-  ) async {
+    Map<String, dynamic> progressData, {
+    required String requestKey,
+  }) async {
     if (!AiEngineConfig.canAttemptOpenAi) {
       return RuleBasedProgressAnalysisEngine().buildReport(progressData);
     }
@@ -101,6 +96,8 @@ class AIProgressAnalysisService {
       final response = await _openAIService.sendMessage(
         messages: [ChatMessage.user(content: prompt)],
         systemPrompt: _getSystemPrompt(),
+        feature: 'progress_analysis',
+        requestKey: requestKey,
       );
       return response.content;
     } catch (e) {

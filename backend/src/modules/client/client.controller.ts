@@ -3,6 +3,7 @@ import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { ClientService } from './client.service';
 import { DailyLogDto } from './dto/client.dto';
+import { ForbiddenException } from '@nestjs/common';
 
 @UseGuards(JwtAuthGuard)
 @Controller('client')
@@ -33,6 +34,11 @@ export class ClientController {
   @Patch('profiles/:id')
   updateProfile(@CurrentUser('id') id: string, @Param('id') targetId: string, @Body() body: Record<string, unknown>) {
     return this.service.updateProfile(id, body, targetId);
+  }
+  @Post('profiles')
+  completeProfile(@CurrentUser('id') id: string, @Body() body: Record<string, unknown>) {
+    if (body.id && body.id !== id || body.auth_user_id && body.auth_user_id !== id) throw new ForbiddenException();
+    return this.service.updateProfile(id, body, id);
   }
 
   @Get('workout-daily-logs')

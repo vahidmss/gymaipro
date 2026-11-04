@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import 'package:gymaipro/core/user_facing_error.dart';
 import 'package:gymaipro/features/coach/application/coach_facade.dart';
 import 'package:gymaipro/features/coach/presentation/state/coach_home_state.dart';
 import 'package:gymaipro/features/product_experience/calendar_day.dart';
@@ -87,7 +88,14 @@ class CoachHomeViewModel extends ChangeNotifier {
       _setState(result.state);
     } on Object catch (error) {
       if (_isDisposed || token != _fetchToken) return;
-      _setState(CoachHomeState.error(error.toString()));
+      _setState(
+        CoachHomeState.error(
+          UserFacingError.message(
+            error,
+            fallback: 'اطلاعات مربی دریافت نشد؛ دوباره تلاش کن',
+          ),
+        ),
+      );
     }
   }
 

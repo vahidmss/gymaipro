@@ -19,6 +19,7 @@ import 'package:gymaipro/widgets/user_role_badge.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:shamsi_date/shamsi_date.dart';
 import 'package:gymaipro/core/backend_client.dart';
+import 'package:gymaipro/core/user_facing_error.dart';
 
 class PublicChatWidget extends StatefulWidget {
   const PublicChatWidget({this.isActive = true, super.key});
@@ -37,6 +38,8 @@ class PublicChatWidgetState extends State<PublicChatWidget>
   final FocusNode _focusNode = FocusNode();
 
   bool _isLoading = true;
+  String? _loadError;
+  int _loadVersion = 0;
   bool _isAdmin = false;
   List<PublicChatMessage> _messages = [];
   late Stream<PublicChatMessage> _subscription;
@@ -65,17 +68,21 @@ class PublicChatWidgetState extends State<PublicChatWidget>
   void _scheduleRead() {
     _readTimer?.cancel();
     _readTimer = Timer(const Duration(milliseconds: 150), () {
-      if (mounted && widget.isActive && ModalRoute.of(context)?.isCurrent == true &&
+      if (mounted &&
+          widget.isActive &&
+          ModalRoute.of(context)?.isCurrent == true &&
           WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed) {
         unawaited(_service.markAsRead().catchError((Object _) {}));
       }
     });
   }
+
   @override
   void didUpdateWidget(covariant PublicChatWidget oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (widget.isActive && !oldWidget.isActive) _scheduleRead();
   }
+
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) _scheduleRead();
@@ -159,7 +166,6 @@ class PublicChatWidgetState extends State<PublicChatWidget>
                 }
               });
             }
-
           }
         });
         // اسکرول به پایین فقط برای پیام‌های جدید
@@ -170,25 +176,40 @@ class PublicChatWidgetState extends State<PublicChatWidget>
           _scrollToBottom(delay: const Duration(milliseconds: 100));
         }
       },
-      onError: (_) {},
+      onError: (Object error) {
+        if (mounted)
+          SafeSetState.call(
+            this,
+            () => _loadError = UserFacingError.message(error),
+          );
+      },
     );
   }
 
   Future<void> _loadMessages() async {
+    final version = ++_loadVersion;
+    final owner = GymBackend.instance.client.auth.currentUser?.id;
+    bool current() =>
+        mounted &&
+        version == _loadVersion &&
+        owner == GymBackend.instance.client.auth.currentUser?.id;
     try {
-      SafeSetState.call(this, () => _isLoading = true);
+      SafeSetState.call(this, () {
+        _isLoading = true;
+        _loadError = null;
+      });
 
       // اگر آفلاین هستیم، شبکه را صدا نزنیم
       if (!ConnectivityService.instance.isConnected) {
         SafeSetState.call(this, () {
-          _messages = [];
+          _loadError = 'اتصال اینترنت برقرار نیست؛ پیام‌های قبلی حفظ شده‌اند.';
           _isLoading = false;
         });
         return;
       }
 
       final msgs = await _service.getMessages();
-      if (!mounted) return;
+      if (!current()) return;
       _scheduleRead();
 
       SafeSetState.call(this, () {
@@ -197,12 +218,22 @@ class PublicChatWidgetState extends State<PublicChatWidget>
       });
       // اسکرول به پایین بعد از بارگذاری پیام‌ها
       _scrollToBottom(delay: const Duration(milliseconds: 200));
-    } catch (_) {
-      SafeSetState.call(this, () => _isLoading = false);
+    } catch (error) {
+      if (current())
+        SafeSetState.call(this, () {
+          _isLoading = false;
+          _loadError = UserFacingError.message(error);
+        });
     }
   }
 
   Future<void> _refreshMessages() async {
+    // Cancel immediately, without making HTTP recovery wait for stream cleanup.
+    final previous = _messageSub;
+    _messageSub = null;
+    if (previous != null) unawaited(previous.cancel());
+    if (!mounted) return;
+    _setupSubscription();
     await _loadMessages();
   }
 
@@ -220,7 +251,10 @@ class PublicChatWidgetState extends State<PublicChatWidget>
           final position = _scrollController.position;
           if (position.isScrollingNotifier.value) {
             // اگر در حال اسکرول است، صبر کن
-            _scrollDebounceTimer = Timer(const Duration(milliseconds: 100), _scrollToBottom);
+            _scrollDebounceTimer = Timer(
+              const Duration(milliseconds: 100),
+              _scrollToBottom,
+            );
             return;
           }
 
@@ -418,6 +452,20 @@ class PublicChatWidgetState extends State<PublicChatWidget>
     return Column(
       children: [
         _buildRoomHeader(isDark),
+        if (_loadError != null)
+          Padding(
+            padding: EdgeInsets.symmetric(horizontal: 16.w, vertical: 8.h),
+            child: Column(
+              children: [
+                Text(_loadError!, textAlign: TextAlign.center),
+                TextButton.icon(
+                  onPressed: _isLoading ? null : _refreshMessages,
+                  icon: const Icon(LucideIcons.refreshCw),
+                  label: const Text('دریافت دوبارهٔ پیام‌ها'),
+                ),
+              ],
+            ),
+          ),
         Expanded(
           child: _isLoading
               ? const ChatHubLoadingView(
@@ -425,45 +473,51 @@ class PublicChatWidgetState extends State<PublicChatWidget>
                   title: 'در حال بارگذاری اتاق…',
                   subtitle: 'پیام‌های اخیر همگانی از سرور می‌آید',
                 )
+              : _messages.isEmpty && _loadError != null
+              ? const ChatHubEmptyView(
+                  icon: LucideIcons.wifiOff,
+                  title: 'پیام‌ها دریافت نشدند',
+                  subtitle: 'اتصال را بررسی کن و دوباره تلاش کن.',
+                )
               : _messages.isEmpty
-                  ? const ChatHubEmptyView(
-                      icon: LucideIcons.messagesSquare,
-                      title: 'اتاق هنوز ساکت است',
-                      subtitle:
-                          'اولین پیام را بفرست و گفتگوی ${AppConfig.gymAiDisplayName} را شروع کن',
-                    )
-                  : RefreshIndicator(
-                      onRefresh: _refreshMessages,
-                      color: AppTheme.goldColor,
-                      edgeOffset: 8,
-                      child: GestureDetector(
-                        onTap: _focusNode.unfocus,
-                        behavior: HitTestBehavior.translucent,
-                        child: ListView.builder(
-                          controller: _scrollController,
-                          reverse: true,
-                          keyboardDismissBehavior:
-                              ScrollViewKeyboardDismissBehavior.onDrag,
-                          physics: const AlwaysScrollableScrollPhysics(
-                            parent: BouncingScrollPhysics(),
-                          ),
-                          padding: EdgeInsets.fromLTRB(14.w, 8.h, 14.w, 16.h),
-                          itemCount: _messages.length,
-                          itemBuilder: (context, index) {
-                            final messageIndex = _messages.length - 1 - index;
-                            final msg = _messages[messageIndex];
-                            return Column(
-                              key: ValueKey<String>(msg.id),
-                              children: [
-                                if (_showDateHeader(messageIndex))
-                                  _buildDateChip(msg.createdAt),
-                                _buildMessageBubble(msg, messageIndex),
-                              ],
-                            );
-                          },
-                        ),
+              ? const ChatHubEmptyView(
+                  icon: LucideIcons.messagesSquare,
+                  title: 'اتاق هنوز ساکت است',
+                  subtitle:
+                      'اولین پیام را بفرست و گفتگوی ${AppConfig.gymAiDisplayName} را شروع کن',
+                )
+              : RefreshIndicator(
+                  onRefresh: _refreshMessages,
+                  color: AppTheme.goldColor,
+                  edgeOffset: 8,
+                  child: GestureDetector(
+                    onTap: _focusNode.unfocus,
+                    behavior: HitTestBehavior.translucent,
+                    child: ListView.builder(
+                      controller: _scrollController,
+                      reverse: true,
+                      keyboardDismissBehavior:
+                          ScrollViewKeyboardDismissBehavior.onDrag,
+                      physics: const AlwaysScrollableScrollPhysics(
+                        parent: BouncingScrollPhysics(),
                       ),
+                      padding: EdgeInsets.fromLTRB(14.w, 8.h, 14.w, 16.h),
+                      itemCount: _messages.length,
+                      itemBuilder: (context, index) {
+                        final messageIndex = _messages.length - 1 - index;
+                        final msg = _messages[messageIndex];
+                        return Column(
+                          key: ValueKey<String>(msg.id),
+                          children: [
+                            if (_showDateHeader(messageIndex))
+                              _buildDateChip(msg.createdAt),
+                            _buildMessageBubble(msg, messageIndex),
+                          ],
+                        );
+                      },
                     ),
+                  ),
+                ),
         ),
         _buildInputBar(isDark),
       ],
@@ -842,8 +896,8 @@ class PublicChatWidgetState extends State<PublicChatWidget>
                     color: isCurrentUser
                         ? null
                         : (isDark
-                            ? context.cardColor
-                            : context.cardColor.withValues(alpha: 0.95)),
+                              ? context.cardColor
+                              : context.cardColor.withValues(alpha: 0.95)),
                     borderRadius: BorderRadius.only(
                       topRight: Radius.circular(isGrouped ? 14.r : 16.r),
                       topLeft: Radius.circular(isGrouped ? 14.r : 16.r),
@@ -1194,8 +1248,7 @@ class PublicChatWidgetState extends State<PublicChatWidget>
     }
 
     final TextEditingController reasonController = TextEditingController(
-      text:
-          'به علت تخلف در چت عمومی، تا ۳ روز از ارسال پیام در چت همگانی مسدود شده‌اید. پس از سه روز در صورت نیاز به پشتیبانی پیام دهید.',
+      text: 'به علت تخلف در چت عمومی، تا ۳ روز از ارسال پیام در چت همگانی مسدود شده‌اید. پس از سه روز در صورت نیاز به پشتیبانی پیام دهید.',
     );
     Duration selectedDuration = const Duration(days: 3);
 
@@ -1209,11 +1262,7 @@ class PublicChatWidgetState extends State<PublicChatWidget>
         title: Row(
           textDirection: TextDirection.rtl,
           children: [
-            Icon(
-              LucideIcons.userX,
-              color: Colors.orange,
-              size: 24.sp,
-            ),
+            Icon(LucideIcons.userX, color: Colors.orange, size: 24.sp),
             SizedBox(width: 12.w),
             Text(
               'مسدود کردن در چت عمومی',
@@ -1360,11 +1409,7 @@ class PublicChatWidgetState extends State<PublicChatWidget>
         title: Row(
           textDirection: TextDirection.rtl,
           children: [
-            Icon(
-              LucideIcons.alertTriangle,
-              color: Colors.orange,
-              size: 24.sp,
-            ),
+            Icon(LucideIcons.alertTriangle, color: Colors.orange, size: 24.sp),
             SizedBox(width: 12.w),
             Text(
               'تأیید حذف',
@@ -1444,11 +1489,7 @@ class PublicChatWidgetState extends State<PublicChatWidget>
             content: Row(
               textDirection: TextDirection.rtl,
               children: [
-                Icon(
-                  LucideIcons.checkCircle,
-                  color: Colors.white,
-                  size: 20.sp,
-                ),
+                Icon(LucideIcons.checkCircle, color: Colors.white, size: 20.sp),
                 SizedBox(width: 12.w),
                 const Text(
                   'پیام با موفقیت حذف شد',
@@ -1473,11 +1514,7 @@ class PublicChatWidgetState extends State<PublicChatWidget>
             content: Row(
               textDirection: TextDirection.rtl,
               children: [
-                Icon(
-                  LucideIcons.alertCircle,
-                  color: Colors.white,
-                  size: 20.sp,
-                ),
+                Icon(LucideIcons.alertCircle, color: Colors.white, size: 20.sp),
                 SizedBox(width: 12.w),
                 Expanded(
                   child: Text(

@@ -54,18 +54,17 @@ class CoachKnowledgeRanker {
     required CoachKnowledgeRankingInput input,
     required Iterable<KnowledgeNode> nodes,
   }) {
-    final ranked =
-        <CoachKnowledgeRankedNode>[
-          for (final node in nodes)
-            () {
-              final scored = _scoreNode(input: input, node: node);
-              return CoachKnowledgeRankedNode(
-                node: node,
-                score: scored.score,
-                trace: scored.trace,
-              );
-            }(),
-        ]..sort((a, b) => b.score.compareTo(a.score));
+    final ranked = <CoachKnowledgeRankedNode>[
+      for (final node in nodes)
+        () {
+          final scored = _scoreNode(input: input, node: node);
+          return CoachKnowledgeRankedNode(
+            node: node,
+            score: scored.score,
+            trace: scored.trace,
+          );
+        }(),
+    ]..sort((a, b) => b.score.compareTo(a.score));
 
     return List<CoachKnowledgeRankedNode>.unmodifiable(ranked);
   }
@@ -130,6 +129,10 @@ class CoachKnowledgeRanker {
       score += weights.knowledgePriority * priorityBoost;
       reasons.add('knowledge priority boost');
     }
+
+    // Rich history must not turn a new-program request into program editing.
+    // Context refines an intent; unrelated nodes remain fallback candidates.
+    if (!intentMatched) score *= 0.5;
 
     return _ScoredNode(
       score: score.clamp(0.0, 1.0),
@@ -206,8 +209,7 @@ class CoachKnowledgeRanker {
 
   bool _hasConversationState(CoachConversationState? state) {
     return state != null &&
-        (state.pendingQuestions.isNotEmpty ||
-            state.collectedFields.isNotEmpty);
+        (state.pendingQuestions.isNotEmpty || state.collectedFields.isNotEmpty);
   }
 
   double _priorityBoost(KnowledgeNode node) {
@@ -319,7 +321,7 @@ class _ScoredNode {
 /// Independent weights for each ranking signal.
 class CoachKnowledgeRankingWeights {
   const CoachKnowledgeRankingWeights({
-    this.intentMatch = 0.30,
+    this.intentMatch = 0.40,
     this.entityOverlap = 0.12,
     this.goalOverlap = 0.12,
     this.restrictionOverlap = 0.08,

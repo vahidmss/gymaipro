@@ -4,6 +4,10 @@ import { DailyLogDto } from './dto/client.dto';
 import { assertCanAssignProgram } from '../../common/program-access';
 import { AI_TRAINER_ID, STARTER_SOURCE } from './system.constants';
 import { RealtimeService } from '../../common/realtime.module';
+import { Optional } from '@nestjs/common';
+import { FinanceService } from '../finance/finance.service';
+import { customCatalogId } from './catalog-write';
+import { object } from '../finance/finance.rules';
 
 type LogKind = 'workout' | 'food';
 type Query = Record<string, string>;
@@ -20,9 +24,9 @@ const preferenceFields = new Set([
 
 @Injectable()
 export class ClientService {
-  constructor(private readonly prisma: PrismaService, private readonly events?: RealtimeService) {}
+  constructor(private readonly prisma: PrismaService, private readonly events?: RealtimeService, @Optional() private readonly finance?: FinanceService) {}
 
-  private profileRow(user: any) {
+  profileRow(user: any) {
     const p = user.profile || {};
     return {
       ...(p.clientDetails || {}),
@@ -117,6 +121,10 @@ export class ClientService {
       first_name: user.profile?.firstName, last_name: user.profile?.lastName,
       display_name: user.profile?.displayName, avatar_url: user.profile?.avatarUrl,
       bio: user.profile?.bio, is_system: user.isSystem,
+      ...(user.role === 'TRAINER' ? Object.fromEntries([
+        'monthly_training_cost', 'monthly_diet_cost', 'monthly_consulting_cost', 'package_discount_pct', 'package_final_cost',
+        'service_training_enabled', 'service_diet_enabled', 'service_consulting_enabled', 'service_package_enabled',
+      ].map(key => [key, (user.profile?.clientDetails as any)?.[key]])) : {}),
       points: user.profile?.points, total_points: user.profile?.points, league: user.profile?.league,
       rating: user.trainerDetail?.score ?? 0, review_count: user.trainerDetail?.reviewsCount ?? 0,
       student_count: user.trainerDetail?.activeClientsCount ?? 0,
@@ -159,6 +167,25 @@ export class ClientService {
     for (const field of preferenceFields) {
       if (body[field] !== undefined) details[field] = body[field];
     }
+    const priceFields = ['monthly_training_cost', 'monthly_diet_cost', 'monthly_consulting_cost', 'package_discount_pct', 'package_final_cost'];
+    const serviceFields = ['service_training_enabled', 'service_diet_enabled', 'service_consulting_enabled', 'service_package_enabled'];
+    if ([...priceFields, ...serviceFields].some(field => body[field] !== undefined)) {
+      const owner = await this.prisma.user.findUniqueOrThrow({ where: { id: userId } });
+      if (owner.role !== 'TRAINER' || owner.isSystem) throw new ForbiddenException('قیمت‌گذاری فقط برای مربی مجاز است');
+      for (const field of priceFields) {
+        if (body[field] === undefined) continue;
+        const value = body[field];
+        if (typeof value !== 'number' || !Number.isSafeInteger(value) || value < 0 || value > (field === 'package_discount_pct' ? 100 : 50000000)) throw new BadRequestException('قیمت یا تخفیف خدمت نامعتبر است');
+        details[field] = value;
+      }
+      for (const field of serviceFields) {
+        if (body[field] === undefined) continue;
+        if (typeof body[field] !== 'boolean') throw new BadRequestException('وضعیت خدمت نامعتبر است');
+        details[field] = body[field];
+      }
+      details.monthly_consulting_cost = Math.floor(Number(details.monthly_training_cost || 0) / 2);
+      details.package_final_cost = Math.floor((Number(details.monthly_training_cost || 0) + Number(details.monthly_diet_cost || 0)) * (1 - Number(details.package_discount_pct || 0) / 100));
+    }
     data.clientDetails = details;
     if (body.username !== undefined && (typeof body.username !== 'string' || !/^[a-zA-Z0-9_]{3,20}$/.test(body.username))) {
       throw new BadRequestException('username');
@@ -184,13 +211,16 @@ export class ClientService {
   }
 
   async exercises(query: Query = {}) {
+    const published = (await this.prisma.clientDocument.findMany({ where: { kind: 'custom_exercises',
+      user: { isActive: true, isBanned: false, role: { in: ['TRAINER', 'ADMIN'] } } } })).filter(r => object(r.data).is_public === true);
+    const publicIds = published.map(r => customCatalogId(r.id));
     const rows = await this.prisma.exercise.findMany({ where: {
       ...(query.id ? { id: Number(query.id) } : {}),
       ...(query.id_in ? { id: { in: this.arrayFilter(query.id_in).map(Number) } } : {}),
       ...(query.main_muscle ? { mainMuscle: query.main_muscle } : {}),
-      isCustom: false,
+      OR: [{ isCustom: false }, { isCustom: true, id: { in: publicIds } }],
     }, orderBy: { id: 'asc' }, take: Math.min(1000, Math.max(1, Number(query.limit) || 1000)) });
-    return rows.map(r => ({ ...(r.catalogData as object || {}),
+    return rows.filter(r => object(r.catalogData).is_deleted !== true && (!r.isCustom || published.some(p => p.id === object(r.catalogData).source_custom_id && p.userId === r.createdById))).map(r => ({ ...(r.catalogData as object || {}),
       id: r.id, name: r.name, main_muscle: r.mainMuscle, secondary_muscles: r.secondaryMuscles,
       difficulty: r.difficulty, equipment: r.equipment, exercise_type: r.exerciseType,
       short_description: r.shortDescription, detailed_description: r.detailedDescription,
@@ -351,7 +381,7 @@ export class ClientService {
     return kind === 'workout' ? this.prisma.workoutProgram : this.prisma.mealPlan;
   }
 
-  private programRow(kind: LogKind, row: any) {
+  programRow(kind: LogKind, row: any) {
     return {
       is_deleted: false,
       ...(row.clientDocument || {}),
@@ -427,6 +457,13 @@ export class ClientService {
       return saved;
     });
     if (notify) this.events?.user(athleteId, 'notification_changed', { refresh: true });
+      if (this.finance && athleteId !== userId && document.sent_at && document.is_deleted !== true) {
+        const purchase = await this.prisma.trainerPurchase.findFirst({ where: { trainerId: userId, userId: athleteId,
+          status: { in: ['paid', 'active'] }, serviceType: { in: [kind === 'food' ? 'diet' : 'training', 'package'] },
+          order: { status: 'completed' }, OR: [{ programSentAt: null, createdAt: { lte: row.createdAt } }, { programId: row.id },
+            { metadata: { path: ['deliveries', kind === 'food' ? 'diet' : 'training'], equals: row.id } }] }, orderBy: { createdAt: 'asc' } });
+        if (purchase) await this.finance.deliver(userId, purchase.id, { programId: row.id, programKind: kind });
+      }
     return this.programRow(kind, row);
   }
 

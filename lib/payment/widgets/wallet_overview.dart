@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
+import 'package:gymaipro/core/backend_client.dart';
 import 'package:gymaipro/payment/models/payment_transaction.dart';
 import 'package:gymaipro/payment/models/wallet.dart';
 import 'package:gymaipro/payment/services/payment_history_service.dart';
@@ -49,6 +50,8 @@ class WalletOverviewState extends State<WalletOverview> {
   Wallet? _wallet;
   List<_RecentEntry> _recentEntries = [];
   bool _isLoading = true;
+  bool _historyUnavailable = false;
+  int _loadVersion = 0;
   late final void Function(WalletRefreshSignal) _refreshListener;
 
   @override
@@ -56,9 +59,7 @@ class WalletOverviewState extends State<WalletOverview> {
     super.initState();
     _refreshListener = (WalletRefreshSignal signal) {
       if (mounted) {
-        unawaited(reload(
-          refreshBalance: !signal.balanceAlreadyRefreshed,
-        ));
+        unawaited(reload(refreshBalance: !signal.balanceAlreadyRefreshed));
       }
     };
     WalletRefreshNotifier.listen(_refreshListener);
@@ -88,42 +89,56 @@ class WalletOverviewState extends State<WalletOverview> {
 
   Future<void> _load() async {
     if (!mounted) return;
+    final version = ++_loadVersion;
+    final owner = BackendClient.instance.auth.currentUser?.id;
+    bool isCurrent() =>
+        mounted &&
+        version == _loadVersion &&
+        owner == BackendClient.instance.auth.currentUser?.id;
     setState(() => _isLoading = true);
 
     try {
       final overview = await _walletService.loadWalletOverview();
       final wallet = overview.wallet;
+      var historyUnavailable = overview.historyUnavailable;
 
       List<_RecentEntry> entries = overview.transactions
           .map((t) => _RecentEntry(date: t.createdAt, wallet: t))
           .toList();
 
       if (widget.includeGatewayPayments && wallet != null) {
-        final payments = await _paymentHistoryService.getDirectPayments(
-          limit: 10,
-        );
-        entries = [
-          ...entries,
-          ...payments.map((p) => _RecentEntry(date: p.createdAt, payment: p)),
-        ];
+        try {
+          final payments = await _paymentHistoryService.getDirectPayments(
+            limit: 10,
+            throwOnError: true,
+          );
+          entries = [
+            ...entries,
+            ...payments.map((p) => _RecentEntry(date: p.createdAt, payment: p)),
+          ];
+        } catch (_) {
+          historyUnavailable = true;
+        }
         entries.sort((a, b) => b.date.compareTo(a.date));
         entries = entries.take(12).toList();
       }
 
-      if (!mounted) return;
+      if (!isCurrent()) return;
       setState(() {
         _wallet = wallet;
         _recentEntries = entries;
+        _historyUnavailable = historyUnavailable;
       });
     } catch (e) {
       debugPrint('خطا در بارگذاری کیف پول: $e');
-      if (!mounted) return;
+      if (!isCurrent()) return;
       setState(() {
         _wallet = null;
         _recentEntries = [];
+        _historyUnavailable = true;
       });
     } finally {
-      if (mounted) setState(() => _isLoading = false);
+      if (isCurrent()) setState(() => _isLoading = false);
     }
   }
 
@@ -194,9 +209,14 @@ class WalletOverviewState extends State<WalletOverview> {
           ),
           SizedBox(height: 6.h),
           Text(
-            'لطفاً دوباره وارد شوید یا صفحه را تازه‌سازی کنید.',
+            'موجودی دریافت نشد؛ اتصال را بررسی و دوباره تلاش کن.',
             textAlign: TextAlign.center,
             style: WalletColors.captionStyle(context),
+          ),
+          TextButton.icon(
+            onPressed: () => reload(refreshBalance: true),
+            icon: const Icon(LucideIcons.refreshCw),
+            label: const Text('تلاش دوباره'),
           ),
         ],
       ),
@@ -212,7 +232,24 @@ class WalletOverviewState extends State<WalletOverview> {
           style: WalletColors.titleStyle(context).copyWith(fontSize: 15.sp),
         ),
         SizedBox(height: 8.h),
-        if (_recentEntries.isEmpty)
+        if (_historyUnavailable && _wallet != null)
+          Padding(
+            padding: EdgeInsets.symmetric(vertical: 12.h),
+            child: Column(
+              children: [
+                const Text(
+                  'بخشی از تاریخچه دریافت نشد؛ موجودی کیف پول قابل مشاهده است.',
+                  textAlign: TextAlign.center,
+                ),
+                TextButton.icon(
+                  onPressed: () => reload(),
+                  icon: const Icon(LucideIcons.refreshCw),
+                  label: const Text('دریافت دوبارهٔ تاریخچه'),
+                ),
+              ],
+            ),
+          ),
+        if (_recentEntries.isEmpty && !_historyUnavailable)
           Container(
             width: double.infinity,
             padding: EdgeInsets.symmetric(vertical: 28.h, horizontal: 16.w),
@@ -227,7 +264,7 @@ class WalletOverviewState extends State<WalletOverview> {
               style: WalletColors.captionStyle(context),
             ),
           )
-        else
+        else if (_recentEntries.isNotEmpty)
           Container(
             decoration: BoxDecoration(
               color: WalletColors.cardSurface(context),
@@ -239,10 +276,7 @@ class WalletOverviewState extends State<WalletOverview> {
               children: [
                 for (var i = 0; i < _recentEntries.length; i++) ...[
                   if (i > 0)
-                    Divider(
-                      height: 1,
-                      color: WalletColors.cardBorder(context),
-                    ),
+                    Divider(height: 1, color: WalletColors.cardBorder(context)),
                   _buildEntry(_recentEntries[i]),
                 ],
               ],

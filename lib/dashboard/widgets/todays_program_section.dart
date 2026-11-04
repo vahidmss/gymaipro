@@ -118,7 +118,7 @@ class _TodaysProgramSectionState extends State<TodaysProgramSection> {
                                 ),
                                 SizedBox(height: 8.h),
                                 Text(
-                                  'شروع تمرین',
+                                  'تمرین امروز',
                                   style: TextStyle(
                                     fontFamily: AppTheme.fontFamily,
                                     fontWeight: FontWeight.w900,
@@ -129,7 +129,7 @@ class _TodaysProgramSectionState extends State<TodaysProgramSection> {
                                 ),
                                 SizedBox(height: 5.h),
                                 Text(
-                                  'ثبت ست‌ها، وزنه و پیشرفت جلسه',
+                                  'جلسه‌ات را انتخاب کن و ست‌ها را ثبت کن',
                                   style: TextStyle(
                                     fontFamily: AppTheme.fontFamily,
                                     fontWeight: FontWeight.w500,

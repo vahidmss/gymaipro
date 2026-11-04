@@ -1,5 +1,5 @@
 import { TrainerDataService } from '../client/trainer-data.service';
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { Role } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
 
@@ -62,15 +62,23 @@ export class AdminService {
     return { success: true, approved: approve };
   }
 
-  async toggleBanUser(userId: string) {
-    const user = await this.prisma.user.findUnique({ where: { id: userId } });
+  async toggleBanUser(userId: string, actor: string) {
+    return this.prisma.$transaction(async tx => {
+    const admin = await tx.user.findUnique({ where: { id: actor } });
+    if (!admin || admin.role !== 'ADMIN' || !admin.isActive || admin.isBanned) throw new ForbiddenException();
+    await tx.$queryRaw`SELECT id FROM users WHERE id = ${userId} FOR UPDATE`;
+    const user = await tx.user.findUnique({ where: { id: userId } });
     if (!user) throw new NotFoundException('کاربر یافت نشد');
+    if (userId === actor || user.isSystem) throw new ForbiddenException('مسدودسازی این حساب مجاز نیست');
 
-    const updated = await this.prisma.user.update({
+    const updated = await tx.user.update({
       where: { id: userId },
       data: { isBanned: !user.isBanned },
     });
 
+    await tx.financeAudit.create({ data: { actorId: actor, userId, action: 'admin_user_ban', entityId: userId, data: { is_banned: updated.isBanned } } });
+
     return { id: updated.id, isBanned: updated.isBanned };
+    });
   }
 }

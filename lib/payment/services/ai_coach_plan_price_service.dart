@@ -32,14 +32,18 @@ class AiCoachPlanPriceService {
         print('خطا در دریافت قیمت پلن $planId: $e');
       }
     }
-    return CoachPlanCatalog.fallbackPrice(planId);
+    return AiCoachPlanPrice.fromJson({
+      ...CoachPlanCatalog.fallbackPrice(planId).toJson(),
+      'is_active': false,
+    });
   }
 
   /// همه قیمت‌های فعال فروش‌پذیر
   Future<List<AiCoachPlanPrice>> getActiveSellablePrices() async {
     final results = <AiCoachPlanPrice>[];
     for (final planId in CoachPlanCatalog.sellablePlanIds) {
-      results.add(await getActivePrice(planId));
+      final price = await getActivePrice(planId);
+      if (price.isActive) results.add(price);
     }
     return results;
   }
@@ -77,12 +81,6 @@ class AiCoachPlanPriceService {
   }) async {
     try {
       final userId = _client.auth.currentUser?.id;
-
-      await _client
-          .from('ai_coach_plan_prices')
-          .update({'is_active': false, 'updated_at': DateTime.now().toIso8601String()})
-          .eq('plan_id', planId)
-          .eq('is_active', true);
 
       final response = await _client
           .from('ai_coach_plan_prices')

@@ -1,3 +1,7 @@
+import 'dart:async';
+
+import 'package:gymaipro/config/app_config.dart';
+
 import 'dart:convert';
 import 'dart:math';
 
@@ -168,16 +172,16 @@ class WorkoutProgramService {
             .from('workout_programs')
             .update({
               'sent_at': sentAt.toIso8601String(),
-              'editable_until':
-                  sentAt.add(const Duration(days: 3)).toIso8601String(),
-              'expiry_date':
-                  sentAt.add(const Duration(days: 33)).toIso8601String(),
+              'editable_until': sentAt
+                  .add(const Duration(days: 3))
+                  .toIso8601String(),
+              'expiry_date': sentAt
+                  .add(const Duration(days: 33))
+                  .toIso8601String(),
             })
             .eq('id', map['id'].toString());
         fixed++;
-        debugPrint(
-          'Self-service AI program published for lists: ${map['id']}',
-        );
+        debugPrint('Self-service AI program published for lists: ${map['id']}');
       }
       if (fixed > 0) {
         _cachedPrograms = [];
@@ -377,112 +381,33 @@ class WorkoutProgramService {
   // Get a specific program by ID
   Future<WorkoutProgram?> getProgramById(String programId) async {
     await init();
-
-    // First, try to load from SharedPreferences cache (instant)
-    final cachedProgram = await _loadProgramFromCache(programId);
-    if (cachedProgram != null) {
-      // Update from database in background (non-blocking)
-      _updateProgramFromDatabaseInBackground(programId, cachedProgram);
-      return cachedProgram;
+    final owner = _client.auth.currentUser?.id;
+    if (owner == null) return null;
+    final cached = await _loadProgramFromCache(programId);
+    if (_client.auth.currentUser?.id != owner) return null;
+    if (cached != null) {
+      unawaited(_updateProgramFromDatabaseInBackground(programId, cached));
+      return cached;
     }
-
-    // If offline, try in-memory cache only
-    final isOnline = await ConnectivityService.instance.checkNow();
-    if (!isOnline) {
-      final cached = _cachedPrograms.firstWhere(
-        (p) => p.id == programId,
-        orElse: WorkoutProgram.empty,
-      );
-      return cached.id.isEmpty ? null : cached;
+    if (!await ConnectivityService.instance.checkNow()) {
+      if (_client.auth.currentUser?.id != owner) return null;
+      return _cachedPrograms.where((p) => p.id == programId).firstOrNull;
     }
-
-    // Load from database
-    final Map<String, dynamic>? response = await _client
+    final row = await _client
         .from('workout_programs')
         .select()
         .eq('id', programId)
         .maybeSingle();
-
-    if (response != null) {
-      try {
-        // Check if data is already a Map or still a String
-        final dynamic data = response['data'];
-        Map<String, dynamic> programData;
-
-        if (data is String) {
-          programData = Map<String, dynamic>.from(jsonDecode(data) as Map);
-        } else if (data is Map<String, dynamic>) {
-          programData = Map<String, dynamic>.from(data);
-        } else {
-          debugPrint(
-            'نوع داده ناشناخته برای برنامه تمرینی: ${data.runtimeType}',
-          );
-          return null;
-        }
-
-        // Ensure program_name is included as per the WorkoutProgram.fromJson requirements
-        if (!programData.containsKey('program_name') &&
-            response.containsKey('program_name')) {
-          programData['program_name'] = response['program_name'];
-        }
-
-        // Make sure we include the database ID
-        if (!programData.containsKey('id') || programData['id'] == null) {
-          programData['id'] = response['id'];
-        }
-
-        // Include timestamps from DB so createdAt is correct
-        if (!programData.containsKey('created_at') &&
-            response.containsKey('created_at')) {
-          programData['created_at'] = response['created_at'];
-        }
-        if (!programData.containsKey('updated_at') &&
-            response.containsKey('updated_at')) {
-          programData['updated_at'] = response['updated_at'];
-        }
-        if (response.containsKey('sent_at')) {
-          programData['sent_at'] = response['sent_at'];
-        }
-
-        // Include owner/trainer identifiers
-        if (response.containsKey('user_id')) {
-          programData['user_id'] = response['user_id'];
-        }
-        if (response.containsKey('trainer_id')) {
-          programData['trainer_id'] = response['trainer_id'];
-        }
-
-        final program = WorkoutProgram.fromJson(programData);
-        debugPrint(
-          'برنامه "${program.name}" با ${program.sessions.length} سشن از دیتابیس بارگذاری شد',
-        );
-
-        // Save to SharedPreferences cache
-        await _saveProgramToCache(program);
-
-        // Update in-memory cache (replace by id if exists)
-        _cachedPrograms
-          ..removeWhere((p) => p.id == program.id)
-          ..add(program);
-
-        return program;
-      } catch (e) {
-        debugPrint('خطا در پارس کردن برنامه تمرینی با شناسه $programId: $e');
-        // Fallback to cache if available
-        final cached = _cachedPrograms.firstWhere(
-          (p) => p.id == programId,
-          orElse: WorkoutProgram.empty,
-        );
-        return cached.id.isEmpty ? null : cached;
-      }
-    }
-
-    // Not found in DB, fallback to cache if present
-    final cached = _cachedPrograms.firstWhere(
-      (p) => p.id == programId,
-      orElse: WorkoutProgram.empty,
-    );
-    return cached.id.isEmpty ? null : cached;
+    if (row == null || _client.auth.currentUser?.id != owner) return null;
+    // The row owns identity and metadata; embedded JSON may contain a draft ID.
+    final program = _parseProgramFromRow(row);
+    if (program == null) return null;
+    await _saveProgramToCache(program);
+    if (_client.auth.currentUser?.id != owner) return null;
+    _cachedPrograms
+      ..removeWhere((p) => p.id == program.id)
+      ..add(program);
+    return program;
   }
 
   // Create a new workout program
@@ -555,7 +480,9 @@ class WorkoutProgramService {
       // اگر autoSend=false باشد، برنامه را در دیتابیس ذخیره نمی‌کنیم
       // فقط برای برنامه‌های AI (autoSend=true) یا زمانی که sendProgram فراخوانی می‌شود
       if (!autoSend) {
-        debugPrint('⚠️ createProgram با autoSend=false فراخوانی شد - برنامه در دیتابیس ذخیره نمی‌شود');
+        debugPrint(
+          '⚠️ createProgram با autoSend=false فراخوانی شد - برنامه در دیتابیس ذخیره نمی‌شود',
+        );
         debugPrint('برنامه فقط در حافظه محلی ذخیره می‌شود تا زمان ارسال');
         // فقط برنامه را با timestamps برگردان
         return program;
@@ -602,10 +529,12 @@ class WorkoutProgramService {
       } else if (autoSend) {
         final sentAt = DateTime.now();
         insertData['sent_at'] = sentAt.toIso8601String();
-        insertData['editable_until'] =
-            sentAt.add(const Duration(days: 3)).toIso8601String();
-        insertData['expiry_date'] =
-            sentAt.add(const Duration(days: 33)).toIso8601String();
+        insertData['editable_until'] = sentAt
+            .add(const Duration(days: 3))
+            .toIso8601String();
+        insertData['expiry_date'] = sentAt
+            .add(const Duration(days: 33))
+            .toIso8601String();
         debugPrint(
           'برنامه AI با autoSend ثبت شد (sent_at/expiry همان‌جا نوشته شد)',
         );
@@ -712,11 +641,15 @@ class WorkoutProgramService {
   Future<void> _updatePendingSubscriptionAfterProgram({
     required String trainerId,
     required String userId,
-    required DateTime sentAt, required DateTime editableUntil, String? subscriptionId,
+    required DateTime sentAt,
+    required DateTime editableUntil,
+    String? subscriptionId,
     String? paymentTransactionId,
     Map<String, dynamic>? programDataPreview,
   }) async {
-    debugPrint('🔔 _updatePendingSubscriptionAfterProgram فراخوانی شد - program_registration_date تنظیم می‌شود');
+    debugPrint(
+      '🔔 _updatePendingSubscriptionAfterProgram فراخوانی شد - program_registration_date تنظیم می‌شود',
+    );
     debugPrint('⚠️ این تابع فقط باید در sendProgram فراخوانی شود');
     try {
       Map<String, dynamic>? sub;
@@ -750,8 +683,12 @@ class WorkoutProgramService {
             .eq('trainer_id', trainerId)
             .eq('user_id', userId)
             // در حالت fallback، pending را هم در نظر بگیر تا درخواست‌های ثبت‌شده بدون پرداخت قبلی هم منتقل شوند
-            .or('status.eq.pending,status.eq.paid,status.eq.active')
-            .or('program_status.eq.not_started,program_status.eq.delayed')
+            .inFilter('status', ['paid', 'active'])
+            .inFilter('program_status', [
+              'not_started',
+              'in_progress',
+              'delayed',
+            ])
             .order('created_at', ascending: false)
             .limit(1);
         sub = await q.maybeSingle();
@@ -773,16 +710,6 @@ class WorkoutProgramService {
         editableUntil: editableUntil,
       );
 
-      if (programDataPreview != null) {
-        await _client.from('trainer_subscriptions').update({
-          'metadata': {
-            'registered_by_trainer': true,
-            'program_preview': programDataPreview,
-          },
-          'updated_at': DateTime.now().toIso8601String(),
-        }).eq('id', subId);
-      }
-
       debugPrint('✅ Escrow به‌روز شد پس از ارسال برنامه: $subId');
     } catch (e) {
       debugPrint('خطا در به‌روزرسانی وضعیت اشتراک پس از ایجاد برنامه: $e');
@@ -798,8 +725,9 @@ class WorkoutProgramService {
     try {
       String trainerName = 'مربی شما';
       try {
-        final trainerProfile =
-            await ProfileRepository.instance.fetchProfile(trainerId);
+        final trainerProfile = await ProfileRepository.instance.fetchProfile(
+          trainerId,
+        );
         trainerName = ProfileRepository.instance.displayNameFromMap(
           trainerProfile,
           fallback: trainerName,
@@ -960,10 +888,11 @@ class WorkoutProgramService {
 
       if (response.isNotEmpty) {
         debugPrint('پاسخ به‌روزرسانی: ${response.length} سطر');
-        
+
         // Parse the updated program from database response
         try {
-          final Map<String, dynamic> responseData = response[0] as Map<String, dynamic>;
+          final Map<String, dynamic> responseData =
+              response[0] as Map<String, dynamic>;
           final dynamic data = responseData['data'];
           Map<String, dynamic> programData;
 
@@ -1244,8 +1173,12 @@ class WorkoutProgramService {
           .maybeSingle();
 
       if (existingProgram == null) {
-        debugPrint('⚠️ برنامه در دیتابیس یافت نشد - باید ابتدا با createProgram ایجاد شود');
-        throw Exception('برنامه در دیتابیس یافت نشد. لطفاً ابتدا برنامه را ذخیره کنید.');
+        debugPrint(
+          '⚠️ برنامه در دیتابیس یافت نشد - باید ابتدا با createProgram ایجاد شود',
+        );
+        throw Exception(
+          'برنامه در دیتابیس یافت نشد. لطفاً ابتدا برنامه را ذخیره کنید.',
+        );
       }
 
       // بررسی اینکه آیا برنامه قبلاً ارسال شده است یا نه
@@ -1276,13 +1209,16 @@ class WorkoutProgramService {
       final userId = programData['user_id'] as String?;
       final trainerId = programData['trainer_id'] as String?;
       final programName = programData['program_name'] as String? ?? '';
-      
-      if (trainerId != null && trainerId.isNotEmpty && userId != null && userId.isNotEmpty) {
+
+      if (trainerId != null &&
+          trainerId.isNotEmpty &&
+          userId != null &&
+          userId.isNotEmpty) {
         // پیدا کردن subscription مرتبط برای به‌روزرسانی و محاسبه زمان انتظار
         Map<String, dynamic>? sub;
         String? foundPaymentTransactionId;
         String? foundSubscriptionId;
-        
+
         try {
           if (subscriptionId != null && subscriptionId.isNotEmpty) {
             sub = await _client
@@ -1295,24 +1231,27 @@ class WorkoutProgramService {
           }
 
           sub ??= await _client
-                .from('trainer_subscriptions')
-                .select('id, created_at, payment_transaction_id')
-                .eq('trainer_id', trainerId)
-                .eq('user_id', userId)
-                .eq('service_type', 'training')
-                .order('created_at', ascending: false)
-                .limit(1)
-                .maybeSingle();
-          
+              .from('trainer_subscriptions')
+              .select('id, created_at, payment_transaction_id')
+              .eq('trainer_id', trainerId)
+              .eq('user_id', userId)
+              .eq('service_type', 'training')
+              .order('created_at', ascending: false)
+              .limit(1)
+              .maybeSingle();
+
           if (sub != null) {
             foundSubscriptionId = sub['id'] as String?;
-            foundPaymentTransactionId = sub['payment_transaction_id'] as String?;
+            foundPaymentTransactionId =
+                sub['payment_transaction_id'] as String?;
           }
-          
+
           // به‌روزرسانی subscription (program_registration_date و program_status)
           // این تنها جایی است که program_registration_date تنظیم می‌شود
           if (sub != null) {
-            debugPrint('✅ تنظیم program_registration_date در sendProgram (تنها محل مجاز)');
+            debugPrint(
+              '✅ تنظیم program_registration_date در sendProgram (تنها محل مجاز)',
+            );
             await _updatePendingSubscriptionAfterProgram(
               trainerId: trainerId,
               userId: userId,
@@ -1330,27 +1269,9 @@ class WorkoutProgramService {
           debugPrint('⚠️ خطا در به‌روزرسانی subscription: $e');
           // خطا در به‌روزرسانی subscription نباید جریان اصلی را متوقف کند
         }
-        
-        try {
 
+        try {
           // محاسبه زمان انتظار (از created_at subscription تا sent_at program)
-          if (sub != null && sub['created_at'] != null) {
-            final subscriptionCreatedAt = DateTime.parse(
-              sub['created_at'] as String,
-            );
-            final responseTimeSeconds = sentAt.difference(subscriptionCreatedAt).inSeconds;
-            
-            // ذخیره زمان انتظار در subscription
-            await _client
-                .from('trainer_subscriptions')
-                .update({
-                  'program_response_time': responseTimeSeconds,
-                  'updated_at': now.toIso8601String(),
-                })
-                .eq('id', sub['id'] as String);
-            
-            debugPrint('زمان انتظار تا ارسال برنامه: $responseTimeSeconds ثانیه (${(responseTimeSeconds / 3600).toStringAsFixed(2)} ساعت)');
-          }
         } catch (e) {
           debugPrint('⚠️ خطا در محاسبه زمان انتظار: $e');
           // خطا در محاسبه زمان انتظار نباید جریان اصلی را متوقف کند
@@ -1441,113 +1362,67 @@ class WorkoutProgramService {
 
   // Load programs from GymBackend
   Future<void> _loadPrograms() async {
-    final userId = await AuthHelper.getCurrentUserId();
-    if (userId == null) {
+    final owner = await AuthHelper.getCurrentUserId();
+    if (owner == null) {
       _cachedPrograms = [];
       return;
     }
-
     try {
-      // Load from GymBackend
-      // فقط برنامه‌های ارسال شده را برای شاگرد نمایش می‌دهیم
-      final List<dynamic> response = await _client
+      final rows = await _client
           .from('workout_programs')
           .select()
-          .eq('user_id', userId)
+          .eq('user_id', owner)
           .eq('is_deleted', false)
-          .not('sent_at', 'is', null) // فقط برنامه‌های ارسال شده
+          .not('sent_at', 'is', null)
           .order('updated_at', ascending: false);
-
-      final List<WorkoutProgram> programs = [];
-
-      for (final item in response) {
-        final mapItem = item as Map;
-        try {
-          // Check if data is already a Map or still a String
-          final dynamic data = mapItem['data'];
-          Map<String, dynamic> programData;
-
-          if (data is String) {
-            programData = Map<String, dynamic>.from(jsonDecode(data) as Map);
-          } else if (data is Map<String, dynamic>) {
-            programData = Map<String, dynamic>.from(data);
-          } else {
-            debugPrint(
-              'نوع داده برنامه تمرینی ناشناخته است: ${data.runtimeType}',
-            );
-            continue;
-          }
-
-          // اطمینان از وجود فیلدهای ضروری در داده
-          if (!programData.containsKey('program_name') &&
-              mapItem.containsKey('program_name')) {
-            programData['program_name'] = mapItem['program_name'];
-          }
-
-          // استفاده از شناسه ردیف جدول به جای شناسه داخل JSON
-          final String dbId = mapItem['id'].toString();
-          programData['id'] = dbId;
-          programData['db_id'] =
-              dbId; // ذخیره شناسه اصلی دیتابیس در یک فیلد جداگانه
-          debugPrint('شناسه دیتابیس برای "${mapItem['program_name']}": $dbId');
-
-          // اگر created_at و updated_at در دیتا وجود ندارند از موارد موجود در جدول استفاده کنیم
-          if (!programData.containsKey('created_at') &&
-              mapItem.containsKey('created_at')) {
-            programData['created_at'] = mapItem['created_at'];
-          }
-
-          if (!programData.containsKey('updated_at') &&
-              mapItem.containsKey('updated_at')) {
-            programData['updated_at'] = mapItem['updated_at'];
-          }
-
-          // بررسی ساختار sessions و در صورت نیاز پر کردن آن
-          programData.putIfAbsent('sessions', () => <Map<String, dynamic>>[]);
-
-          final program = WorkoutProgram.fromJson(programData);
-          debugPrint(
-            'برنامه "${program.name}" با ${program.sessions.length} سشن بارگذاری شد',
-          );
-          programs.add(program);
-        } catch (e) {
-          debugPrint('خطا در پارس کردن برنامه تمرینی: $e');
-          // Skip this program and continue with others
-        }
-      }
-
-      if (_client.auth.currentUser?.id != userId) return;
-      _cachedPrograms = programs;
-    } catch (e) {
-      debugPrint('خطا در بارگذاری برنامه‌های تمرینی: $e');
-      // Keep using the cached programs if loading fails
+      final programs = rows
+          .map((row) => _parseProgramFromRow(row))
+          .whereType<WorkoutProgram>()
+          .toList();
+      if (_client.auth.currentUser?.id == owner) _cachedPrograms = programs;
+    } catch (_) {
+      // An offline refresh keeps the current account's in-memory cache.
     }
+  }
+
+  String? _programCacheKey(String programId) {
+    final owner = _client.auth.currentUser?.id;
+    if (owner == null) return null;
+    final server = base64UrlEncode(utf8.encode(AppConfig.apiBaseUrl));
+    return 'workout_program_v2_${server}_${owner}_$programId';
   }
 
   /// Load program from SharedPreferences cache
   Future<WorkoutProgram?> _loadProgramFromCache(String programId) async {
+    final key = _programCacheKey(programId);
+    if (key == null) return null;
     try {
       final prefs = await SharedPreferences.getInstance();
-      final key = 'workout_program_$programId';
-      final jsonStr = prefs.getString(key);
-      if (jsonStr == null) return null;
-      final jsonMap = jsonDecode(jsonStr) as Map<String, dynamic>;
-      return WorkoutProgram.fromJson(jsonMap);
-    } catch (e) {
-      debugPrint('Error loading program from cache: $e');
+      if (_programCacheKey(programId) != key) return null;
+      final value = prefs.getString(key);
+      if (value == null) return null;
+      final json = Map<String, dynamic>.from(jsonDecode(value) as Map);
+      if (json['id'] != programId) return null;
+      final program = WorkoutProgram.fromJson(json);
+      final owner = _client.auth.currentUser?.id;
+      if (program.userId != owner && program.trainerId != owner) return null;
+      return program;
+    } catch (_) {
       return null;
     }
   }
 
   /// Save program to SharedPreferences cache
   Future<void> _saveProgramToCache(WorkoutProgram program) async {
+    final key = _programCacheKey(program.id);
+    final owner = _client.auth.currentUser?.id;
+    if (key == null || (program.userId != owner && program.trainerId != owner))
+      return;
     try {
       final prefs = await SharedPreferences.getInstance();
-      final key = 'workout_program_${program.id}';
+      if (_programCacheKey(program.id) != key) return;
       await prefs.setString(key, jsonEncode(program.toJson()));
-    } catch (e) {
-      debugPrint('Error saving program to cache: $e');
-    }
+    } catch (_) {}
   }
 
   /// Update program from database in background (non-blocking)
@@ -1555,66 +1430,38 @@ class WorkoutProgramService {
     String programId,
     WorkoutProgram cachedProgram,
   ) async {
+    final owner = _client.auth.currentUser?.id;
     try {
-      final response = await _client
+      final row = await _client
           .from('workout_programs')
           .select()
           .eq('id', programId)
           .maybeSingle();
-
-      if (response != null) {
-        try {
-          final dynamic data = response['data'];
-          Map<String, dynamic> programData;
-
-          if (data is String) {
-            programData = Map<String, dynamic>.from(jsonDecode(data) as Map);
-          } else if (data is Map<String, dynamic>) {
-            programData = Map<String, dynamic>.from(data);
-          } else {
-            return;
-          }
-
-          if (response.containsKey('program_name')) {
-            programData['program_name'] = response['program_name'];
-          }
-
-          final String dbId = response['id'].toString();
-          programData['id'] = dbId;
-          programData['db_id'] = dbId;
-
-          if (response.containsKey('created_at')) {
-            programData['created_at'] = response['created_at'];
-          }
-          if (response.containsKey('updated_at')) {
-            programData['updated_at'] = response['updated_at'];
-          }
-          if (response.containsKey('sent_at')) {
-            programData['sent_at'] = response['sent_at'];
-          }
-          if (response.containsKey('user_id')) {
-            programData['user_id'] = response['user_id'];
-          }
-          if (response.containsKey('trainer_id')) {
-            programData['trainer_id'] = response['trainer_id'];
-          }
-
-          final program = WorkoutProgram.fromJson(programData);
-
-          // Only update cache if database version is newer
-          if (program.updatedAt.isAfter(cachedProgram.updatedAt)) {
-            await _saveProgramToCache(program);
-            _cachedPrograms
-              ..removeWhere((p) => p.id == program.id)
-              ..add(program);
-          }
-        } catch (e) {
-          debugPrint('Error parsing program in background: $e');
+      if (_client.auth.currentUser?.id != owner) return;
+      if (row == null) {
+        final key = _programCacheKey(programId);
+        if (key != null) {
+          final prefs = await SharedPreferences.getInstance();
+          await prefs.remove(key);
         }
+        if (_client.auth.currentUser?.id != owner) return;
+        _cachedPrograms.removeWhere((p) => p.id == programId);
+        return;
       }
-    } catch (e) {
-      debugPrint('Error updating program from database in background: $e');
-      // Silently fail - cache is still valid
+      final program = _parseProgramFromRow(row);
+      if (program == null) return;
+      if (program.updatedAt.isAfter(cachedProgram.updatedAt) ||
+          program.generatedBy != cachedProgram.generatedBy ||
+          program.trainerId != cachedProgram.trainerId ||
+          program.name != cachedProgram.name) {
+        await _saveProgramToCache(program);
+        if (_client.auth.currentUser?.id != owner) return;
+        _cachedPrograms
+          ..removeWhere((p) => p.id == program.id)
+          ..add(program);
+      }
+    } catch (_) {
+      // Temporary network failures do not discard the offline copy.
     }
   }
 }

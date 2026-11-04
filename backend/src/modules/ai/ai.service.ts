@@ -1,22 +1,24 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import axios from 'axios';
+import { randomUUID } from 'node:crypto';
 import { PrismaService } from '../../prisma/prisma.service';
 import { GenerateAiPlanDto } from './dto/ai.dto';
+import { AiProxyService } from './ai-proxy';
+import { FinanceService } from '../finance/finance.service';
 
 @Injectable()
 export class AiService {
   private readonly logger = new Logger(AiService.name);
   private readonly apiKey: string;
-  private readonly baseUrl: string;
   private readonly defaultModel: string;
 
   constructor(
     private prisma: PrismaService,
     private configService: ConfigService,
+    private proxy: AiProxyService,
+    private finance: FinanceService,
   ) {
     this.apiKey = this.configService.get<string>('OPENAI_API_KEY', '');
-    this.baseUrl = this.configService.get<string>('OPENAI_BASE_URL', 'https://api.openai.com/v1');
     this.defaultModel = this.configService.get<string>('OPENAI_DEFAULT_MODEL', 'gpt-4o-mini');
   }
 
@@ -51,9 +53,8 @@ ${userContext}
 
     if (this.apiKey) {
       try {
-        const response = await axios.post(
-          `${this.baseUrl}/chat/completions`,
-          {
+        const data = await this.proxy.complete(userId, {
+            feature: 'coach_chat', requestKey: randomUUID(),
             model: this.defaultModel,
             messages: [
               { role: 'system', content: systemPrompt },
@@ -61,17 +62,9 @@ ${userContext}
             ],
             temperature: 0.7,
             max_completion_tokens: 800,
-          },
-          {
-            headers: {
-              Authorization: `Bearer ${this.apiKey}`,
-              'Content-Type': 'application/json',
-            },
-            timeout: 30000,
-          },
-        );
-        modelUsed = response.data?.model || this.defaultModel;
-        aiReply = response.data?.choices?.[0]?.message?.content || 'پاسخی دریافت نشد.';
+          });
+        modelUsed = data.model || this.defaultModel;
+        aiReply = data.choices?.[0]?.message?.content || 'پاسخی دریافت نشد.';
       } catch (error) {
         this.logger.warn('OpenAI call failed; using rule-based reply');
         aiReply = this.getFallbackReply(userMessage, profile);
@@ -101,6 +94,7 @@ ${userContext}
    * Generate AI Workout Program.
    */
   async generateWorkoutPlan(userId: string, dto: GenerateAiPlanDto) {
+    await this.finance.requireAiAccess(userId);
     const prompt = `برنامه تمرینی ${dto.daysPerWeek} روزه برای هدف ${dto.goal} با تجهیزات ${dto.equipment || 'باشگاه کامل'}.`;
 
     const chatResult = await this.chatWithCoach(

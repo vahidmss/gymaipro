@@ -7,22 +7,25 @@ import 'package:gymaipro/core/backend_client.dart';
 
 /// سرویس مدیریت ذخیره‌سازی تحلیل‌های پیشرفت
 class ProgressAnalysisStorageService {
-  static const String _analysesKey = 'progress_analyses';
-  static const String _currentAnalysisKey = 'progress_analysis_current';
+  String _analysesKey(String owner) => 'progress_analyses_$owner';
+  String _currentAnalysisKey(String owner) =>
+      'progress_analysis_current_$owner';
   final BackendClient _backend = GymBackend.instance.client;
   final String _tableName = 'progress_analyses';
 
   /// ذخیره تحلیل در حافظه داخلی
   Future<void> saveAnalysisLocally(ProgressAnalysis analysis) async {
     try {
+      final owner = analysis.userId;
       final prefs = await SharedPreferences.getInstance();
-      
+      if (_backend.auth.currentUser?.id != owner) return;
+
       // دریافت لیست تحلیل‌های موجود
-      final analysesJson = prefs.getString(_analysesKey);
+      final analysesJson = prefs.getString(_analysesKey(owner));
       final List<Map<String, dynamic>> analyses = analysesJson != null
           ? (jsonDecode(analysesJson) as List<dynamic>)
-              .map((e) => e as Map<String, dynamic>)
-              .toList()
+                .map((e) => e as Map<String, dynamic>)
+                .toList()
           : [];
 
       // اضافه کردن تحلیل جدید به ابتدای لیست
@@ -32,14 +35,11 @@ class ProgressAnalysisStorageService {
       final limitedAnalyses = analyses.take(10).toList();
 
       // ذخیره در SharedPreferences
-      await prefs.setString(
-        _analysesKey,
-        jsonEncode(limitedAnalyses),
-      );
+      await prefs.setString(_analysesKey(owner), jsonEncode(limitedAnalyses));
 
       // ذخیره تحلیل فعلی
       await prefs.setString(
-        _currentAnalysisKey,
+        _currentAnalysisKey(owner),
         jsonEncode(analysis.toLocalMap()),
       );
 
@@ -56,6 +56,8 @@ class ProgressAnalysisStorageService {
   /// ذخیره تحلیل در دیتابیس
   Future<void> saveAnalysisToDatabase(ProgressAnalysis analysis) async {
     try {
+      if (_backend.auth.currentUser?.id != analysis.userId)
+        throw StateError('Session changed during analysis');
       await _backend.from(_tableName).insert(analysis.toJson());
 
       if (kDebugMode) {
@@ -88,8 +90,11 @@ class ProgressAnalysisStorageService {
   /// دریافت تحلیل‌های از حافظه داخلی
   Future<List<ProgressAnalysis>> getLocalAnalyses() async {
     try {
+      final owner = _backend.auth.currentUser?.id;
+      if (owner == null) return [];
       final prefs = await SharedPreferences.getInstance();
-      final analysesJson = prefs.getString(_analysesKey);
+      if (_backend.auth.currentUser?.id != owner) return [];
+      final analysesJson = prefs.getString(_analysesKey(owner));
 
       if (analysesJson == null) {
         return [];
@@ -98,6 +103,7 @@ class ProgressAnalysisStorageService {
       final analysesList = jsonDecode(analysesJson) as List<dynamic>;
       return analysesList
           .map((e) => ProgressAnalysis.fromLocalMap(e as Map<String, dynamic>))
+          .where((a) => a.userId == owner)
           .toList();
     } catch (e) {
       if (kDebugMode) {
@@ -108,9 +114,7 @@ class ProgressAnalysisStorageService {
   }
 
   /// دریافت تحلیل‌های از دیتابیس
-  Future<List<ProgressAnalysis>> getDatabaseAnalyses({
-    int? limit,
-  }) async {
+  Future<List<ProgressAnalysis>> getDatabaseAnalyses({int? limit}) async {
     try {
       final userId = _backend.auth.currentUser?.id;
       if (userId == null) {
@@ -142,15 +146,19 @@ class ProgressAnalysisStorageService {
   /// دریافت تحلیل فعلی از حافظه داخلی
   Future<ProgressAnalysis?> getCurrentAnalysis() async {
     try {
+      final owner = _backend.auth.currentUser?.id;
+      if (owner == null) return null;
       final prefs = await SharedPreferences.getInstance();
-      final currentJson = prefs.getString(_currentAnalysisKey);
+      if (_backend.auth.currentUser?.id != owner) return null;
+      final currentJson = prefs.getString(_currentAnalysisKey(owner));
 
       if (currentJson == null) {
         return null;
       }
 
       final currentMap = jsonDecode(currentJson) as Map<String, dynamic>;
-      return ProgressAnalysis.fromLocalMap(currentMap);
+      final analysis = ProgressAnalysis.fromLocalMap(currentMap);
+      return analysis.userId == owner ? analysis : null;
     } catch (e) {
       if (kDebugMode) {
         print('Error getting current analysis: $e');
@@ -161,33 +169,40 @@ class ProgressAnalysisStorageService {
 
   /// دریافت تمام تحلیل‌ها (اول از دیتابیس، اگر نبود از حافظه داخلی)
   Future<List<ProgressAnalysis>> getAllAnalyses() async {
+    final owner = _backend.auth.currentUser?.id;
+    if (owner == null) return [];
     // اول تلاش می‌کنیم از دیتابیس بگیریم
     final databaseAnalyses = await getDatabaseAnalyses();
-    
+
     if (databaseAnalyses.isNotEmpty) {
       // ذخیره در حافظه داخلی برای دسترسی سریع‌تر
       final prefs = await SharedPreferences.getInstance();
+      if (_backend.auth.currentUser?.id != owner) return [];
       final limited = databaseAnalyses.take(10).toList();
       await prefs.setString(
-        _analysesKey,
+        _analysesKey(owner),
         jsonEncode(limited.map((a) => a.toLocalMap()).toList()),
       );
       return databaseAnalyses;
     }
 
     // اگر دیتابیس خالی بود، از حافظه داخلی بگیر
+    if (_backend.auth.currentUser?.id != owner) return [];
     return getLocalAnalyses();
   }
 
   /// حذف تحلیل از حافظه داخلی
   Future<void> deleteLocalAnalysis(String analysisId) async {
     try {
+      final owner = _backend.auth.currentUser?.id;
+      if (owner == null) return;
       final prefs = await SharedPreferences.getInstance();
       final analyses = await getLocalAnalyses();
+      if (_backend.auth.currentUser?.id != owner) return;
       final updated = analyses.where((a) => a.id != analysisId).toList();
 
       await prefs.setString(
-        _analysesKey,
+        _analysesKey(owner),
         jsonEncode(updated.map((a) => a.toLocalMap()).toList()),
       );
     } catch (e) {
@@ -224,9 +239,11 @@ class ProgressAnalysisStorageService {
   /// پاک کردن تمام تحلیل‌های محلی
   Future<void> clearLocalAnalyses() async {
     try {
+      final owner = _backend.auth.currentUser?.id;
+      if (owner == null) return;
       final prefs = await SharedPreferences.getInstance();
-      await prefs.remove(_analysesKey);
-      await prefs.remove(_currentAnalysisKey);
+      await prefs.remove(_analysesKey(owner));
+      await prefs.remove(_currentAnalysisKey(owner));
     } catch (e) {
       if (kDebugMode) {
         print('Error clearing local analyses: $e');
@@ -252,7 +269,8 @@ class ProgressAnalysisStorageService {
 
           if (response != null) {
             return ProgressAnalysis.fromJson(
-                Map<String, dynamic>.from(response as Map));
+              Map<String, dynamic>.from(response as Map),
+            );
           }
         } catch (e) {
           if (kDebugMode) {
@@ -263,10 +281,9 @@ class ProgressAnalysisStorageService {
 
       // اگر از دیتابیس پیدا نشد، از حافظه داخلی بگیریم
       final localAnalyses = await getLocalAnalyses();
-      final matchingAnalysis = localAnalyses
-          .where((a) => a.periodDays == periodDays)
-          .toList()
-        ..sort((a, b) => b.analysisDate.compareTo(a.analysisDate));
+      final matchingAnalysis =
+          localAnalyses.where((a) => a.periodDays == periodDays).toList()
+            ..sort((a, b) => b.analysisDate.compareTo(a.analysisDate));
 
       return matchingAnalysis.isNotEmpty ? matchingAnalysis.first : null;
     } catch (e) {
@@ -277,4 +294,3 @@ class ProgressAnalysisStorageService {
     }
   }
 }
-

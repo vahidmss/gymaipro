@@ -102,11 +102,16 @@ void main() {
       expect(ranked, isNotEmpty);
       expect(ranked.first.node.id, 'workout_generation');
       expect(ranked.first.trace.matchedIntent, isTrue);
-      expect(ranked.first.trace.matchedGoals, isNotEmpty);
-      expect(ranked.first.trace.matchedEquipment, isNotEmpty);
-      expect(ranked.first.trace.matchedRestrictions, isNotEmpty);
-      expect(ranked.first.trace.matchedMemory, isNotEmpty);
-      expect(ranked.first.trace.matchedEntities, contains('goal'));
+      // Generation is a local redirect. Context-rich editing must not outrank it.
+      expect(ranked.first.node.requiresAI, isFalse);
+      final editing = ranked.firstWhere(
+        (r) => r.node.id == 'workout_modification',
+      );
+      expect(editing.trace.matchedGoals, isNotEmpty);
+      expect(editing.trace.matchedEquipment, isNotEmpty);
+      expect(editing.trace.matchedRestrictions, isNotEmpty);
+      expect(editing.trace.matchedMemory, isNotEmpty);
+      expect(editing.trace.matchedEntities, contains('goal'));
       expect(ranked.first.trace.reasons, isNotEmpty);
     });
 
@@ -121,7 +126,7 @@ void main() {
       );
 
       final workoutTrace = ranked
-          .firstWhere((entry) => entry.node.id == 'workout_generation')
+          .firstWhere((entry) => entry.node.id == 'workout_modification')
           .trace;
       expect(workoutTrace.matchedEntities, contains('injury'));
       expect(
@@ -143,7 +148,9 @@ void main() {
         nodes: graph.allNodes,
       );
 
-      final general = ranked.firstWhere((entry) => entry.node.id == 'general_chat');
+      final general = ranked.firstWhere(
+        (entry) => entry.node.id == 'general_chat',
+      );
       expect(
         general.trace.reasons.any((reason) => reason.contains('priority')),
         isTrue,
@@ -207,7 +214,10 @@ void main() {
 
       expect(result.selectedNode.id, 'general_chat');
       expect(result.usedFallback, isTrue);
-      expect(result.reasons.any((reason) => reason.contains('Fell back')), isTrue);
+      expect(
+        result.reasons.any((reason) => reason.contains('Fell back')),
+        isTrue,
+      );
       expect(result.trace.usedFallback, isTrue);
       expect(result.trace.nodeTraces, isNotEmpty);
     });

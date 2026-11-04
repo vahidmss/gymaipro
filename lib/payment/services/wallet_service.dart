@@ -1,8 +1,7 @@
-import 'dart:convert';
+import 'package:gymaipro/payment/services/finance_api.dart';
 
 import 'package:flutter/foundation.dart';
 import 'package:gymaipro/payment/models/wallet.dart';
-import 'package:gymaipro/payment/utils/payment_constants.dart';
 import 'package:gymaipro/services/simple_profile_service.dart';
 import 'package:gymaipro/core/backend_client.dart';
 
@@ -16,7 +15,6 @@ class WalletService {
   Wallet? _cachedWallet;
   String? _cachedWalletUserId;
   DateTime? _cachedWalletAt;
-  Future<Wallet?>? _inFlightWallet;
   Future<Wallet?>? _inFlightRefresh;
   static const Duration _walletCacheTtl = Duration(seconds: 30);
 
@@ -24,7 +22,6 @@ class WalletService {
     _cachedWallet = null;
     _cachedWalletUserId = null;
     _cachedWalletAt = null;
-    _inFlightWallet = null;
   }
 
   /// Called on logout / account switch so the next user never sees old balance.
@@ -109,93 +106,34 @@ class WalletService {
 
   /// دریافت کیف پول کاربر (ایجاد خودکار در صورت عدم وجود)
   Future<Wallet?> getUserWallet() async {
-    try {
-      final userId = await _getEffectiveUserId();
-      if (userId == null) {
-        if (kDebugMode) {
-          debugPrint('کاربر وارد نشده است');
-        }
-        return null;
-      }
-
-      if (_cachedWallet != null &&
-          _cachedWalletUserId == userId &&
-          _cachedWalletAt != null &&
-          DateTime.now().difference(_cachedWalletAt!) < _walletCacheTtl) {
-        return _cachedWallet;
-      }
-
-      if (_inFlightWallet != null) {
-        return await _inFlightWallet;
-      }
-
-      _inFlightWallet = () async {
-        if (kDebugMode) {
-          debugPrint('دریافت کیف پول برای کاربر: $userId');
-        }
-
-        final response = await _client
-            .from('wallets')
-            .select()
-            .eq('user_id', userId)
-            .maybeSingle();
-
-        final wallet = response != null
-            ? Wallet.fromJson(response)
-            : await _createWallet(userId);
-
-        if (kDebugMode && response != null) {
-          debugPrint('کیف پول موجود پیدا شد');
-        }
-        if (kDebugMode && response == null) {
-          debugPrint('کیف پول وجود ندارد، در حال ایجاد کیف پول جدید...');
-        }
-
-        _cachedWallet = wallet;
-        _cachedWalletUserId = userId;
-        _cachedWalletAt = DateTime.now();
-        return wallet;
-      }();
-
-      return await _inFlightWallet;
-    } catch (e) {
-      if (kDebugMode) {
-        debugPrint('خطا در دریافت کیف پول: $e');
-      }
-      return null;
-    } finally {
-      _inFlightWallet = null;
+    final userId = await _getEffectiveUserId();
+    if (userId == null) return null;
+    if (_cachedWallet != null &&
+        _cachedWalletUserId == userId &&
+        _cachedWalletAt != null &&
+        DateTime.now().difference(_cachedWalletAt!) < _walletCacheTtl) {
+      return _cachedWallet;
     }
-  }
-
-  /// ایجاد کیف پول برای کاربر (متد عمومی)
-  Future<Wallet?> createUserWallet() async {
     try {
-      final userId = await _getEffectiveUserId();
-      if (userId == null) {
-        if (kDebugMode) {
-          debugPrint('کاربر وارد نشده است');
-        }
-        return null;
-      }
-
-      // بررسی وجود کیف پول
-      if (await _walletExists(userId)) {
-        if (kDebugMode) {
-          debugPrint('کیف پول از قبل وجود دارد');
-        }
-        return await getUserWallet();
-      }
-
-      // ایجاد کیف پول جدید
-      return await _createWallet(userId);
-    } catch (e) {
-      if (kDebugMode) {
-        debugPrint('خطا در ایجاد کیف پول: $e');
-      }
+      final row = await _client
+          .from('wallets')
+          .select()
+          .eq('user_id', userId)
+          .single();
+      if (_client.auth.currentUser?.id != userId) return null;
+      final wallet = Wallet.fromJson(row);
+      _cachedWallet = wallet;
+      _cachedWalletUserId = userId;
+      _cachedWalletAt = DateTime.now();
+      return wallet;
+    } catch (error) {
+      if (kDebugMode)
+        debugPrint('Wallet read failed: ${FinanceApi.message(error)}');
       return null;
     }
   }
+
+  Future<Wallet?> createUserWallet() => getUserWallet();
 
   /// شارژ کیف پول
   Future<bool> chargeWallet({
@@ -204,61 +142,15 @@ class WalletService {
     String? description,
     Map<String, dynamic>? metadata,
   }) async {
-    try {
-      final wallet = await getUserWallet();
-      if (wallet == null) return false;
-
-      // بررسی اعتبار مبلغ
-      if (!PaymentConstants.isValidWalletChargeAmount(amount)) {
-        throw Exception(PaymentConstants.invalidAmount);
-      }
-
-      // بررسی حداکثر موجودی
-      if (!wallet.canCharge(amount)) {
-        throw Exception('مبلغ شارژ بیش از حد مجاز است');
-      }
-
-      final newBalance = wallet.balance + amount;
-      final newAvailableBalance = wallet.availableBalance + amount;
-      final newTotalCharged = wallet.totalCharged + amount;
-
-      // به‌روزرسانی کیف پول
-      await _client
-          .from('wallets')
-          .update({
-            'balance': newBalance,
-            'available_balance': newAvailableBalance,
-            'total_charged': newTotalCharged,
-            'last_transaction_date': DateTime.now().toIso8601String(),
-            'updated_at': DateTime.now().toIso8601String(),
-          })
-          .eq('id', wallet.id);
-      _invalidateWalletCache();
-
-      // اضافه کردن تراکنش کیف پول
-      await _addWalletTransaction(
-        walletId: wallet.id,
-        userId: wallet.userId,
-        type: WalletTransactionType.charge,
-        amount: amount,
-        balanceBefore: wallet.balance,
-        balanceAfter: newBalance,
-        description: description ?? 'شارژ کیف پول',
-        referenceId: transactionId,
-        metadata: metadata,
-      );
-
-      if (kDebugMode) {
-        debugPrint('کیف پول شارژ شد: ${PaymentConstants.formatAmount(amount)}');
-      }
-
-      return true;
-    } catch (e) {
-      if (kDebugMode) {
-        debugPrint('خطا در شارژ کیف پول: $e');
-      }
-      return false;
-    }
+    final id = transactionId;
+    if (id.isEmpty) return false;
+    final row = await FinanceApi.get('orders/$id');
+    final valid =
+        row['status'] == 'completed' &&
+        row['amount'] == amount &&
+        row['kind'] == 'WALLET_TOPUP';
+    if (valid) await refreshUserWallet();
+    return valid;
   }
 
   /// پرداخت از کیف پول
@@ -274,85 +166,15 @@ class WalletService {
     String? referenceId,
     Map<String, dynamic>? metadata,
   }) async {
-    try {
-      final wallet = await getUserWallet();
-      if (wallet == null) {
-        throw Exception(PaymentConstants.walletNotFound);
-      }
-
-      // بررسی موجودی کافی - فقط available_balance بررسی می‌شود
-      if (wallet.availableBalance < amount) {
-        throw Exception(PaymentConstants.insufficientBalance);
-      }
-
-      // کسر: معیار «موجودی کافی» فقط available_balance است
-      final newAvailableBalance = wallet.availableBalance - amount;
-      final newBalance = wallet.balance - amount;
-      final newTotalSpent = wallet.totalSpent + amount;
-
-      if (newAvailableBalance < 0) {
-        throw Exception(PaymentConstants.insufficientBalance);
-      }
-      // جلوگیری از نقض CHECK (balance >= 0) در دیتابیس؛ در صورت منفی بودن همان خطای موجودی
-      if (newBalance < 0) {
-        throw Exception(PaymentConstants.insufficientBalance);
-      }
-
-      // به‌روزرسانی کیف پول
-      await _client
-          .from('wallets')
-          .update({
-            'balance': newBalance,
-            'available_balance': newAvailableBalance,
-            'total_spent': newTotalSpent,
-            'last_transaction_date': DateTime.now().toIso8601String(),
-            'updated_at': DateTime.now().toIso8601String(),
-          })
-          .eq('id', wallet.id);
-      _invalidateWalletCache();
-
-      try {
-        // اضافه کردن تراکنش کیف پول (از available_balance استفاده می‌کنیم)
-        await _addWalletTransaction(
-          walletId: wallet.id,
-          userId: wallet.userId,
-          type: WalletTransactionType.payment,
-          amount: amount,
-          balanceBefore: wallet.availableBalance,
-          balanceAfter: newAvailableBalance,
-          description: description,
-          referenceId: referenceId,
-          metadata: metadata,
-        );
-      } catch (e) {
-        if (kDebugMode) {
-          debugPrint('خطا در ثبت تراکنش کیف پول، در حال بازگرداندن موجودی: $e');
-        }
-        // بازگرداندن موجودی در صورت شکست ثبت تراکنش (RLS یا شبکه)
-        await _client
-            .from('wallets')
-            .update({
-              'balance': wallet.balance,
-              'available_balance': wallet.availableBalance,
-              'total_spent': wallet.totalSpent,
-              'updated_at': DateTime.now().toIso8601String(),
-            })
-            .eq('id', wallet.id);
-        _invalidateWalletCache();
-        rethrow;
-      }
-
-      if (kDebugMode) {
-        debugPrint('پرداخت از کیف پول: ${PaymentConstants.formatAmount(amount)}');
-      }
-
-      return true;
-    } catch (e) {
-      if (kDebugMode) {
-        debugPrint('خطا در پرداخت از کیف پول: $e');
-      }
-      rethrow;
-    }
+    final id = referenceId;
+    if (id == null || id.isEmpty) return false;
+    final row = await FinanceApi.get('orders/$id');
+    final valid =
+        row['status'] == 'completed' &&
+        row['amount'] == amount &&
+        row['payment_method'] == 'wallet';
+    if (valid) await refreshUserWallet();
+    return valid;
   }
 
   /// بازگشت وجه به کیف پول
@@ -362,207 +184,55 @@ class WalletService {
     String? description,
     Map<String, dynamic>? metadata,
   }) async {
-    try {
-      final wallet = await getUserWallet();
-      if (wallet == null) return false;
-
-      final newBalance = wallet.balance + amount;
-      final newAvailableBalance = wallet.availableBalance + amount;
-
-      // به‌روزرسانی کیف پول
-      await _client
-          .from('wallets')
-          .update({
-            'balance': newBalance,
-            'available_balance': newAvailableBalance,
-            'last_transaction_date': DateTime.now().toIso8601String(),
-            'updated_at': DateTime.now().toIso8601String(),
-          })
-          .eq('id', wallet.id);
-      _invalidateWalletCache();
-
-      // اضافه کردن تراکنش کیف پول
-      await _addWalletTransaction(
-        walletId: wallet.id,
-        userId: wallet.userId,
-        type: WalletTransactionType.refund,
-        amount: amount,
-        balanceBefore: wallet.balance,
-        balanceAfter: newBalance,
-        description: description ?? 'بازگشت وجه',
-        referenceId: transactionId,
-        metadata: metadata,
-      );
-
-      if (kDebugMode) {
-        debugPrint(
-          'بازگشت وجه به کیف پول: ${PaymentConstants.formatAmount(amount)}',
-        );
-      }
-
-      return true;
-    } catch (e) {
-      if (kDebugMode) {
-        debugPrint('خطا در بازگشت وجه: $e');
-      }
-      return false;
-    }
+    final id = transactionId;
+    if (id.isEmpty) return false;
+    final row = await FinanceApi.get('orders/$id');
+    final valid = row['status'] == 'refunded' && row['amount'] == amount;
+    if (valid) await refreshUserWallet();
+    return valid;
   }
 
   /// اضافه کردن پاداش به کیف پول
-  Future<bool> addBonus({
-    required int amount,
-    required String description,
-    String? referenceId,
-    Map<String, dynamic>? metadata,
-  }) async {
-    try {
-      final wallet = await getUserWallet();
-      if (wallet == null) return false;
-
-      final newBalance = wallet.balance + amount;
-      final newAvailableBalance = wallet.availableBalance + amount;
-
-      // به‌روزرسانی کیف پول
-      await _client
-          .from('wallets')
-          .update({
-            'balance': newBalance,
-            'available_balance': newAvailableBalance,
-            'last_transaction_date': DateTime.now().toIso8601String(),
-            'updated_at': DateTime.now().toIso8601String(),
-          })
-          .eq('id', wallet.id);
-      _invalidateWalletCache();
-
-      // اضافه کردن تراکنش کیف پول
-      await _addWalletTransaction(
-        walletId: wallet.id,
-        userId: wallet.userId,
-        type: WalletTransactionType.bonus,
-        amount: amount,
-        balanceBefore: wallet.balance,
-        balanceAfter: newBalance,
-        description: description,
-        referenceId: referenceId,
-        metadata: metadata,
-      );
-
-      if (kDebugMode) {
-        debugPrint('پاداش اضافه شد: ${PaymentConstants.formatAmount(amount)}');
-      }
-
-      return true;
-    } catch (e) {
-      if (kDebugMode) {
-        debugPrint('خطا در اضافه کردن پاداش: $e');
-      }
-      return false;
-    }
-  }
 
   /// مسدود کردن مبلغی از کیف پول
-  Future<bool> blockAmount({
-    required int amount,
-    required String description,
-    String? referenceId,
-  }) async {
-    try {
-      final wallet = await getUserWallet();
-      if (wallet == null) return false;
-
-      if (!wallet.hasEnoughBalance(amount)) {
-        throw Exception(PaymentConstants.insufficientBalance);
-      }
-
-      final newAvailableBalance = wallet.availableBalance - amount;
-      final newBlockedBalance = wallet.blockedBalance + amount;
-      // balance = available_balance + blocked_balance (همیشه باید برقرار باشد)
-      final newBalance = newAvailableBalance + newBlockedBalance;
-
-      // به‌روزرسانی کیف پول
-      await _client
-          .from('wallets')
-          .update({
-            'balance': newBalance,
-            'available_balance': newAvailableBalance,
-            'blocked_balance': newBlockedBalance,
-            'updated_at': DateTime.now().toIso8601String(),
-          })
-          .eq('id', wallet.id);
-      _invalidateWalletCache();
-
-      if (kDebugMode) {
-        debugPrint('مبلغ مسدود شد: ${PaymentConstants.formatAmount(amount)}');
-      }
-
-      return true;
-    } catch (e) {
-      if (kDebugMode) {
-        debugPrint('خطا در مسدود کردن مبلغ: $e');
-      }
-      return false;
-    }
-  }
 
   /// آزاد کردن مبلغ مسدود شده
-  Future<bool> unblockAmount({
-    required int amount,
-    required String description,
-    String? referenceId,
-  }) async {
-    try {
-      final wallet = await getUserWallet();
-      if (wallet == null) return false;
-
-      if (wallet.blockedBalance < amount) {
-        throw Exception('مبلغ مسدود شده کافی نیست');
-      }
-
-      final newAvailableBalance = wallet.availableBalance + amount;
-      final newBlockedBalance = wallet.blockedBalance - amount;
-      // balance = available_balance + blocked_balance (همیشه باید برقرار باشد)
-      final newBalance = newAvailableBalance + newBlockedBalance;
-
-      // به‌روزرسانی کیف پول
-      await _client
-          .from('wallets')
-          .update({
-            'balance': newBalance,
-            'available_balance': newAvailableBalance,
-            'blocked_balance': newBlockedBalance,
-            'updated_at': DateTime.now().toIso8601String(),
-          })
-          .eq('id', wallet.id);
-      _invalidateWalletCache();
-
-      if (kDebugMode) {
-        debugPrint('مبلغ آزاد شد: ${PaymentConstants.formatAmount(amount)}');
-      }
-
-      return true;
-    } catch (e) {
-      if (kDebugMode) {
-        debugPrint('خطا در آزاد کردن مبلغ: $e');
-      }
-      return false;
-    }
-  }
 
   /// بارگذاری یک‌جا: کیف پول + تراکنش‌های اخیر (بدون fetch تکراری wallet)
-  Future<({Wallet? wallet, List<WalletTransaction> transactions})>
-      loadWalletOverview({
-    int limit = 15,
-  }) async {
+  Future<
+    ({
+      Wallet? wallet,
+      List<WalletTransaction> transactions,
+      bool historyUnavailable,
+    })
+  >
+  loadWalletOverview({int limit = 15}) async {
     final wallet = await getUserWallet();
     if (wallet == null) {
-      return (wallet: null, transactions: const <WalletTransaction>[]);
+      return (
+        wallet: null,
+        transactions: const <WalletTransaction>[],
+        historyUnavailable: true,
+      );
     }
-    final transactions = await getWalletTransactionsForWallet(
-      wallet.id,
-      limit: limit,
-    );
-    return (wallet: wallet, transactions: transactions);
+    try {
+      final transactions = await getWalletTransactionsForWallet(
+        wallet.id,
+        limit: limit,
+        throwOnError: true,
+      );
+      return (
+        wallet: wallet,
+        transactions: transactions,
+        historyUnavailable: false,
+      );
+    } catch (_) {
+      return (
+        wallet: wallet,
+        transactions: const <WalletTransaction>[],
+        historyUnavailable: true,
+      );
+    }
   }
 
   Future<List<WalletTransaction>> getWalletTransactionsForWallet(
@@ -570,6 +240,7 @@ class WalletService {
     int limit = 50,
     int offset = 0,
     WalletTransactionType? type,
+    bool throwOnError = false,
   }) async {
     try {
       var query = _client
@@ -594,6 +265,7 @@ class WalletService {
       if (kDebugMode) {
         debugPrint('خطا در دریافت تراکنش‌های کیف پول: $e');
       }
+      if (throwOnError) rethrow;
       return [];
     }
   }
@@ -604,27 +276,31 @@ class WalletService {
     int limit = 50,
     int offset = 0,
     WalletTransactionType? type,
+    bool throwOnError = false,
   }) async {
     try {
       final wallet = await getUserWallet();
       if (wallet == null) {
+        if (throwOnError) throw BackendException('موجودی کیف پول دریافت نشد');
         if (kDebugMode) {
           debugPrint('WALLET_TX: کیف پول یافت نشد (getUserWallet null)');
         }
         return [];
       }
 
-      return getWalletTransactionsForWallet(
+      return await getWalletTransactionsForWallet(
         wallet.id,
         limit: limit,
         offset: offset,
         type: type,
+        throwOnError: throwOnError,
       );
     } catch (e, st) {
       if (kDebugMode) {
         debugPrint('خطا در دریافت تاریخچه کیف پول: $e');
         debugPrint('WALLET_TX stack: $st');
       }
+      if (throwOnError) rethrow;
       return [];
     }
   }
@@ -672,95 +348,6 @@ class WalletService {
   /// متدهای کمکی خصوصی
 
   /// بررسی وجود کیف پول برای کاربر
-  Future<bool> _walletExists(String userId) async {
-    try {
-      final response = await _client
-          .from('wallets')
-          .select('id')
-          .eq('user_id', userId)
-          .maybeSingle();
-
-      return response != null;
-    } catch (e) {
-      if (kDebugMode) {
-        debugPrint('خطا در بررسی وجود کیف پول: $e');
-      }
-      return false;
-    }
-  }
 
   /// ایجاد کیف پول جدید برای کاربر
-  Future<Wallet> _createWallet(String userId) async {
-    try {
-      if (kDebugMode) {
-        debugPrint('شروع ایجاد کیف پول جدید برای کاربر: $userId');
-      }
-
-      final walletData = {
-        'user_id': userId,
-        'balance': 0,
-        'available_balance': 0,
-        'blocked_balance': 0,
-        'total_charged': 0,
-        'total_spent': 0,
-        'is_active': true,
-        'is_verified': false,
-        'minimum_balance': 10000,
-        'maximum_balance': 100000000,
-      };
-
-      final response = await _client
-          .from('wallets')
-          .insert(walletData)
-          .select()
-          .single();
-
-      if (kDebugMode) {
-        debugPrint('✅ کیف پول جدید با موفقیت ایجاد شد برای کاربر: $userId');
-        debugPrint('کیف پول ID: ${response['id']}');
-      }
-
-      return Wallet.fromJson(response);
-    } catch (e) {
-      if (kDebugMode) {
-        debugPrint('❌ خطا در ایجاد کیف پول: $e');
-      }
-      rethrow;
-    }
-  }
-
-  Future<void> _addWalletTransaction({
-    required String walletId,
-    required String userId,
-    required WalletTransactionType type,
-    required int amount,
-    required int balanceBefore,
-    required int balanceAfter,
-    required String description,
-    String? referenceId,
-    Map<String, dynamic>? metadata,
-  }) async {
-    try {
-      final transactionData = {
-        'id': PaymentConstants.generateTransactionId(),
-        'wallet_id': walletId,
-        'user_id': userId,
-        'type': type.toString().split('.').last,
-        'amount': amount,
-        'balance_before': balanceBefore,
-        'balance_after': balanceAfter,
-        'description': description,
-        'reference_id': referenceId,
-        'metadata': metadata != null ? jsonEncode(metadata) : null,
-        'created_at': DateTime.now().toIso8601String(),
-      };
-
-      await _client.from('wallet_transactions').insert(transactionData);
-    } catch (e) {
-      if (kDebugMode) {
-        debugPrint('خطا در اضافه کردن تراکنش کیف پول: $e');
-      }
-      rethrow;
-    }
-  }
 }

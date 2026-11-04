@@ -12,6 +12,60 @@ import 'package:gymaipro/features/product_experience/coach_program_resolver.dart
 import 'package:gymaipro/services/route_service.dart';
 
 void main() {
+  testWidgets(
+    'new free athlete can reach workout without buying an AI program',
+    (tester) async {
+      final state = CoachHomeState(
+        greeting: 'سلام',
+        todayWorkout: null,
+        recovery: const CoachRecoverySnapshot(
+          recovery: 0,
+          fatigue: 0,
+          sleep: 0,
+          readiness: 0,
+        ),
+        memories: const ['نام · وزن'],
+        insights: const [],
+        quickActions: const [],
+        recentConversations: const [],
+        explainability: const CoachExplainabilityItem(
+          question: '',
+          reasons: [],
+        ),
+        coachBrief: 'نام · وزن',
+      );
+      await tester.pumpWidget(
+        MaterialApp(
+          routes: {
+            '/workout-log': (_) =>
+                const Scaffold(body: Text('free-workout-destination')),
+          },
+          home: Directionality(
+            textDirection: TextDirection.rtl,
+            child: CoachHomeScreen(
+              viewModel: CoachHomeViewModel(initialState: state),
+              autoLoad: false,
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 900));
+      expect(
+        find.textContaining('برای شروع، برنامهٔ مبتدی رایگان'),
+        findsOneWidget,
+      );
+      final start = find.text('شروع تمرین رایگان');
+      await tester.ensureVisible(start);
+      await tester.pump();
+      await tester.tap(start);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(find.text('free-workout-destination'), findsOneWidget);
+      await tester.pumpWidget(const SizedBox());
+    },
+  );
+
   testWidgets('CoachHomeScreen renders orbit hub', (tester) async {
     await tester.pumpWidget(
       MaterialApp(
@@ -31,7 +85,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 900));
 
     expect(find.text(ProductCopy.myCoachTitle), findsOneWidget);
-    expect(find.text(ProductCopy.programOrbit), findsOneWidget);
+    expect(find.text(ProductCopy.manageAiProgramOrbit), findsOneWidget);
     expect(find.text(ProductCopy.todayOrbit), findsOneWidget);
     expect(find.text(ProductCopy.chatWithCoach), findsWidgets);
     expect(find.text(ProductCopy.goToTodayWorkout), findsOneWidget);
@@ -84,9 +138,7 @@ void main() {
   });
 
   test('CoachHomeViewModel exposes error state on facade failure', () async {
-    final viewModel = CoachHomeViewModel(
-      facade: _FakeCoachFacade.error(),
-    );
+    final viewModel = CoachHomeViewModel(facade: _FakeCoachFacade.error());
 
     await viewModel.load();
 
@@ -123,8 +175,7 @@ CoachHomeState _loadedState() {
       question: 'چرا امروز پا پیشنهاد ندادم؟',
       reasons: <String>['Recovery پایین بود.'],
     ),
-    coachBrief:
-        'امروز انرژی خوبی داری.\n\nپیشنهاد می‌کنم تمرین سینه + پشت بازو را انجام بدهی.',
+    coachBrief: 'امروز انرژی خوبی داری.\n\nپیشنهاد می‌کنم تمرین سینه + پشت بازو را انجام بدهی.',
   );
 }
 
@@ -133,9 +184,7 @@ class _FakeCoachFacade extends CoachFacade {
     : shouldThrow = false,
       super(
         previewLoader: _unusedPreviewLoader,
-        programResolver: CoachProgramResolver(
-          programLoader: (_) async => null,
-        ),
+        programResolver: CoachProgramResolver(programLoader: (_) async => null),
       );
 
   _FakeCoachFacade.error()
@@ -143,9 +192,7 @@ class _FakeCoachFacade extends CoachFacade {
       shouldThrow = true,
       super(
         previewLoader: _unusedPreviewLoader,
-        programResolver: CoachProgramResolver(
-          programLoader: (_) async => null,
-        ),
+        programResolver: CoachProgramResolver(programLoader: (_) async => null),
       );
 
   final CoachFacadeResult? result;

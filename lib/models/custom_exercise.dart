@@ -46,13 +46,15 @@ String? _encodeCustomExerciseUrlColumn(List<String> urls) {
 
 /// مدل تمرین اختصاصی مربی
 class CustomExercise {
-
   CustomExercise({
     required this.id,
     required this.createdBy,
     required this.title,
     required this.name,
-    required this.mainMuscle, required this.createdAt, required this.updatedAt, this.description,
+    required this.mainMuscle,
+    required this.createdAt,
+    required this.updatedAt,
+    this.description,
     this.detailedDescription,
     this.secondaryMuscles = '',
     this.difficulty = 'متوسط',
@@ -117,15 +119,11 @@ class CustomExercise {
       targetArea: json['target_area'] as String?,
       imageUrls: imageUrls,
       videoUrls: videoUrls,
-      tips: json['tips'] != null
-          ? List<String>.from(json['tips'] as List)
-          : [],
+      tips: json['tips'] != null ? List<String>.from(json['tips'] as List) : [],
       visibility: json['visibility'] as String? ?? 'private',
       sharedWithClients: json['shared_with_clients'] as bool? ?? true,
       approved: json['approved'] as bool? ?? false,
-      tags: json['tags'] != null
-          ? List<String>.from(json['tags'] as List)
-          : [],
+      tags: json['tags'] != null ? List<String>.from(json['tags'] as List) : [],
       otherNames: json['other_names'] != null
           ? List<String>.from(json['other_names'] as List)
           : [],
@@ -158,8 +156,10 @@ class CustomExercise {
   final String equipment;
   final String exerciseType;
   final String? targetArea;
+
   /// آدرس تصاویر (به ترتیب نمایش)
   final List<String> imageUrls;
+
   /// آدرس ویدیوها (به ترتیب نمایش)
   final List<String> videoUrls;
   final List<String> tips;
@@ -223,8 +223,7 @@ class CustomExercise {
       if (bodyEngagement.isNotEmpty) 'body_engagement': bodyEngagement,
       if (mechanicsType.isNotEmpty) 'mechanics_type': mechanicsType,
       if (forceType.isNotEmpty) 'force_type': forceType,
-      if (caloriesPer1000kg != null)
-        'calories_per_1000kg': caloriesPer1000kg,
+      if (caloriesPer1000kg != null) 'calories_per_1000kg': caloriesPer1000kg,
       'created_at': createdAt.toIso8601String(),
       'updated_at': updatedAt.toIso8601String(),
     };
@@ -232,27 +231,36 @@ class CustomExercise {
 
   /// تبدیل به Exercise برای استفاده در سیستم موجود
   /// ID منحصر به فرد از UUID ساخته می‌شه تا با تمرین‌های اصلی تداخل نداشته باشه
+  int get catalogId {
+    final hex = id.replaceAll('-', '').padRight(8, '0').substring(0, 8);
+    final value = int.tryParse(hex, radix: 16) ?? 999999999;
+    return value == 0
+        ? 999999999
+        : value > 2147483647
+        ? 1000000000 + value % 1000000000
+        : value;
+  }
+
   Exercise toExercise({String? authorName}) {
     // ساخت ID منحصر به فرد از UUID (اولین 8 کاراکتر hex رو به int تبدیل می‌کنیم)
     // این باعث می‌شه ID منحصر به فرد باشه و با تمرین‌های WordPress تداخل نداشته باشه
     // استفاده از عدد بزرگ برای تشخیص تمرین‌های اختصاصی
-    final uniqueId = int.tryParse(
-      id.replaceAll('-', '').substring(0, 8),
-      radix: 16,
-    ) ?? 999999999; // اگر تبدیل نشد، یک عدد بزرگ استفاده می‌کنیم
-    
+    final uniqueId = catalogId;
+
     // اضافه کردن برچسب "اختصاصی" به عنوان other name برای تشخیص
     final otherNamesWithTag = [
       ...otherNames,
       if (!otherNames.contains('اختصاصی')) 'اختصاصی',
     ];
-    
+
     final firstVid = videoUrls.isNotEmpty ? videoUrls.first : '';
     final firstImg = imageUrls.isNotEmpty ? imageUrls.first : '';
-    final restVid =
-        videoUrls.length > 1 ? videoUrls.sublist(1) : const <String>[];
-    final restImg =
-        imageUrls.length > 1 ? imageUrls.sublist(1) : const <String>[];
+    final restVid = videoUrls.length > 1
+        ? videoUrls.sublist(1)
+        : const <String>[];
+    final restImg = imageUrls.length > 1
+        ? imageUrls.sublist(1)
+        : const <String>[];
 
     return Exercise(
       id: uniqueId,
@@ -272,11 +280,7 @@ class CustomExercise {
       exerciseType: exerciseType,
       estimatedDuration: estimatedDuration,
       targetArea: targetArea ?? mainMuscle,
-      tags: [
-        ...tags,
-        'اختصاصی',
-        if (visibility == 'public') 'عمومی',
-      ],
+      tags: [...tags, 'اختصاصی', if (visibility == 'public') 'عمومی'],
       detailedDescription: detailedDescription ?? '',
       author: authorName,
       createdBy: createdBy,

@@ -112,6 +112,13 @@ model User {
   notifications         Notification[]
   aiChatLogs            AiChatLog[]
   paymentSessions       PaymentSession[]
+  financeOrders         FinanceOrder[]
+  financeSubscriptions  FinanceSubscription[]
+  trainerPurchases      TrainerPurchase[] @relation("PurchaseBuyer")
+  trainerSales          TrainerPurchase[] @relation("PurchaseTrainer")
+  trainerAccount        TrainerFinanceAccount?
+  payouts               FinancePayout[]
+  featureUsages         FeatureUsage[]
   workoutDailyLogs      WorkoutDailyLog[]
   foodDailyLogs         FoodDailyLog[]
   blocksMade            UserBlock[] @relation("BlocksMade")
@@ -737,4 +744,194 @@ model StoredFile {
   @@unique([bucket, logicalPath])
   @@index([userId, bucket])
   @@map("stored_files")
+}
+
+// Monetary amounts in these models are integer RIALS. Legacy wallet balances
+// remain in tomans and are converted only at the locked ledger boundary.
+model FinanceOrder {
+  id                 String   @id @default(uuid())
+  userId             String
+  user               User     @relation(fields: [userId], references: [id], onDelete: Restrict)
+  requestKey         String
+  requestHash        String
+  kind               String
+  sku                String?
+  trainerId          String?
+  programId          String?
+  serviceType        String?
+  originalAmountRial Int
+  amountRial         Int
+  discountAmountRial Int      @default(0)
+  discountCodeId     String?
+  gateway            String
+  status             String   @default("pending")
+  trackId            String?  @unique
+  refNumber          String?
+  snapshot           Json
+  fulfilledAt        DateTime?
+  expiresAt          DateTime
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+  purchase           TrainerPurchase?
+  @@unique([userId, requestKey])
+  @@index([trainerId, createdAt])
+  @@index([userId, createdAt])
+  @@index([discountCodeId, status])
+  @@map("finance_orders")
+}
+
+model FinanceSubscription {
+  id             String @id @default(uuid())
+  userId         String
+  user           User @relation(fields: [userId], references: [id], onDelete: Restrict)
+  planId         String
+  type           String @default("monthly")
+  status         String @default("active")
+  priceRial      Int
+  startDate      DateTime
+  expiryDate     DateTime
+  lastOrderId    String
+  renewalCount   Int @default(0)
+  metadata       Json
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+  @@unique([userId, planId])
+  @@index([userId, status, expiryDate])
+  @@map("finance_subscriptions")
+}
+
+model TrainerPurchase {
+  id                  String @id @default(uuid())
+  orderId             String @unique
+  order               FinanceOrder @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  userId              String
+  user                User @relation("PurchaseBuyer", fields: [userId], references: [id], onDelete: Restrict)
+  trainerId           String
+  trainer             User @relation("PurchaseTrainer", fields: [trainerId], references: [id], onDelete: Restrict)
+  serviceType         String
+  status              String @default("paid")
+  programStatus       String @default("not_started")
+  programId           String?
+  expiryDate          DateTime
+  originalAmountRial  Int
+  amountRial          Int
+  commissionRial      Int
+  trainerAmountRial   Int
+  holdDays            Int
+  editWindowDays      Int
+  escrowStatus        String @default("in_platform")
+  programSentAt       DateTime?
+  editableUntil       DateTime?
+  releaseAt           DateTime?
+  releasedAt          DateTime?
+  frozenReason        String?
+  firstUsageAt        DateTime?
+  metadata            Json
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
+  @@index([trainerId, escrowStatus, releaseAt])
+  @@index([userId, trainerId, status])
+  @@map("trainer_purchases")
+}
+
+model TrainerFinanceAccount {
+  userId        String @id
+  user          User @relation(fields: [userId], references: [id], onDelete: Restrict)
+  balanceRial   Int @default(0)
+  reservedRial  Int @default(0)
+  isFrozen      Boolean @default(false)
+  freezeReason  String?
+  updatedAt     DateTime @updatedAt
+  @@map("trainer_finance_accounts")
+}
+
+model FinancePayout {
+  id            String @id @default(uuid())
+  trainerId     String
+  trainer       User @relation(fields: [trainerId], references: [id], onDelete: Restrict)
+  requestKey    String
+  amountRial    Int
+  finalRial     Int
+  penaltyRial   Int @default(0)
+  penaltyReason String?
+  status        String @default("pending")
+  cardNumber    String
+  cardOwnerName String
+  bankName      String?
+  adminNotes    String?
+  reviewedBy    String?
+  reviewedAt    DateTime?
+  completedAt   DateTime?
+  reference     String? @unique
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+  @@unique([trainerId, requestKey])
+  @@index([trainerId, status])
+  @@map("finance_payouts")
+}
+
+model FinanceDiscount {
+  id                   String @id @default(uuid())
+  code                 String @unique
+  title                String
+  description          String @default("")
+  type                 String
+  value                Float
+  maxDiscountRial      Int?
+  minPurchaseRial      Int @default(0)
+  status               String @default("active")
+  maxTotalUsage        Int?
+  maxUsagePerUser      Int?
+  usedCount            Int @default(0)
+  startDate            DateTime?
+  expiryDate           DateTime?
+  allowedUsers         String[] @default([])
+  blockedUsers         String[] @default([])
+  categories           String[] @default([])
+  newUsersOnly         Boolean @default(false)
+  createdBy            String
+  metadata             Json @default("{}")
+  createdAt            DateTime @default(now())
+  updatedAt            DateTime @updatedAt
+  @@map("finance_discounts")
+}
+
+// Versioned, validated commercial settings, never arbitrary client documents.
+model FinanceSetting {
+  id        String @id @default(uuid())
+  kind      String
+  key       String
+  data      Json
+  isActive  Boolean @default(true)
+  createdBy String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  @@index([kind, key, isActive])
+  @@map("finance_settings")
+}
+
+model FinanceAudit {
+  id        String @id @default(uuid())
+  actorId   String
+  userId    String
+  action    String
+  entityId  String
+  dedupeKey String? @unique
+  data      Json
+  createdAt DateTime @default(now())
+  @@index([userId, createdAt])
+  @@index([entityId, action])
+  @@map("finance_audit")
+}
+
+model FeatureUsage {
+  id        String @id @default(uuid())
+  userId    String
+  user      User @relation(fields: [userId], references: [id], onDelete: Restrict)
+  feature   String
+  usageType String
+  count     Int @default(0)
+  updatedAt DateTime @updatedAt
+  @@unique([userId, feature, usageType])
+  @@map("feature_usage")
 }

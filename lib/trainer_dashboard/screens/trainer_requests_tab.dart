@@ -48,17 +48,14 @@ class _TrainerRequestsTabState extends State<TrainerRequestsTab> {
 
       // نمایش درخواست‌های در انتظار + پرداخت‌شده/فعال که هنوز برنامه ندارند، در حال انجام هستند یا تاخیردارند
       // منطق: (status IN (pending, paid, active)) AND (program_status IN (not_started, in_progress, delayed))
-      // در GymBackend، دو .or() پشت سر هم به معنای AND است
       final res = await _client
           .from('trainer_subscriptions')
           .select(
             'id,user_id,service_type,status,program_status,created_at,metadata,payment_transaction_id',
           )
           .eq('trainer_id', current.id)
-          .or('status.eq.pending,status.eq.paid,status.eq.active')
-          .or(
-            'program_status.eq.not_started,program_status.eq.in_progress,program_status.eq.delayed',
-          )
+          .inFilter('status', ['paid', 'active'])
+          .inFilter('program_status', ['not_started', 'in_progress', 'delayed'])
           .order('created_at', ascending: false);
 
       final items = List<Map<String, dynamic>>.from(res as List);
