@@ -49,15 +49,6 @@ async function bootstrap() {
     }),
   );
 
-  // Ensure uploads directory exists and serve static files
-  const uploadDir = path.resolve(process.cwd(), 'uploads');
-  if (!fs.existsSync(uploadDir)) {
-    fs.mkdirSync(uploadDir, { recursive: true });
-  }
-  app.useStaticAssets(uploadDir, {
-    prefix: '/uploads/',
-  });
-
   // OpenAPI Swagger Documentation
   const config = new DocumentBuilder()
     .setTitle('GymAI Pro API')

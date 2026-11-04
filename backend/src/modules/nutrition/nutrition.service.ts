@@ -1,5 +1,7 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { foodScale } from '../../common/food-stats';
+import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service';
+import { assertCanAssignProgram } from '../../common/program-access';
 import { CreateFoodDto, CreateMealPlanDto, LogMealDto } from './dto/nutrition.dto';
 
 @Injectable()
@@ -66,48 +68,51 @@ export class NutritionService {
    */
   async createMealPlan(creatorId: string, dto: CreateMealPlanDto) {
     const athleteId = dto.athleteId || creatorId;
+    await assertCanAssignProgram(this.prisma, creatorId, athleteId);
     const isTrainer = creatorId !== athleteId;
 
-    // Deactivate previous active plans
-    await this.prisma.mealPlan.updateMany({
-      where: { athleteId, isActive: true },
-      data: { isActive: false },
-    });
+    return this.prisma.$transaction(async tx => {
+      // Deactivate previous active plans
+      await tx.mealPlan.updateMany({
+        where: { athleteId, isActive: true },
+        data: { isActive: false },
+      });
 
-    return this.prisma.mealPlan.create({
-      data: {
-        title: dto.title,
-        trainerId: isTrainer ? creatorId : null,
-        athleteId,
-        isActive: true,
-        targetCalories: dto.targetCalories,
-        targetProtein: dto.targetProtein,
-        targetCarbs: dto.targetCarbs,
-        targetFat: dto.targetFat,
-        days: {
-          create: dto.days.map((day) => ({
-            dayNumber: day.dayNumber,
-            items: {
-              create: day.items.map((item) => ({
-                mealType: item.mealType,
-                foodId: item.foodId,
-                amount: item.amount,
-                unit: item.unit || 'گرم',
-                notes: item.notes,
-              })),
-            },
-          })),
+      return tx.mealPlan.create({
+        data: {
+          title: dto.title,
+          trainerId: isTrainer ? creatorId : null,
+          athleteId,
+          isActive: true,
+          targetCalories: dto.targetCalories,
+          targetProtein: dto.targetProtein,
+          targetCarbs: dto.targetCarbs,
+          targetFat: dto.targetFat,
+          days: {
+            create: dto.days.map((day) => ({
+              dayNumber: day.dayNumber,
+              items: {
+                create: day.items.map((item) => ({
+                  mealType: item.mealType,
+                  foodId: item.foodId,
+                  amount: item.amount,
+                  unit: item.unit || 'گرم',
+                  notes: item.notes,
+                })),
+              },
+            })),
+          },
         },
-      },
-      include: {
-        days: {
-          include: {
-            items: {
-              include: { food: true },
+        include: {
+          days: {
+            include: {
+              items: {
+                include: { food: true },
+              },
             },
           },
         },
-      },
+      });
     });
   }
 
@@ -167,9 +172,10 @@ export class NutritionService {
    * Get daily nutrition summary (total calories & macros eaten today).
    */
   async getDailySummary(userId: string, dateStr?: string) {
-    const targetDate = dateStr ? new Date(dateStr) : new Date();
-    const startOfDay = new Date(targetDate.setHours(0, 0, 0, 0));
-    const endOfDay = new Date(targetDate.setHours(23, 59, 59, 999));
+    const label = dateStr ? dateStr.slice(0, 10) : new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Tehran' }).format(new Date());
+    const targetDate = new Date(label);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(label) || !Number.isFinite(targetDate.getTime()) || targetDate.toISOString().slice(0, 10) !== label) throw new BadRequestException('Invalid date');
+    const startOfDay = targetDate, endOfDay = new Date(targetDate.getTime() + 86400000 - 1);
 
     const logs = await this.prisma.mealLog.findMany({
       where: {
@@ -180,16 +186,23 @@ export class NutritionService {
       orderBy: { date: 'asc' },
     });
 
-    let totalCalories = 0;
-    let totalProtein = 0;
-    let totalCarbs = 0;
-    let totalFat = 0;
-
-    for (const log of logs) {
-      totalCalories += log.calories || 0;
-      totalProtein += log.protein || 0;
-      totalCarbs += log.carbs || 0;
-      totalFat += log.fat || 0;
+    const day = new Date(targetDate.toISOString().slice(0, 10));
+    const editor = await this.prisma.foodDailyLog.findUnique({ where: { userId_logDate: { userId, logDate: day } } });
+    let totalCalories = 0, totalProtein = 0, totalCarbs = 0, totalFat = 0;
+    if (editor) {
+      const meals = Array.isArray(editor.meals) ? editor.meals as any[] : [];
+      const entries = meals.flatMap(meal => Array.isArray(meal.foods) ? meal.foods : []);
+      const foods = await this.prisma.food.findMany({ where: { id: { in: entries.map(f => Number(f.food_id)).filter(Number.isInteger) } } });
+      for (const entry of entries) {
+        const food = foods.find(f => f.id === Number(entry.food_id));
+        if (!food || !Number.isFinite(entry.amount) || entry.amount <= 0) continue;
+        const ratio = foodScale(food, entry.amount, entry.unit || food.servingUnit);
+        totalCalories += food.calories * ratio; totalProtein += food.protein * ratio;
+        totalCarbs += food.carbs * ratio; totalFat += food.fat * ratio;
+      }
+    } else for (const log of logs) {
+      totalCalories += log.calories || 0; totalProtein += log.protein || 0;
+      totalCarbs += log.carbs || 0; totalFat += log.fat || 0;
     }
 
     // Get active meal plan targets if any
@@ -205,6 +218,7 @@ export class NutritionService {
 
     return {
       date: targetDate,
+      source: editor ? 'daily' : 'normalized',
       consumed: {
         calories: Math.round(totalCalories),
         protein: Math.round(totalProtein),

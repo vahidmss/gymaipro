@@ -1,8 +1,8 @@
-import { Body, Controller, Get, Param, Patch, Post, Query, UseGuards } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Param, Patch, Post, Query, UseGuards } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiQuery, ApiTags } from '@nestjs/swagger';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
-import { ChatService } from './chat.service';
+import { ChatService, PUBLIC_CHAT_ID } from './chat.service';
 
 @ApiTags('Chat & Messaging')
 @ApiBearerAuth()
@@ -10,6 +10,42 @@ import { ChatService } from './chat.service';
 @Controller('chat')
 export class ChatController {
   constructor(private readonly chatService: ChatService) {}
+
+  @Get('public/messages')
+  async publicMessages(@CurrentUser('id') user: string, @Query('limit') limit?: number, @Query('offset') offset?: number, @Query('include_deleted') deleted?: string) {
+    await this.chatService.publicConversation();
+    return this.chatService.getMessages(PUBLIC_CHAT_ID, user, 1, limit, offset, deleted === 'true');
+  }
+  @Post('public/messages')
+  async publicSend(@CurrentUser('id') user: string, @Body() body: any) {
+    await this.chatService.publicConversation();
+    return this.chatService.sendMessage(user, PUBLIC_CHAT_ID, body);
+  }
+  @Get('public/unread')
+  publicUnread(@CurrentUser('id') user: string) { return this.chatService.publicUnread(user); }
+  @Post('public/read')
+  async publicRead(@CurrentUser('id') user: string) {
+    await this.chatService.publicConversation();
+    return this.chatService.markAsRead(PUBLIC_CHAT_ID, user);
+  }
+  @Get('public/moderation')
+  blocked(@CurrentUser('id') user: string) { return this.chatService.blockedPublicUsers(user); }
+  @Patch('public/moderation/:userId')
+  moderate(@CurrentUser('id') user: string, @Param('userId') target: string, @Body() body: any) { return this.chatService.moderate(user, target, body); }
+  @Get('presence')
+  presence(@CurrentUser('id') user: string, @Query('conversation_id') conversation?: string, @Query('user_id') target?: string) { return this.chatService.presence(user, conversation, target); }
+  @Post('presence')
+  setPresence(@CurrentUser('id') user: string, @Body() body: any) { return this.chatService.setPresence(user, body.conversation_id, body.is_active === true); }
+  @Delete('presence')
+  clearPresence(@CurrentUser('id') user: string) { return this.chatService.clearPresence(user); }
+  @Post('conversations/:id/messages')
+  send(@CurrentUser('id') user: string, @Param('id') id: string, @Body() body: any) { return this.chatService.sendMessage(user, id, body); }
+  @Patch('messages/:id')
+  edit(@CurrentUser('id') user: string, @Param('id') id: string, @Body() body: any) { return this.chatService.editMessage(user, id, body); }
+  @Delete('messages/:id')
+  delete(@CurrentUser('id') user: string, @Param('id') id: string) { return this.chatService.editMessage(user, id, { is_deleted: true }); }
+  @Delete('conversations/:id')
+  deleteConversation(@CurrentUser('id') user: string, @Param('id') id: string) { return this.chatService.deleteConversation(user, id); }
 
   @Get('conversations')
   @ApiOperation({ summary: 'دریافت لیست گفتگوهای کاربر جاری' })
@@ -31,11 +67,14 @@ export class ChatController {
   @ApiQuery({ name: 'page', required: false })
   @ApiQuery({ name: 'limit', required: false })
   async getMessages(
+    @CurrentUser('id') userId: string,
     @Param('id') conversationId: string,
     @Query('page') page?: number,
     @Query('limit') limit?: number,
+    @Query('offset') offset?: number,
+    @Query('with_tombstones') tombstones?: string,
   ) {
-    return this.chatService.getMessages(conversationId, page, limit);
+    return this.chatService.getMessages(conversationId, userId, page, limit, offset, false, tombstones === 'true');
   }
 
   @Patch('conversations/:id/read')

@@ -1,3 +1,4 @@
+import 'package:gymaipro/core/local_file_access.dart';
 import 'package:gymaipro/academy/models/workout_music.dart';
 import 'package:gymaipro/core/web_proxy_url.dart';
 
@@ -9,7 +10,13 @@ abstract final class MusicMediaUrlService {
     return WebProxyUrl.resolve(normalized);
   }
 
-  static Map<String, String> fetchHeaders() => WebProxyUrl.fetchHeaders();
+  static Map<String, String> fetchHeaders([String? url]) {
+    if (url == null) return {};
+    final local = LocalFileAccess.headers(url);
+    if (local.isNotEmpty) return local;
+    return WebProxyUrl.needsProxy(url) ? WebProxyUrl.fetchHeaders() : {};
+  }
 
-  static Uri fetchUri(String originalUrl) => Uri.parse(playbackUrl(originalUrl));
+  static Uri fetchUri(String originalUrl) =>
+      Uri.parse(playbackUrl(originalUrl));
 }

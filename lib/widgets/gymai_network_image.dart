@@ -1,3 +1,6 @@
+import 'package:gymaipro/core/backend_client.dart';
+import 'package:gymaipro/config/app_config.dart';
+import 'package:gymaipro/core/api_client.dart';
 import 'dart:async';
 
 import 'package:cached_network_image/cached_network_image.dart';
@@ -107,6 +110,11 @@ class _GymaiNetworkImageState extends State<GymaiNetworkImage> {
     }
 
     final resolved = WebProxyUrl.resolve(widget.imageUrl);
+    final uri = Uri.tryParse(resolved), api = Uri.parse(AppConfig.apiBaseUrl);
+    final token = ApiClient.instance.accessToken;
+    final headers = uri != null && uri.hasAuthority && uri.origin == api.origin && uri.path.startsWith('${api.path}/storage/') && token != null
+        ? <String, String>{'Authorization': 'Bearer $token'} : <String, String>{};
+
 
     final dpr = MediaQuery.maybeOf(context)?.devicePixelRatio ?? 2.0;
     final int? effMemWidth = widget.memCacheWidth ??
@@ -122,6 +130,7 @@ class _GymaiNetworkImageState extends State<GymaiNetworkImage> {
 
     if (kIsWeb) {
       return Image.network(
+        headers: headers,
         resolved,
         fit: widget.fit,
         width: widget.width,
@@ -144,7 +153,9 @@ class _GymaiNetworkImageState extends State<GymaiNetworkImage> {
     }
 
     return CachedNetworkImage(
+      httpHeaders: headers,
       imageUrl: resolved,
+      cacheKey: headers.isEmpty ? resolved : '${BackendClient.instance.auth.currentUser?.id ?? 'signed-out'}|$resolved',
       fit: widget.fit,
       width: widget.width,
       height: widget.height,

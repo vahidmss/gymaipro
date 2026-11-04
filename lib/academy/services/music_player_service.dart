@@ -1,3 +1,4 @@
+import 'package:gymaipro/core/local_file_access.dart';
 import 'dart:async';
 import 'dart:io';
 
@@ -114,8 +115,8 @@ class MusicPlayerService extends ChangeNotifier {
   bool _isWebBlobPath(String? path) =>
       kIsWeb && path != null && path.startsWith('blob:');
 
-  UrlSource _streamingSource(String normalizedUrl) => UrlSource(
-        MusicMediaUrlService.playbackUrl(normalizedUrl),
+  Future<UrlSource> _streamingSource(String normalizedUrl) async => UrlSource(
+        await LocalFileAccess.playbackUrl(MusicMediaUrlService.playbackUrl(normalizedUrl)),
         mimeType: 'audio/mpeg',
       );
 
@@ -126,11 +127,11 @@ class MusicPlayerService extends ChangeNotifier {
     return DeviceFileSource(path);
   }
 
-  Source _playbackSource({
+  Future<Source> _playbackSource({
     required String normalizedUrl,
     required bool useLocalFile,
     String? sourcePath,
-  }) {
+  }) async {
     if (useLocalFile && sourcePath != null) {
       return _localSource(sourcePath);
     }
@@ -144,8 +145,8 @@ class MusicPlayerService extends ChangeNotifier {
       debugPrint('🌐 Web fallback: loading via music-proxy blob...');
       final response = await http
           .get(
-            MusicMediaUrlService.fetchUri(normalizedUrl),
-            headers: MusicMediaUrlService.fetchHeaders(),
+            Uri.parse(await LocalFileAccess.playbackUrl(MusicMediaUrlService.playbackUrl(normalizedUrl))),
+            headers: MusicMediaUrlService.fetchHeaders(normalizedUrl),
           )
           .timeout(const Duration(minutes: 3));
 
@@ -741,7 +742,7 @@ class MusicPlayerService extends ChangeNotifier {
             }
 
             await _audioPlayer
-                .setSource(_streamingSource(normalizedUrl))
+                .setSource(await _streamingSource(normalizedUrl))
                 .timeout(
                   const Duration(seconds: 30),
                   onTimeout: () {
@@ -888,7 +889,7 @@ class MusicPlayerService extends ChangeNotifier {
           try {
             await _audioPlayer.stop().timeout(const Duration(milliseconds: 100));
             // No delay needed here
-            final source = _playbackSource(
+            final source = await _playbackSource(
               normalizedUrl: normalizedUrl,
               useLocalFile: useLocalFile,
               sourcePath: sourcePath,
@@ -1149,7 +1150,7 @@ class MusicPlayerService extends ChangeNotifier {
               _handleError(e, 'getBestLocalPathForPlayback in togglePlayPause');
             }
 
-            Source source = _streamingSource(normalizedUrl);
+            Source source = await _streamingSource(normalizedUrl);
             if (localPath != null) {
               if (_isWebBlobPath(localPath)) {
                 source = _localSource(localPath);

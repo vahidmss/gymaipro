@@ -1,10 +1,10 @@
 datasource db {
   provider = "postgresql"
-  url      = env("DATABASE_URL")
 }
 
 generator client {
   provider = "prisma-client-js"
+  engineType = "client"
 }
 
 // -------------------------------------------------------------
@@ -86,9 +86,12 @@ model User {
   role         Role      @default(ATHLETE)
   isActive     Boolean   @default(true)
   isBanned     Boolean   @default(false)
+  isSystem     Boolean   @default(false)
   createdAt    DateTime  @default(now())
   updatedAt    DateTime  @updatedAt
 
+  documents             ClientDocument[]
+  storedFiles           StoredFile[]
   profile               Profile?
   wallet                Wallet?
   trainerDetail         TrainerDetail?
@@ -111,6 +114,9 @@ model User {
   paymentSessions       PaymentSession[]
   workoutDailyLogs      WorkoutDailyLog[]
   foodDailyLogs         FoodDailyLog[]
+  blocksMade            UserBlock[] @relation("BlocksMade")
+  blocksReceived        UserBlock[] @relation("BlocksReceived")
+  chatStates            ChatParticipantState[]
 
   @@map("users")
 }
@@ -123,6 +129,11 @@ model Profile {
   firstName        String?
   lastName         String?
   clientDetails    Json?
+  activeWorkoutProgramId String?
+  activeWorkoutProgram WorkoutProgram? @relation("ActiveWorkout", fields: [activeWorkoutProgramId], references: [id], onDelete: SetNull)
+  activeSessionDate DateTime? @db.Date
+  publicChatBlockedUntil DateTime?
+  publicChatBlockReason String?
   avatarUrl        String?
   gender           Gender?
   birthDate        DateTime?
@@ -195,6 +206,7 @@ model Exercise {
   imageUrl             String?
   videoUrl             String?
   isCustom             Boolean  @default(false)
+  catalogData          Json?
   createdById          String?
   createdAt            DateTime @default(now())
   updatedAt            DateTime @updatedAt
@@ -212,6 +224,7 @@ model WorkoutProgram {
   title         String
   description   String?   @db.Text
   clientDocument Json?
+  sourceKey     String?
   trainerId     String?
   trainer       User?     @relation("TrainerPrograms", fields: [trainerId], references: [id], onDelete: SetNull)
   athleteId     String
@@ -226,7 +239,9 @@ model WorkoutProgram {
 
   days          WorkoutProgramDay[]
   workoutLogs   WorkoutLog[]
+  activeProfiles Profile[] @relation("ActiveWorkout")
 
+  @@unique([athleteId, sourceKey])
   @@index([athleteId])
   @@index([trainerId])
   @@map("workout_programs")
@@ -327,6 +342,8 @@ model FoodDailyLog {
 model Food {
   id          Int      @id @default(autoincrement())
   name        String
+  slug        String? @unique
+  catalogData Json?
   category    String?  // پروتئین، کربوهیدرات، چربی، میوه، سبزیجات، مکمل
   calories    Float    // kcal per servingSize
   protein     Float    // grams
@@ -501,6 +518,8 @@ model ChatConversation {
   updatedAt      DateTime         @updatedAt
 
   messages       ChatMessage[]
+  states         ChatParticipantState[]
+  pairKey        String? @unique
 
   @@index([participant1Id, participant2Id])
   @@map("chat_conversations")
@@ -516,10 +535,31 @@ model ChatMessage {
   mediaUrl       String?
   mediaType      String?          // image, audio, video, document
   isRead         Boolean          @default(false)
+  isDeleted      Boolean          @default(false)
+  messageType    String           @default("text")
+  attachmentName String?
+  attachmentSize Int?
+  durationSeconds Int?
+  clientMessageId String?
+  updatedAt      DateTime         @updatedAt
   createdAt      DateTime         @default(now())
 
   @@index([conversationId, createdAt])
+  @@unique([conversationId, senderId, clientMessageId])
   @@map("chat_messages")
+}
+
+model ChatParticipantState {
+  conversationId String
+  conversation ChatConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  userId String
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  lastReadAt DateTime?
+  clearedAt DateTime?
+  isHidden Boolean @default(false)
+  activeUntil DateTime?
+  @@id([conversationId, userId])
+  @@map("chat_participant_states")
 }
 
 // -------------------------------------------------------------
@@ -585,12 +625,26 @@ model Friendship {
   addresseeId String
   addressee   User             @relation("ReceivedFriendships", fields: [addresseeId], references: [id], onDelete: Cascade)
   status      FriendshipStatus @default(PENDING)
+  pairKey     String? @unique
+  message     String?
   createdAt   DateTime         @default(now())
   updatedAt   DateTime         @updatedAt
 
   @@unique([requesterId, addresseeId])
   @@index([addresseeId])
   @@map("friendships")
+}
+
+model UserBlock {
+  id String @id @default(uuid())
+  blockerId String
+  blocker User @relation("BlocksMade", fields: [blockerId], references: [id], onDelete: Cascade)
+  blockedId String
+  blocked User @relation("BlocksReceived", fields: [blockedId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+  @@unique([blockerId, blockedId])
+  @@index([blockedId])
+  @@map("user_blocks")
 }
 
 model Achievement {
@@ -653,4 +707,34 @@ model AiChatLog {
 
   @@index([userId, createdAt])
   @@map("ai_chat_logs")
+}
+
+// Bounded, private editor/history documents. Financial and social state never uses this model.
+model ClientDocument {
+  id String @id @default(uuid())
+  userId String
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  kind String
+  key String
+  data Json
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  @@unique([userId, kind, key])
+  @@index([kind, userId, updatedAt])
+  @@map("client_documents")
+}
+model StoredFile {
+  id String @id @default(uuid())
+  userId String
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  bucket String
+  logicalPath String
+  filename String @unique
+  mimeType String
+  size Int
+  isPublic Boolean @default(false)
+  createdAt DateTime @default(now())
+  @@unique([bucket, logicalPath])
+  @@index([userId, bucket])
+  @@map("stored_files")
 }

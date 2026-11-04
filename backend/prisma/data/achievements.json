@@ -1,0 +1,135 @@
+[
+  {
+    "code": "profile_complete",
+    "title": "تکمیل پروفایل",
+    "description": "پروفایل خود را ۱۰۰٪ تکمیل کنید",
+    "target": 100,
+    "points": 50
+  },
+  {
+    "code": "first_login",
+    "title": "خوش آمدید",
+    "description": "برای اولین بار وارد شوید",
+    "target": 1,
+    "points": 20
+  },
+  {
+    "code": "membership_10_days",
+    "title": "۱۰ روز با ما",
+    "description": "۱۰ روز از تاریخ عضویت شما می‌گذرد",
+    "target": 10,
+    "points": 40
+  },
+  {
+    "code": "membership_30_days",
+    "title": "۳۰ روز با ما",
+    "description": "۳۰ روز از تاریخ عضویت شما می‌گذرد",
+    "target": 30,
+    "points": 100
+  },
+  {
+    "code": "membership_90_days",
+    "title": "۹۰ روز با ما",
+    "description": "۹۰ روز از تاریخ عضویت شما می‌گذرد",
+    "target": 90,
+    "points": 200
+  },
+  {
+    "code": "membership_1_year",
+    "title": "یک سال با ما",
+    "description": "یک سال کامل از تاریخ عضویت شما می‌گذرد",
+    "target": 365,
+    "points": 500
+  },
+  {
+    "code": "streak_3_days",
+    "title": "۳ روز پشت سر هم",
+    "description": "۳ روز متوالی از اپ استفاده کنید",
+    "target": 3,
+    "points": 30
+  },
+  {
+    "code": "streak_10_days",
+    "title": "۱۰ روز پشت سر هم",
+    "description": "۱۰ روز متوالی از اپ استفاده کنید",
+    "target": 10,
+    "points": 80
+  },
+  {
+    "code": "streak_30_days",
+    "title": "۳۰ روز پشت سر هم",
+    "description": "۳۰ روز متوالی از اپ استفاده کنید",
+    "target": 30,
+    "points": 250
+  },
+  {
+    "code": "confidential_info",
+    "title": "ثبت اطلاعات محرمانه",
+    "description": "بخش اطلاعات محرمانه را تکمیل کنید",
+    "target": 1,
+    "points": 40
+  },
+  {
+    "code": "invite_1",
+    "title": "دعوت یک نفر",
+    "description": "یک نفر را دعوت کنید",
+    "target": 1,
+    "points": 30
+  },
+  {
+    "code": "invite_3",
+    "title": "دعوت ۳ نفر",
+    "description": "۳ نفر را دعوت کنید",
+    "target": 3,
+    "points": 80
+  },
+  {
+    "code": "invite_10",
+    "title": "دعوت ۱۰ نفر",
+    "description": "۱۰ نفر را دعوت کنید",
+    "target": 10,
+    "points": 200
+  },
+  {
+    "code": "invite_30",
+    "title": "دعوت ۳۰ نفر",
+    "description": "۳۰ نفر را دعوت کنید",
+    "target": 30,
+    "points": 500
+  },
+  {
+    "code": "get_exercise_program",
+    "title": "گرفتن برنامه تمرینی",
+    "description": "یک برنامه تمرینی دریافت کنید",
+    "target": 1,
+    "points": 40
+  },
+  {
+    "code": "get_diet_program",
+    "title": "گرفتن برنامه رژیم",
+    "description": "یک برنامه رژیم دریافت کنید",
+    "target": 1,
+    "points": 40
+  },
+  {
+    "code": "log_exercise",
+    "title": "ثبت لاگ تمرین",
+    "description": "اولین جلسه تمرین خود را ثبت کنید",
+    "target": 1,
+    "points": 25
+  },
+  {
+    "code": "log_diet",
+    "title": "ثبت لاگ رژیم",
+    "description": "اولین وعده غذایی را ثبت کنید",
+    "target": 1,
+    "points": 25
+  },
+  {
+    "code": "log_calorie",
+    "title": "ثبت کالری‌شماری",
+    "description": "کالری یک وعده را ثبت کنید",
+    "target": 1,
+    "points": 20
+  }
+]

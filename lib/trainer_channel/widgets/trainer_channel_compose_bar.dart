@@ -31,7 +31,8 @@ class TrainerChannelComposeBar extends StatefulWidget {
 
   final TrainerChannelUploadService uploadService;
   final int remainingToday;
-  final Future<void> Function(TrainerChannelComposerPayload payload) onPublished;
+  final Future<void> Function(TrainerChannelComposerPayload payload)
+  onPublished;
 
   @override
   State<TrainerChannelComposeBar> createState() =>
@@ -65,8 +66,11 @@ class _TrainerChannelComposeBarState extends State<TrainerChannelComposeBar> {
   String? _recordPath;
   OverlayEntry? _recordOverlay;
   StreamSubscription<Amplitude>? _amplitudeSub;
-  final List<double> _waveLevels =
-      List<double>.filled(28, 0.12, growable: true);
+  final List<double> _waveLevels = List<double>.filled(
+    28,
+    0.12,
+    growable: true,
+  );
 
   @override
   void initState() {
@@ -117,7 +121,8 @@ class _TrainerChannelComposeBarState extends State<TrainerChannelComposeBar> {
       if (media == null || !mounted) return;
 
       final path = media.path.toLowerCase();
-      final isVideo = path.endsWith('.mp4') ||
+      final isVideo =
+          path.endsWith('.mp4') ||
           path.endsWith('.mov') ||
           path.endsWith('.mkv') ||
           path.endsWith('.webm') ||
@@ -158,11 +163,9 @@ class _TrainerChannelComposeBarState extends State<TrainerChannelComposeBar> {
 
   Future<void> _pickAudioFile() async {
     try {
-      final result = await FilePicker.platform.pickFiles(
-        type: FileType.audio,
-      );
-      if (result == null || result.files.isEmpty) return;
-      final picked = result.files.single;
+      final result = await FilePicker.pickFile(type: FileType.audio);
+      if (result == null) return;
+      final picked = result;
       final path = picked.path;
       if (path == null || path.isEmpty) {
         _snack('مسیر فایل نامعتبر است');
@@ -170,8 +173,7 @@ class _TrainerChannelComposeBarState extends State<TrainerChannelComposeBar> {
       }
       final file = File(path);
       final size = await file.length();
-      const maxBytes =
-          TrainerChannelConstants.maxAudioFileSizeMb * 1024 * 1024;
+      const maxBytes = TrainerChannelConstants.maxAudioFileSizeMb * 1024 * 1024;
       if (size > maxBytes) {
         _snack(
           'فایل بزرگ است (حداکثر ${TrainerChannelConstants.maxAudioFileSizeMb} مگابایت)',
@@ -281,15 +283,15 @@ class _TrainerChannelComposeBarState extends State<TrainerChannelComposeBar> {
     _amplitudeSub = _audioRecorder
         .onAmplitudeChanged(const Duration(milliseconds: 80))
         .listen((amp) {
-      if (!mounted) return;
-      final db = amp.current;
-      final norm = ((db + 45) / 45).clamp(0.0, 1.0);
-      setState(() {
-        _waveLevels.removeAt(0);
-        _waveLevels.add(norm);
-      });
-      _recordOverlay?.markNeedsBuild();
-    });
+          if (!mounted) return;
+          final db = amp.current;
+          final norm = ((db + 45) / 45).clamp(0.0, 1.0);
+          setState(() {
+            _waveLevels.removeAt(0);
+            _waveLevels.add(norm);
+          });
+          _recordOverlay?.markNeedsBuild();
+        });
 
     setState(() => _isRecording = true);
     _insertRecordOverlay();
@@ -310,9 +312,7 @@ class _TrainerChannelComposeBarState extends State<TrainerChannelComposeBar> {
         onPointerMove: _onOverlayPointerMove,
         child: Stack(
           children: [
-            Positioned.fill(
-              child: Container(color: Colors.black26),
-            ),
+            Positioned.fill(child: Container(color: Colors.black26)),
             Positioned(
               left: 0,
               right: 0,
@@ -329,8 +329,9 @@ class _TrainerChannelComposeBarState extends State<TrainerChannelComposeBar> {
                       children: [
                         TrainerChannelVoiceWaveform(
                           levels: _waveLevels,
-                          activeColor:
-                              _cancelSlide ? Colors.red : AppTheme.goldColor,
+                          activeColor: _cancelSlide
+                              ? Colors.red
+                              : AppTheme.goldColor,
                         ),
                         SizedBox(height: 10.h),
                         Row(
@@ -484,7 +485,9 @@ class _TrainerChannelComposeBarState extends State<TrainerChannelComposeBar> {
         case _DraftKind.audioFile:
           if (audioFile == null) throw Exception('فایل صوتی انتخاب نشده');
           final duration =
-              await TrainerChannelMediaUtils.readAudioDurationSeconds(audioFile);
+              await TrainerChannelMediaUtils.readAudioDurationSeconds(
+                audioFile,
+              );
           final url = await widget.uploadService.uploadAudioFile(
             audioFile,
             onProgress: (p) {
@@ -539,8 +542,9 @@ class _TrainerChannelComposeBarState extends State<TrainerChannelComposeBar> {
                       key: const ValueKey('uploading'),
                       value: _uploadProgress > 0 ? _uploadProgress : null,
                       color: AppTheme.goldColor,
-                      backgroundColor:
-                          AppTheme.goldColor.withValues(alpha: 0.18),
+                      backgroundColor: AppTheme.goldColor.withValues(
+                        alpha: 0.18,
+                      ),
                       minHeight: 2.5,
                     )
                   : const SizedBox.shrink(key: ValueKey('idle')),
@@ -549,8 +553,7 @@ class _TrainerChannelComposeBarState extends State<TrainerChannelComposeBar> {
             if (widget.remainingToday <= 0)
               Container(
                 width: double.infinity,
-                padding:
-                    EdgeInsets.symmetric(horizontal: 16.w, vertical: 5.h),
+                padding: EdgeInsets.symmetric(horizontal: 16.w, vertical: 5.h),
                 color: Colors.orange.withValues(alpha: 0.12),
                 child: Text(
                   'سقف امروز پر شده — فردا ادامه دهید',
@@ -563,10 +566,7 @@ class _TrainerChannelComposeBarState extends State<TrainerChannelComposeBar> {
                 ),
               ),
             if (_draft == _DraftKind.audioFile && _audioFileName != null)
-              _AudioFileDraftChip(
-                name: _audioFileName!,
-                onRemove: _clearDraft,
-              ),
+              _AudioFileDraftChip(name: _audioFileName!, onRemove: _clearDraft),
             Padding(
               padding: EdgeInsets.fromLTRB(4.w, 6.h, 6.w, 6.h),
               child: Directionality(
@@ -581,9 +581,7 @@ class _TrainerChannelComposeBarState extends State<TrainerChannelComposeBar> {
                         tooltip: 'گالری · نگه‌داشتن = فایل صوتی',
                         icon: Icon(
                           Icons.add_circle_outline_rounded,
-                          color: isDark
-                              ? Colors.white70
-                              : Colors.black54,
+                          color: isDark ? Colors.white70 : Colors.black54,
                           size: 28.sp,
                         ),
                       ),
@@ -593,7 +591,8 @@ class _TrainerChannelComposeBarState extends State<TrainerChannelComposeBar> {
                         constraints: BoxConstraints(maxHeight: 120.h),
                         decoration: BoxDecoration(
                           color: TrainerChannelTheme.composeFieldBackground(
-                              isDark),
+                            isDark,
+                          ),
                           borderRadius: BorderRadius.circular(24.r),
                           border: Border.all(
                             color: isDark
@@ -645,10 +644,9 @@ class _TrainerChannelComposeBarState extends State<TrainerChannelComposeBar> {
                                       size: 22.sp,
                                     ),
                               loading: _sending,
-                              onTap:
-                                  _sending || widget.remainingToday <= 0
-                                      ? null
-                                      : _send,
+                              onTap: _sending || widget.remainingToday <= 0
+                                  ? null
+                                  : _send,
                             )
                           : Listener(
                               key: const ValueKey('mic'),
@@ -668,7 +666,8 @@ class _TrainerChannelComposeBarState extends State<TrainerChannelComposeBar> {
                                 ),
                                 onTap: _isRecording
                                     ? () => unawaited(
-                                        _finishRecording(send: true))
+                                        _finishRecording(send: true),
+                                      )
                                     : null,
                               ),
                             ),

@@ -72,6 +72,7 @@ class ChatCacheService {
           .map(ChatMessage.fromJson)
           .toList()
         ..sort((a, b) => a.createdAt.compareTo(b.createdAt));
+      if (_currentUserId() != userId) return const [];
       setMessagesMemory(otherUserId, messages);
       return messages;
     } catch (_) {
@@ -128,6 +129,7 @@ class ChatCacheService {
           .cast<Map<String, dynamic>>()
           .map(ChatConversation.fromJson)
           .toList();
+      if (_currentUserId() != userId) return const [];
       setConversationsMemory(conversations);
       return conversations;
     } catch (_) {

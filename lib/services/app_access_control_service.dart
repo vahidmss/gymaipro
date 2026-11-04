@@ -227,11 +227,7 @@ class AppAccessControlService {
         'updated_by': currentUserId,
         'updated_at': DateTime.now().toUtc().toIso8601String(),
       });
-      await _insertAuditLog(
-        changedBy: currentUserId,
-        previous: previous,
-        current: config,
-      );
+
       configNotifier.value = config;
       _lastFetchAt = DateTime.now();
       return true;

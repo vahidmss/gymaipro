@@ -1,10 +1,11 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { TrainerDataService } from '../client/trainer-data.service';
+import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { Role } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
 
 @Injectable()
 export class AdminService {
-  constructor(private prisma: PrismaService) {}
+  constructor(private prisma: PrismaService, private trainerData: TrainerDataService) {}
 
   /**
    * System overall statistics.
@@ -55,39 +56,12 @@ export class AdminService {
   /**
    * Approve or reject trainer certificate.
    */
-  async reviewCertificate(certificateId: string, approve: boolean) {
-    const cert = await this.prisma.trainerCertificate.findUnique({
-      where: { id: certificateId },
-      include: { trainerDetail: true },
-    });
-
-    if (!cert) {
-      throw new NotFoundException('مدرک یافت نشد');
-    }
-
-    if (approve) {
-      await this.prisma.trainerCertificate.update({
-        where: { id: certificateId },
-        data: { isApproved: true },
-      });
-
-      // Mark trainer as verified
-      await this.prisma.trainerDetail.update({
-        where: { id: cert.trainerDetailId },
-        data: { isVerified: true },
-      });
-    } else {
-      await this.prisma.trainerCertificate.delete({
-        where: { id: certificateId },
-      });
-    }
-
+  async reviewCertificate(certificateId: string, approve: boolean, actorId: string) {
+    if (typeof approve !== 'boolean') throw new BadRequestException('approve');
+    await this.trainerData.saveCertificate(actorId, { status: approve ? 'approved' : 'rejected' }, certificateId);
     return { success: true, approved: approve };
   }
 
-  /**
-   * Ban or unban user.
-   */
   async toggleBanUser(userId: string) {
     const user = await this.prisma.user.findUnique({ where: { id: userId } });
     if (!user) throw new NotFoundException('کاربر یافت نشد');

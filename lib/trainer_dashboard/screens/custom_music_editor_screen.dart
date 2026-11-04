@@ -17,7 +17,6 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 /// صفحه ساخت/ویرایش موزیک اختصاصی
 class CustomMusicEditorScreen extends StatefulWidget {
-
   const CustomMusicEditorScreen({super.key, this.music});
   final CustomMusic? music;
 
@@ -81,7 +80,6 @@ class _CustomMusicEditorScreenState extends State<CustomMusicEditorScreen> {
     } catch (_) {}
   }
 
-
   @override
   void dispose() {
     _titleController.dispose();
@@ -117,13 +115,11 @@ class _CustomMusicEditorScreenState extends State<CustomMusicEditorScreen> {
       return;
     }
     try {
-      final result = await FilePicker.platform.pickFiles(
-        type: FileType.audio,
-      );
+      final result = await FilePicker.pickFile(type: FileType.audio);
 
-      if (result != null && result.files.single.path != null) {
+      if (result != null && result.path != null) {
         setState(() {
-          _selectedAudio = File(result.files.single.path!);
+          _selectedAudio = File(result.path!);
           _uploadedAudioUrl = null; // Reset uploaded URL when new file selected
         });
       }
@@ -161,7 +157,6 @@ class _CustomMusicEditorScreenState extends State<CustomMusicEditorScreen> {
     }
   }
 
-
   Future<void> _saveMusic() async {
     if (!_formKey.currentState!.validate()) return;
 
@@ -170,8 +165,11 @@ class _CustomMusicEditorScreenState extends State<CustomMusicEditorScreen> {
     try {
       // آپلود تصویر کاور اگر انتخاب شده اما هنوز آپلود نشده
       String? finalImageUrl = _uploadedImageUrl;
-      if (_selectedImage != null && (_uploadedImageUrl == null || _uploadedImageUrl!.isEmpty)) {
-        debugPrint('CustomMusicEditor: Image selected but not uploaded, uploading to download host now...');
+      if (_selectedImage != null &&
+          (_uploadedImageUrl == null || _uploadedImageUrl!.isEmpty)) {
+        debugPrint(
+          'CustomMusicEditor: Image selected but not uploaded, uploading to download host now...',
+        );
 
         final coverBytes = await _selectedImage!.readAsBytes();
         final fileName = _selectedImage!.name.isNotEmpty
@@ -210,8 +208,10 @@ class _CustomMusicEditorScreenState extends State<CustomMusicEditorScreen> {
               );
             },
           );
-          
-          debugPrint('CustomMusicEditor: Cover image uploaded to download host: $finalImageUrl');
+
+          debugPrint(
+            'CustomMusicEditor: Cover image uploaded to download host: $finalImageUrl',
+          );
           _uploadedImageUrl = finalImageUrl;
           UploadProgressHelper.hide();
         } catch (e) {
@@ -286,7 +286,7 @@ class _CustomMusicEditorScreenState extends State<CustomMusicEditorScreen> {
         debugPrint('CustomMusicEditor: Creating new music...');
         debugPrint('CustomMusicEditor: Cover image URL: $finalImageUrl');
         debugPrint('CustomMusicEditor: Audio URL: $finalAudioUrl');
-        
+
         final createdMusic = await _service.createMusic(
           title: _titleController.text.trim(),
           artist: _artistController.text.trim(),
@@ -318,7 +318,7 @@ class _CustomMusicEditorScreenState extends State<CustomMusicEditorScreen> {
         debugPrint('CustomMusicEditor: Updating music...');
         debugPrint('CustomMusicEditor: Cover image URL: $finalImageUrl');
         debugPrint('CustomMusicEditor: Audio URL: $finalAudioUrl');
-        
+
         final updatedMusic = await _service.updateMusic(
           musicId: widget.music!.id,
           title: _titleController.text.trim(),
@@ -368,7 +368,8 @@ class _CustomMusicEditorScreenState extends State<CustomMusicEditorScreen> {
     final muted = isDark ? Colors.grey[400]! : const Color(0xFF5A5A5A);
     final body = isDark ? AppTheme.darkTextColor : AppTheme.veryDarkBackground;
     final hasAudio = _selectedAudio != null || _uploadedAudioUrl != null;
-    final hasCover = _selectedImage != null ||
+    final hasCover =
+        _selectedImage != null ||
         (_uploadedImageUrl != null && _uploadedImageUrl!.isNotEmpty);
     final nextHint = !hasAudio
         ? 'فایل موزیک را انتخاب کن'
@@ -384,7 +385,9 @@ class _CustomMusicEditorScreenState extends State<CustomMusicEditorScreen> {
             fontWeight: FontWeight.bold,
           ),
         ),
-        backgroundColor: isDark ? AppTheme.darkCardColor : AppTheme.darkTextColor,
+        backgroundColor: isDark
+            ? AppTheme.darkCardColor
+            : AppTheme.darkTextColor,
         elevation: 0,
         automaticallyImplyLeading: !_isLoading,
       ),
@@ -439,10 +442,9 @@ class _CustomMusicEditorScreenState extends State<CustomMusicEditorScreen> {
                           icon: LucideIcons.music,
                           isDark: isDark,
                           body: body,
-                          validator: (v) =>
-                              (v == null || v.trim().isEmpty)
-                                  ? 'عنوان الزامی است'
-                                  : null,
+                          validator: (v) => (v == null || v.trim().isEmpty)
+                              ? 'عنوان الزامی است'
+                              : null,
                           onChanged: (_) => setState(() {}),
                         ),
                         SizedBox(height: 10.h),
@@ -513,8 +515,9 @@ class _CustomMusicEditorScreenState extends State<CustomMusicEditorScreen> {
                                       _uploadedImageUrl!,
                                       fit: BoxFit.cover,
                                       errorBuilder: (_, __, ___) => Container(
-                                        color: AppTheme.goldColor
-                                            .withValues(alpha: 0.1),
+                                        color: AppTheme.goldColor.withValues(
+                                          alpha: 0.1,
+                                        ),
                                         child: Icon(
                                           LucideIcons.image,
                                           color: AppTheme.goldColor,
@@ -534,8 +537,9 @@ class _CustomMusicEditorScreenState extends State<CustomMusicEditorScreen> {
                                 height: 96.h,
                                 decoration: BoxDecoration(
                                   color: isDark
-                                      ? AppTheme.veryDarkBackground
-                                          .withValues(alpha: 0.35)
+                                      ? AppTheme.veryDarkBackground.withValues(
+                                          alpha: 0.35,
+                                        )
                                       : Colors.grey[100],
                                   borderRadius: BorderRadius.circular(12.r),
                                   border: Border.all(
@@ -761,9 +765,7 @@ class _CustomMusicEditorScreenState extends State<CustomMusicEditorScreen> {
                           size: 20.sp,
                         ),
                         label: Text(
-                          widget.music == null
-                              ? 'ساخت موزیک'
-                              : 'ذخیره تغییرات',
+                          widget.music == null ? 'ساخت موزیک' : 'ذخیره تغییرات',
                           style: TextStyle(
                             fontFamily: AppTheme.fontFamily,
                             fontSize: 15.sp,
@@ -905,15 +907,15 @@ class _CustomMusicEditorScreenState extends State<CustomMusicEditorScreen> {
             color: selected
                 ? AppTheme.goldColor.withValues(alpha: isDark ? 0.2 : 0.16)
                 : (isDark
-                    ? AppTheme.veryDarkBackground.withValues(alpha: 0.3)
-                    : Colors.grey[100]),
+                      ? AppTheme.veryDarkBackground.withValues(alpha: 0.3)
+                      : Colors.grey[100]),
             borderRadius: BorderRadius.circular(10.r),
             border: Border.all(
               color: selected
                   ? AppTheme.goldColor
                   : (isDark
-                      ? Colors.white.withValues(alpha: 0.1)
-                      : Colors.grey.shade300),
+                        ? Colors.white.withValues(alpha: 0.1)
+                        : Colors.grey.shade300),
             ),
           ),
           child: Column(
@@ -1017,8 +1019,8 @@ class _CustomMusicEditorScreenState extends State<CustomMusicEditorScreen> {
           color: hasFile
               ? AppTheme.goldColor.withValues(alpha: 0.55)
               : (isDark
-                  ? Colors.white.withValues(alpha: 0.12)
-                  : Colors.grey.shade300),
+                    ? Colors.white.withValues(alpha: 0.12)
+                    : Colors.grey.shade300),
         ),
       ),
       child: Row(
@@ -1057,7 +1059,9 @@ class _CustomMusicEditorScreenState extends State<CustomMusicEditorScreen> {
                     style: TextStyle(
                       fontFamily: AppTheme.fontFamily,
                       fontSize: 11.5.sp,
-                      color: isDark ? Colors.grey[400] : const Color(0xFF5A5A5A),
+                      color: isDark
+                          ? Colors.grey[400]
+                          : const Color(0xFF5A5A5A),
                     ),
                   ),
               ],
@@ -1065,16 +1069,18 @@ class _CustomMusicEditorScreenState extends State<CustomMusicEditorScreen> {
           ),
           if (hasFile)
             IconButton(
-              icon: Icon(LucideIcons.trash2, color: AppTheme.errorColor, size: 18.sp),
+              icon: Icon(
+                LucideIcons.trash2,
+                color: AppTheme.errorColor,
+                size: 18.sp,
+              ),
               onPressed: onRemove,
             ),
           TextButton.icon(
             onPressed: onPick,
             icon: Icon(LucideIcons.upload, size: 16.sp),
             label: Text(hasFile ? 'تغییر' : 'انتخاب'),
-            style: TextButton.styleFrom(
-              foregroundColor: AppTheme.goldColor,
-            ),
+            style: TextButton.styleFrom(foregroundColor: AppTheme.goldColor),
           ),
         ],
       ),
@@ -1084,10 +1090,7 @@ class _CustomMusicEditorScreenState extends State<CustomMusicEditorScreen> {
 
 /// Dialog برای وارد کردن URL موزیک
 class _AudioUrlDialog extends StatefulWidget {
-
-  const _AudioUrlDialog({
-    required this.onUrlEntered,
-  });
+  const _AudioUrlDialog({required this.onUrlEntered});
   final void Function(String) onUrlEntered;
 
   @override
@@ -1138,8 +1141,7 @@ class _AudioUrlDialogState extends State<_AudioUrlDialog> {
             if (value == null || value.trim().isEmpty) {
               return 'لطفاً آدرس را وارد کنید';
             }
-            if (!value.startsWith('http://') &&
-                !value.startsWith('https://')) {
+            if (!value.startsWith('http://') && !value.startsWith('https://')) {
               return 'آدرس باید با http:// یا https:// شروع شود';
             }
             return null;
@@ -1168,4 +1170,3 @@ class _AudioUrlDialogState extends State<_AudioUrlDialog> {
     );
   }
 }
-

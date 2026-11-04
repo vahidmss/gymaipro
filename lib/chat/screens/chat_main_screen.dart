@@ -137,7 +137,7 @@ class _ChatMainScreenState extends State<ChatMainScreen>
               child: TabBarView(
                 controller: _tabController,
                 physics: WebInteraction.tabBarViewPhysics,
-                children: const [ChatConversationsScreen(), PublicChatWidget()],
+                children: [const ChatConversationsScreen(), AnimatedBuilder(animation: _tabController, builder: (context, child) => PublicChatWidget(isActive: _tabController.index == 1))],
               ),
             ),
           ],

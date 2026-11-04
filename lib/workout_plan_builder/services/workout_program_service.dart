@@ -30,13 +30,18 @@ class WorkoutProgramService {
   BackendClient get _client => GymBackend.instance.client;
   List<WorkoutProgram> _cachedPrograms = [];
   bool _initialized = false;
+  String? _cacheUserId;
 
   void clearMemoryCache() {
     _cachedPrograms = [];
     _initialized = false;
+    _cacheUserId = null;
   }
 
   Future<void> init() async {
+    final userId = await AuthHelper.getCurrentUserId();
+    if (_cacheUserId != userId) clearMemoryCache();
+    _cacheUserId = userId;
     if (_initialized) return;
     await _loadPrograms();
     _initialized = true;
@@ -1511,6 +1516,7 @@ class WorkoutProgramService {
         }
       }
 
+      if (_client.auth.currentUser?.id != userId) return;
       _cachedPrograms = programs;
     } catch (e) {
       debugPrint('خطا در بارگذاری برنامه‌های تمرینی: $e');

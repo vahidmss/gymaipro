@@ -1,5 +1,6 @@
 # Used by IDE pre-launch tasks. Starts only GymAI; never stops a port owner.
 $ErrorActionPreference = 'Stop'
+. (Join-Path $PSScriptRoot 'use-local-node.ps1')
 $projectRoot = Split-Path -Parent $PSScriptRoot
 $backendRoot = Join-Path $projectRoot 'backend'
 $healthUrl = 'http://127.0.0.1:3001/api/health'
@@ -42,7 +43,7 @@ try {
   if (-not (Test-Path -LiteralPath '.env')) {
     throw 'backend/.env is missing. Configure PostgreSQL as described in docs/LOCAL_SERVER.md.'
   }
-  $configJson = & node -e "require('dotenv').config();console.log(JSON.stringify({port:Number(process.env.PORT||3000),prefix:process.env.API_PREFIX||'api'}))"
+  $configJson = & node -e "require('dotenv').config({quiet:true});console.log(JSON.stringify({port:Number(process.env.PORT||3000),prefix:process.env.API_PREFIX||'api'}))"
   if ($LASTEXITCODE -ne 0) { throw 'Could not read backend configuration. Install backend dependencies first.' }
   $config = $configJson | ConvertFrom-Json
   if ($config.port -ne 3001 -or $config.prefix -ne 'api') {

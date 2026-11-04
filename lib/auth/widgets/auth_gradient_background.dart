@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:gymaipro/theme/app_theme.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
-import 'package:pin_code_fields/pin_code_fields.dart';
+import 'package:gymaipro/auth/widgets/auth_otp_field.dart';
 
 /// پس‌زمینهٔ تخت و سبک برای صفحات احراز هویت — بدون گرادیان چندلایه و radial.
 class AuthGradientBackground extends StatelessWidget {
@@ -49,10 +49,7 @@ class AuthCard extends StatelessWidget {
         borderRadius: BorderRadius.circular(20.r),
         border: Border.all(color: context.separatorColor),
       ),
-      child: Padding(
-        padding: padding ?? EdgeInsets.all(22.w),
-        child: child,
-      ),
+      child: Padding(padding: padding ?? EdgeInsets.all(22.w), child: child),
     );
   }
 }
@@ -303,51 +300,10 @@ class AuthOtpBody extends StatelessWidget {
                   child: AutofillGroup(
                     child: Directionality(
                       textDirection: TextDirection.ltr,
-                      child: PinCodeTextField(
-                        appContext: context,
-                        length: 6,
+                      child: AuthOtpField(
                         controller: otpController,
-                        keyboardType: TextInputType.number,
-                        animationType: AnimationType.fade,
                         enabled: enabled && !loading,
-                        autoFocus: true,
-                        // مهم: وگرنه PinCodeTextField کنترلر والد را dispose می‌کند
-                        // و autofill/SMS دیگر به کادرها نمی‌نشیند.
-                        autoDisposeControllers: false,
-                        enablePinAutofill: true,
-                        cursorColor: AppTheme.goldColor,
-                        enableActiveFill: true,
-                        textStyle: TextStyle(
-                          fontFamily: AppTheme.fontFamily,
-                          fontSize: 22.sp,
-                          fontWeight: FontWeight.w800,
-                          color: context.textColor,
-                          height: 1,
-                        ),
-                        pinTheme: PinTheme(
-                          shape: PinCodeFieldShape.box,
-                          borderRadius: BorderRadius.circular(12.r),
-                          fieldHeight: 54.h,
-                          fieldWidth: 44.w,
-                          borderWidth: 1.2,
-                          activeFillColor: context.surfaceElevated,
-                          selectedFillColor: AppTheme.goldColor.withValues(
-                            alpha: 0.1,
-                          ),
-                          inactiveFillColor: context.surfaceElevated,
-                          activeColor: AppTheme.goldColor,
-                          selectedColor: AppTheme.goldColor,
-                          inactiveColor: context.separatorColor,
-                          disabledColor: context.separatorColor,
-                          errorBorderColor: AppTheme.errorColor,
-                        ),
-                        animationDuration: const Duration(milliseconds: 140),
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         onChanged: onChanged,
-                        beforeTextPaste: (text) {
-                          final digits = text?.replaceAll(RegExp(r'\D'), '');
-                          return digits != null && digits.length == 6;
-                        },
                       ),
                     ),
                   ),
@@ -437,13 +393,9 @@ class AuthOtpBody extends StatelessWidget {
   String get _remainingFa {
     const en = '0123456789';
     const fa = '۰۱۲۳۴۵۶۷۸۹';
-    return remainingTime
-        .toString()
-        .split('')
-        .map((c) {
-          final i = en.indexOf(c);
-          return i >= 0 ? fa[i] : c;
-        })
-        .join();
+    return remainingTime.toString().split('').map((c) {
+      final i = en.indexOf(c);
+      return i >= 0 ? fa[i] : c;
+    }).join();
   }
 }

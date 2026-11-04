@@ -16,7 +16,7 @@ export class LoggingInterceptor implements NestInterceptor {
   intercept(context: ExecutionContext, next: CallHandler): Observable<any> {
     const ctx = context.switchToHttp();
     const req = ctx.getRequest<Request>();
-    const { method, url } = req;
+    const method = req.method, url = req.path;
     const now = Date.now();
 
     return next.handle().pipe(

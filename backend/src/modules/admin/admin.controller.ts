@@ -1,3 +1,4 @@
+import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { Body, Controller, Get, Param, Patch, UseGuards } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { Role } from '@prisma/client';
@@ -31,8 +32,9 @@ export class AdminController {
   async reviewCertificate(
     @Param('id') id: string,
     @Body('approve') approve: boolean,
+    @CurrentUser('id') actor: string,
   ) {
-    return this.adminService.reviewCertificate(id, approve);
+    return this.adminService.reviewCertificate(id, approve, actor);
   }
 
   @Patch('users/:id/ban')

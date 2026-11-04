@@ -32,7 +32,7 @@ class OpenAIService {
       throw OpenAIException(
         AppConfig.openaiUseProxy
             ? 'OPENAI_USE_PROXY=true است اما proxy در دسترس نیست. '
-                  'Edge Function openai-chat را deploy کنید یا OPENAI_USE_PROXY=false بگذارید.'
+                  'backend /functions/openai-chat را deploy کنید یا OPENAI_USE_PROXY=false بگذارید.'
             : 'کلید OPENAI_API_KEY تنظیم نشده است.\n'
                   'در env.web.json (وب) یا --dart-define-from-file=.env (موبایل) '
                   'OPENAI_API_KEY=... را قرار دهید.\n'

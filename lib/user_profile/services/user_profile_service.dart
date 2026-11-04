@@ -1,4 +1,5 @@
-﻿import 'package:flutter/foundation.dart';
+import 'package:gymaipro/core/api_client.dart';
+import 'package:flutter/foundation.dart';
 import 'package:gymaipro/core/user_presence.dart';
 import 'package:gymaipro/profile/models/user_profile.dart';
 import 'package:gymaipro/core/backend_client.dart';
@@ -479,88 +480,8 @@ class UserProfileService {
   /// دریافت آمار کاربر (تعداد برنامه‌ها، مربیان، دوستان و...)
   static Future<Map<String, int>> getUserStats(String userIdOrAuthId) async {
     try {
-      // Most tables use `profiles.id` as the user identifier.
-      final profile = await fetchProfile(userIdOrAuthId);
-      final userId = (profile?['id'] ?? userIdOrAuthId).toString();
-      if (userId.isEmpty) {
-        return {
-          'active_programs': 0,
-          'total_programs': 0,
-          'active_trainers': 0,
-          'friends': 0,
-        };
-      }
-
-      // تعداد برنامه‌های تمرینی ارسال شده (فعال)
-      List<dynamic> activeWorkoutPrograms;
-      try {
-        activeWorkoutPrograms = await _client
-            .from('workout_programs')
-            .select('id')
-            .eq('user_id', userId)
-            .eq('is_deleted', false)
-            .not('sent_at', 'is', null);
-      } catch (_) {
-        activeWorkoutPrograms = await _client
-            .from('workout_programs')
-            .select('id')
-            .eq('user_id', userId)
-            .eq('is_deleted', false);
-      }
-
-      // تعداد کل برنامه‌های تمرینی (حذف نشده)
-      List<dynamic> totalWorkoutPrograms;
-      try {
-        totalWorkoutPrograms = await _client
-            .from('workout_programs')
-            .select('id')
-            .eq('user_id', userId)
-            .eq('is_deleted', false);
-      } catch (_) {
-        totalWorkoutPrograms = [];
-      }
-
-      // تعداد برنامه‌های تغذیه ارسال شده (فعال)
-      int activeNutritionPrograms = 0;
-      int totalNutritionPrograms = 0;
-      try {
-        final nutritionStats = await _client
-            .from('meal_plans')
-            .select('id, sent_at')
-            .eq('user_id', userId)
-            .eq('is_deleted', false);
-        totalNutritionPrograms = nutritionStats.length;
-        activeNutritionPrograms = nutritionStats
-            .where((p) => p['sent_at'] != null)
-            .length;
-      } catch (_) {
-        // جدول وجود ندارد
-      }
-
-      // تعداد مربیان فعال
-      final trainerStats = await _client
-          .from('trainer_clients')
-          .select('id')
-          .eq('client_id', userId)
-          .eq('status', 'active');
-
-      // تعداد دوستان
-      final friendStats = await _client
-          .from('user_friends')
-          .select('id')
-          .or('user_id.eq.$userId,friend_id.eq.$userId');
-
-      final activePrograms =
-          activeWorkoutPrograms.length + activeNutritionPrograms;
-      final totalPrograms =
-          totalWorkoutPrograms.length + totalNutritionPrograms;
-
-      return {
-        'active_programs': activePrograms,
-        'total_programs': totalPrograms,
-        'active_trainers': trainerStats.length,
-        'friends': friendStats.length,
-      };
+      final response = await ApiClient.instance.get<Map<String, dynamic>>('/social/profile-stats/$userIdOrAuthId');
+      return response.data!.map((key, value) => MapEntry(key, (value as num?)?.toInt() ?? 0));
     } catch (e) {
       debugPrint('خطا در دریافت آمار کاربر: $e');
       return {

@@ -1,3 +1,4 @@
+import 'package:gymaipro/core/api_client.dart';
 import 'package:flutter/material.dart';
 import 'package:gymaipro/payment/utils/payment_constants.dart';
 import 'package:gymaipro/profile/models/user_profile.dart';
@@ -241,22 +242,9 @@ class AdminService {
     required String reason,
   }) async {
     try {
-      final admin = _backend.auth.currentUser;
-      if (admin == null) return false;
-
-       // برای رعایت FK، باید id پروفایل ادمین را ذخیره کنیم، نه auth.uid
-       final adminProfile = await SimpleProfileService.getCurrentProfile();
-       final adminProfileId = adminProfile?['id'] as String?;
-
-      final blockedUntil = DateTime.now().toUtc().add(duration).toIso8601String();
-
-      await _backend.from('profiles').update({
-        'public_chat_blocked_until': blockedUntil,
-        'public_chat_block_reason': reason,
-        'public_chat_block_created_at': DateTime.now().toUtc().toIso8601String(),
-        // اگر پروفایل پیدا نشد، مقدار را null می‌گذاریم تا FK نقض نشود
-        'public_chat_block_created_by': adminProfileId,
-      }).eq('id', userId);
+      await ApiClient.instance.patch<dynamic>('/chat/public/moderation/$userId', data: {
+        'blocked_until': DateTime.now().toUtc().add(duration).toIso8601String(), 'reason': reason,
+      });
 
       return true;
     } catch (e) {
@@ -268,13 +256,7 @@ class AdminService {
   /// رفع بلاک چت عمومی
   Future<bool> unblockUserInPublicChat(String userId) async {
     try {
-      await _backend.from('profiles').update({
-        'public_chat_blocked_until': null,
-        'public_chat_block_reason': null,
-        'public_chat_block_created_at': null,
-        'public_chat_block_created_by': null,
-      }).eq('id', userId);
-
+      await ApiClient.instance.patch<dynamic>('/chat/public/moderation/$userId', data: {'blocked_until': null});
       return true;
     } catch (e) {
       debugPrint('AdminService.unblockUserInPublicChat error: $e');
@@ -285,16 +267,8 @@ class AdminService {
   /// دریافت لیست کاربران مسدود در چت عمومی
   Future<List<Map<String, dynamic>>> getPublicChatBlockedUsers() async {
     try {
-      final now = DateTime.now().toUtc().toIso8601String();
-      final response = await _backend
-          .from('profiles')
-          .select(
-            'id, username, first_name, last_name, phone_number, role, public_chat_blocked_until, public_chat_block_reason, public_chat_block_created_at, public_chat_block_created_by',
-          )
-          .gt('public_chat_blocked_until', now)
-          .order('public_chat_blocked_until');
-
-      return response.cast<Map<String, dynamic>>();
+      final response = await ApiClient.instance.get<List<dynamic>>('/chat/public/moderation');
+      return response.data!.map((r) => Map<String, dynamic>.from(r as Map)).toList();
     } catch (e) {
       debugPrint('AdminService.getPublicChatBlockedUsers error: $e');
       return [];
@@ -545,20 +519,10 @@ class AdminService {
     bool includeDeleted = false,
   }) async {
     try {
-      var query = _backend.from('public_chat_messages').select('''
-            *,
-            sender:profiles!public_chat_messages_sender_id_fkey(id, username, first_name, last_name, avatar_url, role)
-          ''');
-
-      if (!includeDeleted) {
-        query = query.eq('is_deleted', false);
-      }
-
-      final response = await query
-          .order('created_at', ascending: false)
-          .range(offset, offset + limit - 1);
-
-      return response.cast<Map<String, dynamic>>();
+      final response = await ApiClient.instance.get<Map<String, dynamic>>('/chat/public/messages', queryParameters: {
+        'limit': limit, 'offset': offset, 'include_deleted': includeDeleted,
+      });
+      return (response.data!['items'] as List).reversed.map((r) => Map<String, dynamic>.from(r as Map)).toList();
     } catch (e) {
       debugPrint('AdminService.getAllPublicChatMessages error: $e');
       return [];
@@ -568,11 +532,7 @@ class AdminService {
   /// حذف پیام از چت عمومی
   Future<bool> deletePublicChatMessage(String messageId) async {
     try {
-      await _backend
-          .from('public_chat_messages')
-          .update({'is_deleted': true})
-          .eq('id', messageId);
-
+      await ApiClient.instance.delete<dynamic>('/chat/messages/$messageId');
       return true;
     } catch (e) {
       debugPrint('AdminService.deletePublicChatMessage error: $e');
@@ -583,11 +543,7 @@ class AdminService {
   /// بازیابی پیام حذف شده از چت عمومی
   Future<bool> restorePublicChatMessage(String messageId) async {
     try {
-      await _backend
-          .from('public_chat_messages')
-          .update({'is_deleted': false})
-          .eq('id', messageId);
-
+      await ApiClient.instance.patch<dynamic>('/chat/messages/$messageId', data: {'is_deleted': false});
       return true;
     } catch (e) {
       debugPrint('AdminService.restorePublicChatMessage error: $e');

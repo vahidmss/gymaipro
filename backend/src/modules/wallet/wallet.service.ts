@@ -10,22 +10,8 @@ export class WalletService {
    * Get wallet of user (or create if missing).
    */
   async getWallet(userId: string) {
-    let wallet = await this.prisma.wallet.findUnique({
-      where: { userId },
-      include: {
-        transactions: {
-          orderBy: { createdAt: 'desc' },
-          take: 20,
-        },
-      },
-    });
-
-    if (!wallet) {
-      wallet = await this.prisma.wallet.create({
-        data: { userId, balance: 0 },
-        include: { transactions: true },
-      });
-    }
+    const wallet = await this.prisma.wallet.upsert({ where: { userId }, create: { userId, balance: 0 }, update: {},
+      include: { transactions: { orderBy: { createdAt: 'desc' }, take: 20 } } });
 
     return wallet;
   }
@@ -35,6 +21,8 @@ export class WalletService {
    */
   async getTransactions(userId: string, page = 1, limit = 30) {
     const wallet = await this.getWallet(userId);
+    page = Math.max(1, Math.floor(Number(page) || 1));
+    limit = Math.min(100, Math.max(1, Math.floor(Number(limit) || 30)));
     const skip = (page - 1) * limit;
 
     const [total, items] = await Promise.all([
@@ -65,7 +53,7 @@ export class WalletService {
     description: string,
     trackingCode?: string,
   ) {
-    if (amount <= 0) {
+    if (!Number.isSafeInteger(amount) || amount <= 0 || amount > 100000000) {
       throw new BadRequestException('مبلغ باید بزرگتر از صفر باشد');
     }
 
@@ -103,21 +91,16 @@ export class WalletService {
     type: TransactionType,
     description: string,
   ) {
-    if (amount <= 0) {
+    if (!Number.isSafeInteger(amount) || amount <= 0 || amount > 100000000) {
       throw new BadRequestException('مبلغ باید بزرگتر از صفر باشد');
     }
 
     const wallet = await this.getWallet(userId);
 
-    if (wallet.balance < amount) {
-      throw new BadRequestException('موجودی کیف پول شما کافی نیست. لطفاً کیف پول خود را شارژ کنید.');
-    }
-
     const updated = await this.prisma.$transaction(async (tx) => {
-      const w = await tx.wallet.update({
-        where: { id: wallet.id },
-        data: { balance: { decrement: amount } },
-      });
+      const changed = await tx.wallet.updateMany({ where: { id: wallet.id, balance: { gte: amount } }, data: { balance: { decrement: amount } } });
+      if (changed.count !== 1) throw new BadRequestException('Insufficient wallet balance');
+      const w = await tx.wallet.findUniqueOrThrow({ where: { id: wallet.id } });
 
       await tx.walletTransaction.create({
         data: {

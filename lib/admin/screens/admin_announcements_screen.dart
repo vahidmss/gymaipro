@@ -113,7 +113,9 @@ class _AdminAnnouncementsScreenState extends State<AdminAnnouncementsScreen> {
         label: const Text('اطلاعیه جدید'),
       ),
       body: _isLoading
-          ? const Center(child: CircularProgressIndicator(color: AppTheme.goldColor))
+          ? const Center(
+              child: CircularProgressIndicator(color: AppTheme.goldColor),
+            )
           : RefreshIndicator(
               onRefresh: _loadAnnouncements,
               child: _announcements.isEmpty
@@ -351,11 +353,7 @@ class _AnnouncementFormDialogState extends State<_AnnouncementFormDialog> {
     if (selected == null) return;
     setState(() {
       if (isStart) {
-        _startAt = DateTime(
-          selected.year,
-          selected.month,
-          selected.day,
-        );
+        _startAt = DateTime(selected.year, selected.month, selected.day);
       } else {
         _endAt = DateTime(
           selected.year,
@@ -469,12 +467,12 @@ class _AnnouncementFormDialogState extends State<_AnnouncementFormDialog> {
     }
 
     try {
-      final result = await FilePicker.platform.pickFiles(
+      final result = await FilePicker.pickFile(
         type: _mediaType == AnnouncementMediaType.video
             ? FileType.video
             : FileType.image,
       );
-      final selectedPath = result?.files.single.path;
+      final selectedPath = result?.path;
       if (selectedPath == null || selectedPath.trim().isEmpty) return;
 
       final selectedFile = File(selectedPath);

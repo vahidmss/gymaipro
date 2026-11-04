@@ -1,3 +1,4 @@
+import 'package:gymaipro/config/app_config.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io' as io;
@@ -92,6 +93,11 @@ class NotificationService {
 
   Future<void> _initializeInternal() async {
     try {
+      if (!AppConfig.firebasePushEnabled) {
+        await _initializeLocalNotifications();
+        _isInitialized = true;
+        return;
+      }
       // Skip Firebase initialization for web
       if (kIsWeb) {
         debugPrint('⚠️ Skipping Firebase initialization for web platform');
@@ -168,7 +174,7 @@ class NotificationService {
         );
 
     await _localNotifications.initialize(
-      initializationSettings,
+      settings: initializationSettings,
       onDidReceiveNotificationResponse: _onNotificationTapped,
     );
 
@@ -188,7 +194,7 @@ class NotificationService {
 
       await _localNotifications
           .resolvePlatformSpecificImplementation<
-              AndroidFlutterLocalNotificationsPlugin
+            AndroidFlutterLocalNotificationsPlugin
           >()
           ?.createNotificationChannel(channel);
 
@@ -224,7 +230,6 @@ class NotificationService {
       }
       _fcmToken = await _firebaseMessaging!.getToken();
       if (_fcmToken != null) {
-        debugPrint('🔑 FCM Token: $_fcmToken');
         await _saveFCMToken(_fcmToken!, force: true);
       }
       // Listen for token refresh
@@ -286,7 +291,7 @@ class NotificationService {
         return;
       }
       final String lang = ui.PlatformDispatcher.instance.locale.languageCode;
-      
+
       // Subscribe to 'all' topic - this is critical for broadcast notifications
       try {
         await _firebaseMessaging!.subscribeToTopic('all');
@@ -299,10 +304,12 @@ class NotificationService {
           await _firebaseMessaging!.subscribeToTopic('all');
           debugPrint('✅ Successfully subscribed to topic "all" on retry');
         } catch (retryError) {
-          debugPrint('❌ Error subscribing to topic "all" on retry: $retryError');
+          debugPrint(
+            '❌ Error subscribing to topic "all" on retry: $retryError',
+          );
         }
       }
-      
+
       // Subscribe to language topic
       try {
         await _firebaseMessaging!.subscribeToTopic(lang);
@@ -310,7 +317,7 @@ class NotificationService {
       } catch (e) {
         debugPrint('❌ Error subscribing to topic "$lang": $e');
       }
-      
+
       debugPrint('📡 Subscribed to topics: all, $lang');
     } catch (e) {
       debugPrint('❌ Error subscribing to topics: $e');
@@ -322,7 +329,9 @@ class NotificationService {
     try {
       if (_firebaseMessaging == null) {
         // Try to initialize messaging if Firebase is ready
-        if (!kIsWeb && Firebase.apps.isNotEmpty) {
+        if (AppConfig.firebasePushEnabled &&
+            !kIsWeb &&
+            Firebase.apps.isNotEmpty) {
           _firebaseMessaging = FirebaseMessaging.instance;
         }
       }
@@ -394,8 +403,8 @@ class NotificationService {
         debugPrint('⚠️ FirebaseMessaging not ready; skipping initial message');
         return;
       }
-      final RemoteMessage? initialMessage =
-          await _firebaseMessaging!.getInitialMessage();
+      final RemoteMessage? initialMessage = await _firebaseMessaging!
+          .getInitialMessage();
       if (initialMessage != null) {
         debugPrint('📱 App opened from notification: ${initialMessage.data}');
         // تأخیر در navigation تا اپ کاملاً آماده شود
@@ -455,7 +464,8 @@ class NotificationService {
 
     final dedupeKey = NotificationTrayDedupe.genericKey(
       type: messageType ?? 'fcm',
-      id: message.data['request_id'] as String? ??
+      id:
+          message.data['request_id'] as String? ??
           message.data['message_id'] as String?,
     );
     if (!NotificationTrayDedupe.shouldShow(dedupeKey)) {
@@ -557,12 +567,12 @@ class NotificationService {
     try {
       // Remove # if present
       String hex = hexString.replaceAll('#', '');
-      
+
       // Handle 6-digit hex
       if (hex.length == 6) {
         hex = 'FF$hex'; // Add alpha channel
       }
-      
+
       // Parse hex to int
       final intValue = int.parse(hex, radix: 16);
       return Color(intValue);
@@ -596,16 +606,19 @@ class NotificationService {
     final colorHex = color.toARGB32().toRadixString(16).substring(2, 8);
     final channelId = 'gymai_pro_channel_$colorHex';
 
-    final androidImplementation =
-        _localNotifications.resolvePlatformSpecificImplementation<
-            AndroidFlutterLocalNotificationsPlugin>();
+    final androidImplementation = _localNotifications
+        .resolvePlatformSpecificImplementation<
+          AndroidFlutterLocalNotificationsPlugin
+        >();
 
     if (androidImplementation != null) {
       try {
         // Try to delete existing channel first (if it exists)
         // This ensures we can recreate it with the correct color
         try {
-          await androidImplementation.deleteNotificationChannel(channelId);
+          await androidImplementation.deleteNotificationChannel(
+            channelId: channelId,
+          );
           debugPrint('🗑️ Deleted existing channel: $channelId');
         } catch (e) {
           // Channel might not exist, ignore error
@@ -629,7 +642,9 @@ class NotificationService {
           // Use reflection or method channel to set color
           // For now, we'll rely on the color property in AndroidNotificationDetails
           // which should work for most cases
-          debugPrint('🎨 Channel color will be set via AndroidNotificationDetails');
+          debugPrint(
+            '🎨 Channel color will be set via AndroidNotificationDetails',
+          );
         } catch (e) {
           debugPrint('⚠️ Could not set channel color directly: $e');
         }
@@ -657,11 +672,14 @@ class NotificationService {
 
     // Parse color
     final notificationColor = _parseHexColor(backgroundColorHex);
-    final colorHex = notificationColor.toARGB32().toRadixString(16).substring(2);
+    final colorHex = notificationColor
+        .toARGB32()
+        .toRadixString(16)
+        .substring(2);
     debugPrint(
       '   - Parsed color: #$colorHex (ARGB: ${notificationColor.toARGB32()})',
     );
-    
+
     // Monochrome GYMAI small icon (tinted by notification color).
     final iconResource = _getIconResource(iconName);
     debugPrint('   - Icon resource: $iconResource');
@@ -671,7 +689,9 @@ class NotificationService {
     // the image and saving it locally, then using FilePathSource
     // TODO: Implement full image support with download and caching
     if (imageUrl != null && imageUrl.isNotEmpty) {
-      debugPrint('📷 Image URL provided: $imageUrl (image support coming soon)');
+      debugPrint(
+        '📷 Image URL provided: $imageUrl (image support coming soon)',
+      );
     }
 
     // Get or create notification channel with the specified color
@@ -709,18 +729,20 @@ class NotificationService {
     );
 
     await _localNotifications.show(
-      message.hashCode,
-      message.notification?.title ?? 'GymAI Pro',
-      message.notification?.body ?? '',
-      platformChannelSpecifics,
+      id: message.hashCode,
+      title: message.notification?.title ?? 'GymAI Pro',
+      body: message.notification?.body ?? '',
+      notificationDetails: platformChannelSpecifics,
       payload: json.encode(message.data),
     );
-    
+
     debugPrint(
       '✅ Notification shown with color: #${notificationColor.toARGB32().toRadixString(16).substring(2)}',
     );
     if (imageUrl != null && imageUrl.isNotEmpty) {
-      debugPrint('📷 Image URL saved in payload (full image support coming soon)');
+      debugPrint(
+        '📷 Image URL saved in payload (full image support coming soon)',
+      );
     }
   }
 
@@ -800,10 +822,10 @@ class NotificationService {
     );
 
     await _localNotifications.show(
-      _safeNotificationId(id),
-      title,
-      body,
-      platformChannelSpecifics,
+      id: _safeNotificationId(id),
+      title: title,
+      body: body,
+      notificationDetails: platformChannelSpecifics,
       payload: payload,
     );
   }
@@ -840,8 +862,8 @@ class NotificationService {
     if (conversationId != null && conversationId.isNotEmpty) {
       final user = GymBackend.instance.client.auth.currentUser;
       if (user != null) {
-        final activeConversation =
-            await ChatPresenceService().getUserActiveConversation(user.id);
+        final activeConversation = await ChatPresenceService()
+            .getUserActiveConversation(user.id);
         if (activeConversation == conversationId) {
           debugPrint('ℹ️ Skip chat tray — user is inside conversation');
           return;
@@ -849,7 +871,9 @@ class NotificationService {
       }
     }
 
-    final safeSender = senderName.trim().isNotEmpty ? senderName.trim() : 'کاربر';
+    final safeSender = senderName.trim().isNotEmpty
+        ? senderName.trim()
+        : 'کاربر';
     final safeMessage = message.trim().isNotEmpty
         ? message.trim()
         : 'پیام جدید دریافت شد';
@@ -893,10 +917,10 @@ class NotificationService {
     });
 
     await _localNotifications.show(
-      _chatNotificationId(conversationId),
-      'پیام جدید از $safeSender',
-      safeMessage,
-      details,
+      id: _chatNotificationId(conversationId),
+      title: 'پیام جدید از $safeSender',
+      body: safeMessage,
+      notificationDetails: details,
       payload: payload,
     );
   }
@@ -904,7 +928,7 @@ class NotificationService {
   /// Cancel tray notification for a private chat conversation.
   Future<void> cancelChatTrayForConversation(String? conversationId) async {
     if (conversationId == null || conversationId.isEmpty) return;
-    await _localNotifications.cancel(_chatNotificationId(conversationId));
+    await _localNotifications.cancel(id: _chatNotificationId(conversationId));
   }
 
   /// Show workout reminder notification
@@ -971,12 +995,15 @@ class NotificationService {
 
   /// Cancel specific notification
   Future<void> cancelNotification(int id) async {
-    await _localNotifications.cancel(id);
+    await _localNotifications.cancel(id: id);
   }
 
   /// Get notification settings
   Future<NotificationSettings> getNotificationSettings() async {
-    if (_firebaseMessaging == null && !kIsWeb && Firebase.apps.isNotEmpty) {
+    if (_firebaseMessaging == null &&
+        AppConfig.firebasePushEnabled &&
+        !kIsWeb &&
+        Firebase.apps.isNotEmpty) {
       _firebaseMessaging = FirebaseMessaging.instance;
     }
     if (_firebaseMessaging == null) {
@@ -989,11 +1016,16 @@ class NotificationService {
 
   /// Subscribe to topic
   Future<void> subscribeToTopic(String topic) async {
-    if (_firebaseMessaging == null && !kIsWeb && Firebase.apps.isNotEmpty) {
+    if (_firebaseMessaging == null &&
+        AppConfig.firebasePushEnabled &&
+        !kIsWeb &&
+        Firebase.apps.isNotEmpty) {
       _firebaseMessaging = FirebaseMessaging.instance;
     }
     if (_firebaseMessaging == null) {
-      debugPrint('⚠️ Skipping subscribeToTopic("$topic"): Firebase unavailable');
+      debugPrint(
+        '⚠️ Skipping subscribeToTopic("$topic"): Firebase unavailable',
+      );
       return;
     }
     await _firebaseMessaging!.subscribeToTopic(topic);
@@ -1001,11 +1033,16 @@ class NotificationService {
 
   /// Unsubscribe from topic
   Future<void> unsubscribeFromTopic(String topic) async {
-    if (_firebaseMessaging == null && !kIsWeb && Firebase.apps.isNotEmpty) {
+    if (_firebaseMessaging == null &&
+        AppConfig.firebasePushEnabled &&
+        !kIsWeb &&
+        Firebase.apps.isNotEmpty) {
       _firebaseMessaging = FirebaseMessaging.instance;
     }
     if (_firebaseMessaging == null) {
-      debugPrint('⚠️ Skipping unsubscribeFromTopic("$topic"): Firebase unavailable');
+      debugPrint(
+        '⚠️ Skipping unsubscribeFromTopic("$topic"): Firebase unavailable',
+      );
       return;
     }
     await _firebaseMessaging!.unsubscribeFromTopic(topic);
@@ -1044,7 +1081,7 @@ class NotificationService {
       debugPrint('   - title: $title');
       debugPrint('   - body: $body');
       debugPrint('   - data: $data');
-      
+
       final res = await backend.functions.invoke(
         'send-notifications',
         body: {
@@ -1081,11 +1118,11 @@ class NotificationService {
     }
 
     await _localNotifications.zonedSchedule(
-      1001, // Unique ID for weight reminder
-      '⚖️ یادآوری ثبت وزن',
-      'امروز وزن خود را ثبت کنید تا پیشرفت خود را دنبال کنید',
-      tz.TZDateTime.from(scheduledDate, tz.local),
-      const NotificationDetails(
+      id: 1001, // Unique ID for weight reminder
+      title: '⚖️ یادآوری ثبت وزن',
+      body: 'امروز وزن خود را ثبت کنید تا پیشرفت خود را دنبال کنید',
+      scheduledDate: tz.TZDateTime.from(scheduledDate, tz.local),
+      notificationDetails: const NotificationDetails(
         android: AndroidNotificationDetails(
           'weight_reminder_channel',
           'Weight Reminders',
@@ -1108,11 +1145,11 @@ class NotificationService {
     required DateTime scheduledTime,
   }) async {
     await _localNotifications.zonedSchedule(
-      DateTime.now().millisecondsSinceEpoch ~/ 1000,
-      '⏰ یادآوری تمرین',
-      'زمان تمرین "$workoutName" فرا رسیده است',
-      tz.TZDateTime.from(scheduledTime, tz.local),
-      const NotificationDetails(
+      id: DateTime.now().millisecondsSinceEpoch ~/ 1000,
+      title: '⏰ یادآوری تمرین',
+      body: 'زمان تمرین "$workoutName" فرا رسیده است',
+      scheduledDate: tz.TZDateTime.from(scheduledTime, tz.local),
+      notificationDetails: const NotificationDetails(
         android: AndroidNotificationDetails(
           'workout_reminder_channel',
           'Workout Reminders',
@@ -1134,11 +1171,11 @@ class NotificationService {
     required DateTime scheduledTime,
   }) async {
     await _localNotifications.zonedSchedule(
-      DateTime.now().millisecondsSinceEpoch ~/ 1000,
-      '🍽️ یادآوری وعده غذایی',
-      'زمان وعده "$mealName" فرا رسیده است',
-      tz.TZDateTime.from(scheduledTime, tz.local),
-      const NotificationDetails(
+      id: DateTime.now().millisecondsSinceEpoch ~/ 1000,
+      title: '🍽️ یادآوری وعده غذایی',
+      body: 'زمان وعده "$mealName" فرا رسیده است',
+      scheduledDate: tz.TZDateTime.from(scheduledTime, tz.local),
+      notificationDetails: const NotificationDetails(
         android: AndroidNotificationDetails(
           'meal_reminder_channel',
           'Meal Reminders',
@@ -1180,7 +1217,9 @@ class NotificationService {
       String? token;
       try {
         if (_firebaseMessaging == null) {
-          if (!kIsWeb && Firebase.apps.isNotEmpty) {
+          if (AppConfig.firebasePushEnabled &&
+              !kIsWeb &&
+              Firebase.apps.isNotEmpty) {
             _firebaseMessaging = FirebaseMessaging.instance;
           }
         }
@@ -1254,7 +1293,8 @@ class NotificationService {
 
       final backend = GymBackend.instance.client;
 
-      final response = await backend.functions.invoke(
+      final response = await backend.functions
+          .invoke(
             'send-chat-notification',
             body: {
               'receiver_id': receiverId,
@@ -1291,12 +1331,14 @@ class NotificationService {
                     'message': message,
                     'message_id': messageId,
                     'message_type': messageType,
-                    if (conversationId != null) 'conversation_id': conversationId,
+                    if (conversationId != null)
+                      'conversation_id': conversationId,
                   },
                 )
                 .timeout(
                   const Duration(seconds: 4),
-                  onTimeout: () => FunctionResponse(status: 408, data: 'timeout'),
+                  onTimeout: () =>
+                      FunctionResponse(status: 408, data: 'timeout'),
                 );
             if (retryResponse.status == 200) {
               debugPrint('✅ Chat notification sent successfully (retry)');

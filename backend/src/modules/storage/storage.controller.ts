@@ -1,65 +1,35 @@
-import {
-  Body,
-  Controller,
-  Param,
-  Post,
-  Query,
-  UploadedFile,
-  UseGuards,
-  UseInterceptors,
-} from '@nestjs/common';
+﻿import { Body, Controller, Get, Headers, Param, Post, Query, Res, UploadedFile, UseGuards, UseInterceptors } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
-import { ApiBearerAuth, ApiBody, ApiConsumes, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
+import { Response } from 'express';
+import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { StorageService } from './storage.service';
-
 @ApiTags('Storage & Uploads')
 @ApiBearerAuth()
-@UseGuards(JwtAuthGuard)
 @Controller('storage')
 export class StorageController {
-  constructor(private readonly storageService: StorageService) {}
-
-  @Post('upload')
-  @ApiOperation({ summary: 'آپلود عمومی فایل' })
-  @ApiConsumes('multipart/form-data')
-  @ApiBody({
-    schema: {
-      type: 'object',
-      properties: {
-        file: { type: 'string', format: 'binary' },
-        bucket: { type: 'string', default: 'general' },
-        category: { type: 'string', default: 'general' },
-      },
-    },
-  })
-  @UseInterceptors(FileInterceptor('file'))
-  async uploadGeneric(
-    @UploadedFile() file: Express.Multer.File,
-    @Body('bucket') bucket?: string,
-    @Body('category') category?: string,
-    @Query('bucket') qBucket?: string,
-  ) {
-    const targetCategory = category || bucket || qBucket || 'general';
-    return this.storageService.saveFile(file, targetCategory);
+  constructor(private service: StorageService) {}
+  @Post('upload') @UseGuards(JwtAuthGuard) @UseInterceptors(FileInterceptor('file', { limits: { fileSize: 25 * 1024 * 1024, files: 1 } }))
+  upload(@CurrentUser('id') user: string, @UploadedFile() file: Express.Multer.File, @Body() body: any) {
+    return this.service.saveFile(file, body.category || body.bucket || 'general', user, body.path);
   }
-
-  @Post('upload/:category')
-  @ApiOperation({ summary: 'آپلود فایل بر اساس دسته‌بندی (تصویر پروفایل، مدرک، رسانه چت یا تمرین)' })
-  @ApiConsumes('multipart/form-data')
-  @ApiBody({
-    schema: {
-      type: 'object',
-      properties: {
-        file: { type: 'string', format: 'binary' },
-      },
-    },
-  })
-  @UseInterceptors(FileInterceptor('file'))
-  async uploadFile(
-    @Param('category') category: string,
-    @UploadedFile() file: Express.Multer.File,
-  ) {
-    return this.storageService.saveFile(file, category || 'general');
+  @Post('upload/:category') @UseGuards(JwtAuthGuard) @UseInterceptors(FileInterceptor('file', { limits: { fileSize: 25 * 1024 * 1024, files: 1 } }))
+  uploadCategory(@CurrentUser('id') user: string, @UploadedFile() file: Express.Multer.File, @Param('category') category: string, @Body('path') logical?: string) {
+    return this.service.saveFile(file, category, user, logical);
+  }
+  @Post('sign') @UseGuards(JwtAuthGuard)
+  sign(@CurrentUser('id') user: string, @Body() body: any) { return this.service.sign(user, body.bucket, body.path, body.expires_in); }
+  @Post('delete') @UseGuards(JwtAuthGuard)
+  remove(@CurrentUser('id') user: string, @Body() body: any) { return this.service.remove(user, body.bucket, body.paths); }
+  @Get(':bucket/*logicalPath')
+  async read(@Param('bucket') bucket: string, @Param('logicalPath') logicalPath: string[], @Headers('authorization') authorization: string, @Query('token') token: string, @Res() response: Response) {
+    const logical = logicalPath.join('/');
+    const { row, buffer } = await this.service.read(bucket, logical, authorization, token);
+    response.setHeader('Content-Type', row.mimeType);
+    response.setHeader('Content-Length', buffer.length);
+    response.setHeader('X-Content-Type-Options', 'nosniff');
+    response.setHeader('Cache-Control', row.isPublic ? 'public, max-age=3600' : 'private, no-store');
+    response.send(buffer);
   }
 }

@@ -9,6 +9,22 @@ import { DailyLogDto } from './dto/client.dto';
 export class ClientController {
   constructor(private readonly service: ClientService) {}
 
+  @Post('starter-program')
+  starter(@CurrentUser('id') id: string, @Body() body: Record<string, any>) {
+    return this.service.installStarter(id, body);
+  }
+
+  @Post('starter-program/activate')
+  activateStarter(@CurrentUser('id') id: string, @Body() body: Record<string, any>) {
+    return this.service.activateStarter(id, body.program_id);
+  }
+
+  @Get('exercises')
+  exercises(@Query() query: Record<string, string>) { return this.service.exercises(query); }
+
+  @Get('foods')
+  catalogFoods(@Query() query: Record<string, string>) { return this.service.foods(query); }
+
   @Get('profiles')
   profiles(@CurrentUser('id') id: string, @Query() query: Record<string, string>) {
     return this.service.profiles(id, query);

@@ -47,6 +47,7 @@ ${userContext}
     `.trim();
 
     let aiReply = '';
+    let modelUsed = 'rule_based';
 
     if (this.apiKey) {
       try {
@@ -59,7 +60,7 @@ ${userContext}
               { role: 'user', content: userMessage },
             ],
             temperature: 0.7,
-            max_tokens: 800,
+            max_completion_tokens: 800,
           },
           {
             headers: {
@@ -69,9 +70,10 @@ ${userContext}
             timeout: 30000,
           },
         );
+        modelUsed = response.data?.model || this.defaultModel;
         aiReply = response.data?.choices?.[0]?.message?.content || 'پاسخی دریافت نشد.';
       } catch (error) {
-        this.logger.error('OpenAI call failed', error?.response?.data || error?.message);
+        this.logger.warn('OpenAI call failed; using rule-based reply');
         aiReply = this.getFallbackReply(userMessage, profile);
       }
     } else {
@@ -84,13 +86,14 @@ ${userContext}
         userId,
         userPrompt: userMessage,
         aiResponse: aiReply,
-        modelUsed: this.defaultModel,
+        modelUsed,
       },
     });
 
     return {
       message: aiReply,
       sender: 'GymAI Coach',
+      source: modelUsed === 'rule_based' ? 'rule_based' : 'openai',
     };
   }
 

@@ -1,5 +1,7 @@
+import { dailyWorkoutItems } from '../../common/daily-log-stats';
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service';
+import { assertCanAssignProgram } from '../../common/program-access';
 import { CreateWorkoutLogDto, CreateWorkoutProgramDto, CustomExerciseDto } from './dto/workouts.dto';
 
 @Injectable()
@@ -95,53 +97,56 @@ export class WorkoutsService {
    */
   async createWorkoutProgram(creatorId: string, dto: CreateWorkoutProgramDto) {
     const athleteId = dto.athleteId || creatorId;
+    await assertCanAssignProgram(this.prisma, creatorId, athleteId);
     const isTrainer = creatorId !== athleteId;
 
-    // Deactivate previous active programs if this one is active
-    if (dto.isActive !== false) {
-      await this.prisma.workoutProgram.updateMany({
-        where: { athleteId, isActive: true },
-        data: { isActive: false },
-      });
-    }
+    return this.prisma.$transaction(async tx => {
+      // Deactivate previous active programs if this one is active
+      if (dto.isActive !== false) {
+        await tx.workoutProgram.updateMany({
+          where: { athleteId, isActive: true },
+          data: { isActive: false },
+        });
+      }
 
-    const program = await this.prisma.workoutProgram.create({
-      data: {
-        title: dto.title,
-        description: dto.description,
-        trainerId: isTrainer ? creatorId : null,
-        athleteId,
-        isActive: dto.isActive !== false,
-        days: {
-          create: dto.days.map((day) => ({
-            dayNumber: day.dayNumber,
-            title: day.title,
-            exercises: {
-              create: day.exercises.map((ex, idx) => ({
-                exerciseId: ex.exerciseId,
-                orderIndex: ex.orderIndex ?? idx,
-                sets: ex.sets,
-                reps: ex.reps,
-                suggestedWeight: ex.suggestedWeight,
-                restSeconds: ex.restSeconds ?? 60,
-                notes: ex.notes,
-              })),
-            },
-          })),
+      const program = await tx.workoutProgram.create({
+        data: {
+          title: dto.title,
+          description: dto.description,
+          trainerId: isTrainer ? creatorId : null,
+          athleteId,
+          isActive: dto.isActive !== false,
+          days: {
+            create: dto.days.map((day) => ({
+              dayNumber: day.dayNumber,
+              title: day.title,
+              exercises: {
+                create: day.exercises.map((ex, idx) => ({
+                  exerciseId: ex.exerciseId,
+                  orderIndex: ex.orderIndex ?? idx,
+                  sets: ex.sets,
+                  reps: ex.reps,
+                  suggestedWeight: ex.suggestedWeight,
+                  restSeconds: ex.restSeconds ?? 60,
+                  notes: ex.notes,
+                })),
+              },
+            })),
+          },
         },
-      },
-      include: {
-        days: {
-          include: {
-            exercises: {
-              include: { exercise: true },
+        include: {
+          days: {
+            include: {
+              exercises: {
+                include: { exercise: true },
+              },
             },
           },
         },
-      },
-    });
+      });
 
-    return program;
+      return program;
+    });
   }
 
   /**
@@ -244,7 +249,7 @@ export class WorkoutsService {
       if (endDate) where.date.lte = new Date(endDate);
     }
 
-    return this.prisma.workoutLog.findMany({
+    const normalized = await this.prisma.workoutLog.findMany({
       where,
       include: {
         items: {
@@ -254,6 +259,15 @@ export class WorkoutsService {
       orderBy: { date: 'desc' },
       take: 50,
     });
+    const daily = await this.prisma.workoutDailyLog.findMany({ where: { userId,
+      ...(startDate || endDate ? { logDate: { ...(startDate ? { gte: new Date(startDate) } : {}), ...(endDate ? { lte: new Date(endDate) } : {}) } } : {}) }, orderBy: { logDate: 'desc' }, take: 365 });
+    const dates = new Set(daily.map(d => d.logDate.toISOString().slice(0, 10)));
+    const rows = daily.map(d => ({ id: d.id, userId, date: d.logDate, source: 'daily', items: dailyWorkoutItems(d.sessions) }));
+    const ids = [...new Set(rows.flatMap(d => d.items.map(i => i.exerciseId)))];
+    const exercises = await this.prisma.exercise.findMany({ where: { id: { in: ids } } });
+    const result = [...normalized.filter(d => !dates.has(d.date.toISOString().slice(0, 10))),
+      ...rows.map(d => ({ ...d, items: d.items.map(i => ({ ...i, exercise: exercises.find(e => e.id === i.exerciseId) })) }))];
+    return result.sort((a, b) => b.date.getTime() - a.date.getTime()).slice(0, 365);
   }
 
   /**
@@ -264,21 +278,7 @@ export class WorkoutsService {
   async getMuscleHeatmap(userId: string) {
     const sevenDaysAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
 
-    const logs = await this.prisma.workoutLog.findMany({
-      where: {
-        userId,
-        date: { gte: sevenDaysAgo },
-      },
-      include: {
-        items: {
-          include: {
-            exercise: {
-              select: { mainMuscle: true, muscleTargets: true },
-            },
-          },
-        },
-      },
-    });
+    const logs = await this.getWorkoutLogs(userId, sevenDaysAgo.toISOString().slice(0, 10));
 
     const muscleLoad: Record<string, number> = {
       chest: 0,
@@ -297,14 +297,14 @@ export class WorkoutsService {
     for (const log of logs) {
       for (const item of log.items) {
         const volume = (item.weightUsed || 1) * item.repsDone;
-        const main = item.exercise.mainMuscle?.toLowerCase();
+        const main = item.exercise?.mainMuscle?.toLowerCase();
 
         if (main && muscleLoad[main] !== undefined) {
           muscleLoad[main] += volume;
         }
 
         // Targets JSON distribution
-        const targets = item.exercise.muscleTargets as Record<string, number> | null;
+        const targets = item.exercise?.muscleTargets as Record<string, number> | null;
         if (targets && typeof targets === 'object') {
           for (const [zone, pct] of Object.entries(targets)) {
             const cleanZone = zone.split('_')[0];

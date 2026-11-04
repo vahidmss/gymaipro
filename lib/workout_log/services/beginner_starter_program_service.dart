@@ -4,14 +4,14 @@ import 'package:flutter/foundation.dart';
 import 'package:gymaipro/config/app_config.dart';
 import 'package:gymaipro/models/exercise.dart';
 import 'package:gymaipro/models/exercise_display_labels.dart';
-import 'package:gymaipro/services/active_program_service.dart';
 import 'package:gymaipro/services/ai_trainer_service.dart';
 import 'package:gymaipro/services/exercise_service.dart';
-import 'package:gymaipro/trainer_dashboard/services/trainer_client_service.dart';
 import 'package:gymaipro/utils/auth_helper.dart';
 import 'package:gymaipro/workout_plan_builder/models/workout_program.dart';
 import 'package:gymaipro/workout_plan_builder/services/workout_program_service.dart';
 import 'package:gymaipro/core/backend_client.dart';
+import 'package:gymaipro/core/api_client.dart';
+import 'package:gymaipro/services/simple_profile_service.dart';
 
 /// نتیجهٔ فعال‌سازی برنامهٔ مبتدی + ثبت شاگردی زیر نظارت GymAI.
 class StarterProgramActivationResult {
@@ -40,13 +40,9 @@ class StarterProgramActivationResult {
 class BeginnerStarterProgramService {
   BeginnerStarterProgramService({
     WorkoutProgramService? programService,
-    ActiveProgramService? activeProgramService,
     ExerciseService? exerciseService,
-    TrainerClientService? trainerClientService,
   }) : _programs = programService ?? WorkoutProgramService(),
-       _active = activeProgramService ?? ActiveProgramService(),
-       _exercises = exerciseService ?? ExerciseService(),
-       _trainerClients = trainerClientService ?? TrainerClientService();
+       _exercises = exerciseService ?? ExerciseService();
 
   static const String programDisplayName = 'برنامه شروع باشگاه (مبتدی)';
   static const String generatedByKey = 'gymai_starter';
@@ -62,9 +58,7 @@ class BeginnerStarterProgramService {
   static const int programVersion = 7;
 
   final WorkoutProgramService _programs;
-  final ActiveProgramService _active;
   final ExerciseService _exercises;
-  final TrainerClientService _trainerClients;
 
   /// آیا دادهٔ JSON این برنامه، برنامهٔ مبتدی رایگان است؟
   static bool isStarterProgramData(dynamic dataRaw) {
@@ -113,8 +107,6 @@ class BeginnerStarterProgramService {
     if (existing != null) {
       final version = await _installedStarterVersion();
       if (version != null && version >= programVersion) {
-        await _programs.ensureStarterPublished();
-        await _active.setActiveProgram(existing.id);
         return _completeAiTrainerEnrollment(existing);
       }
       upgradedFrom = version ?? 1;
@@ -124,7 +116,7 @@ class BeginnerStarterProgramService {
           '[StarterProgram] ارتقا از v$upgradedFrom به v$programVersion…',
         );
       }
-      await _programs.deleteProgram(existing.id);
+      // Keep the installed program until its replacement is committed by the server.
     }
 
     final allExercises = await _exercises.getExercises();
@@ -157,22 +149,19 @@ class BeginnerStarterProgramService {
       );
     }
 
-    final aiTrainerId = await AITrainerService.resolveTrainerIdForAiPrograms();
-
-    final saved = await _programs.createProgram(
-      program,
-      trainerId: aiTrainerId,
-      autoSend: true,
-      starterProgram: true,
+    final response = await ApiClient.instance.post<Map<String, dynamic>>(
+      '/client/starter-program',
+      data: {
+        'program_name': programDisplayName,
+        'data': {
+          ...program.toJson(),
+          'generated_by': generatedByKey,
+          'starter_version': programVersion,
+        },
+      },
     );
-    // createProgram برای starter همین‌جا sent_at می‌گذارد؛ برای اطمینان بک‌فیل هم می‌زنیم.
-    await _programs.ensureStarterPublished();
-    await _active.setActiveProgram(saved.id);
-    if (kDebugMode) {
-      debugPrint('[StarterProgram] نصب v$programVersion: ${saved.id}');
-    }
-    return _completeAiTrainerEnrollment(
-      saved,
+    return _activationResult(
+      response.data!,
       upgradedFromVersion: upgradedFrom,
       rebuiltProgram: rebuilt,
     );
@@ -218,61 +207,40 @@ class BeginnerStarterProgramService {
     int? upgradedFromVersion,
     bool rebuiltProgram = false,
   }) async {
-    final userId = await AuthHelper.getCurrentUserId();
-    if (userId == null) {
-      throw Exception('برای استفاده از برنامه باید وارد حساب شوید.');
-    }
-
-    final aiTrainerId = await AITrainerService.resolveTrainerIdForAiPrograms();
-    final profile = await AITrainerService.getDisplayProfile();
-    final trainerName = AITrainerService.displayNameFromProfile(profile);
-
-    if (aiTrainerId != null) {
-      await _ensureProgramTrainerId(program.id, aiTrainerId);
-      program.trainerId = aiTrainerId;
-      // Keep starter out of Coach AI product surfaces.
-      program.isSelfServiceAi = false;
-    }
-
-    var isNewStudent = false;
-    if (aiTrainerId != null) {
-      isNewStudent = await _trainerClients.ensureActiveRelationship(
-        trainerId: aiTrainerId,
-        clientId: userId,
-      );
-      await AITrainerService.syncActiveStudentCount();
-    } else if (kDebugMode) {
-      debugPrint(
-        '[StarterProgram] پروفایل gymai_trainer یافت نشد — شاگردی ثبت نشد.',
-      );
-    }
-
-    return StarterProgramActivationResult(
-      program: program,
-      trainerDisplayName: trainerName,
-      isNewAiStudent: isNewStudent,
+    final response = await ApiClient.instance.post<Map<String, dynamic>>(
+      '/client/starter-program/activate',
+      data: {'program_id': program.id},
+    );
+    return _activationResult(
+      response.data!,
       upgradedFromVersion: upgradedFromVersion,
       rebuiltProgram: rebuiltProgram,
     );
   }
 
-  Future<void> _ensureProgramTrainerId(
-    String programId,
-    String trainerId,
-  ) async {
-    try {
-      await GymBackend.instance.client
-          .from('workout_programs')
-          .update({
-            'trainer_id': trainerId,
-            'updated_at': DateTime.now().toIso8601String(),
-          })
-          .eq('id', programId);
-    } catch (e) {
-      if (kDebugMode) {
-        debugPrint('[StarterProgram] خطا در ست trainer_id: $e');
-      }
-    }
+  Future<StarterProgramActivationResult> _activationResult(
+    Map<String, dynamic> response, {
+    int? upgradedFromVersion,
+    bool rebuiltProgram = false,
+  }) async {
+    final row = Map<String, dynamic>.from(response['program'] as Map);
+    final dataRaw = row['data'];
+    final data = dataRaw is String
+        ? Map<String, dynamic>.from(jsonDecode(dataRaw) as Map)
+        : Map<String, dynamic>.from(dataRaw as Map);
+    final saved = WorkoutProgram.fromJson({...data, ...row});
+    _programs.clearMemoryCache();
+    SimpleProfileService.invalidateCache();
+    final profile = await AITrainerService.getDisplayProfile();
+    final trainerName = AITrainerService.displayNameFromProfile(profile);
+
+    return StarterProgramActivationResult(
+      program: saved,
+      trainerDisplayName: trainerName,
+      isNewAiStudent: response['is_new_student'] == true,
+      upgradedFromVersion: upgradedFromVersion,
+      rebuiltProgram: rebuiltProgram,
+    );
   }
 
   /// ساخت برنامه از کاتالوگ — برای تست.

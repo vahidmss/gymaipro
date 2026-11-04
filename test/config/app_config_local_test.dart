@@ -4,9 +4,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:gymaipro/config/app_config.dart';
 
 void main() {
-  setUp(() => dotenv.testLoad(fileInput: ''));
+  setUp(() => dotenv.loadFromString(envString: '', isOptional: true));
   tearDown(() {
-    dotenv.testLoad(fileInput: '');
+    dotenv.loadFromString(envString: '', isOptional: true);
     debugDefaultTargetPlatformOverride = null;
   });
 
@@ -31,8 +31,8 @@ void main() {
 
   test('desktop normalizes emulator aliases without changing ports or paths', () {
     debugDefaultTargetPlatformOverride = TargetPlatform.windows;
-    dotenv.testLoad(
-      fileInput:
+    dotenv.loadFromString(
+      envString:
           'API_BASE_URL=http://10.0.2.2:3001/api/\nSOCKET_BASE_URL=http://10.0.2.2:3001\nBACKEND_HEALTHCHECK_URL=http://10.0.2.2:3001/api/health',
     );
     expect(AppConfig.apiBaseUrl, 'http://127.0.0.1:3001/api');
@@ -42,7 +42,7 @@ void main() {
 
   test('Android preserves explicit loopback for adb reverse', () {
     debugDefaultTargetPlatformOverride = TargetPlatform.android;
-    dotenv.testLoad(fileInput: 'API_BASE_URL=http://127.0.0.1:3001/api');
+    dotenv.loadFromString(envString: 'API_BASE_URL=http://127.0.0.1:3001/api');
     expect(AppConfig.apiBaseUrl, 'http://127.0.0.1:3001/api');
     expect(AppConfig.socketBaseUrl, 'http://127.0.0.1:3001');
   });
@@ -51,7 +51,7 @@ void main() {
     'custom and remote API settings determine socket and health fallbacks',
     () {
       debugDefaultTargetPlatformOverride = TargetPlatform.android;
-      dotenv.testLoad(fileInput: 'API_BASE_URL=https://api.example.com/v2/');
+      dotenv.loadFromString(envString: 'API_BASE_URL=https://api.example.com/v2/');
       expect(AppConfig.apiBaseUrl, 'https://api.example.com/v2');
       expect(AppConfig.socketBaseUrl, 'https://api.example.com');
       expect(

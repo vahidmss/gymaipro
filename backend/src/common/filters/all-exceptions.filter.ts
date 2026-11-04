@@ -53,19 +53,32 @@ export class AllExceptionsFilter implements ExceptionFilter {
           error = 'Foreign Key Violation';
           break;
         }
+        case 'P2024':
+        case 'P2028': {
+          status = HttpStatus.SERVICE_UNAVAILABLE;
+          message = 'Database is busy; retry the request.';
+          error = 'Database Busy';
+          break;
+        }
+        case 'P2034': {
+          status = HttpStatus.CONFLICT;
+          message = 'Concurrent update; retry the request.';
+          error = 'Concurrent Update';
+          break;
+        }
         default: {
-          status = HttpStatus.BAD_REQUEST;
-          message = `خطای پردازش پایگاه‌داده: ${exception.message}`;
-          error = `Prisma Error ${exception.code}`;
+          status = HttpStatus.INTERNAL_SERVER_ERROR;
+          message = 'Database operation failed.';
+          error = 'Database Error';
           break;
         }
       }
     } else if (exception instanceof Error) {
-      message = exception.message;
+      // Internal exception text can include SQL and private input.
     }
 
     this.logger.error(
-      `[${request.method}] ${request.url} - Status: ${status} - Error: ${JSON.stringify(message)}`,
+      `[${request.method}] ${request.path} - Status: ${status} - Error: ${JSON.stringify(message)}`,
       exception instanceof Error ? exception.stack : undefined,
     );
 
@@ -74,7 +87,7 @@ export class AllExceptionsFilter implements ExceptionFilter {
       message,
       error,
       timestamp: new Date().toISOString(),
-      path: request.url,
+      path: request.path,
     });
   }
 }

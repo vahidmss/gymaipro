@@ -89,6 +89,7 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
   bool _peerIsActiveInChat = false;
   static const int _messagesPerPage = 20;
   final Set<String> _messageIds = {};
+
   /// Live inserts get a one-shot entrance animation (not historical load).
   final Set<String> _entranceMessageIds = {};
   final Map<String, MessageSendStatus> _messageStatuses = {};
@@ -214,8 +215,10 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
 
       if (mounted) {
         try {
-          _unreadNotifier =
-              Provider.of<ChatUnreadNotifier>(context, listen: false);
+          _unreadNotifier = Provider.of<ChatUnreadNotifier>(
+            context,
+            listen: false,
+          );
         } catch (_) {}
       }
 
@@ -295,8 +298,9 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
 
   Future<void> _loadOtherUserInfo() async {
     try {
-      final otherUserResponse =
-          await UserProfileService.fetchProfile(widget.otherUserId);
+      final otherUserResponse = await UserProfileService.fetchProfile(
+        widget.otherUserId,
+      );
 
       if (otherUserResponse == null) return;
 
@@ -486,8 +490,9 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
 
       if (moreMessages.isNotEmpty) {
         SafeSetState.call(this, () {
-          final unique =
-              moreMessages.where((m) => _messageIds.add(m.id)).toList();
+          final unique = moreMessages
+              .where((m) => _messageIds.add(m.id))
+              .toList();
           _messages.insertAll(0, unique);
           _hasMoreMessages =
               moreMessages.length >= _messagesPerPage && unique.isNotEmpty;
@@ -555,9 +560,7 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
           _conversationId!,
         );
       } else {
-        latest = await _chatService.getMessages(
-          widget.otherUserId,
-        );
+        latest = await _chatService.getMessages(widget.otherUserId);
       }
 
       var anyNew = false;
@@ -594,8 +597,10 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
 
       if (mounted) {
         try {
-          final notifier =
-              Provider.of<ChatUnreadNotifier>(context, listen: false);
+          final notifier = Provider.of<ChatUnreadNotifier>(
+            context,
+            listen: false,
+          );
           await notifier.ensureInitialized(AuthService());
           if (_conversationId != null && _conversationId!.isNotEmpty) {
             notifier.acknowledgeConversationRead(_conversationId!);
@@ -621,8 +626,10 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
         ChatUnreadSyncBus.instance.ping();
         if (mounted) {
           try {
-            final notifier =
-                Provider.of<ChatUnreadNotifier>(context, listen: false);
+            final notifier = Provider.of<ChatUnreadNotifier>(
+              context,
+              listen: false,
+            );
             await notifier.refreshUnreadCount();
           } catch (_) {}
         }
@@ -777,7 +784,8 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
         message: '',
         messageType: messageType,
         attachmentUrl: null,
-        attachmentName: attachmentName ?? file.path.split(RegExp(r'[\\/]')).last,
+        attachmentName:
+            attachmentName ?? file.path.split(RegExp(r'[\\/]')).last,
         attachmentType: attachmentType,
         attachmentSize: size,
         durationSeconds: durationSeconds,
@@ -843,8 +851,8 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
         messageType: messageType,
         attachmentUrl: url,
         attachmentType: attachmentType,
-        attachmentName: attachmentName ??
-            file.path.split(RegExp(r'[\\/]')).last,
+        attachmentName:
+            attachmentName ?? file.path.split(RegExp(r'[\\/]')).last,
         attachmentSize: size,
         durationSeconds: durationSeconds,
       );
@@ -856,9 +864,7 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
         _conversationId = conversation?.id;
       }
 
-      final display = _peerIsActiveInChat
-          ? sent.copyWith(isRead: true)
-          : sent;
+      final display = _peerIsActiveInChat ? sent.copyWith(isRead: true) : sent;
 
       SafeSetState.call(this, () {
         _messageIds.remove(tempId);
@@ -892,7 +898,9 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
     }
   }
 
-  Future<void> _pickAndSendImage({ImageSource source = ImageSource.gallery}) async {
+  Future<void> _pickAndSendImage({
+    ImageSource source = ImageSource.gallery,
+  }) async {
     try {
       if (kIsWeb) {
         await _pickAndSendImageOnWeb();
@@ -1052,7 +1060,7 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
   /// Gallery via FilePicker document UI — avoids Samsung PhotoPicker crash.
   Future<bool> _pickAndSendImageViaFilePicker() async {
     try {
-      final result = await FilePicker.platform.pickFiles(
+      final result = await FilePicker.pickFile(
         type: FileType.custom,
         allowedExtensions: const [
           'jpg',
@@ -1064,11 +1072,9 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
           'heif',
           'bmp',
         ],
-        allowMultiple: false,
-        withData: false,
       );
-      if (result == null || result.files.isEmpty) return true; // cancelled
-      final picked = result.files.single;
+      if (result == null) return true; // cancelled
+      final picked = result;
       final path = picked.path;
       if (path == null || path.isEmpty) {
         if (mounted) {
@@ -1094,14 +1100,10 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
   Future<void> _pickAndSendFile() async {
     try {
       if (kIsWeb) {
-        final result = await FilePicker.platform.pickFiles(
-          type: FileType.any,
-          allowMultiple: false,
-          withData: true,
-        );
-        if (result == null || result.files.isEmpty) return;
-        final picked = result.files.single;
-        final bytes = picked.bytes;
+        final result = await FilePicker.pickFile(type: FileType.any);
+        if (result == null) return;
+        final picked = result;
+        final bytes = await picked.readAsBytes();
         if (bytes == null || bytes.isEmpty) {
           WidgetSafetyUtils.safeShowSnackBar(
             context,
@@ -1111,7 +1113,8 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
         }
         final name = picked.name;
         final ext = (picked.extension ?? '').toLowerCase();
-        final isImage = _isImageExtension(ext) ||
+        final isImage =
+            _isImageExtension(ext) ||
             (picked.extension == null && _isImageFileName(name));
         if (!mounted) return;
         await _sendMediaBytes(
@@ -1125,13 +1128,9 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
         return;
       }
 
-      final result = await FilePicker.platform.pickFiles(
-        type: FileType.any,
-        allowMultiple: false,
-        withData: false,
-      );
-      if (result == null || result.files.isEmpty) return;
-      final picked = result.files.single;
+      final result = await FilePicker.pickFile(type: FileType.any);
+      if (result == null) return;
+      final picked = result;
       final path = picked.path;
       if (path == null || path.isEmpty) {
         WidgetSafetyUtils.safeShowSnackBar(context, 'مسیر فایل نامعتبر است');
@@ -1139,7 +1138,8 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
       }
       final name = picked.name;
       final ext = (picked.extension ?? '').toLowerCase();
-      final isImage = _isImageExtension(ext) ||
+      final isImage =
+          _isImageExtension(ext) ||
           (picked.extension == null && _isImageFileName(name));
       if (!mounted) return;
       await _sendMediaMessage(
@@ -1158,16 +1158,7 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
   }
 
   bool _isImageExtension(String ext) {
-    const images = {
-      'jpg',
-      'jpeg',
-      'png',
-      'gif',
-      'webp',
-      'heic',
-      'heif',
-      'bmp',
-    };
+    const images = {'jpg', 'jpeg', 'png', 'gif', 'webp', 'heic', 'heif', 'bmp'};
     return images.contains(ext);
   }
 
@@ -1277,10 +1268,7 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
       });
     } catch (e) {
       if (!mounted) return;
-      WidgetSafetyUtils.safeShowSnackBar(
-        context,
-        'خطا در حذف پیام: $e',
-      );
+      WidgetSafetyUtils.safeShowSnackBar(context, 'خطا در حذف پیام: $e');
     }
   }
 
@@ -1300,10 +1288,7 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
       });
     } catch (e) {
       if (!mounted) return;
-      WidgetSafetyUtils.safeShowSnackBar(
-        context,
-        'خطا در ویرایش پیام: $e',
-      );
+      WidgetSafetyUtils.safeShowSnackBar(context, 'خطا در ویرایش پیام: $e');
     }
   }
 
@@ -1318,76 +1303,76 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
         }
       },
       child: Theme(
-      data: Theme.of(
-        context,
-      ).copyWith(scaffoldBackgroundColor: context.backgroundColor),
-      child: Scaffold(
-        resizeToAvoidBottomInset: true,
-        backgroundColor: context.backgroundColor,
-        appBar: ChatAppBarWidget(
-          otherUserName: widget.otherUserName,
-          otherUserRole: _otherUserRole,
-          otherUserAvatar: _otherUserAvatar,
-          isOtherUserOnline: _isOtherUserOnline,
-          otherUserLastSeen: _otherUserLastSeen,
-          onBackPressed: () => Navigator.of(context).pop(),
-          onMorePressed: _showChatOptions,
-        ),
-        body: Column(
-          children: [
-            Expanded(
-              child: Stack(
-                children: [
-                  ErrorBoundaryWidget(
-                    child: _buildMessagesList(),
-                    onRetry: () {
-                      setState(() {
-                        _isLoading = true;
-                        _errorMessage = null;
-                      });
-                      _initializeChat();
-                    },
-                  ),
-                  if (_showJumpToBottom)
-                    Positioned(
-                      left: 16.w,
-                      bottom: 12.h,
-                      child: ChatScrollToBottomButton(
-                        unreadHint: _hasUnseenIncomingWhileScrolled,
-                        onPressed: () {
-                          unawaited(AppFeedbackService.instance.selection());
-                          _scrollToBottom();
-                          if (_shouldAutoMarkAsRead()) {
-                            _scheduleMarkAsRead();
-                          }
-                        },
-                      ),
+        data: Theme.of(
+          context,
+        ).copyWith(scaffoldBackgroundColor: context.backgroundColor),
+        child: Scaffold(
+          resizeToAvoidBottomInset: true,
+          backgroundColor: context.backgroundColor,
+          appBar: ChatAppBarWidget(
+            otherUserName: widget.otherUserName,
+            otherUserRole: _otherUserRole,
+            otherUserAvatar: _otherUserAvatar,
+            isOtherUserOnline: _isOtherUserOnline,
+            otherUserLastSeen: _otherUserLastSeen,
+            onBackPressed: () => Navigator.of(context).pop(),
+            onMorePressed: _showChatOptions,
+          ),
+          body: Column(
+            children: [
+              Expanded(
+                child: Stack(
+                  children: [
+                    ErrorBoundaryWidget(
+                      child: _buildMessagesList(),
+                      onRetry: () {
+                        setState(() {
+                          _isLoading = true;
+                          _errorMessage = null;
+                        });
+                        _initializeChat();
+                      },
                     ),
-                ],
+                    if (_showJumpToBottom)
+                      Positioned(
+                        left: 16.w,
+                        bottom: 12.h,
+                        child: ChatScrollToBottomButton(
+                          unreadHint: _hasUnseenIncomingWhileScrolled,
+                          onPressed: () {
+                            unawaited(AppFeedbackService.instance.selection());
+                            _scrollToBottom();
+                            if (_shouldAutoMarkAsRead()) {
+                              _scheduleMarkAsRead();
+                            }
+                          },
+                        ),
+                      ),
+                  ],
+                ),
               ),
-            ),
-            MessageInputWidget(
-              controller: _messageController,
-              onSendPressed: () {
-                unawaited(_sendMessage());
-              },
-              onAttachmentPressed: _showAttachmentOptions,
-              onVoiceRecorded: kIsWeb
-                  ? null
-                  : (file, duration) => _sendMediaMessage(
+              MessageInputWidget(
+                controller: _messageController,
+                onSendPressed: () {
+                  unawaited(_sendMessage());
+                },
+                onAttachmentPressed: _showAttachmentOptions,
+                onVoiceRecorded: kIsWeb
+                    ? null
+                    : (file, duration) => _sendMediaMessage(
                         file: file,
                         messageType: 'voice',
                         durationSeconds: duration,
                         attachmentName: 'voice.m4a',
                         attachmentType: 'audio/mp4',
                       ),
-              isSending: _isSending,
-              voiceEnabled: !kIsWeb,
-            ),
-          ],
+                isSending: _isSending,
+                voiceEnabled: !kIsWeb,
+              ),
+            ],
+          ),
         ),
       ),
-    ),
     );
   }
 
@@ -1519,20 +1504,20 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
 
           final animatedBubble = animateEntrance
               ? bubble
-                  .animate()
-                  .fadeIn(duration: 180.ms, curve: Curves.easeOut)
-                  .slideY(
-                    begin: isMe ? 0.12 : 0.08,
-                    end: 0,
-                    duration: 220.ms,
-                    curve: Curves.easeOutCubic,
-                  )
-                  .scale(
-                    begin: const Offset(0.96, 0.96),
-                    end: const Offset(1, 1),
-                    duration: 220.ms,
-                    curve: Curves.easeOutCubic,
-                  )
+                    .animate()
+                    .fadeIn(duration: 180.ms, curve: Curves.easeOut)
+                    .slideY(
+                      begin: isMe ? 0.12 : 0.08,
+                      end: 0,
+                      duration: 220.ms,
+                      curve: Curves.easeOutCubic,
+                    )
+                    .scale(
+                      begin: const Offset(0.96, 0.96),
+                      end: const Offset(1, 1),
+                      duration: 220.ms,
+                      curve: Curves.easeOutCubic,
+                    )
               : bubble;
 
           return Column(
@@ -1648,7 +1633,10 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
             Directionality(
               textDirection: TextDirection.rtl,
               child: ListTile(
-                leading: const Icon(LucideIcons.trash2, color: AppTheme.goldColor),
+                leading: const Icon(
+                  LucideIcons.trash2,
+                  color: AppTheme.goldColor,
+                ),
                 title: const Text(
                   'حذف گفتگو',
                   style: TextStyle(
@@ -1674,32 +1662,55 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
 
     unawaited(
       showModalBottomSheet<void>(
-      context: context,
-      backgroundColor: context.cardColor,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20.r)),
-      ),
-      builder: (context) => Container(
-        padding: EdgeInsets.all(20.w),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Container(
-              width: 40.w,
-              height: 4.h,
-              decoration: BoxDecoration(
-                color: context.separatorColor,
-                borderRadius: BorderRadius.circular(2.r),
+        context: context,
+        backgroundColor: context.cardColor,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(20.r)),
+        ),
+        builder: (context) => Container(
+          padding: EdgeInsets.all(20.w),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 40.w,
+                height: 4.h,
+                decoration: BoxDecoration(
+                  color: context.separatorColor,
+                  borderRadius: BorderRadius.circular(2.r),
+                ),
               ),
-            ),
-            SizedBox(height: 16.h),
-            if (isMine)
+              SizedBox(height: 16.h),
+              if (isMine)
+                Directionality(
+                  textDirection: TextDirection.rtl,
+                  child: ListTile(
+                    leading: const Icon(
+                      LucideIcons.edit,
+                      color: AppTheme.goldColor,
+                    ),
+                    title: Text(
+                      'ویرایش',
+                      style: TextStyle(
+                        fontFamily: AppTheme.fontFamily,
+                        color: context.textColor,
+                      ),
+                    ),
+                    onTap: () {
+                      Navigator.pop(context);
+                      _editMessageDialog(message);
+                    },
+                  ),
+                ),
               Directionality(
                 textDirection: TextDirection.rtl,
                 child: ListTile(
-                  leading: const Icon(LucideIcons.edit, color: AppTheme.goldColor),
+                  leading: const Icon(
+                    LucideIcons.copy,
+                    color: AppTheme.goldColor,
+                  ),
                   title: Text(
-                    'ویرایش',
+                    'کپی',
                     style: TextStyle(
                       fontFamily: AppTheme.fontFamily,
                       color: context.textColor,
@@ -1707,56 +1718,44 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
                   ),
                   onTap: () {
                     Navigator.pop(context);
-                    _editMessageDialog(message);
-                  },
-                ),
-              ),
-            Directionality(
-              textDirection: TextDirection.rtl,
-              child: ListTile(
-                leading: const Icon(LucideIcons.copy, color: AppTheme.goldColor),
-                title: Text(
-                  'کپی',
-                  style: TextStyle(
-                    fontFamily: AppTheme.fontFamily,
-                    color: context.textColor,
-                  ),
-                ),
-                onTap: () {
-                  Navigator.pop(context);
-                  unawaited(Clipboard.setData(ClipboardData(text: message.message)));
-                  unawaited(AppFeedbackService.instance.selection());
-                  if (mounted) {
-                    WidgetSafetyUtils.safeShowSnackBar(
-                      context,
-                      'پیام کپی شد',
+                    unawaited(
+                      Clipboard.setData(ClipboardData(text: message.message)),
                     );
-                  }
-                },
-              ),
-            ),
-            if (isMine)
-              Directionality(
-                textDirection: TextDirection.rtl,
-                child: ListTile(
-                  leading: const Icon(LucideIcons.trash2, color: AppTheme.goldColor),
-                  title: const Text(
-                    'حذف',
-                    style: TextStyle(
-                      fontFamily: AppTheme.fontFamily,
-                      color: AppTheme.goldColor,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                  onTap: () {
-                    Navigator.pop(context);
-                    unawaited(_deleteMessage(message));
+                    unawaited(AppFeedbackService.instance.selection());
+                    if (mounted) {
+                      WidgetSafetyUtils.safeShowSnackBar(
+                        context,
+                        'پیام کپی شد',
+                      );
+                    }
                   },
                 ),
               ),
-          ],
+              if (isMine)
+                Directionality(
+                  textDirection: TextDirection.rtl,
+                  child: ListTile(
+                    leading: const Icon(
+                      LucideIcons.trash2,
+                      color: AppTheme.goldColor,
+                    ),
+                    title: const Text(
+                      'حذف',
+                      style: TextStyle(
+                        fontFamily: AppTheme.fontFamily,
+                        color: AppTheme.goldColor,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                    onTap: () {
+                      Navigator.pop(context);
+                      unawaited(_deleteMessage(message));
+                    },
+                  ),
+                ),
+            ],
+          ),
         ),
-      ),
       ),
     );
   }
@@ -1804,7 +1803,10 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
                 ),
                 focusedBorder: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(12.r),
-                  borderSide: const BorderSide(color: AppTheme.goldColor, width: 2),
+                  borderSide: const BorderSide(
+                    color: AppTheme.goldColor,
+                    width: 2,
+                  ),
                 ),
               ),
             ),

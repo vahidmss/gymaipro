@@ -2,7 +2,7 @@
 require('dotenv').config();
 const assert = require('node:assert/strict');
 const { randomInt } = require('node:crypto');
-const { PrismaClient } = require('@prisma/client');
+const { createPrismaClient } = require('./prisma-client.cjs');
 const url = new URL(process.env.DATABASE_URL);
 if (!['127.0.0.1', 'localhost'].includes(url.hostname) || decodeURIComponent(url.pathname) !== '/GymAI') {
   throw new Error('Smoke checks are restricted to the local GymAI database.');
@@ -11,7 +11,7 @@ if (process.env.NODE_ENV === 'production' || process.env.SMS_TRANSPORT !== 'cons
   throw new Error('Enable the development-only console SMS transport first. No real SMS may be sent by this test.');
 }
 const base = `http://127.0.0.1:${process.env.PORT || 3001}/${process.env.API_PREFIX || 'api'}`;
-const prisma = new PrismaClient({ log: [] });
+const prisma = createPrismaClient({ log: [] });
 const fixtures = [];
 const startedAt = new Date();
 async function call(method, path, data, token, expected = 200) {

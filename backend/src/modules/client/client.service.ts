@@ -1,6 +1,9 @@
 import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service';
 import { DailyLogDto } from './dto/client.dto';
+import { assertCanAssignProgram } from '../../common/program-access';
+import { AI_TRAINER_ID, STARTER_SOURCE } from './system.constants';
+import { RealtimeService } from '../../common/realtime.module';
 
 type LogKind = 'workout' | 'food';
 type Query = Record<string, string>;
@@ -17,7 +20,7 @@ const preferenceFields = new Set([
 
 @Injectable()
 export class ClientService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(private readonly prisma: PrismaService, private readonly events?: RealtimeService) {}
 
   private profileRow(user: any) {
     const p = user.profile || {};
@@ -42,13 +45,17 @@ export class ClientService {
       total_points: p.points,
       points: p.points,
       streak_days: p.streakDays,
+      login_streak: p.streakDays,
       league: p.league,
+      active_program_id: p.activeWorkoutProgramId,
+      active_session_date: p.activeSessionDate?.toISOString().slice(0, 10) ?? null,
       created_at: p.createdAt,
       updated_at: p.updatedAt,
     };
   }
 
   async profiles(userId: string, query: Query = {}) {
+    if (Object.keys(query).length) return this.publicProfiles(userId, query);
     const user = await this.prisma.user.findUnique({ where: { id: userId }, include: { profile: true } });
     if (!user) throw new NotFoundException('کاربر یافت نشد');
     const row = this.profileRow(user);
@@ -60,6 +67,60 @@ export class ClientService {
       }
     }
     return [row];
+  }
+
+  private async publicProfiles(userId: string, query: Query) {
+    const and: any[] = [{ isActive: true, isBanned: false }];
+    for (const field of ['id', 'auth_user_id', 'username', 'phone_number', 'role']) {
+      const value = query[field];
+      const values = query[`${field}_in`] ? this.arrayFilter(query[`${field}_in`]) : undefined;
+      if (!value && !values) continue;
+      if (field === 'phone_number') {
+        // Phone lookup is only available for the signed-in user's own account.
+        and.push({ id: userId, phone: value || { in: values } });
+      } else if (field === 'id' || field === 'auth_user_id') {
+        const filter = value || { in: values };
+        and.push({ OR: [{ id: filter }, { profile: { is: { id: filter } } }] });
+      } else {
+        if (field === 'role' && (value ? !['ATHLETE', 'TRAINER', 'ADMIN', 'GYM_OWNER'].includes(value.toUpperCase()) : values!.some(v => !['ATHLETE', 'TRAINER', 'ADMIN', 'GYM_OWNER'].includes(v.toUpperCase())))) {
+          throw new BadRequestException('role');
+        }
+        and.push({ [field]: value ? (field === 'role' ? value.toUpperCase() : value) : { in: field === 'role' ? values!.map(v => v.toUpperCase()) : values } });
+      }
+    }
+    if (query.username_ilike) and.push({ username: { contains: query.username_ilike.replace(/%/g, ''), mode: 'insensitive' } });
+    if (query.id_neq) and.push({ id: { not: query.id_neq } });
+    if (query.role_neq) {
+      if (!['ATHLETE', 'TRAINER', 'ADMIN', 'GYM_OWNER'].includes(query.role_neq.toUpperCase())) throw new BadRequestException('role');
+      and.push({ role: { not: query.role_neq.toUpperCase() } });
+    }
+    if (query._or) {
+      const fields = { first_name: 'firstName', last_name: 'lastName', display_name: 'displayName' };
+      const search = query._or.split(',').map(clause => {
+        const match = /^(username|first_name|last_name|display_name)\.ilike\.(.*)$/.exec(clause);
+        if (!match) throw new BadRequestException('فیلتر جستجو معتبر نیست');
+        const value = { contains: match[2].replace(/%/g, ''), mode: 'insensitive' };
+        return match[1] === 'username' ? { username: value } : { profile: { is: { [fields[match[1]]]: value } } };
+      });
+      and.push({ OR: search });
+    }
+    // Privacy is enforced by the server, regardless of requested client columns.
+    and.push({ OR: [{ id: userId }, { profile: { is: { isPublicProfile: true } } }] });
+    const rows = await this.prisma.user.findMany({
+      where: { AND: and }, include: { profile: true, trainerDetail: true },
+      take: Math.min(100, Math.max(1, Math.floor(Number(query.limit) || 50))),
+      skip: Math.max(0, Math.floor(Number(query.offset) || 0)),
+      orderBy: { createdAt: query.orderDir === 'asc' ? 'asc' : 'desc' },
+    });
+    return rows.map(user => user.id === userId ? this.profileRow(user) : {
+      id: user.id, auth_user_id: user.id, username: user.username, role: user.role.toLowerCase(),
+      first_name: user.profile?.firstName, last_name: user.profile?.lastName,
+      display_name: user.profile?.displayName, avatar_url: user.profile?.avatarUrl,
+      bio: user.profile?.bio, is_system: user.isSystem,
+      points: user.profile?.points, total_points: user.profile?.points, league: user.profile?.league,
+      rating: user.trainerDetail?.score ?? 0, review_count: user.trainerDetail?.reviewsCount ?? 0,
+      student_count: user.trainerDetail?.activeClientsCount ?? 0,
+    });
   }
 
   async updateProfile(userId: string, body: Record<string, unknown>, targetId?: string) {
@@ -103,10 +164,107 @@ export class ClientService {
       throw new BadRequestException('username');
     }
     await this.prisma.$transaction(async (tx) => {
+      if ('active_program_id' in body) {
+        if (body.active_program_id !== null) {
+          if (typeof body.active_program_id !== 'string') throw new BadRequestException('active_program_id');
+          const owned = await tx.workoutProgram.findFirst({ where: { id: body.active_program_id, athleteId: userId, isExpired: false } });
+          if (!owned || (owned.clientDocument as any)?.is_deleted) throw new ForbiddenException('برنامه متعلق به شما نیست یا قابل فعال‌سازی نیست');
+        }
+        data.activeWorkoutProgramId = body.active_program_id;
+        data.activeSessionDate = null;
+      }
+      if (body.active_session_date !== undefined) {
+        data.activeSessionDate = body.active_session_date === null ? null : this.date(String(body.active_session_date));
+        if (data.activeSessionDate && !(data.activeWorkoutProgramId === undefined ? existing.activeWorkoutProgramId : data.activeWorkoutProgramId)) throw new BadRequestException('ابتدا یک برنامه را فعال کنید');
+      }
       await tx.profile.update({ where: { userId }, data });
       if (body.username !== undefined) await tx.user.update({ where: { id: userId }, data: { username: body.username as string } });
     });
     return (await this.profiles(userId))[0];
+  }
+
+  async exercises(query: Query = {}) {
+    const rows = await this.prisma.exercise.findMany({ where: {
+      ...(query.id ? { id: Number(query.id) } : {}),
+      ...(query.id_in ? { id: { in: this.arrayFilter(query.id_in).map(Number) } } : {}),
+      ...(query.main_muscle ? { mainMuscle: query.main_muscle } : {}),
+      isCustom: false,
+    }, orderBy: { id: 'asc' }, take: Math.min(1000, Math.max(1, Number(query.limit) || 1000)) });
+    return rows.map(r => ({ ...(r.catalogData as object || {}),
+      id: r.id, name: r.name, main_muscle: r.mainMuscle, secondary_muscles: r.secondaryMuscles,
+      difficulty: r.difficulty, equipment: r.equipment, exercise_type: r.exerciseType,
+      short_description: r.shortDescription, detailed_description: r.detailedDescription,
+      tips: r.tips, image_url: r.imageUrl, video_url: r.videoUrl,
+      movement_pattern: r.movementPattern, target_area: r.targetArea, muscle_targets_json: r.muscleTargets,
+      met: r.met, calories_per_1000kg: r.caloriesPer1000kg,
+    }));
+  }
+
+  async foods(query: Query = {}) {
+    const rows = await this.prisma.food.findMany({ where: query.id ? { id: Number(query.id) } : {},
+      orderBy: { id: 'asc' }, take: Math.min(1000, Math.max(1, Number(query.limit) || 1000)) });
+    return rows.map(r => ({ ...(r.catalogData as object || {}), id: r.id, slug: r.slug,
+      title: { rendered: r.name }, featured_image: r.imageUrl || '',
+      meta: { ...((r.catalogData as any)?.meta || {}), calories: r.calories, protein: r.protein,
+        carbohydrates: r.carbs, fat: r.fat, serving_size_grams: r.servingSize },
+    }));
+  }
+
+  async installStarter(userId: string, body: Record<string, any>) {
+    const program = body.data;
+    if (!program || program.generated_by !== STARTER_SOURCE || program.starter_version !== 7 ||
+        !Array.isArray(program.sessions) || program.sessions.length !== 3 ||
+        typeof body.program_name !== 'string' || !body.program_name.trim() || body.program_name.length > 150) {
+      throw new BadRequestException('ساختار برنامه مبتدی معتبر نیست');
+    }
+    const exerciseIds = new Set<number>();
+    for (const session of program.sessions) {
+      if (!session || !Array.isArray(session.exercises) || session.exercises.length < 5 || session.exercises.length > 12) throw new BadRequestException('جلسه ناقص است');
+      for (const exercise of session.exercises) {
+        if (!Number.isInteger(exercise?.exercise_id) || !Array.isArray(exercise.sets) || !exercise.sets.length || exercise.sets.length > 6) throw new BadRequestException('حرکت نامعتبر است');
+        exerciseIds.add(exercise.exercise_id);
+      }
+    }
+    const count = await this.prisma.exercise.count({ where: { id: { in: [...exerciseIds] }, isCustom: false } });
+    if (count !== exerciseIds.size) throw new BadRequestException('حرکت در کاتالوگ یافت نشد');
+    return this.prisma.$transaction(async tx => {
+      // Serialize installs/enrollment for this athlete, including simultaneous taps.
+      await tx.$queryRaw`SELECT id FROM users WHERE id = ${userId} FOR UPDATE`;
+      const coach = await tx.user.findUnique({ where: { id: AI_TRAINER_ID } });
+      if (!coach?.isSystem || coach.username !== 'gymai_trainer') throw new NotFoundException('مربی سیستمی آماده نشده است');
+      let row = await tx.workoutProgram.findUnique({ where: { athleteId_sourceKey: { athleteId: userId, sourceKey: STARTER_SOURCE } } });
+      if (!row) {
+        row = await tx.workoutProgram.create({ data: { title: body.program_name.trim(), athleteId: userId,
+          trainerId: AI_TRAINER_ID, sourceKey: STARTER_SOURCE, isAiGenerated: true,
+          clientDocument: { data: program, sent_at: new Date().toISOString(), expiry_date: null, is_deleted: false },
+        } });
+      } else if ((row.clientDocument as any)?.is_deleted || Number((row.clientDocument as any)?.data?.starter_version || 0) < program.starter_version) {
+        row = await tx.workoutProgram.update({ where: { id: row.id }, data: { title: body.program_name.trim(),
+          clientDocument: { data: program, sent_at: new Date().toISOString(), expiry_date: null, is_deleted: false } } });
+      }
+      return this.activateStarterTransaction(tx, userId, row);
+    });
+  }
+
+  async activateStarter(userId: string, programId: string) {
+    if (typeof programId !== 'string') throw new BadRequestException('program_id');
+    return this.prisma.$transaction(async tx => {
+      await tx.$queryRaw`SELECT id FROM users WHERE id = ${userId} FOR UPDATE`;
+      const row = await tx.workoutProgram.findFirst({ where: { id: programId, athleteId: userId, sourceKey: STARTER_SOURCE, trainerId: AI_TRAINER_ID } });
+      if (!row || (row.clientDocument as any)?.is_deleted) throw new NotFoundException('برنامه مبتدی یافت نشد');
+      return this.activateStarterTransaction(tx, userId, row);
+    });
+  }
+
+  private async activateStarterTransaction(tx: any, userId: string, row: any) {
+    const key = { trainerId: AI_TRAINER_ID, athleteId: userId };
+    const previous = await tx.trainerClientRelation.findUnique({ where: { trainerId_athleteId: key } });
+    await tx.trainerClientRelation.upsert({ where: { trainerId_athleteId: key },
+      create: { ...key, status: 'ACCEPTED', startDate: new Date() }, update: { status: 'ACCEPTED', endDate: null } });
+    await tx.profile.update({ where: { userId }, data: { activeWorkoutProgramId: row.id, activeSessionDate: null } });
+    const activeClientsCount = await tx.trainerClientRelation.count({ where: { trainerId: AI_TRAINER_ID, status: 'ACCEPTED' } });
+    await tx.trainerDetail.update({ where: { userId: AI_TRAINER_ID }, data: { activeClientsCount } });
+    return { program: this.programRow('workout', row), is_new_student: previous?.status !== 'ACCEPTED' };
   }
 
   private arrayFilter(value: string): string[] {
@@ -213,6 +371,11 @@ export class ClientService {
         if (['limit', 'offset', 'orderBy', 'orderDir', '_or'].includes(key)) continue;
         if (key.endsWith('_in')) {
           if (!this.arrayFilter(value).includes(String(row[key.slice(0, -3)]))) return false;
+        } else if (key.endsWith('_not_is')) {
+          const field = key.slice(0, -7);
+          if (String(row[field] ?? 'null') === String(value || 'null')) return false;
+        } else if (key.endsWith('_is')) {
+          if (String(row[key.slice(0, -3)] ?? 'null') !== String(value || 'null')) return false;
         } else if (String(row[key] ?? 'null') !== String(value)) return false;
       }
       return true;
@@ -231,27 +394,50 @@ export class ClientService {
     }
     const athleteId = existing?.athleteId || body.user_id || userId;
     if (!existing && athleteId !== userId) {
-      const relation = await this.prisma.trainerClientRelation.findFirst({
-        where: { trainerId: userId, athleteId, status: 'ACCEPTED' },
-      });
-      if (!relation) throw new ForbiddenException('ارتباط مربی و ورزشکار تایید نشده است');
+      await assertCanAssignProgram(this.prisma, userId, athleteId);
+    }
+    if (body.trainer_id && body.trainer_id !== existing?.trainerId && body.trainer_id !== (athleteId !== userId ? userId : null)) {
+      throw new ForbiddenException('انتساب مربی از این مسیر مجاز نیست');
     }
     const document = { ...(existing?.clientDocument || {}), ...body };
-    const title = document[kind === 'workout' ? 'program_name' : 'plan_name'] || document.title;
+    const title = document[kind === 'workout' ? 'program_name' : 'plan_name'] || document.title || existing?.title;
     if (typeof title !== 'string' || !title.trim()) throw new BadRequestException('نام برنامه الزامی است');
     const data = { title, clientDocument: document };
-    const row = existing
-      ? await model.update({ where: { id: existing.id }, data })
-      : await model.create({ data: {
+    let notify = false;
+    const row = await this.prisma.$transaction(async tx => {
+      if (athleteId !== userId) {
+        await tx.$queryRawUnsafe('SELECT id FROM users WHERE id IN ($1,$2) ORDER BY id FOR UPDATE', userId, athleteId);
+        await assertCanAssignProgram(tx, userId, athleteId);
+      }
+      const delegate: any = kind === 'workout' ? tx.workoutProgram : tx.mealPlan;
+      const saved = existing
+      ? await delegate.update({ where: { id: existing.id }, data })
+      : await delegate.create({ data: {
         ...data, athleteId, trainerId: athleteId !== userId ? userId : null,
         ...(typeof body.id === 'string' && body.id ? { id: body.id } : {}),
       } });
+      if (kind === 'workout' && document.is_deleted === true) {
+        await tx.profile.updateMany({ where: { activeWorkoutProgramId: saved.id }, data: { activeWorkoutProgramId: null, activeSessionDate: null } });
+      }
+      if (athleteId !== userId && document.sent_at && document.is_deleted !== true && document.sent_at !== existing?.clientDocument?.sent_at) {
+        await tx.notification.create({ data: { userId: athleteId, title: 'برنامه جدید از مربی',
+          body: title, type: 'PROGRAM', data: { program_id: saved.id, program_type: kind, trainer_id: userId } } });
+        notify = true;
+      }
+      return saved;
+    });
+    if (notify) this.events?.user(athleteId, 'notification_changed', { refresh: true });
     return this.programRow(kind, row);
   }
 
   async deleteProgram(kind: LogKind, userId: string, id: string) {
-    const result = await this.programs(kind).deleteMany({ where: { id, OR: [{ athleteId: userId }, { trainerId: userId }] } });
-    if (!result.count) throw new NotFoundException();
+    await this.prisma.$transaction(async tx => {
+      const delegate: any = kind === 'workout' ? tx.workoutProgram : tx.mealPlan;
+      const row = await delegate.findFirst({ where: { id, OR: [{ athleteId: userId }, { trainerId: userId }] } });
+      if (!row) throw new NotFoundException();
+      if (kind === 'workout') await tx.profile.updateMany({ where: { activeWorkoutProgramId: id }, data: { activeWorkoutProgramId: null, activeSessionDate: null } });
+      await delegate.delete({ where: { id: row.id } });
+    });
     return { id };
   }
 }

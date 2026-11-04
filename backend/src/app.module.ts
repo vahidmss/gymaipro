@@ -17,12 +17,16 @@ import { WorkoutsModule } from './modules/workouts/workouts.module';
 import { PrismaModule } from './prisma/prisma.module';
 import { ClientModule } from './modules/client/client.module';
 import { HealthController } from './health.controller';
+import { RealtimeModule } from './common/realtime.module';
+import { SocialModule } from './modules/social/social.module';
 
 @Module({
   controllers: [HealthController],
   imports: [
     ConfigModule.forRoot({ isGlobal: true }),
     PrismaModule,
+    RealtimeModule,
+    SocialModule,
     ClientModule,
     SmsModule,
     StorageModule,

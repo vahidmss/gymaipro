@@ -1,3 +1,4 @@
+import 'package:gymaipro/core/local_file_access.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -32,7 +33,7 @@ class _ChatVideoViewerState extends State<ChatVideoViewer> {
   void initState() {
     super.initState();
     unawaited(SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky));
-    _controller = VideoPlayerController.networkUrl(Uri.parse(widget.url));
+    _controller = VideoPlayerController.networkUrl(Uri.parse(widget.url), httpHeaders: LocalFileAccess.headers(widget.url));
     unawaited(_initPlayer());
   }
 

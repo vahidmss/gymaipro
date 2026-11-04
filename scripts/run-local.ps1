@@ -6,6 +6,7 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
+. (Join-Path $PSScriptRoot 'use-local-node.ps1')
 $projectRoot = Split-Path -Parent $PSScriptRoot
 $backendRoot = Join-Path $projectRoot 'backend'
 Push-Location $backendRoot
@@ -14,7 +15,7 @@ try {
 if ($LASTEXITCODE -ne 0) { throw 'PostgreSQL check failed. See backend/.env and docs/LOCAL_SERVER.md.' }
 if ($Target -eq 'check') { exit 0 }
 
-$portText = & node -e "require('dotenv').config();process.stdout.write(process.env.PORT||'3001')"
+$portText = & node -e "require('dotenv').config({quiet:true});process.stdout.write(process.env.PORT||'3001')"
 $apiPort = [int]$portText
 $healthUrl = "http://127.0.0.1:$apiPort/api/health"
 $running = $false

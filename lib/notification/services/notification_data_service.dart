@@ -67,12 +67,12 @@ class NotificationDataService {
       final user = _client.auth.currentUser;
       if (user == null) return false;
 
-      final response = await _client.rpc<Map<String, dynamic>>(
+      final response = await _client.rpc<bool>(
         'mark_notification_as_read',
         params: {'notification_uuid': notificationId, 'user_uuid': user.id},
       );
 
-      return (response as bool?) ?? false;
+      return response;
     } catch (e) {
       debugPrint('Error marking notification as read: $e');
       return false;

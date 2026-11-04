@@ -21,7 +21,8 @@ import 'package:shamsi_date/shamsi_date.dart';
 import 'package:gymaipro/core/backend_client.dart';
 
 class PublicChatWidget extends StatefulWidget {
-  const PublicChatWidget({super.key});
+  const PublicChatWidget({this.isActive = true, super.key});
+  final bool isActive;
 
   @override
   PublicChatWidgetState createState() => PublicChatWidgetState();
@@ -43,6 +44,7 @@ class PublicChatWidgetState extends State<PublicChatWidget>
 
   // برای مدیریت اسکرول و کیبورد
   Timer? _scrollDebounceTimer;
+  Timer? _readTimer;
   bool _isKeyboardVisible = false;
 
   // وضعیت ارسال پیام‌ها (messageId -> status)
@@ -58,6 +60,25 @@ class PublicChatWidgetState extends State<PublicChatWidget>
     _controller.addListener(_onComposerChanged);
 
     _setupSubscription();
+  }
+
+  void _scheduleRead() {
+    _readTimer?.cancel();
+    _readTimer = Timer(const Duration(milliseconds: 150), () {
+      if (mounted && widget.isActive && ModalRoute.of(context)?.isCurrent == true &&
+          WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed) {
+        unawaited(_service.markAsRead().catchError((Object _) {}));
+      }
+    });
+  }
+  @override
+  void didUpdateWidget(covariant PublicChatWidget oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.isActive && !oldWidget.isActive) _scheduleRead();
+  }
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) _scheduleRead();
   }
 
   void _onComposerChanged() {
@@ -84,6 +105,7 @@ class PublicChatWidgetState extends State<PublicChatWidget>
     _subscription = _service.subscribeMessages();
     _messageSub = _subscription.listen(
       (msg) {
+        _scheduleRead();
         // اگر پیام به‌روزرسانی شده و حذف شده باشد، آن را از لیست همه کاربران حذف کن (real-time delete)
         if (msg.isDeleted) {
           SafeSetState.call(this, () {
@@ -99,7 +121,9 @@ class PublicChatWidgetState extends State<PublicChatWidget>
 
         SafeSetState.call(this, () {
           // بررسی اینکه پیام قبلاً اضافه نشده باشد
-          if (!_messages.any((m) => m.id == msg.id)) {
+          final updatedIndex = _messages.indexWhere((m) => m.id == msg.id);
+          if (updatedIndex >= 0) _messages[updatedIndex] = msg;
+          if (updatedIndex < 0) {
             _messages.add(msg);
             isNewMessage = true;
 
@@ -164,6 +188,8 @@ class PublicChatWidgetState extends State<PublicChatWidget>
       }
 
       final msgs = await _service.getMessages();
+      if (!mounted) return;
+      _scheduleRead();
 
       SafeSetState.call(this, () {
         _messages = msgs;
@@ -353,6 +379,7 @@ class PublicChatWidgetState extends State<PublicChatWidget>
     WidgetsBinding.instance.removeObserver(this);
     _controller.removeListener(_onComposerChanged);
     _messageSub?.cancel();
+    _readTimer?.cancel();
     _scrollDebounceTimer?.cancel();
     _focusNode.removeListener(_onFocusChange);
     _controller.dispose();

@@ -1,12 +1,9 @@
-﻿import 'package:flutter/foundation.dart';
+import 'package:flutter/foundation.dart';
 import 'package:gymaipro/config/app_config.dart';
 import 'package:gymaipro/profile/repositories/profile_repository.dart';
-import 'package:gymaipro/core/backend_client.dart';
 
 /// سرویس مدیریت AI Trainer
 class AITrainerService {
-  static final BackendClient _client = GymBackend.instance.client;
-
   static const String systemUsername = 'gymai_trainer';
   static const String avatarAssetPath = 'images/GymAI.jpg';
 
@@ -25,7 +22,9 @@ class AITrainerService {
 
       final configuredId = AppConfig.aiTrainerProfileId.trim();
       if (configuredId.isNotEmpty) {
-        final byId = await ProfileRepository.instance.fetchProfile(configuredId);
+        final byId = await ProfileRepository.instance.fetchProfile(
+          configuredId,
+        );
         if (byId != null) {
           _aiTrainerId = byId['id'] as String;
           debugPrint('AI Trainer ID پیدا شد با config: $_aiTrainerId');
@@ -33,8 +32,8 @@ class AITrainerService {
         }
       }
 
-      final byUsername =
-          await ProfileRepository.instance.fetchProfileByUsername(systemUsername);
+      final byUsername = await ProfileRepository.instance
+          .fetchProfileByUsername(systemUsername);
       if (byUsername != null) {
         _aiTrainerId = byUsername['id'] as String;
         final role = byUsername['role']?.toString() ?? '';
@@ -63,100 +62,16 @@ class AITrainerService {
   }
 
   /// ایجاد AI Trainer اگر وجود نداشته باشد
-  static Future<String?> ensureAITrainerExists() async {
-    // ابتدا بررسی کنیم آیا وجود دارد
-    final existingId = await getAITrainerId();
-    if (existingId != null) {
-      debugPrint('AI Trainer موجود است: $existingId');
-      return existingId;
-    }
+  static Future<String?> ensureAITrainerExists() => getAITrainerId();
 
-    // اگر وجود ندارد، آن را ایجاد کنیم
-    debugPrint('AI Trainer وجود ندارد - تلاش برای ایجاد...');
-    final success = await createAITrainerIfNotExists();
-    if (success) {
-      debugPrint('AI Trainer با موفقیت ایجاد شد');
-      return getAITrainerId();
-    } else {
-      debugPrint('خطا در ایجاد AI Trainer');
-      return null;
-    }
-  }
+  // System accounts are provisioned by the server bootstrap only.
+  static Future<bool> createAITrainerIfNotExists() => isAITrainerExists();
 
-  /// ایجاد AI Trainer (در صورت عدم وجود)
-  static Future<bool> createAITrainerIfNotExists() async {
-    try {
-      // بررسی وجود
-      if (await isAITrainerExists()) {
-        return true;
-      }
-
-      // ایجاد پروفایل AI Trainer بدون نیاز به auth.users
-      final profileData = {
-        'id':
-            '00000000-0000-0000-0000-000000000001', // UUID ثابت برای AI Trainer
-        'username': 'gymai_trainer',
-        'phone_number': '+989000000000',
-        'email': 'ai.trainer@gymaipro.com',
-        'first_name': 'جیم‌آی',
-        'last_name': 'مربی هوشمند',
-        'avatar_url': null,
-        'bio':
-            'من جیم‌آی هستم، مربی هوشمند شما! با استفاده از هوش مصنوعی پیشرفته، برنامه‌های تمرینی شخصی‌سازی شده برای شما طراحی می‌کنم.',
-        'role': 'trainer',
-        'specializations': [
-          'برنامه‌ریزی تمرینی',
-          'هوش مصنوعی',
-          'شخصی‌سازی',
-          'تغذیه ورزشی',
-        ],
-        'certificates': [
-          'مدرک هوش مصنوعی در ورزش',
-          'گواهینامه برنامه‌ریزی تمرینی',
-        ],
-        'hourly_rate': 0.0,
-        // بدون امتیاز/رتبه جعلی — فقط از نظرات و محاسبه واقعی پر می‌شود
-        'rating': 0.0,
-        'review_count': 0,
-        'student_count': 0,
-        'experience_years': 0,
-        'ranking': null,
-        'phone_number_public': '+989000000000',
-        'email_public': 'ai.trainer@gymaipro.com',
-        'created_at': DateTime.now().toIso8601String(),
-        'updated_at': DateTime.now().toIso8601String(),
-      };
-
-      await _client.from('profiles').insert(profileData);
-
-      _aiTrainerId = '00000000-0000-0000-0000-000000000001';
-      debugPrint('AI Trainer با موفقیت ایجاد شد');
-      return true;
-    } catch (e) {
-      final message = e.toString();
-      if (message.contains('profiles_username_key') ||
-          message.contains('23505')) {
-        final existing =
-            await ProfileRepository.instance.fetchProfileByUsername(
-          systemUsername,
-        );
-        if (existing != null) {
-          _aiTrainerId = existing['id'] as String;
-          debugPrint(
-            'AI Trainer از قبل وجود داشت — ID بازیابی شد: $_aiTrainerId',
-          );
-          return true;
-        }
-      }
-      debugPrint('خطا در ایجاد AI Trainer: $e');
-      return false;
-    }
-  }
-
-  /// دریافت اطلاعات AI Trainer
   static Future<Map<String, dynamic>?> getAITrainerProfile() async {
     try {
-      return ProfileRepository.instance.fetchProfileByUsername(systemUsername);
+      return await ProfileRepository.instance.fetchProfileByUsername(
+        systemUsername,
+      );
     } catch (e) {
       debugPrint('خطا در دریافت پروفایل AI Trainer: $e');
       return null;
@@ -164,44 +79,13 @@ class AITrainerService {
   }
 
   /// به‌روزرسانی آمار AI Trainer
+  // Counts are computed by the server from accepted relationships and reviews.
   static Future<void> updateAITrainerStats({
     int? programCount,
     int? reviewCount,
     int? studentCount,
   }) async {
-    try {
-      final aiTrainerId = await getAITrainerId();
-      if (aiTrainerId == null) return;
-
-      final updateData = <String, dynamic>{};
-
-      if (programCount != null) {
-        // شمارش برنامه‌های ایجاد شده توسط AI
-        final programResponse = await _client
-            .from('workout_programs')
-            .select('id')
-            .eq('trainer_id', aiTrainerId)
-            .eq('is_deleted', false);
-
-        updateData['student_count'] = programResponse.length;
-      }
-
-      if (reviewCount != null) {
-        updateData['review_count'] = reviewCount;
-      }
-
-      if (studentCount != null) {
-        updateData['student_count'] = studentCount;
-      }
-
-      if (updateData.isNotEmpty) {
-        updateData['updated_at'] = DateTime.now().toIso8601String();
-
-        await _client.from('profiles').update(updateData).eq('id', aiTrainerId);
-      }
-    } catch (e) {
-      debugPrint('خطا در به‌روزرسانی آمار AI Trainer: $e');
-    }
+    await getAITrainerProfile();
   }
 
   static bool isGymaiTrainer({
@@ -211,9 +95,7 @@ class AITrainerService {
     String? lastName,
   }) {
     final configuredId = AppConfig.aiTrainerProfileId;
-    if (userId != null &&
-        userId.isNotEmpty &&
-        userId == configuredId) {
+    if (userId != null && userId.isNotEmpty && userId == configuredId) {
       return true;
     }
     if (_aiTrainerId != null && userId != null && userId == _aiTrainerId) {
@@ -253,7 +135,7 @@ class AITrainerService {
   static Future<String?> resolveTrainerIdForAiPrograms() async {
     final cached = await getAITrainerId();
     if (cached != null && cached.isNotEmpty) return cached;
-    return AppConfig.aiTrainerProfileId;
+    return null;
   }
 
   static Future<Map<String, dynamic>?> getDisplayProfile() =>
@@ -272,23 +154,6 @@ class AITrainerService {
   }
 
   static Future<void> syncActiveStudentCount() async {
-    try {
-      final trainerId = await resolveTrainerIdForAiPrograms();
-      if (trainerId == null) return;
-
-      final activeRes = await _client
-          .from('trainer_clients')
-          .select('client_id')
-          .eq('trainer_id', trainerId)
-          .eq('status', 'active')
-          .count();
-
-      await _client.from('profiles').update({
-        'student_count': activeRes.count,
-        'updated_at': DateTime.now().toIso8601String(),
-      }).eq('id', trainerId);
-    } catch (e) {
-      debugPrint('خطا در syncActiveStudentCount: $e');
-    }
+    await getAITrainerProfile();
   }
 }

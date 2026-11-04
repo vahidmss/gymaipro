@@ -69,6 +69,7 @@ app.*.map.json
 .env
 .env.local
 backend/.local/
+/.local/
 backend/dist/
 *.tsbuildinfo
 backend/uploads/

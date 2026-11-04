@@ -55,6 +55,9 @@ export class AuthService {
   async sendOtp(dto: SendOtpDto): Promise<{ message: string; expiresInSeconds: number; devCode?: string }> {
     const { phone } = dto;
 
+    const account = await this.prisma.user.findUnique({ where: { phone } });
+    if (account?.isSystem) throw new BadRequestException('این حساب سیستمی است');
+
     // Check rate limit: if an active code was created in last 60 seconds
     const recentOtp = await this.prisma.otpCode.findFirst({
       where: {
@@ -149,7 +152,7 @@ export class AuthService {
       };
     }
 
-    if (!user.isActive || user.isBanned) {
+    if (!user.isActive || user.isBanned || user.isSystem) {
       throw new UnauthorizedException('دسترسی این حساب مسدود است');
     }
 
@@ -271,7 +274,7 @@ export class AuthService {
         where: { id: payload.sub },
       });
 
-      if (!user || !user.isActive || user.isBanned) {
+      if (!user || !user.isActive || user.isBanned || user.isSystem) {
         throw new UnauthorizedException('دسترسی غیرمجاز است');
       }
 

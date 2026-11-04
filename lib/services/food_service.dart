@@ -1,25 +1,10 @@
-﻿import 'dart:convert';
-
 import 'package:flutter/foundation.dart';
 
 import 'package:gymaipro/models/food.dart';
-import 'package:gymaipro/network/wordpress_http.dart';
+import 'package:gymaipro/core/api_client.dart';
 import 'package:gymaipro/services/connectivity_service.dart';
 import 'package:gymaipro/services/user_preferences_service.dart';
 import 'package:gymaipro/core/backend_client.dart';
-
-/// پارس لیست غذاها از بدنهٔ صفحات API روی isolate پس‌زمینه (برای [compute]).
-/// باید top-level باشد و ورودی/خروجی قابل انتقال بین isolateها.
-List<Food> _parseFoodsFromBodies(List<String> bodies) {
-  final all = <Food>[];
-  for (final body in bodies) {
-    final data = json.decode(body) as List<dynamic>;
-    for (final item in data) {
-      all.add(Food.fromJson(item as Map<String, dynamic>));
-    }
-  }
-  return all;
-}
 
 class FoodService {
   factory FoodService() {
@@ -29,10 +14,6 @@ class FoodService {
   FoodService._internal();
   static final FoodService _instance = FoodService._internal();
 
-  // Use _embed for images; fetch all pages (WP returns max 100 per request).
-  static const String _foodsApiBase =
-      'https://gymaipro.ir/wp-json/wp/v2/foods?_embed=true';
-  static const int _foodsPerPage = 100;
   final BackendClient _client = GymBackend.instance.client;
   final UserPreferencesService _preferencesService = UserPreferencesService();
 
@@ -60,146 +41,7 @@ class FoodService {
     debugPrint('Food service initialized successfully');
     _initialized = true;
 
-    // Create food tables if they don't exist
-    final isOnline = await ConnectivityService.instance.checkNow();
-    if (isOnline) {
-      await _createFoodTables();
-    }
-  }
-
-  Future<void> _createFoodTables() async {
-    try {
-      // Create food_likes table
-      await _client.rpc<void>(
-        'exec_sql',
-        params: {
-          'sql': '''
-          CREATE TABLE IF NOT EXISTS public.food_likes (
-            id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
-            user_id UUID NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
-            food_id INTEGER NOT NULL,
-            created_at TIMESTAMP WITH TIME ZONE DEFAULT now(),
-            UNIQUE (user_id, food_id)
-          );
-        ''',
-        },
-      );
-
-      // Create food_bookmarks table
-      await _client.rpc<void>(
-        'exec_sql',
-        params: {
-          'sql': '''
-          CREATE TABLE IF NOT EXISTS public.food_bookmarks (
-            id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
-            user_id UUID NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
-            food_id INTEGER NOT NULL,
-            created_at TIMESTAMP WITH TIME ZONE DEFAULT now(),
-            UNIQUE (user_id, food_id)
-          );
-        ''',
-        },
-      );
-
-      // Enable RLS
-      await _client.rpc<void>(
-        'exec_sql',
-        params: {
-          'sql': 'ALTER TABLE public.food_likes ENABLE ROW LEVEL SECURITY;',
-        },
-      );
-      await _client.rpc<void>(
-        'exec_sql',
-        params: {
-          'sql': 'ALTER TABLE public.food_bookmarks ENABLE ROW LEVEL SECURITY;',
-        },
-      );
-
-      // Create policies
-      await _createFoodPolicies();
-    } catch (e) {
-      debugPrint('Error creating food tables: $e');
-    }
-  }
-
-  Future<void> _createFoodPolicies() async {
-    try {
-      // Food likes policies
-      await _client.rpc<void>(
-        'exec_sql',
-        params: {
-          'sql': '''
-          DROP POLICY IF EXISTS "Users can view all food likes" ON public.food_likes;
-          CREATE POLICY "Users can view all food likes" 
-          ON public.food_likes FOR SELECT 
-          USING (true);
-        ''',
-        },
-      );
-
-      await _client.rpc<void>(
-        'exec_sql',
-        params: {
-          'sql': '''
-          DROP POLICY IF EXISTS "Users can insert their own likes" ON public.food_likes;
-          CREATE POLICY "Users can insert their own likes" 
-          ON public.food_likes FOR INSERT 
-          WITH CHECK (auth.uid() = user_id);
-        ''',
-        },
-      );
-
-      await _client.rpc<void>(
-        'exec_sql',
-        params: {
-          'sql': '''
-          DROP POLICY IF EXISTS "Users can delete their own likes" ON public.food_likes;
-          CREATE POLICY "Users can delete their own likes" 
-          ON public.food_likes FOR DELETE 
-          USING (auth.uid() = user_id);
-        ''',
-        },
-      );
-
-      // Food bookmarks policies
-      await _client.rpc<void>(
-        'exec_sql',
-        params: {
-          'sql': '''
-          DROP POLICY IF EXISTS "Users can view their own bookmarks" ON public.food_bookmarks;
-          CREATE POLICY "Users can view their own bookmarks" 
-          ON public.food_bookmarks FOR SELECT 
-          USING (auth.uid() = user_id);
-        ''',
-        },
-      );
-
-      await _client.rpc<void>(
-        'exec_sql',
-        params: {
-          'sql': '''
-          DROP POLICY IF EXISTS "Users can insert their own bookmarks" ON public.food_bookmarks;
-          CREATE POLICY "Users can insert their own bookmarks" 
-          ON public.food_bookmarks FOR INSERT 
-          WITH CHECK (auth.uid() = user_id);
-        ''',
-        },
-      );
-
-      await _client.rpc<void>(
-        'exec_sql',
-        params: {
-          'sql': '''
-          DROP POLICY IF EXISTS "Users can delete their own bookmarks" ON public.food_bookmarks;
-          CREATE POLICY "Users can delete their own bookmarks" 
-          ON public.food_bookmarks FOR DELETE 
-          USING (auth.uid() = user_id);
-        ''',
-        },
-      );
-    } catch (e) {
-      debugPrint('Error creating food policies: $e');
-    }
+    // Database structure is managed exclusively by server migrations.
   }
 
   /// Returns cached foods immediately when available (no network).
@@ -224,24 +66,12 @@ class FoodService {
       return peeked;
     }
     try {
-      final isOnline = await ConnectivityService.instance.checkNow();
-      if (!isOnline) return [];
-
-      // Drop heavy HTML content; keep meta + embed for thumbs.
-      final uri = Uri.parse(
-        '$_foodsApiBase&per_page=$limit&page=1'
-        '&_fields=id,date,modified,slug,status,type,link,title,'
-        'featured_media,meta,food-categories,class_list,_links,_embedded',
+      final response = await ApiClient.instance.get<List<dynamic>>(
+        '/client/foods',
+        queryParameters: {'limit': limit},
       );
-      final response = await wordpressGet(
-        uri,
-        headers: {'Content-Type': 'application/json'},
-        timeout: const Duration(seconds: 12),
-      );
-      if (response.statusCode != 200) return [];
-      final data = json.decode(response.body) as List<dynamic>;
-      return data
-          .map((item) => Food.fromJson(item as Map<String, dynamic>))
+      return response.data!
+          .map((row) => Food.fromJson(Map<String, dynamic>.from(row as Map)))
           .toList();
     } catch (e) {
       debugPrint('FoodService.fetchRecentFoodsSlim failed: $e');
@@ -283,11 +113,6 @@ class FoodService {
 
   Future<List<Food>> _fetchRawFoodsFromNetwork() async {
     try {
-      final isOnline = await ConnectivityService.instance.checkNow();
-      if (!isOnline) {
-        // Offline: cache if present, otherwise empty — never crash the app.
-        return _cachedFoods ?? [];
-      }
       final foods = await _fetchAllFoodsFromApi();
       _cachedFoods = foods;
       debugPrint('Foods loaded: ${foods.length} items');
@@ -300,36 +125,12 @@ class FoodService {
   }
 
   Future<List<Food>> _fetchAllFoodsFromApi() async {
-    // فقط دریافت شبکه روی این isolate انجام می‌شود؛ پارس سنگین JSON
-    // (پاسخ‌های _embed حجیم) به isolate پس‌زمینه منتقل می‌شود تا فریم‌ها بلاک نشوند.
-    final bodies = <String>[];
-    var page = 1;
-    var totalPages = 1;
-
-    while (page <= totalPages) {
-      final uri = Uri.parse(
-        '$_foodsApiBase&per_page=$_foodsPerPage&page=$page',
-      );
-      final response = await wordpressGet(
-        uri,
-        headers: {'Content-Type': 'application/json'},
-        timeout: const Duration(seconds: 15),
-      );
-      if (response.statusCode != 200) {
-        throw Exception('Failed to load foods: ${response.statusCode}');
-      }
-
-      final totalPagesHeader = response.headers['x-wp-totalpages'];
-      if (totalPagesHeader != null) {
-        totalPages = int.tryParse(totalPagesHeader) ?? totalPages;
-      }
-
-      bodies.add(response.body);
-      page++;
-    }
-
-    if (bodies.isEmpty) return <Food>[];
-    return compute(_parseFoodsFromBodies, bodies);
+    final response = await ApiClient.instance.get<List<dynamic>>(
+      '/client/foods',
+    );
+    return response.data!
+        .map((row) => Food.fromJson(Map<String, dynamic>.from(row as Map)))
+        .toList();
   }
 
   // --- Like/Favorite logic using UserPreferencesService ---
@@ -518,7 +319,16 @@ class FoodService {
 
   // این متدها برای جستجو و انتخاب غذا در UI استفاده می‌شوند.
   Future<List<Food>> getFoodsByQuery(String query) async {
-    // TODO: پیاده‌سازی جستجو در API یا دیتابیس خوراکی‌ها
-    throw UnimplementedError();
+    final foods = await getFoods();
+    final term = query.trim().toLowerCase();
+    if (term.isEmpty) return foods;
+    return foods
+        .where(
+          (food) =>
+              food.displayTitle.toLowerCase().contains(term) ||
+              food.title.toLowerCase().contains(term) ||
+              food.slug.toLowerCase().contains(term),
+        )
+        .toList();
   }
 }

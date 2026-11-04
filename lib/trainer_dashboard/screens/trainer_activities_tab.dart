@@ -1,3 +1,4 @@
+import 'package:gymaipro/core/api_client.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:gymaipro/profile/repositories/profile_repository.dart';
@@ -86,99 +87,27 @@ class _TrainerActivitiesTabState extends State<TrainerActivitiesTab> {
   }
 
   Future<void> _load() async {
-    if (!WidgetSafetyUtils.isMounted(this)) return;
-    WidgetSafetyUtils.safeSetState(this, () => _loading = true);
+    final owner = _client.auth.currentUser?.id;
+    if (mounted) setState(() => _loading = true);
     try {
-      final current = _client.auth.currentUser;
-      if (current == null) {
-        WidgetSafetyUtils.safeSetState(this, () {
+      final response = await ApiClient.instance.get<List<dynamic>>(
+        '/client/trainers/activities',
+      );
+      final items = (response.data ?? [])
+          .map((row) => Map<String, dynamic>.from(row as Map))
+          .toList();
+      if (!mounted || _client.auth.currentUser?.id != owner) return;
+      setState(() {
+        _items = items;
+        _profilesById = {};
+        _loading = false;
+      });
+    } catch (_) {
+      if (mounted)
+        setState(() {
           _items = const [];
           _loading = false;
         });
-        return;
-      }
-
-      // 0) تلاش برای خواندن از ویو ساده‌شده (اگر وجود داشته باشد)
-      try {
-        final viewRows = await _client
-            .from('trainer_active_programs_v')
-            .select()
-            .eq('trainer_id', current.id)
-            .order('program_registration_date', ascending: false)
-            .order('purchase_date', ascending: false);
-
-        final vitems = List<Map<String, dynamic>>.from(viewRows as List);
-        if (vitems.isNotEmpty) {
-          // Collect user ids and fetch profiles to reliably get avatar_url
-          final userIds = vitems
-              .map((e) => e['user_id'] as String?)
-              .whereType<String>()
-              .toSet()
-              .toList();
-
-          final profilesById = await _loadProfilesByUserIds(userIds);
-
-          // Optional: resolve any avatar present on items themselves
-          final resolvedItems = <Map<String, dynamic>>[];
-          for (final it in vitems) {
-            final raw = (it['avatar_url'] as String?)?.trim();
-            final resolved = await _resolveAvatarUrl(raw);
-            final merged = Map<String, dynamic>.from(it);
-            merged['avatar_resolved_url'] = resolved ?? raw;
-            resolvedItems.add(merged);
-          }
-
-          WidgetSafetyUtils.safeSetState(this, () {
-            _items = resolvedItems;
-            _profilesById = profilesById;
-            _loading = false;
-          });
-          return;
-        }
-      } catch (_) {
-        // اگر ویو نیست، از جدول خام ادامه می‌دهیم
-      }
-
-      // 1) دریافت اشتراک‌هایی که برنامه برایشان ثبت/تکمیل شده است
-      final subs = await _client
-          .from('trainer_subscriptions')
-          .select('''
-            id,
-            user_id,
-            service_type,
-            status,
-            program_status,
-            final_amount,
-            original_amount,
-            purchase_date,
-            program_registration_date,
-            expiry_date,
-            payment_transaction_id
-          ''')
-          .eq('trainer_id', current.id)
-          .not('program_registration_date', 'is', null)
-          .or('status.eq.active,status.eq.paid')
-          .order('program_registration_date', ascending: false);
-
-      final items = List<Map<String, dynamic>>.from(subs as List);
-
-      final userIds = items
-          .map((e) => e['user_id'] as String?)
-          .whereType<String>()
-          .toSet()
-          .toList();
-      final profilesById = await _loadProfilesByUserIds(userIds);
-
-      WidgetSafetyUtils.safeSetState(this, () {
-        _items = items;
-        _profilesById = profilesById;
-        _loading = false;
-      });
-    } catch (e) {
-      WidgetSafetyUtils.safeSetState(this, () {
-        _items = const [];
-        _loading = false;
-      });
     }
   }
 
@@ -266,13 +195,9 @@ class _TrainerActivitiesTabState extends State<TrainerActivitiesTab> {
             it['program_registration_date'] as String? ?? '',
           );
 
-          // محاسبه expiry_date: از زمان ارسال برنامه (sent_at) تا 33 روز بعد
-          // اگر sent_at در دیتابیس نبود، از program_registration_date استفاده می‌کنیم (همان زمان sent_at است)
-          DateTime? expiryAt;
-          if (registeredAt != null) {
-            // program_registration_date همان زمان sent_at است
-            expiryAt = registeredAt.add(const Duration(days: 33));
-          }
+          final expiryAt = DateTime.tryParse(
+            it['expiry_date'] as String? ?? '',
+          );
           final finalAmount = it['final_amount'] as int?;
           final avatarFromItem =
               ((it['avatar_resolved_url'] as String?) ??

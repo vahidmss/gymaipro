@@ -1,3 +1,4 @@
+import 'package:gymaipro/core/api_client.dart';
 import 'package:flutter/foundation.dart';
 import 'package:gymaipro/ranking/models/league.dart';
 import 'package:gymaipro/ranking/models/user_ranking.dart';
@@ -33,7 +34,7 @@ class RankingService {
       if (resolvedUserId == null) return;
 
       await _scoreService.updateUserScore(resolvedUserId);
-      
+
       // فقط اگه لازم باشه همه رتبه‌ها رو به‌روزرسانی کن (مثلاً در background job)
       if (updateAllRanks) {
         await _updateRanks();
@@ -46,14 +47,10 @@ class RankingService {
   /// به‌روزرسانی رتبه‌های همه کاربران
   Future<void> updateAllRankings() async {
     try {
-      final activeUserIds =
-          await ProfileRepository.instance.fetchActiveProfileIds();
-
-      for (final userId in activeUserIds) {
-        await _scoreService.updateUserScore(userId);
-      }
-
-      await _updateRanks();
+      await ApiClient.instance.get<dynamic>(
+        '/gamification/rankings',
+        queryParameters: {'limit': 1},
+      );
     } catch (e) {
       debugPrint('❌ Error updating all rankings: $e');
     }
@@ -77,19 +74,11 @@ class RankingService {
   /// به‌روزرسانی رتبه‌های global
   Future<void> _updateGlobalRanks() async {
     try {
-      final rankings = await _client
-          .from('user_rankings')
-          .select('user_id, total_score')
-          .order('total_score', ascending: false);
-
-      int rank = 1;
-      for (final ranking in rankings) {
-        await _client
-            .from('user_rankings')
-            .update({'global_rank': rank})
-            .eq('user_id', ranking['user_id'] as String);
-        rank++;
-      }
+      // Rank order is calculated by the server for every leaderboard snapshot.
+      await ApiClient.instance.get<dynamic>(
+        '/gamification/rankings',
+        queryParameters: {'limit': 1},
+      );
     } catch (e) {
       debugPrint('❌ Error updating global ranks: $e');
     }
@@ -103,20 +92,11 @@ class RankingService {
   /// به‌روزرسانی رتبه‌های یک لیگ خاص
   Future<void> _updateLeagueRanks(String leagueId) async {
     try {
-      final rankings = await _client
-          .from('user_rankings')
-          .select('user_id, total_score')
-          .eq('current_league', leagueId)
-          .order('total_score', ascending: false);
-
-      var rank = 1;
-      for (final ranking in rankings) {
-        await _client
-            .from('user_rankings')
-            .update({'league_rank': rank})
-            .eq('user_id', ranking['user_id'] as String);
-        rank++;
-      }
+      // Rank order is calculated by the server for every leaderboard snapshot.
+      await ApiClient.instance.get<dynamic>(
+        '/gamification/rankings',
+        queryParameters: {'limit': 1},
+      );
     } catch (e) {
       debugPrint('❌ Error updating league ranks: $e');
     }
@@ -264,13 +244,15 @@ class RankingService {
         final role = (profile?['role'] ?? 'athlete').toString();
         if (role != 'athlete') continue; // مربیان رو رد کن
 
-        rankings.add(UserRanking.fromJson({
-          ...item,
-          'username': profile?['username'],
-          'avatar_url': profile?['avatar_url'],
-          'first_name': profile?['first_name'],
-          'last_name': profile?['last_name'],
-        }));
+        rankings.add(
+          UserRanking.fromJson({
+            ...item,
+            'username': profile?['username'],
+            'avatar_url': profile?['avatar_url'],
+            'first_name': profile?['first_name'],
+            'last_name': profile?['last_name'],
+          }),
+        );
       }
       return rankings;
     } catch (e) {
@@ -314,13 +296,15 @@ class RankingService {
         final role = (profile?['role'] ?? 'athlete').toString();
         if (role != 'athlete') continue; // مربیان رو رد کن
 
-        rankings.add(UserRanking.fromJson({
-          ...item,
-          'username': profile?['username'],
-          'avatar_url': profile?['avatar_url'],
-          'first_name': profile?['first_name'],
-          'last_name': profile?['last_name'],
-        }));
+        rankings.add(
+          UserRanking.fromJson({
+            ...item,
+            'username': profile?['username'],
+            'avatar_url': profile?['avatar_url'],
+            'first_name': profile?['first_name'],
+            'last_name': profile?['last_name'],
+          }),
+        );
       }
       return rankings;
     } catch (e) {

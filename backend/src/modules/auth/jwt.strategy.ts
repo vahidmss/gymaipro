@@ -36,7 +36,7 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
       },
     });
 
-    if (!user || !user.isActive || user.isBanned) {
+    if (!user || !user.isActive || user.isBanned || user.isSystem) {
       throw new UnauthorizedException('کاربر یافت نشد یا دسترسی مسدود است');
     }
 

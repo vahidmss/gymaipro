@@ -1,6 +1,6 @@
 require('dotenv').config();
-const { PrismaClient } = require('@prisma/client');
-const prisma = new PrismaClient({ log: [] });
+const { createPrismaClient } = require('./prisma-client.cjs');
+const prisma = createPrismaClient({ log: [] });
 (async () => {
   try {
     const url = new URL(process.env.DATABASE_URL);

@@ -3,8 +3,8 @@ import 'package:gymaipro/dashboard/services/dashboard_cache_service.dart';
 import 'package:gymaipro/dashboard/services/dashboard_profile_mapper.dart';
 import 'package:gymaipro/meal_log/models/nutrition_goal.dart';
 import 'package:gymaipro/utils/auth_helper.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 import 'package:gymaipro/core/backend_client.dart';
+
 // Removed dependency on ProfileService to keep a single source if we deprecate it
 
 class SimpleProfileService {
@@ -14,6 +14,7 @@ class SimpleProfileService {
   static Map<String, dynamic>? _cachedProfile;
   static DateTime? _cachedProfileAt;
   static Future<Map<String, dynamic>?>? _inFlightProfile;
+  static String? _inFlightProfileUserId;
   static const Duration _profileCacheTtl = Duration(seconds: 45);
 
   static void _log(String msg) {
@@ -32,7 +33,11 @@ class SimpleProfileService {
 
   /// خواندن کش بدون I/O — برای جلوگیری از بن‌بست با `_inFlightProfile`.
   static Map<String, dynamic>? peekCachedProfile() {
-    if (_cachedProfile == null || _cachedProfileAt == null) return null;
+    if (_cachedProfile == null ||
+        _cachedProfileAt == null ||
+        client.auth.currentUser?.id != _cachedProfile!['id']) {
+      return null;
+    }
     if (DateTime.now().difference(_cachedProfileAt!) >= _profileCacheTtl) {
       return null;
     }
@@ -68,7 +73,9 @@ class SimpleProfileService {
   }
 
   static void _patchCachedProfile(Map<String, dynamic> updates) {
-    if (_cachedProfile == null) return;
+    if (_cachedProfile == null ||
+        client.auth.currentUser?.id != _cachedProfile!['id'])
+      return;
     _cachedProfile!.addAll(updates);
     _cachedProfileAt = DateTime.now();
   }
@@ -78,76 +85,6 @@ class SimpleProfileService {
     _patchCachedProfile(updates);
   }
 
-  static List<String> _phoneVariants(String raw) {
-    final trimmed = raw.trim();
-    if (trimmed.isEmpty) return const [];
-
-    // Keep digits-only for normalization
-    final digits = trimmed.replaceAll(RegExp(r'\D'), '');
-    if (digits.isEmpty) return const [];
-
-    // Try common Iran formats: 09xxxxxxxxx, 9xxxxxxxxx, +989xxxxxxxxx, 989xxxxxxxxx
-    String to09(String d) {
-      var v = d;
-      if (v.startsWith('0098')) v = v.substring(4);
-      if (v.startsWith('98')) v = v.substring(2);
-      if (v.startsWith('0')) v = v.substring(1);
-      return '0$v';
-    }
-
-    String to9(String d) {
-      var v = d;
-      if (v.startsWith('0098')) v = v.substring(4);
-      if (v.startsWith('98')) v = v.substring(2);
-      if (v.startsWith('0')) v = v.substring(1);
-      return v;
-    }
-
-    final v09 = to09(digits);
-    final v9 = to9(digits);
-    final v989 = '98$v9';
-    final vPlus989 = '+98$v9';
-    final v00989 = '0098$v9';
-
-    return <String>{
-      trimmed,
-      digits,
-      v09,
-      v9,
-      v989,
-      vPlus989,
-      v00989,
-    }.where((v) => v.trim().isNotEmpty).toList();
-  }
-
-  static Future<void> _bestEffortLinkAuthUser({
-    required Map<String, dynamic> profile,
-    required String authUserId,
-  }) async {
-    try {
-      final profileId = (profile['id'] as String?)?.trim();
-      if (profileId == null || profileId.isEmpty) return;
-
-      final existing = (profile['auth_user_id'] as String?)?.trim();
-      if (existing == authUserId) return;
-
-      await client
-          .from('profiles')
-          .update({'auth_user_id': authUserId})
-          .eq('id', profileId);
-
-      // Update in-memory map to keep it consistent for the current session
-      profile['auth_user_id'] = authUserId;
-      _log(
-        '=== SIMPLE PROFILE SERVICE: Linked auth_user_id for profile $profileId ===',
-      );
-    } catch (e) {
-      // Best-effort: do not fail profile load if policy blocks the update
-      _log('=== SIMPLE PROFILE SERVICE: Failed to link auth_user_id: $e ===');
-    }
-  }
-
-  // تست کاربر فعلی
   static Future<void> testCurrentUser() async {
     _log('=== TESTING CURRENT USER ===');
 
@@ -168,7 +105,11 @@ class SimpleProfileService {
 
   /// نقش کاربر از کش در حافظه (بدون درخواست شبکه).
   static String? get cachedRole {
-    if (_cachedProfile == null || _cachedProfileAt == null) return null;
+    if (_cachedProfile == null ||
+        _cachedProfileAt == null ||
+        client.auth.currentUser?.id != _cachedProfile!['id']) {
+      return null;
+    }
     if (DateTime.now().difference(_cachedProfileAt!) >= _profileCacheTtl) {
       return null;
     }
@@ -177,7 +118,11 @@ class SimpleProfileService {
 
   /// شناسهٔ پروفایل از کش در حافظه (بدون درخواست شبکه).
   static String? get cachedProfileId {
-    if (_cachedProfile == null || _cachedProfileAt == null) return null;
+    if (_cachedProfile == null ||
+        _cachedProfileAt == null ||
+        client.auth.currentUser?.id != _cachedProfile!['id']) {
+      return null;
+    }
     if (DateTime.now().difference(_cachedProfileAt!) >= _profileCacheTtl) {
       return null;
     }
@@ -188,117 +133,46 @@ class SimpleProfileService {
 
   // دریافت پروفایل کاربر فعلی
   static Future<Map<String, dynamic>?> getCurrentProfile() async {
-    try {
-      // Serve from cache if still valid
-      if (_cachedProfile != null && _cachedProfileAt != null) {
-        final age = DateTime.now().difference(_cachedProfileAt!);
-        if (age < _profileCacheTtl) return _cachedProfile;
-      }
-
-      // Deduplicate concurrent calls (many screens/services call this together)
-      final existing = _inFlightProfile;
-      if (existing != null) return await existing;
-
-      final fetch = () async {
-        _log('=== SIMPLE PROFILE SERVICE: Getting current profile ===');
-
-        // دریافت شناسه کاربر واقعی
-        final userId = await AuthHelper.getCurrentUserId();
-        if (userId == null) {
-          _log(
-            '=== SIMPLE PROFILE SERVICE: No authenticated user found anywhere ===',
-          );
-          return null;
-        }
-
-        _log(
-          '=== SIMPLE PROFILE SERVICE: Getting profile for user: $userId ===',
-        );
-        // 1) Preferred: match by auth_user_id (new professional linkage)
-        var response = await client
+    final userId = await AuthHelper.getCurrentUserId();
+    if (userId == null) {
+      invalidateCache();
+      return null;
+    }
+    final cached = peekCachedProfile();
+    if (cached != null && cached['id'] == userId) return cached;
+    if (_inFlightProfileUserId == userId && _inFlightProfile != null) {
+      return _inFlightProfile;
+    }
+    final fetch = () async {
+      try {
+        final response = await client
             .from('profiles')
             .select()
             .eq('auth_user_id', userId)
             .maybeSingle();
-
-        // 2) Fallback: legacy schema where profiles.id == auth.users.id
-        response ??= await client
-            .from('profiles')
-            .select()
-            .eq('id', userId)
-            .maybeSingle();
-
-        if (response != null) {
-          // Self-heal linkage if needed (best effort)
-          await _bestEffortLinkAuthUser(profile: response, authUserId: userId);
-          _log(
-            '=== SIMPLE PROFILE SERVICE: Profile found: ${response['username']} ===',
-          );
-          _log(
-            '=== SIMPLE PROFILE SERVICE: Profile phone: ${response['phone_number']} ===',
-          );
-          _log(
-            '=== SIMPLE PROFILE SERVICE: Profile role: ${response['role']} ===',
-          );
-          _cachedProfile = response;
-          _cachedProfileAt = DateTime.now();
-          _warmDashboardProfileCache(response);
-          return response;
+        // An old account request may finish after a new login.
+        if (client.auth.currentUser?.id != userId ||
+            response?['id'] != userId) {
+          return null;
         }
-        _log(
-          '=== SIMPLE PROFILE SERVICE: No profile found for user: $userId ===',
-        );
-
-        // fallback امن: تلاش برای پیدا کردن پروفایل با شماره‌ای که هنگام لاگین ذخیره کردیم
-        try {
-          final prefs = await SharedPreferences.getInstance();
-          final phoneFromPrefs = prefs.getString('last_logged_in_phone_number');
-          final authPhone = client.auth.currentUser?.phone;
-          final candidates = <String>{
-            ..._phoneVariants(phoneFromPrefs ?? ''),
-            ..._phoneVariants(authPhone ?? ''),
-          }.toList();
-
-          if (candidates.isNotEmpty) {
-            final profileByPhone = await client
-                .from('profiles')
-                .select()
-                .inFilter('phone_number', candidates)
-                .maybeSingle();
-            if (profileByPhone != null) {
-              _log(
-                '=== SIMPLE PROFILE SERVICE: Profile found by phone fallback ===',
-              );
-              // Self-heal linkage if needed (best effort)
-              await _bestEffortLinkAuthUser(
-                profile: profileByPhone,
-                authUserId: userId,
-              );
-              _cachedProfile = profileByPhone;
-              _cachedProfileAt = DateTime.now();
-              _warmDashboardProfileCache(profileByPhone);
-              return profileByPhone;
-            }
-          }
-        } catch (e) {
-          _log('=== SIMPLE PROFILE SERVICE: phone fallback failed: $e ===');
-        }
-
-        // هیچ پروفایلی پیدا نشد
+        _cachedProfile = response;
+        _cachedProfileAt = DateTime.now();
+        _warmDashboardProfileCache(response!);
+        return response;
+      } catch (e) {
+        _log('Profile fetch failed: $e');
         return null;
-      }();
-
-      _inFlightProfile = fetch;
-      try {
-        return await fetch;
-      } finally {
-        if (identical(_inFlightProfile, fetch)) {
-          _inFlightProfile = null;
-        }
       }
-    } catch (e) {
-      _log('=== SIMPLE PROFILE SERVICE: Error getting profile: $e ===');
-      return null;
+    }();
+    _inFlightProfile = fetch;
+    _inFlightProfileUserId = userId;
+    try {
+      return await fetch;
+    } finally {
+      if (identical(_inFlightProfile, fetch)) {
+        _inFlightProfile = null;
+        _inFlightProfileUserId = null;
+      }
     }
   }
 

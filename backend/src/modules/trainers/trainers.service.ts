@@ -1,3 +1,5 @@
+import { TrainerDataService } from '../client/trainer-data.service';
+import { identitySelect } from '../../common/social-access';
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { RelationStatus, Role } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
@@ -9,6 +11,7 @@ export class TrainersService {
   constructor(
     private prisma: PrismaService,
     private smsService: SmsService,
+    private compatibility: TrainerDataService,
   ) {}
 
   /**
@@ -53,7 +56,7 @@ export class TrainersService {
             select: {
               id: true,
               username: true,
-              profile: true,
+              profile: identitySelect.profile,
             },
           },
           certificates: {
@@ -110,10 +113,10 @@ export class TrainersService {
           select: {
             id: true,
             username: true,
-            profile: true,
+            profile: identitySelect.profile,
           },
         },
-        certificates: true,
+        certificates: { where: { isApproved: true } },
         reviews: {
           include: {
             athlete: {
@@ -141,6 +144,7 @@ export class TrainersService {
    * Update trainer profile and fees.
    */
   async updateTrainerProfile(userId: string, dto: UpdateTrainerProfileDto) {
+    if (!['TRAINER','ADMIN'].includes((await this.prisma.user.findUniqueOrThrow({ where: { id: userId } })).role)) throw new BadRequestException('Trainer role required');
     let detail = await this.prisma.trainerDetail.findUnique({
       where: { userId },
     });
@@ -163,123 +167,21 @@ export class TrainersService {
    * Add certificate for trainer.
    */
   async addCertificate(userId: string, dto: AddCertificateDto) {
-    const trainer = await this.prisma.trainerDetail.findUnique({
-      where: { userId },
-    });
-    if (!trainer) {
-      throw new BadRequestException('حساب کاربری مربی یافت نشد');
-    }
-
-    return this.prisma.trainerCertificate.create({
-      data: {
-        trainerDetailId: trainer.id,
-        title: dto.title,
-        organization: dto.organization,
-        issuedYear: dto.issuedYear,
-        fileUrl: dto.fileUrl,
-        isApproved: false, // Pending admin approval
-      },
-    });
+    return this.compatibility.saveCertificate(userId, { title: dto.title, fileUrl: dto.fileUrl, issuing_organization: dto.organization });
   }
 
   /**
    * Send coaching request from athlete to trainer.
    */
   async requestTrainer(athleteId: string, trainerUserId: string) {
-    if (athleteId === trainerUserId) {
-      throw new BadRequestException('امکان ارسال درخواست به خودتان وجود ندارد');
-    }
-
-    const trainerUser = await this.prisma.user.findUnique({
-      where: { id: trainerUserId },
-      include: { profile: true },
-    });
-    if (!trainerUser || trainerUser.role !== Role.TRAINER) {
-      throw new NotFoundException('مربی یافت نشد');
-    }
-
-    const relation = await this.prisma.trainerClientRelation.upsert({
-      where: {
-        trainerId_athleteId: {
-          trainerId: trainerUserId,
-          athleteId,
-        },
-      },
-      create: {
-        trainerId: trainerUserId,
-        athleteId,
-        status: RelationStatus.PENDING,
-      },
-      update: {
-        status: RelationStatus.PENDING,
-      },
-    });
-
-    // Create Notification
-    await this.prisma.notification.create({
-      data: {
-        userId: trainerUserId,
-        title: 'درخواست شاگرد جدید',
-        body: 'شما یک درخواست مربیگری جدید از سمت ورزشکار دریافت کردید.',
-        type: 'TRAINER_REQUEST',
-        data: { athleteId },
-      },
-    });
-
-    // Notify trainer via SMS
-    const trainerName = trainerUser.profile?.displayName || trainerUser.username || 'مربی';
-    await this.smsService.notifyTrainerOfRequest(trainerUser.phone, trainerName);
-
-    return relation;
+    return this.compatibility.request(athleteId, { trainer_id: trainerUserId, status: 'pending' });
   }
 
   /**
    * Respond to athlete request (ACCEPT or REJECT).
    */
   async respondToRequest(trainerId: string, athleteId: string, status: 'ACCEPTED' | 'REJECTED') {
-    const relation = await this.prisma.trainerClientRelation.findUnique({
-      where: {
-        trainerId_athleteId: { trainerId, athleteId },
-      },
-    });
-
-    if (!relation) {
-      throw new NotFoundException('درخواستی یافت نشد');
-    }
-
-    const updated = await this.prisma.trainerClientRelation.update({
-      where: { id: relation.id },
-      data: {
-        status: status === 'ACCEPTED' ? RelationStatus.ACCEPTED : RelationStatus.REJECTED,
-        startDate: status === 'ACCEPTED' ? new Date() : null,
-      },
-    });
-
-    // Update trainer active client count
-    const activeCount = await this.prisma.trainerClientRelation.count({
-      where: { trainerId, status: RelationStatus.ACCEPTED },
-    });
-
-    await this.prisma.trainerDetail.updateMany({
-      where: { userId: trainerId },
-      data: { activeClientsCount: activeCount },
-    });
-
-    // Notify athlete
-    await this.prisma.notification.create({
-      data: {
-        userId: athleteId,
-        title: status === 'ACCEPTED' ? 'درخواست مربیگری تایید شد' : 'درخواست مربیگری رد شد',
-        body:
-          status === 'ACCEPTED'
-            ? 'مربی درخواست شما را پذیرفت و هم‌اکنون می‌توانید چت کرده و برنامه دریافت کنید.'
-            : 'متاسفانه مربی در حال حاضر امکان پذیرش شاگرد جدید ندارد.',
-        type: 'TRAINER_RESPONSE',
-        data: { trainerId, status },
-      },
-    });
-
-    return updated;
+    return this.compatibility.updateRelation(trainerId, undefined, { status: status === 'ACCEPTED' ? 'active' : status === 'REJECTED' ? 'rejected' : 'invalid' }, { trainer_id: trainerId, client_id: athleteId });
   }
 
   /**
@@ -293,7 +195,7 @@ export class TrainersService {
           select: {
             id: true,
             username: true,
-            profile: true,
+            profile: identitySelect.profile,
             trainerDetail: true,
           },
         },
@@ -313,11 +215,7 @@ export class TrainersService {
           select: {
             id: true,
             username: true,
-            profile: true,
-            physicalMetrics: {
-              orderBy: { recordedAt: 'desc' },
-              take: 1,
-            },
+            profile: identitySelect.profile,
           },
         },
       },
@@ -329,38 +227,6 @@ export class TrainersService {
    * Write review & rating for trainer.
    */
   async reviewTrainer(athleteId: string, trainerUserId: string, dto: TrainerReviewDto) {
-    const trainerDetail = await this.prisma.trainerDetail.findUnique({
-      where: { userId: trainerUserId },
-    });
-
-    if (!trainerDetail) {
-      throw new NotFoundException('اطلاعات مربی یافت نشد');
-    }
-
-    const review = await this.prisma.trainerReview.create({
-      data: {
-        trainerDetailId: trainerDetail.id,
-        athleteId,
-        rating: dto.rating,
-        comment: dto.comment,
-      },
-    });
-
-    // Recalculate average rating
-    const aggregate = await this.prisma.trainerReview.aggregate({
-      where: { trainerDetailId: trainerDetail.id },
-      _avg: { rating: true },
-      _count: { rating: true },
-    });
-
-    await this.prisma.trainerDetail.update({
-      where: { id: trainerDetail.id },
-      data: {
-        score: Number((aggregate._avg.rating || 5.0).toFixed(1)),
-        reviewsCount: aggregate._count.rating || 0,
-      },
-    });
-
-    return review;
+    return this.compatibility.saveReview(athleteId, { trainer_id: trainerUserId, rating: dto.rating, review: dto.comment });
   }
 }

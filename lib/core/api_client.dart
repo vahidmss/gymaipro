@@ -2,6 +2,7 @@ import 'dart:io';
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 import 'package:gymaipro/config/app_config.dart';
+import 'package:gymaipro/core/socket_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class ApiClient {
@@ -9,13 +10,15 @@ class ApiClient {
   static final ApiClient instance = ApiClient._();
 
   late Dio dio;
-  bool _isRefreshing = false;
+  Future<bool>? _pendingRefresh;
+  Dio? _refreshClient;
   String? _token;
 
   String? get accessToken => _token;
 
   void setToken(String? token) {
     _token = token;
+    SocketService.instance.sessionChanged(token);
   }
 
   Future<String?> getAccessToken() async {
@@ -25,7 +28,8 @@ class ApiClient {
     return _token;
   }
 
-  void init({String? baseUrl}) {
+  void init({String? baseUrl, @visibleForTesting Dio? refreshClient}) {
+    _refreshClient = refreshClient;
     final url = baseUrl ?? AppConfig.apiBaseUrl;
     dio = Dio(
       BaseOptions(
@@ -73,20 +77,20 @@ class ApiClient {
             );
           }
 
-          // Handle 401 Unauthorized -> Refresh Token
-          if (error.response?.statusCode == 401 && !_isRefreshing) {
-            final refreshed = await _refreshToken();
-            if (refreshed) {
-              // Retry original request with new token
-              final prefs = await SharedPreferences.getInstance();
-              final newToken = prefs.getString('access_token');
-              final opts = error.requestOptions;
-              opts.headers['Authorization'] = 'Bearer $newToken';
+          final request = error.requestOptions;
+          if (error.response?.statusCode == 401 &&
+              !request.path.startsWith('/auth/') &&
+              request.extra['retried_after_refresh'] != true) {
+            final failedToken = request.headers['Authorization'];
+            final current = await getAccessToken();
+            final rotated = current != null && failedToken != 'Bearer $current';
+            if (rotated || await refreshAccessToken()) {
+              request.extra['retried_after_refresh'] = true;
+              request.headers['Authorization'] = 'Bearer $_token';
               try {
-                final cloneReq = await dio.fetch(opts);
-                return handler.resolve(cloneReq);
-              } catch (e) {
-                return handler.next(error);
+                return handler.resolve(await dio.fetch<dynamic>(request));
+              } on DioException catch (retryError) {
+                return handler.next(retryError);
               }
             }
           }
@@ -97,40 +101,54 @@ class ApiClient {
     );
   }
 
-  Future<bool> _refreshToken() async {
-    _isRefreshing = true;
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      final refreshToken = prefs.getString('refresh_token');
-      if (refreshToken == null || refreshToken.isEmpty) {
-        _isRefreshing = false;
-        return false;
-      }
+  Future<bool> refreshAccessToken() {
+    return _pendingRefresh ??= _refreshToken().whenComplete(
+      () => _pendingRefresh = null,
+    );
+  }
 
-      final refreshDio = Dio(BaseOptions(baseUrl: dio.options.baseUrl));
-      final response = await refreshDio.post(
+  Future<bool> _refreshToken() async {
+    final prefs = await SharedPreferences.getInstance();
+    final refreshToken = prefs.getString('refresh_token');
+    if (refreshToken == null || refreshToken.isEmpty) return false;
+    final refreshDio =
+        _refreshClient ??
+        Dio(
+          BaseOptions(
+            baseUrl: dio.options.baseUrl,
+            connectTimeout: const Duration(seconds: 15),
+            receiveTimeout: const Duration(seconds: 15),
+          ),
+        );
+    try {
+      final response = await refreshDio.post<Map<String, dynamic>>(
         '/auth/refresh',
         data: {'refreshToken': refreshToken},
       );
-
-      if (response.statusCode == 200 || response.statusCode == 201) {
-        final data = response.data is Map ? response.data as Map : {};
-        final newAccessToken = data['accessToken']?.toString();
-        final newRefreshToken = data['refreshToken']?.toString();
-        if (newAccessToken != null) {
-          await prefs.setString('access_token', newAccessToken);
-        }
-        if (newRefreshToken != null) {
-          await prefs.setString('refresh_token', newRefreshToken);
-        }
-        _isRefreshing = false;
-        return true;
+      // A response for a signed-out/replaced session must never restore it.
+      if (prefs.getString('refresh_token') != refreshToken) return false;
+      final access = response.data?['accessToken'] as String?;
+      final refresh = response.data?['refreshToken'] as String?;
+      if (access == null ||
+          access.isEmpty ||
+          refresh == null ||
+          refresh.isEmpty)
+        return false;
+      await prefs.setString('access_token', access);
+      await prefs.setString('refresh_token', refresh);
+      setToken(access);
+      return true;
+    } on DioException catch (error) {
+      if ([400, 401, 403].contains(error.response?.statusCode) &&
+          prefs.getString('refresh_token') == refreshToken) {
+        await prefs.remove('access_token');
+        await prefs.remove('refresh_token');
+        setToken(null);
       }
-    } catch (e) {
-      if (kDebugMode) debugPrint('Failed to refresh token: $e');
+      return false;
+    } finally {
+      if (_refreshClient == null) refreshDio.close();
     }
-    _isRefreshing = false;
-    return false;
   }
 
   // HTTP Helper Methods
@@ -204,9 +222,15 @@ class ApiClient {
       'file': await MultipartFile.fromFile(file.path, filename: fileName),
     });
 
-    final res = await dio.post('/storage/upload/$category', data: formData);
+    final res = await dio.post<Map<String, dynamic>>(
+      '/storage/upload/$category',
+      data: formData,
+    );
     if (res.statusCode == 200 || res.statusCode == 201) {
-      return res.data['url'] as String?;
+      final url = res.data?['url'] as String?;
+      return url == null
+          ? null
+          : Uri.parse(AppConfig.apiBaseUrl).resolve(url).toString();
     }
     return null;
   }

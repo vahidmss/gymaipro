@@ -1,3 +1,4 @@
+import 'package:gymaipro/core/local_file_access.dart';
 import 'dart:async';
 import 'dart:math' as math;
 
@@ -113,7 +114,7 @@ class _ChatVoiceMessageState extends State<ChatVoiceMessage> {
     }
     setState(() => _loading = true);
     try {
-      await player.play(UrlSource(widget.url));
+      await player.play(UrlSource(await LocalFileAccess.playbackUrl(widget.url)));
     } finally {
       if (mounted) setState(() => _loading = false);
     }

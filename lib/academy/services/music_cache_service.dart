@@ -1,3 +1,4 @@
+import 'package:gymaipro/core/local_file_access.dart';
 import 'dart:convert';
 import 'dart:io';
 
@@ -266,8 +267,8 @@ class MusicCacheService {
     try {
       final response = await http
           .get(
-            MusicMediaUrlService.fetchUri(url),
-            headers: MusicMediaUrlService.fetchHeaders(),
+            Uri.parse(await LocalFileAccess.playbackUrl(MusicMediaUrlService.playbackUrl(url))),
+            headers: MusicMediaUrlService.fetchHeaders(url),
           )
           .timeout(const Duration(minutes: 5));
 

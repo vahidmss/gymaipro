@@ -153,9 +153,10 @@ class NotificationProvider extends ChangeNotifier {
 
   /// Handle realtime updates
   void _handleRealtimeUpdate(PostgresChangePayload payload) {
+    if (payload.eventType == 'refresh') { unawaited(loadNotifications(refresh: true)); return; }
     try {
       switch (payload.eventType) {
-        case PostgresChangeEvent.insert:
+        case 'insert':
           final newRecord = payload.newRecord;
           final notification = NotificationItem.fromJson(
             Map<String, dynamic>.from(newRecord),
@@ -174,7 +175,7 @@ class NotificationProvider extends ChangeNotifier {
             );
           }
 
-        case PostgresChangeEvent.update:
+        case 'update':
           final newRecord = payload.newRecord;
           final updatedNotification = NotificationItem.fromJson(
             Map<String, dynamic>.from(newRecord),
@@ -195,7 +196,7 @@ class NotificationProvider extends ChangeNotifier {
             notifyListeners();
           }
 
-        case PostgresChangeEvent.delete:
+        case 'delete':
           final oldRecord = payload.oldRecord;
           final deletedId = oldRecord['id'] as String;
           final index = _notifications.indexWhere((n) => n.id == deletedId);
@@ -219,6 +220,7 @@ class NotificationProvider extends ChangeNotifier {
 
   /// Load initial notifications
   Future<void> loadNotifications({bool refresh = false}) async {
+    final owner = _attachedUserId;
     if (_isLoading && !refresh) return;
 
     try {
@@ -240,6 +242,7 @@ class NotificationProvider extends ChangeNotifier {
         searchQuery: _searchQuery.isNotEmpty ? _searchQuery : null,
       );
 
+      if (_attachedUserId != owner) return;
       _notifications = result.notifications;
       _unreadCount = result.unreadCount;
       _hasMore = result.hasMore;

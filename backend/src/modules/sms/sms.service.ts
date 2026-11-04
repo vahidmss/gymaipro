@@ -86,7 +86,7 @@ export class SmsService {
       this.logger.log(`Payamito SMS response: ${JSON.stringify(response.data)}`);
       return true;
     } catch (error) {
-      this.logger.error(`Failed to send Payamito SMS to ${normalizedPhone}`, error?.response?.data || error?.message);
+      this.logger.error('Payamito SMS request failed', axios.isAxiosError(error) ? error.response?.status : 'Unknown transport error');
       return false;
     }
   }

@@ -101,7 +101,7 @@ test('profile adapts field names, preserves preferences and ignores privileges i
   const user = { id: 'u1', phone, role: 'ATHLETE', username: 'user1', profile };
   const tx = {
     profile: { findUnique: async () => profile, update: async ({ where, data }) => { assert.equal(where.userId, 'u1'); Object.assign(profile, data); } },
-    user: { findUnique: async () => user },
+    user: { findUnique: async () => user, findMany: async () => [] },
   };
   const service = new ClientService({ ...tx, $transaction: async (fn) => fn(tx) });
   const result = await service.updateProfile('u1', { last_name: 'جدید', height: 180, gender: 'male', role: 'ADMIN', points: 9999, target_weight_kg: 75 }, 'u1');

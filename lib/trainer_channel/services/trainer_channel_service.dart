@@ -8,6 +8,7 @@ import 'package:gymaipro/core/backend_client.dart';
 
 class _CacheEntry<T> {
   _CacheEntry(this.value, this.at);
+  final String? owner = BackendAuth.instance.currentUser?.id;
   final T value;
   final DateTime at;
 }
@@ -46,7 +47,7 @@ class TrainerChannelService {
 
   T? _readCache<T>(Map<String, _CacheEntry<T>> map, String key) {
     final entry = map[key];
-    if (entry == null) return null;
+    if (entry == null || entry.owner != BackendAuth.instance.currentUser?.id) return null;
     if (DateTime.now().difference(entry.at) > _cacheTtl) {
       map.remove(key);
       return null;
@@ -67,7 +68,7 @@ class TrainerChannelService {
     }
 
     final entry = _channelByTrainer[trainerId];
-    if (entry != null &&
+    if (entry != null && entry.owner == BackendAuth.instance.currentUser?.id &&
         DateTime.now().difference(entry.at) <= _cacheTtl) {
       return entry.value;
     }

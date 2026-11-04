@@ -73,7 +73,7 @@ class ExerciseService {
   static const String _exercisesListCacheTimeKey = 'exercises_list_cache_time';
   static const String _exercisesListCacheVersionKey =
       'exercises_list_cache_version';
-  static const int _cacheVersion = 6; // list without extended_json + lazy richMeta
+  static const int _cacheVersion = 7; // list without extended_json + lazy richMeta
 
   /// ستون‌های لیست (بدون exercise_extended_json سنگین).
   static const String _listSelectColumns = '''
@@ -325,7 +325,7 @@ exercise_difficulty_score, estimated_1rm_formula, views_count, likes_count, sour
       final exercises = <Exercise>[];
       for (final row in response) {
         try {
-          final exercise = _mapGymBackendRowToExercise(row, includeRichMeta: false);
+          final exercise = exerciseFromBackendRow(row, includeRichMeta: false);
           exercises.add(exercise);
         } catch (e, stackTrace) {
           debugPrint('Error mapping exercise: $e');
@@ -387,7 +387,7 @@ exercise_difficulty_score, estimated_1rm_formula, views_count, likes_count, sour
   }
 
   /// تبدیل ردیف GymBackend به Exercise
-  Exercise _mapGymBackendRowToExercise(
+  Exercise exerciseFromBackendRow(
     Map<String, dynamic> row, {
     bool includeRichMeta = true,
   }) {
@@ -723,7 +723,7 @@ exercise_difficulty_score, estimated_1rm_formula, views_count, likes_count, sour
           .eq('id', id)
           .maybeSingle();
       if (row != null) {
-        final exercise = _mapGymBackendRowToExercise(
+        final exercise = exerciseFromBackendRow(
           Map<String, dynamic>.from(row),
         );
         await _saveExerciseToCache(exercise);
@@ -760,7 +760,7 @@ exercise_difficulty_score, estimated_1rm_formula, views_count, likes_count, sour
           .eq('id', id)
           .maybeSingle();
       if (row == null) return;
-      final fresh = _mapGymBackendRowToExercise(
+      final fresh = exerciseFromBackendRow(
         Map<String, dynamic>.from(row),
       );
       fresh.isFavorite = cached.isFavorite;

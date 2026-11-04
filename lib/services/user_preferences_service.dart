@@ -74,38 +74,15 @@ class UserPreferencesService {
   /// Add food like
   Future<void> addFoodLike(int foodId) async {
     final user = _client.auth.currentUser;
-    if (user == null) throw Exception('User not authenticated');
-
-    // Add to user likes
-    await _client.from('user_food_likes').insert({
-      'user_id': user.id,
-      'food_id': foodId,
-    });
-
-    // Increment global likes
-    await _client.rpc<void>(
-      'increment_food_likes',
-      params: {'food_id_param': foodId},
-    );
+    if (user == null) throw StateError('Authentication required');
+    await _client.from('user_food_likes').insert({'user_id': user.id, 'food_id': foodId});
   }
 
   /// Remove food like
   Future<void> removeFoodLike(int foodId) async {
     final user = _client.auth.currentUser;
-    if (user == null) throw Exception('User not authenticated');
-
-    // Remove from user likes
-    await _client
-        .from('user_food_likes')
-        .delete()
-        .eq('user_id', user.id)
-        .eq('food_id', foodId);
-
-    // Decrement global likes
-    await _client.rpc<void>(
-      'decrement_food_likes',
-      params: {'food_id_param': foodId},
-    );
+    if (user == null) throw StateError('Authentication required');
+    await _client.from('user_food_likes').delete().eq('user_id', user.id).eq('food_id', foodId);
   }
 
   /// Check if user liked a food
@@ -188,103 +165,15 @@ class UserPreferencesService {
   /// Add exercise like
   Future<void> addExerciseLike(int exerciseId) async {
     final user = _client.auth.currentUser;
-    if (user == null) throw Exception('User not authenticated');
-
-    // Add to user likes
-    await _client.from('user_exercise_likes').insert({
-      'user_id': user.id,
-      'exercise_id': exerciseId,
-    });
-
-    // Increment global likes - try RPC first, fallback to direct update
-    try {
-      await _client.rpc<void>(
-        'increment_exercise_likes',
-        params: {'exercise_id_param': exerciseId},
-      );
-    } catch (e) {
-      // Fallback: directly update global_exercise_likes table
-      try {
-        // Check if record exists
-        final existing = await _client
-            .from('global_exercise_likes')
-            .select('exercise_id, total_likes')
-            .eq('exercise_id', exerciseId)
-            .maybeSingle();
-
-        if (existing != null) {
-          // Update existing record
-          await _client
-              .from('global_exercise_likes')
-              .update({
-                'total_likes': (existing['total_likes'] as int? ?? 0) + 1,
-              })
-              .eq('exercise_id', exerciseId);
-        } else {
-          // Insert new record
-          await _client.from('global_exercise_likes').insert({
-            'exercise_id': exerciseId,
-            'total_likes': 1,
-          });
-        }
-      } catch (fallbackError) {
-        debugPrint('Error updating global_exercise_likes: $fallbackError');
-        // Silently fail - user like is still recorded
-      }
-    }
+    if (user == null) throw StateError('Authentication required');
+    await _client.from('user_exercise_likes').insert({'user_id': user.id, 'exercise_id': exerciseId});
   }
 
   /// Remove exercise like
   Future<void> removeExerciseLike(int exerciseId) async {
     final user = _client.auth.currentUser;
-    if (user == null) throw Exception('User not authenticated');
-
-    // Remove from user likes
-    await _client
-        .from('user_exercise_likes')
-        .delete()
-        .eq('user_id', user.id)
-        .eq('exercise_id', exerciseId);
-
-    // Decrement global likes - try RPC first, fallback to direct update
-    try {
-      await _client.rpc<void>(
-        'decrement_exercise_likes',
-        params: {'exercise_id_param': exerciseId},
-      );
-    } catch (e) {
-      // Fallback: directly update global_exercise_likes table
-      try {
-        // Check if record exists
-        final existing = await _client
-            .from('global_exercise_likes')
-            .select('exercise_id, total_likes')
-            .eq('exercise_id', exerciseId)
-            .maybeSingle();
-
-        if (existing != null) {
-          final currentLikes = existing['total_likes'] as int? ?? 0;
-          final newLikes = (currentLikes - 1).clamp(0, double.infinity).toInt();
-
-          if (newLikes > 0) {
-            // Update existing record
-            await _client
-                .from('global_exercise_likes')
-                .update({'total_likes': newLikes})
-                .eq('exercise_id', exerciseId);
-          } else {
-            // Remove record if likes reach zero (optional - you can keep it)
-            await _client
-                .from('global_exercise_likes')
-                .delete()
-                .eq('exercise_id', exerciseId);
-          }
-        }
-      } catch (fallbackError) {
-        debugPrint('Error updating global_exercise_likes: $fallbackError');
-        // Silently fail - user unlike is still recorded
-      }
-    }
+    if (user == null) throw StateError('Authentication required');
+    await _client.from('user_exercise_likes').delete().eq('user_id', user.id).eq('exercise_id', exerciseId);
   }
 
   /// Check if user liked an exercise
