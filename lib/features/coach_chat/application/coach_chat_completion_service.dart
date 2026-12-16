@@ -279,18 +279,39 @@ class CoachChatCompletionService {
 
   bool _looksLikeNutritionToday(String userMessage) {
     final text = userMessage.trim().toLowerCase();
-    return text.contains('کالری') ||
+    // Only short-circuit explicit "how much did I eat / how much is left today?"
+    // queries. Coaching questions («برای شام چی بخورم؟», «پروتئین چقدر بخورم؟»,
+    // «تغذیه چربی‌سوزی؟») must go to the LLM with live tool access.
+    const explicitTodayStatus = <String>[
+      'امروز چی خوردم',
+      'امروز چقدر خوردم',
+      'چقدر خوردم امروز',
+      'گزارش تغذیه امروز',
+      'وضعیت تغذیه امروز',
+      'کالری امروز',
+      'پروتئین امروز',
+      'ماکرو امروز',
+      'چقدر کالری مونده',
+      'چقدر پروتئین مونده',
+      'چقدر کالری باقی',
+      'چقدر پروتئین باقی',
+      'امروز چقدر کالری',
+      'امروز چقدر پروتئین',
+    ];
+    if (explicitTodayStatus.any(text.contains)) return true;
+    final mentionsToday = text.contains('امروز');
+    final mentionsMacro =
+        text.contains('کالری') ||
         text.contains('پروتئین') ||
-        text.contains('شام') ||
-        text.contains('ناهار') ||
-        text.contains('صبحانه') ||
-        text.contains('غذا') ||
-        text.contains('تغذیه') ||
         text.contains('ماکرو') ||
-        text.contains('چیزی بخورم') ||
+        text.contains('تغذیه');
+    final asksAdvice =
         text.contains('چی بخورم') ||
-        text.contains('چقدر خوردم') ||
-        text.contains('امروز چی خوردم');
+        text.contains('چیزی بخورم') ||
+        text.contains('چطور') ||
+        text.contains('بهترین') ||
+        text.contains('پیشنهاد');
+    return mentionsToday && mentionsMacro && !asksAdvice;
   }
 
   Future<String?> _directNutritionTodayAnswer({
@@ -443,23 +464,30 @@ class CoachChatCompletionService {
   }) {
     final text = userMessage.trim().toLowerCase();
     if (text.isEmpty) return false;
-    // Weight *trend* is not a BMI short-circuit question.
+    // Weight *trend* or coaching/how-to questions should go to the LLM.
     if (_looksLikeWeightTrend(text)) return false;
+    const coachingCue = <String>[
+      'چطور',
+      'چگونه',
+      'چیکار',
+      'چی کار',
+      'چی بخورم',
+      'برنامه',
+      'تمرین',
+      'رژیم',
+      'مکمل',
+      'بهترین',
+    ];
+    if (coachingCue.any(text.contains)) return false;
 
     const needles = <String>[
-      'اضافه وزن',
-      'اضافه‌وزن',
-      'چاقی',
-      'لاغر',
-      'کمبود وزن',
       'بی ام آی',
       'بی‌ام‌آی',
       'bmi',
-      'چربی بدن',
-      'درصد چربی',
       'قد و وزن',
       'اضافه وزن دارم',
-      'چاقم',
+      'آیا چاقم',
+      'چاقم؟',
       'وزنم چند',
       'وزن من چند',
       'چند کیلوام',

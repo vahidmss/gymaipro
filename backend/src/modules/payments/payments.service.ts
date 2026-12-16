@@ -1,4 +1,4 @@
-﻿import { BadRequestException, Injectable, NotImplementedException, ServiceUnavailableException } from '@nestjs/common';
+import { BadRequestException, Injectable, NotFoundException, NotImplementedException, ServiceUnavailableException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import axios from 'axios';
 import { PrismaService } from '../../prisma/prisma.service';
@@ -10,7 +10,14 @@ import { FinanceService } from '../finance/finance.service';
 export class PaymentsService {
   constructor(private prisma: PrismaService, private config: ConfigService, private wallet: WalletService, @Optional() private finance?: FinanceService) {}
   private enabled() {
-    if (this.config.get('PAYMENTS_ENABLED') !== 'true' || !this.config.get('ZIBAL_MERCHANT_ID')) throw new ServiceUnavailableException('پرداخت آنلاین در این محیط فعال نشده است');
+    const merchant = String(this.config.get('ZIBAL_MERCHANT_ID') || '').trim();
+    const isProd = String(this.config.get('NODE_ENV') || '').trim().toLowerCase() === 'production';
+    if (this.config.get('PAYMENTS_ENABLED') !== 'true' || !merchant) {
+      throw new ServiceUnavailableException('پرداخت آنلاین در این محیط فعال نشده است');
+    }
+    if (isProd && merchant.toLowerCase() === 'zibal') {
+      throw new ServiceUnavailableException('مرچنت آزمایشی زیبال در محیط تولید مجاز نیست');
+    }
   }
   async requestPayment(userId: string, dto: RequestPaymentDto) {
     if (!Number.isSafeInteger(dto.amount) || dto.amount < 1000 || dto.amount > 100000000) throw new BadRequestException('مبلغ نامعتبر است');
@@ -29,11 +36,46 @@ export class PaymentsService {
       if (data.result !== 100 || !/^\d+$/.test(String(data.trackId))) throw new Error('Gateway rejected request');
       const trackId = String(data.trackId);
       await this.prisma.paymentSession.update({ where: { id: session.id }, data: { trackId } });
-      return { success: true, isWalletPayment: false, trackId, paymentUrl: `https://gateway.zibal.ir/start/${trackId}` };
+      return {
+        success: true,
+        isWalletPayment: false,
+        trackId,
+        paymentUrl: this.finance?.paymentStartUrl(trackId) || `https://gateway.zibal.ir/start/${trackId}`,
+      };
     } catch {
       await this.prisma.paymentSession.updateMany({ where: { id: session.id, status: 'INITIATED' }, data: { status: 'FAILED' } });
       throw new ServiceUnavailableException('خطا در اتصال به درگاه پرداخت');
     }
+  }
+  async resolveZibalStartTarget(trackId: string) {
+    const safeTrack = String(trackId || '').trim();
+    if (!/^\d{1,15}$/.test(safeTrack)) {
+      throw new BadRequestException('شناسه تراکنش نامعتبر است');
+    }
+    const [order, session] = await Promise.all([
+      this.prisma.financeOrder.findUnique({
+        where: { trackId: safeTrack },
+        select: { id: true, status: true, kind: true },
+      }),
+      this.prisma.paymentSession.findFirst({
+        where: { trackId: safeTrack, gateway: 'ZIBAL' },
+        select: { id: true, status: true },
+      }),
+    ]);
+    if (!order && !session) {
+      throw new NotFoundException('تراکنش پرداخت یافت نشد');
+    }
+    const alreadyFinal =
+      (order && ['completed', 'refunded', 'cancelled', 'failed'].includes(order.status)) ||
+      (session && ['SUCCESS', 'FAILED', 'CANCELLED'].includes(session.status));
+    const scheme = String(this.config.get<string>('APP_DEEP_LINK_SCHEME', 'gymaipro') || 'gymaipro').replace(/[^a-z0-9+.-]/gi, '');
+    return {
+      trackId: safeTrack,
+      alreadyFinal: Boolean(alreadyFinal),
+      status: order?.status || session?.status || 'pending',
+      targetUrl: `https://gateway.zibal.ir/start/${safeTrack}`,
+      appDeepLink: `${scheme}://wallet/topup?trackId=${safeTrack}`,
+    };
   }
   async verifyZibalCallback(trackId: string, success: string, status: string) {
     if (this.finance) {
@@ -49,7 +91,8 @@ export class PaymentsService {
           }
         }
         const ok = result.status === 'completed';
-        const path = current.kind === 'WALLET_TOPUP' ? 'gymaipro://wallet/topup' : current.kind === 'COACH_PLAN' ? 'gymaipro://payment/coach-plan' : 'gymaipro://payment/trainer';
+        const scheme = String(this.config.get<string>('APP_DEEP_LINK_SCHEME', 'gymaipro') || 'gymaipro').replace(/[^a-z0-9+.-]/gi, '');
+        const path = current.kind === 'WALLET_TOPUP' ? `${scheme}://wallet/topup` : current.kind === 'COACH_PLAN' ? `${scheme}://payment/coach-plan` : `${scheme}://payment/trainer`;
         const query = new URLSearchParams({ status: ok ? 'success' : result.status === 'refunded' ? 'refunded' : 'pending',
           transaction_id: current.id, orderId: current.id, session_id: current.id, trackId, success: ok ? '1' : '0' });
         return { status: ok ? 'SUCCESS' : result.status === 'refunded' ? 'REFUNDED' : 'PENDING', message: result.message, refNumber: result.refNumber,

@@ -253,6 +253,7 @@ abstract final class LlmWorkoutProgramSanitizer {
             equipment: kept[i].equipment,
             difficulty: kept[i].difficulty,
             isCompound: kept[i].isCompound,
+            restSeconds: kept[i].restSeconds,
             order: i,
             sets: kept[i].sets.isEmpty ? _defaultSets() : kept[i].sets,
             notes: kept[i].notes,
@@ -471,6 +472,7 @@ abstract final class LlmWorkoutProgramSanitizer {
                 equipment: merged[i].equipment,
                 difficulty: merged[i].difficulty,
                 isCompound: merged[i].isCompound,
+                restSeconds: merged[i].restSeconds,
                 order: i,
                 sets: merged[i].sets,
                 notes: merged[i].notes,
@@ -519,6 +521,7 @@ abstract final class LlmWorkoutProgramSanitizer {
       equipment: exercise.equipment,
       difficulty: exercise.difficulty,
       isCompound: exercise.isCompound,
+      restSeconds: exercise.restSeconds,
       order: exercise.order,
       sets: <WorkoutSet>[
         ...current,
@@ -896,6 +899,10 @@ abstract final class LlmWorkoutProgramSanitizer {
           .toList(growable: false),
       equipment: exercise.equipment,
       difficulty: exercise.difficulty,
+      isCompound: WorkoutScience.isCompoundExercise(
+        exercise.name,
+        exercise.exerciseType,
+      ),
       order: order,
       sets: _defaultSets(),
     );
@@ -936,6 +943,16 @@ abstract final class LlmWorkoutProgramSanitizer {
       }
       return const <String>['quads', 'hamstrings', 'glutes', 'calves', 'abs'];
     }
+    if (_isUpperDay(label)) {
+      return const <String>[
+        'chest',
+        'back',
+        'shoulder',
+        'biceps',
+        'triceps',
+        'abs',
+      ];
+    }
     return const <String>['chest', 'back', 'quads', 'abs'];
   }
 
@@ -971,7 +988,15 @@ abstract final class LlmWorkoutProgramSanitizer {
     if (_isPushDay(label)) return LlmWorkoutMuscleTags.isPushOk(m);
     if (_isPullDay(label)) return LlmWorkoutMuscleTags.isPullOk(m);
     if (_isLegDay(label)) return LlmWorkoutMuscleTags.isLegDayOk(m);
+    if (_isUpperDay(label)) return LlmWorkoutMuscleTags.isUpperOk(m);
     return true;
+  }
+
+  static bool _isUpperDay(String label) {
+    final t = label.toLowerCase();
+    return t.contains('بالاتنه') ||
+        t.contains('بالا تنه') ||
+        t.contains('upper');
   }
 
   static bool _isPushDay(String label) {

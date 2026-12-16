@@ -1,6 +1,9 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
+import 'package:gymaipro/admin/services/admin_console_service.dart';
 import 'package:gymaipro/payment/models/commission_settings.dart';
 import 'package:gymaipro/payment/services/commission_service.dart';
 import 'package:gymaipro/theme/app_theme.dart';
@@ -108,6 +111,30 @@ class _AdminCommissionSettingsScreenState
       return;
     }
 
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('تأیید تغییر تنظیمات مالی پلتفرم'),
+        content: Text(
+          'کمیسیون: ${percentage.toStringAsFixed(1)}%\n'
+          'دوره نگهداری (Escrow): $holdDays روز\n'
+          'فرصت ویرایش برنامه: $editWindowDays روز\n\n'
+          'این تغییر روی تراکنش‌های جدید کل پلتفرم اعمال می‌شود.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('انصراف'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('ذخیره تنظیمات'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+
     setState(() => _isSaving = true);
     try {
       final saved = await _commissionService.createSettings(
@@ -118,6 +145,21 @@ class _AdminCommissionSettingsScreenState
 
       if (mounted) {
         if (saved != null) {
+          unawaited(
+            AdminConsoleService.instance.recordAudit(
+              module: 'pricing',
+              action: 'commission_settings_updated',
+              severity: 'warning',
+              summary:
+                  'تغییر کمیسیون به ${percentage.toStringAsFixed(1)}% (نگهداری $holdDays روز)',
+              targetType: 'commission_settings',
+              afterState: {
+                'commission_percentage': percentage,
+                'hold_days': holdDays,
+                'edit_window_days': editWindowDays,
+              },
+            ),
+          );
           ScaffoldMessenger.of(context).showSnackBar(
             const SnackBar(
               content: Text('تنظیمات با موفقیت ذخیره شد'),

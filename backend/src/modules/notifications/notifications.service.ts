@@ -1,9 +1,14 @@
-﻿import { BadRequestException, ForbiddenException, Injectable } from '@nestjs/common';
+import { BadRequestException, ForbiddenException, Injectable, Optional } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service';
 import { RealtimeService } from '../../common/realtime.module';
+import { FcmPushService } from './fcm-push.service';
 @Injectable()
 export class NotificationsService {
-  constructor(private prisma: PrismaService, private events: RealtimeService) {}
+  constructor(
+    private prisma: PrismaService,
+    private events: RealtimeService,
+    @Optional() private fcm?: FcmPushService,
+  ) {}
   private row(r: any) {
     const type = r.type.toLowerCase();
     return { ...r, user_id: r.userId, message: r.body, is_read: r.isRead, created_at: r.createdAt,
@@ -41,6 +46,10 @@ export class NotificationsService {
         !['welcome', 'reminder', 'system'].includes(body.type)) throw new BadRequestException();
     const row = await this.prisma.notification.create({ data: { userId, title: body.title, body: body.message,
       type: body.type.toUpperCase(), data: { ...(body.data || {}), priority: Math.min(5, Math.max(1, Number(body.priority) || 1)), action_url: body.action_url || null } } });
-    this.changed(userId); return this.row(row);
+    this.changed(userId);
+    if (this.fcm?.isConfigured()) {
+      void this.fcm.sendToUser(userId, { title: body.title, body: body.message, data: { notification_id: row.id, type: body.type } }).catch(() => {});
+    }
+    return this.row(row);
   }
 }

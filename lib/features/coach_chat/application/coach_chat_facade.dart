@@ -1,4 +1,6 @@
 import 'package:gymaipro/ai/coach/coach_decision.dart';
+import 'package:gymaipro/ai/config/coach_v2_config.dart';
+import 'package:gymaipro/ai/context/coach_context.dart';
 import 'package:gymaipro/ai/context/intent_detector.dart';
 import 'package:gymaipro/ai/integration/coach_integration_result.dart';
 import 'package:gymaipro/ai/integration/coach_state_integration.dart';
@@ -187,18 +189,27 @@ class CoachChatFacade {
       }
     }
 
-    final seed = await (_seedLoader ?? CoachPreviewSeedLoader()).load(
-      intent: intent,
-      message: prompt,
-    );
+    // When Coach v2 runtime is enabled and no test seedLoader is injected,
+    // CoachFeatureIntegration builds context inside processMessage; avoid
+    // running all 13 providers twice per turn.
+    String resolvedUserId = userId ?? '';
+    CoachContext? seedContext;
+    if (_seedLoader != null || !CoachV2Config.coachV2Enabled) {
+      final seed = await (_seedLoader ?? CoachPreviewSeedLoader()).load(
+        intent: intent,
+        message: prompt,
+      );
+      resolvedUserId = seed.userId;
+      seedContext = seed.context;
+    }
     final result = await _coachLoader(
       userMessage: prompt,
-      userId: seed.userId,
-      context: seed.context,
+      userId: resolvedUserId,
+      context: seedContext,
       metadata: <String, Object?>{
         'feature': 'coach_chat',
         'surface': 'coach_chat',
-        CoachStateMetadataKeys.sessionId: 'coach_chat_${seed.userId}',
+        CoachStateMetadataKeys.sessionId: 'coach_chat_$resolvedUserId',
       },
     );
     final text = await _completionService.resolveResponse(

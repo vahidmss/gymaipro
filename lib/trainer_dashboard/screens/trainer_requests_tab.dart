@@ -1,32 +1,34 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_screenutil/flutter_screenutil.dart';
-import 'package:gymaipro/meal_plan_builder/services/meal_plan_service.dart';
-import 'package:gymaipro/profile/repositories/profile_repository.dart';
 import 'package:gymaipro/theme/app_theme.dart';
-import 'package:gymaipro/widgets/gymai_network_image.dart';
-import 'package:gymaipro/utils/date_utils.dart' as du;
-import 'package:gymaipro/utils/widget_safety_utils.dart';
-import 'package:gymaipro/workout_plan_builder/services/workout_program_service.dart';
-import 'package:gymaipro/core/backend_client.dart';
+import 'package:gymaipro/trainer_dashboard/console/trainer_console_components.dart';
+import 'package:gymaipro/trainer_dashboard/console/trainer_console_tokens.dart';
+import 'package:gymaipro/trainer_dashboard/console/trainer_module_hero.dart';
+import 'package:gymaipro/trainer_dashboard/models/trainer_console_models.dart';
+import 'package:gymaipro/trainer_dashboard/services/trainer_console_service.dart';
+import 'package:gymaipro/utils/safe_set_state.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 
+/// Zero-N+1 unified Orders & Student Requests Triage Desk (Niventa-inspired).
 class TrainerRequestsTab extends StatefulWidget {
-  const TrainerRequestsTab({super.key});
+  const TrainerRequestsTab({
+    super.key,
+    this.onOpenClient360,
+    this.onDataChanged,
+  });
+
+  final void Function(String athleteId, String athleteName)? onOpenClient360;
+  final VoidCallback? onDataChanged;
 
   @override
   State<TrainerRequestsTab> createState() => _TrainerRequestsTabState();
 }
 
 class _TrainerRequestsTabState extends State<TrainerRequestsTab> {
-  final BackendClient _client = GymBackend.instance.client;
-  final MealPlanService _mealPlanService = MealPlanService();
-  final WorkoutProgramService _workoutProgramService = WorkoutProgramService();
   bool _loading = true;
-  List<Map<String, dynamic>> _items = const [];
-  Map<String, Map<String, dynamic>> _userProfiles = const {};
-  Map<String, bool> _planSentStatus = {}; // userId -> isSent
-  // Map برای ذخیره اطلاعات editable_until و expiry_date
-  // key: subscription_id, value: {editable_until: DateTime?, expiry_date: DateTime?}
-  Map<String, Map<String, DateTime?>> _programDates = {};
+  String? _error;
+  String _filter = 'pending';
+  TrainerOrderDeskResponse? _data;
+  final Set<String> _busyIds = <String>{};
 
   @override
   void initState() {
@@ -35,661 +37,571 @@ class _TrainerRequestsTabState extends State<TrainerRequestsTab> {
   }
 
   Future<void> _load() async {
-    setState(() => _loading = true);
+    SafeSetState.call(this, () {
+      _loading = true;
+      _error = null;
+    });
     try {
-      final current = _client.auth.currentUser;
-      if (current == null) {
-        setState(() {
-          _items = const [];
-          _loading = false;
-        });
-        return;
-      }
-
-      // نمایش درخواست‌های در انتظار + پرداخت‌شده/فعال که هنوز برنامه ندارند، در حال انجام هستند یا تاخیردارند
-      // منطق: (status IN (pending, paid, active)) AND (program_status IN (not_started, in_progress, delayed))
-      final res = await _client
-          .from('trainer_subscriptions')
-          .select(
-            'id,user_id,service_type,status,program_status,created_at,metadata,payment_transaction_id',
-          )
-          .eq('trainer_id', current.id)
-          .inFilter('status', ['paid', 'active'])
-          .inFilter('program_status', ['not_started', 'in_progress', 'delayed'])
-          .order('created_at', ascending: false);
-
-      final items = List<Map<String, dynamic>>.from(res as List);
-
-      final userIds = items
-          .map((e) => e['user_id'] as String?)
-          .whereType<String>()
-          .toSet()
-          .toList();
-
-      final Map<String, Map<String, dynamic>> profilesById = userIds.isEmpty
-          ? {}
-          : await ProfileRepository.instance.fetchProfilesByIdsMap(
-              userIds,
-              columns: 'id, first_name, last_name, username, avatar_url',
-            );
-
-      _items = items;
-      _userProfiles = profilesById;
-
-      // بررسی وضعیت ارسال برنامه‌ها و خواندن تاریخ‌های editable_until و expiry_date
-      final trainerUser = _client.auth.currentUser;
-      if (trainerUser != null) {
-        final sentStatusMap = <String, bool>{};
-        final programDatesMap = <String, Map<String, DateTime?>>{};
-
-        for (final item in items) {
-          final userId = item['user_id'] as String?;
-          final subscriptionId = item['id'] as String?;
-          final serviceType = item['service_type'] as String? ?? 'training';
-
-          if (userId != null && subscriptionId != null) {
-            // بررسی وضعیت ارسال برای رژیم
-            if (serviceType == 'diet') {
-              try {
-                final existingPlan = await _mealPlanService
-                    .getExistingPlanForTrainerAndUser(userId, trainerUser.id);
-                sentStatusMap[userId] = existingPlan?.sentAt != null;
-
-                // خواندن editable_until و expiry_date از meal_plans
-                if (existingPlan != null && existingPlan.id.isNotEmpty) {
-                  try {
-                    final planData = await _client
-                        .from('meal_plans')
-                        .select(
-                          'editable_until, expiry_date, created_at, sent_at',
-                        )
-                        .eq('id', existingPlan.id)
-                        .maybeSingle();
-
-                    if (planData != null) {
-                      DateTime? editableUntil;
-                      DateTime? expiryDate;
-
-                      // محاسبه editable_until و expiry_date: از زمان ارسال برنامه (sent_at)
-                      final sentAtStr = planData['sent_at'] as String?;
-                      if (sentAtStr != null) {
-                        final sentAt = DateTime.tryParse(sentAtStr);
-                        if (sentAt != null) {
-                          editableUntil = sentAt.add(const Duration(days: 3));
-                          expiryDate = sentAt.add(const Duration(days: 33));
-                        }
-                      }
-
-                      programDatesMap[subscriptionId] = {
-                        'editable_until': editableUntil,
-                        'expiry_date': expiryDate,
-                      };
-                    }
-                  } catch (e) {
-                    debugPrint('خطا در خواندن تاریخ‌های meal_plan: $e');
-                    // در صورت خطا، از program_registration_date استفاده کن (همان زمان sent_at است)
-                    // این بخش فقط برای fallback است - در حالت عادی باید sent_at وجود داشته باشد
-                  }
-                }
-              } catch (e) {
-                debugPrint('خطا در بررسی وضعیت برنامه: $e');
-                sentStatusMap[userId] = false;
-              }
-            } else if (serviceType == 'training') {
-              // بررسی وضعیت ارسال برای برنامه تمرینی - دقیقاً مثل meal plan
-              try {
-                final existingPrograms = await _workoutProgramService
-                    .getProgramsForUserByTrainer(userId, trainerUser.id);
-                final existingProgram = existingPrograms.isNotEmpty
-                    ? existingPrograms.first
-                    : null;
-                sentStatusMap[userId] = existingProgram?.sentAt != null;
-
-                // خواندن editable_until و expiry_date از workout_programs
-                if (existingProgram != null && existingProgram.id.isNotEmpty) {
-                  try {
-                    final programData = await _client
-                        .from('workout_programs')
-                        .select(
-                          'editable_until, expiry_date, created_at, sent_at',
-                        )
-                        .eq('id', existingProgram.id)
-                        .maybeSingle();
-
-                    if (programData != null) {
-                      DateTime? editableUntil;
-                      DateTime? expiryDate;
-
-                      // محاسبه editable_until و expiry_date: از زمان ارسال برنامه (sent_at)
-                      final sentAtStr = programData['sent_at'] as String?;
-                      if (sentAtStr != null) {
-                        final sentAt = DateTime.tryParse(sentAtStr);
-                        if (sentAt != null) {
-                          editableUntil = sentAt.add(const Duration(days: 3));
-                          expiryDate = sentAt.add(const Duration(days: 33));
-                        }
-                      }
-
-                      programDatesMap[subscriptionId] = {
-                        'editable_until': editableUntil,
-                        'expiry_date': expiryDate,
-                      };
-                    }
-                  } catch (e) {
-                    debugPrint('خطا در خواندن تاریخ‌های workout_program: $e');
-                    // در صورت خطا، از program_registration_date استفاده کن (همان زمان sent_at است)
-                    // این بخش فقط برای fallback است - در حالت عادی باید sent_at وجود داشته باشد
-                  }
-                }
-              } catch (e) {
-                debugPrint('خطا در بررسی وضعیت برنامه تمرینی: $e');
-                sentStatusMap[userId] = false;
-              }
-            }
-          }
-        }
-        _planSentStatus = sentStatusMap;
-        _programDates = programDatesMap;
-
-        // فیلتر کردن درخواست‌هایی که مهلت ویرایششان تمام شده
-        // این درخواست‌ها باید به بخش فعالیت‌ها منتقل شوند
-        final now = DateTime.now();
-        _items = _items.where((item) {
-          final subscriptionId = item['id'] as String?;
-          if (subscriptionId == null) return true;
-
-          final programDates = _programDates[subscriptionId];
-          final editableUntil = programDates?['editable_until'];
-
-          // اگر editable_until وجود دارد و گذشته است، این درخواست را فیلتر کن
-          if (editableUntil != null && now.isAfter(editableUntil)) {
-            return false;
-          }
-
-          return true;
-        }).toList();
-      }
-    } catch (_) {
-      _items = const [];
-      _userProfiles = const {};
-      _planSentStatus = {};
-    } finally {
-      WidgetSafetyUtils.safeSetState(this, () => _loading = false);
+      final res = await TrainerConsoleService.instance.getOrdersDesk(
+        filter: _filter == 'client_requests' ? 'all' : _filter,
+      );
+      SafeSetState.call(this, () {
+        _data = res;
+        _loading = false;
+      });
+    } catch (e) {
+      SafeSetState.call(this, () {
+        _error = 'خطا در دریافت کارتابل سفارش‌ها';
+        _loading = false;
+      });
     }
   }
 
-  void _openBuilder(Map<String, dynamic> row) {
-    final String userId = row['user_id'] as String;
-    final String serviceType = row['service_type'] as String? ?? 'training';
-    final String? buyerName = row['metadata']?['buyer_name'] as String?;
-    final String? paymentTxId = row['payment_transaction_id'] as String?;
-    final String? subscriptionId = row['id'] as String?; // خود اشتراک
+  void _openBuilder({
+    required TrainerOrderDeskItem order,
+    required bool isDiet,
+  }) {
+    Navigator.of(context)
+        .pushNamed(
+          isDiet ? '/meal-plan-builder' : '/workout-program-builder',
+          arguments: <String, dynamic>{
+            if (isDiet)
+              'planId': order.mealPlanId
+            else
+              'programId': order.workoutProgramId,
+            'targetUserId': order.userId,
+            'targetUserName': order.athlete.displayName,
+            'subscriptionId': order.id,
+          },
+        )
+        .then((_) {
+          _load();
+          widget.onDataChanged?.call();
+        });
+  }
 
-    if (serviceType == 'diet') {
-      Navigator.of(context).pushNamed(
-        '/meal-plan-builder',
-        arguments: {
-          'planId': null,
-          'targetUserId': userId,
-          'targetUserName': buyerName,
-          'subscriptionId': subscriptionId,
-          'paymentTransactionId': paymentTxId,
-        },
+  Future<void> _respondClientRequest(
+    TrainerPendingClientRequest req, {
+    required bool accept,
+  }) async {
+    if (_busyIds.contains(req.id)) return;
+    SafeSetState.call(this, () => _busyIds.add(req.id));
+    try {
+      await TrainerConsoleService.instance.respondToClientRequest(
+        req.athlete.id,
+        accept: accept,
       );
-    } else {
-      Navigator.of(context).pushNamed(
-        '/workout-program-builder',
-        arguments: {
-          'programId': null,
-          'targetUserId': userId,
-          'targetUserName': buyerName,
-          'subscriptionId': subscriptionId,
-          'paymentTransactionId': paymentTxId,
-        },
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            accept
+                ? '${req.athlete.displayName} به شاگردان شما اضافه شد'
+                : 'درخواست شاگردی رد شد',
+            style: const TextStyle(fontFamily: AppTheme.fontFamily),
+          ),
+        ),
       );
+      await _load();
+      widget.onDataChanged?.call();
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            'خطا در پردازش درخواست: $e',
+            style: const TextStyle(fontFamily: AppTheme.fontFamily),
+          ),
+        ),
+      );
+    } finally {
+      SafeSetState.call(this, () => _busyIds.remove(req.id));
     }
+  }
+
+  void _openChat(TrainerAthleteBrief athlete) {
+    Navigator.of(context).pushNamed(
+      '/chat',
+      arguments: <String, dynamic>{
+        'otherUserId': athlete.id,
+        'otherUserName': athlete.displayName,
+      },
+    );
   }
 
   @override
   Widget build(BuildContext context) {
-    if (_loading) {
-      return const Center(
-        child: CircularProgressIndicator(color: AppTheme.goldColor),
-      );
-    }
-
-    if (_items.isEmpty) {
-      return Center(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Container(
-              padding: EdgeInsets.all(20.w),
-              decoration: BoxDecoration(
-                color: AppTheme.goldColor.withValues(alpha: 0.08),
-                shape: BoxShape.circle,
-              ),
-              child: Icon(
-                Icons.inbox_outlined,
-                size: 48.sp,
-                color: AppTheme.goldColor.withValues(alpha: 0.5),
-              ),
-            ),
-            SizedBox(height: 16.h),
-            Text(
-              'درخواستی یافت نشد',
-              style: TextStyle(
-                fontFamily: AppTheme.fontFamily,
-                color: context.textColor,
-                fontSize: 15.sp,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-            SizedBox(height: 6.h),
-            Text(
-              'درخواست‌های جدید اینجا نمایش داده می‌شوند',
-              style: TextStyle(
-                fontFamily: AppTheme.fontFamily,
-                color: context.textSecondary,
-                fontSize: 12.sp,
-              ),
-            ),
-          ],
-        ),
-      );
-    }
+    final counts = _data?.counts ?? const <String, int>{};
+    final width = MediaQuery.sizeOf(context).width;
+    final horizontal = width >= 1100 ? 24.0 : 14.0;
+    final totalPending = (counts['pending'] ?? 0) + (counts['client_requests'] ?? 0);
 
     return RefreshIndicator(
       onRefresh: _load,
-      child: ListView.separated(
+      child: ListView(
         physics: const AlwaysScrollableScrollPhysics(),
-        padding: EdgeInsets.all(16.w),
-        itemBuilder: (ctx, i) {
-          final row = _items[i];
-          final service = row['service_type'] as String? ?? 'training';
-          final buyerNameMeta = row['metadata']?['buyer_name'] as String? ?? '';
-          final uid = row['user_id'] as String?;
-          final prof = uid != null ? _userProfiles[uid] : null;
-          final displayName = (() {
-            final first = (prof?['first_name'] as String?)?.trim() ?? '';
-            final last = (prof?['last_name'] as String?)?.trim() ?? '';
-            final combined = '$first $last'.trim();
-            if (combined.isNotEmpty) return combined;
-            final meta = buyerNameMeta.trim();
-            if (meta.isNotEmpty) return meta;
-            return (prof?['username'] as String?)?.trim() ?? 'کاربر';
-          })();
-          final avatarUrl = (prof?['avatar_url'] as String?)?.trim();
-          final createdAt = DateTime.tryParse(
-            row['created_at'] as String? ?? '',
-          );
-          final subtitle = createdAt != null ? du.toJalali(createdAt) : '';
-
-          // دریافت اطلاعات editable_until و expiry_date
-          final subscriptionId = row['id'] as String?;
-          final programDates = subscriptionId != null
-              ? _programDates[subscriptionId]
-              : null;
-          final editableUntil = programDates?['editable_until'];
-          final expiryDate = programDates?['expiry_date'];
-
-          // بررسی اینکه آیا مهلت ویرایش گذشته است
-          final isEditDeadlinePassed =
-              editableUntil != null && DateTime.now().isAfter(editableUntil);
-
-          // محاسبه روزهای باقیمانده تا انقضا
-          int? daysUntilExpiry;
-          if (expiryDate != null) {
-            final now = DateTime.now();
-            final difference = expiryDate.difference(now);
-            daysUntilExpiry = difference.inDays;
-          }
-
-          final isDark = Theme.of(context).brightness == Brightness.dark;
-
-          return DecoratedBox(
-            decoration: BoxDecoration(
-              color: context.cardColor,
-              borderRadius: BorderRadius.circular(16.r),
-              border: Border.all(
-                color: AppTheme.goldColor.withValues(
-                  alpha: isDark ? 0.15 : 0.1,
-                ),
+        padding: EdgeInsets.fromLTRB(horizontal, 14, horizontal, 32),
+        children: [
+          TrainerModuleHero(
+            title: 'کارتابل سفارش‌ها و درخواست‌ها',
+            subtitle:
+                'پیگیری یکپارچه برنامه‌های در انتظار تحویل، مهلت ویرایش و درخواست‌های شاگردی',
+            icon: LucideIcons.inbox,
+            badgeLabel: totalPending > 0
+                ? '${TrainerConsoleFormat.count(totalPending)} در انتظار'
+                : 'به‌روز',
+            badgeTone: (counts['urgent'] ?? 0) > 0
+                ? TrainerTone.danger
+                : (totalPending > 0 ? TrainerTone.warning : TrainerTone.success),
+            onRefresh: _load,
+          ),
+          const SizedBox(height: 14),
+          TrainerFilterStrip(
+            selected: _filter,
+            onSelected: (val) {
+              if (_filter == val) return;
+              SafeSetState.call(this, () => _filter = val);
+              _load();
+            },
+            options: [
+              TrainerFilterOption(
+                value: 'pending',
+                label: 'در انتظار تحویل',
+                count: counts['pending'] ?? 0,
+                tone: TrainerTone.warning,
               ),
-              boxShadow: [
-                BoxShadow(
-                  color: isDark
-                      ? Colors.black.withValues(alpha: 0.2)
-                      : AppTheme.goldColor.withValues(alpha: 0.05),
-                  blurRadius: 8.r,
-                  offset: Offset(0, 2.h),
+              TrainerFilterOption(
+                value: 'urgent',
+                label: 'فوری / تأخیردار',
+                count: counts['urgent'] ?? 0,
+                tone: TrainerTone.danger,
+              ),
+              TrainerFilterOption(
+                value: 'client_requests',
+                label: 'درخواست شاگردی',
+                count: counts['client_requests'] ?? 0,
+                tone: TrainerTone.info,
+              ),
+              TrainerFilterOption(
+                value: 'editable',
+                label: 'قابل ویرایش',
+                count: counts['editable'] ?? 0,
+                tone: TrainerTone.violet,
+              ),
+              TrainerFilterOption(
+                value: 'completed',
+                label: 'تحویل‌شده',
+                count: counts['completed'] ?? 0,
+                tone: TrainerTone.success,
+              ),
+              TrainerFilterOption(
+                value: 'all',
+                label: 'همه سفارش‌ها',
+                count: counts['all'] ?? 0,
+              ),
+            ],
+          ),
+          const SizedBox(height: 16),
+          if (_loading && _data == null)
+            const Column(
+              children: [
+                TrainerSkeletonBox(height: 132, radius: 16),
+                SizedBox(height: 10),
+                TrainerSkeletonBox(height: 132, radius: 16),
+              ],
+            )
+          else if (_error != null && _data == null)
+            TrainerErrorPanel(message: _error!, onRetry: _load)
+          else ...[
+            if ((_filter == 'client_requests' || _filter == 'pending') &&
+                (_data?.clientRequests.isNotEmpty ?? false)) ...[
+              const TrainerSectionHeader(
+                title: 'درخواست‌های شاگردی جدید',
+                icon: LucideIcons.userPlus,
+              ),
+              const SizedBox(height: 10),
+              for (final req in _data!.clientRequests) ...[
+                _ClientRequestCard(
+                  request: req,
+                  busy: _busyIds.contains(req.id),
+                  onAccept: () => _respondClientRequest(req, accept: true),
+                  onReject: () => _respondClientRequest(req, accept: false),
+                ),
+                const SizedBox(height: 10),
+              ],
+              if (_filter != 'client_requests') const SizedBox(height: 10),
+            ],
+            if (_filter == 'client_requests') ...[
+              if (_data?.clientRequests.isEmpty ?? true)
+                const TrainerEmptyPanel(
+                  icon: LucideIcons.userCheck,
+                  title: 'درخواست شاگردی در انتظاری وجود ندارد',
+                  subtitle:
+                      'وقتی ورزشکار جدیدی درخواست همکاری با شما ثبت کند، اینجا نمایش داده می‌شود.',
+                ),
+            ] else ...[
+              if (_data?.orders.isEmpty ?? true)
+                const TrainerEmptyPanel(
+                  icon: LucideIcons.checkCheck,
+                  title: 'سفارشی در این دسته وجود ندارد',
+                  subtitle:
+                      'فیلتر دیگری را انتخاب کنید یا منتظر ثبت سفارش جدید شاگردان باشید.',
+                )
+              else
+                for (final order in _data!.orders) ...[
+                  _OrderDeskCard(
+                    order: order,
+                    onOpenWorkout: () => _openBuilder(order: order, isDiet: false),
+                    onOpenDiet: () => _openBuilder(order: order, isDiet: true),
+                    onOpenChat: () => _openChat(order.athlete),
+                    onOpenClient: widget.onOpenClient360 == null
+                        ? null
+                        : () => widget.onOpenClient360!(
+                              order.athlete.id,
+                              order.athlete.displayName,
+                            ),
+                  ),
+                  const SizedBox(height: 10),
+                ],
+            ],
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _ClientRequestCard extends StatelessWidget {
+  const _ClientRequestCard({
+    required this.request,
+    required this.busy,
+    required this.onAccept,
+    required this.onReject,
+  });
+
+  final TrainerPendingClientRequest request;
+  final bool busy;
+  final VoidCallback onAccept;
+  final VoidCallback onReject;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = TrainerConsolePalette.of(context);
+    return TrainerPanel(
+      borderColor: p.tone(TrainerTone.info).border,
+      padding: const EdgeInsets.all(13),
+      child: Row(
+        children: [
+          TrainerAvatar(
+            name: request.athlete.displayName,
+            imageUrl: request.athlete.avatarUrl,
+            size: 42,
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  request.athlete.displayName,
+                  style: TextStyle(
+                    fontFamily: AppTheme.fontFamily,
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w800,
+                    color: p.textPrimary,
+                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                const SizedBox(height: 3),
+                Text(
+                  'درخواست شاگردی · ${TrainerConsoleFormat.relativeTime(request.createdAt)}',
+                  style: TextStyle(
+                    fontFamily: AppTheme.fontFamily,
+                    fontSize: 11.5,
+                    color: p.textSecondary,
+                  ),
                 ),
               ],
             ),
-            child: Padding(
-              padding: EdgeInsets.all(14.w),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      _Avatar(avatarUrl: avatarUrl, displayName: displayName),
-                      SizedBox(width: 12.w),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Row(
-                              children: [
-                                Expanded(
-                                  child: Text(
-                                    displayName,
-                                    style: TextStyle(
-                                      fontFamily: AppTheme.fontFamily,
-                                      color: context.textColor,
-                                      fontWeight: FontWeight.w600,
-                                      fontSize: 15.sp,
-                                    ),
-                                    overflow: TextOverflow.ellipsis,
-                                  ),
-                                ),
-                                SizedBox(width: 8.w),
-                                Container(
-                                  padding: EdgeInsets.symmetric(
-                                    horizontal: 8.w,
-                                    vertical: 4.h,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color: service == 'diet'
-                                        ? AppTheme.successColor.withValues(
-                                            alpha: 0.15,
-                                          )
-                                        : AppTheme.goldColor.withValues(
-                                            alpha: 0.1,
-                                          ),
-                                    borderRadius: BorderRadius.circular(8.r),
-                                    border: Border.all(
-                                      color: service == 'diet'
-                                          ? AppTheme.successColor.withValues(
-                                              alpha: 0.3,
-                                            )
-                                          : AppTheme.goldColor.withValues(
-                                              alpha: 0.3,
-                                            ),
-                                    ),
-                                  ),
-                                  child: Text(
-                                    service == 'diet'
-                                        ? 'برنامه غذایی'
-                                        : 'برنامه تمرینی',
-                                    style: TextStyle(
-                                      fontFamily: AppTheme.fontFamily,
-                                      color: service == 'diet'
-                                          ? AppTheme.successColor
-                                          : AppTheme.goldColor,
-                                      fontSize: 11.sp,
-                                      fontWeight: FontWeight.w600,
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                            SizedBox(height: 6.h),
-                            if (subtitle.isNotEmpty)
-                              Text(
-                                'در تاریخ $subtitle',
-                                style: TextStyle(
-                                  fontFamily: AppTheme.fontFamily,
-                                  color: context.textSecondary,
-                                  fontSize: 11.sp,
-                                ),
-                              ),
-                            if (daysUntilExpiry != null && daysUntilExpiry >= 0)
-                              Padding(
-                                padding: EdgeInsets.only(top: 4.h),
-                                child: Text(
-                                  'اتمام اشتراک تا $daysUntilExpiry روز دیگر',
-                                  style: TextStyle(
-                                    fontFamily: AppTheme.fontFamily,
-                                    color: daysUntilExpiry <= 7
-                                        ? AppTheme.fatColor
-                                        : context.textSecondary,
-                                    fontSize: 10.sp,
-                                    fontWeight: FontWeight.w500,
-                                  ),
-                                ),
-                              ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                  SizedBox(height: 12.h),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: OutlinedButton.icon(
-                          onPressed: () {
-                            Navigator.of(context).pushNamed(
-                              '/trainer-profile',
-                              arguments: row['user_id'] as String,
-                            );
-                          },
-                          icon: Icon(
-                            Icons.person_outline,
-                            size: 16.sp,
-                            color: AppTheme.goldColor,
-                          ),
-                          label: Text(
-                            'پروفایل',
-                            style: TextStyle(
-                              fontFamily: AppTheme.fontFamily,
-                              fontSize: 11.sp,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                          style: OutlinedButton.styleFrom(
-                            side: BorderSide(
-                              color: AppTheme.goldColor.withValues(alpha: 0.4),
-                            ),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(10.r),
-                            ),
-                            foregroundColor: AppTheme.goldColor,
-                            padding: EdgeInsets.symmetric(vertical: 10.h),
-                          ),
-                        ),
-                      ),
-                      SizedBox(width: 8.w),
-                      Expanded(
-                        child: OutlinedButton.icon(
-                          onPressed: () {
-                            Navigator.of(context).pushNamed(
-                              '/chat',
-                              arguments: {
-                                'otherUserId': row['user_id'] as String,
-                                'otherUserName': displayName,
-                              },
-                            );
-                          },
-                          icon: Icon(
-                            Icons.chat_bubble_outline,
-                            size: 16.sp,
-                            color: AppTheme.goldColor,
-                          ),
-                          label: Text(
-                            'گفتگو',
-                            style: TextStyle(
-                              fontFamily: AppTheme.fontFamily,
-                              fontSize: 11.sp,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                          style: OutlinedButton.styleFrom(
-                            side: BorderSide(
-                              color: AppTheme.goldColor.withValues(alpha: 0.4),
-                            ),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(10.r),
-                            ),
-                            foregroundColor: AppTheme.goldColor,
-                            padding: EdgeInsets.symmetric(vertical: 10.h),
-                          ),
-                        ),
-                      ),
-                      SizedBox(width: 8.w),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            ElevatedButton.icon(
-                              onPressed: isEditDeadlinePassed
-                                  ? () {
-                                      // هیچ کاری انجام نده وقتی قفل است
-                                    }
-                                  : () => _openBuilder(row),
-                              icon: Icon(
-                                service == 'diet'
-                                    ? Icons.restaurant_outlined
-                                    : Icons.fitness_center,
-                                size: 16.sp,
-                              ),
-                              label: Text(
-                                service == 'diet'
-                                    ? (_planSentStatus[uid] ?? false
-                                          ? 'ویرایش رژیم'
-                                          : 'ساخت رژیم')
-                                    : (_planSentStatus[uid] ?? false
-                                          ? 'ویرایش تمرین'
-                                          : 'ساخت تمرین'),
-                                style: TextStyle(
-                                  fontFamily: AppTheme.fontFamily,
-                                  fontSize: 11.sp,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
-                              style: ElevatedButton.styleFrom(
-                                backgroundColor: isEditDeadlinePassed
-                                    ? Colors.grey[600]
-                                    : AppTheme.goldColor,
-                                foregroundColor: isEditDeadlinePassed
-                                    ? Colors.grey[300]
-                                    : AppTheme.onGoldColor,
-                                elevation: isEditDeadlinePassed ? 0 : 2,
-                                shadowColor: isEditDeadlinePassed
-                                    ? Colors.transparent
-                                    : AppTheme.goldColor.withValues(alpha: 0.2),
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(10.r),
-                                ),
-                                padding: EdgeInsets.symmetric(vertical: 10.h),
-                              ),
-                            ),
-                            if (isEditDeadlinePassed)
-                              Padding(
-                                padding: EdgeInsets.only(top: 4.h),
-                                child: Text(
-                                  'اتمام مهلت ویرایش',
-                                  textAlign: TextAlign.center,
-                                  style: TextStyle(
-                                    fontFamily: AppTheme.fontFamily,
-                                    color: context.textSecondary.withValues(
-                                      alpha: 0.7,
-                                    ),
-                                    fontSize: 9.sp,
-                                    fontWeight: FontWeight.w500,
-                                  ),
-                                ),
-                              ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
+          ),
+          const SizedBox(width: 8),
+          FilledButton(
+            onPressed: busy ? null : onAccept,
+            style: FilledButton.styleFrom(
+              backgroundColor: p.tone(TrainerTone.success).fg,
+              foregroundColor: Colors.white,
+              elevation: 0,
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(10),
               ),
             ),
-          );
-        },
-        separatorBuilder: (_, __) => SizedBox(height: 12.h),
-        itemCount: _items.length,
+            child: const Text(
+              'تأیید',
+              style: TextStyle(
+                fontFamily: AppTheme.fontFamily,
+                fontSize: 12,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+          ),
+          const SizedBox(width: 6),
+          OutlinedButton(
+            onPressed: busy ? null : onReject,
+            style: OutlinedButton.styleFrom(
+              foregroundColor: p.tone(TrainerTone.danger).fg,
+              side: BorderSide(color: p.tone(TrainerTone.danger).border),
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(10),
+              ),
+            ),
+            child: const Text(
+              'رد',
+              style: TextStyle(fontFamily: AppTheme.fontFamily, fontSize: 12),
+            ),
+          ),
+        ],
       ),
     );
   }
 }
 
-class _Avatar extends StatelessWidget {
-  const _Avatar({required this.avatarUrl, required this.displayName});
-  final String? avatarUrl;
-  final String displayName;
+class _OrderDeskCard extends StatelessWidget {
+  const _OrderDeskCard({
+    required this.order,
+    required this.onOpenWorkout,
+    required this.onOpenDiet,
+    required this.onOpenChat,
+    this.onOpenClient,
+  });
+
+  final TrainerOrderDeskItem order;
+  final VoidCallback onOpenWorkout;
+  final VoidCallback onOpenDiet;
+  final VoidCallback onOpenChat;
+  final VoidCallback? onOpenClient;
 
   @override
   Widget build(BuildContext context) {
-    final String initials = displayName.isNotEmpty
-        ? displayName.characters.first
-        : 'ک';
+    final p = TrainerConsolePalette.of(context);
+    final isPackage = order.serviceType == 'package';
+    final isDietOnly = order.serviceType == 'diet';
+    final isConsulting = order.serviceType == 'consulting';
 
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final (String statusLabel, TrainerTone statusTone) = order.isDelayed
+        ? ('تأخیر ${TrainerConsoleFormat.count(order.waitDays)} روزه', TrainerTone.danger)
+        : order.programStatus == 'completed'
+            ? (order.canEdit && order.editHoursLeft > 0
+                ? 'تحویل‌شده (ویرایش تا ${TrainerConsoleFormat.count(order.editHoursLeft)} ساعت)'
+                : 'تحویل و قفل‌شده',
+                TrainerTone.success)
+            : ('در انتظار ارسال برنامه', TrainerTone.warning);
 
-    return Container(
-      width: 48.w,
-      height: 48.h,
-      decoration: BoxDecoration(
-        shape: BoxShape.circle,
-        border: Border.all(
-          color: AppTheme.goldColor.withValues(alpha: 0.2),
-          width: 1.5,
-        ),
-      ),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(999.r),
-        child: ColoredBox(
-          color: isDark
-              ? context.veryDarkBackground
-              : AppTheme.lightSurfaceColor,
-          child: avatarUrl != null && avatarUrl!.isNotEmpty
-              ? GymaiNetworkImage(
-                  imageUrl: avatarUrl!,
-                  errorWidget: _Initials(initials: initials),
-                  placeholder: Center(
-                    child: SizedBox(
-                      width: 16.w,
-                      height: 16.h,
-                      child: const CircularProgressIndicator(
-                        strokeWidth: 2,
-                        color: AppTheme.goldColor,
+    return TrainerPanel(
+      borderColor: order.isDelayed ? p.tone(TrainerTone.danger).border : p.border,
+      padding: const EdgeInsets.all(14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              InkWell(
+                onTap: onOpenClient,
+                borderRadius: BorderRadius.circular(99),
+                child: TrainerAvatar(
+                  name: order.athlete.displayName,
+                  imageUrl: order.athlete.avatarUrl,
+                  size: 42,
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: InkWell(
+                  onTap: onOpenClient,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        order.athlete.displayName,
+                        style: TextStyle(
+                          fontFamily: AppTheme.fontFamily,
+                          fontSize: 14,
+                          fontWeight: FontWeight.w800,
+                          color: p.textPrimary,
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      const SizedBox(height: 3),
+                      Text(
+                        '${TrainerConsoleFormat.serviceLabel(order.serviceType)} · سهم شما: ${TrainerConsoleFormat.tomanFromRial(order.trainerAmountRial)}',
+                        style: TextStyle(
+                          fontFamily: AppTheme.fontFamily,
+                          fontSize: 11.5,
+                          color: p.textSecondary,
+                          fontFeatures: TrainerConsoleFormat.tabularFigures,
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              IconButton(
+                tooltip: 'گفتگو با شاگرد',
+                onPressed: onOpenChat,
+                icon: Icon(LucideIcons.messageCircle, size: 18, color: p.accent),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            children: [
+              TrainerStatusPill(
+                label: statusLabel,
+                tone: statusTone,
+                compact: true,
+              ),
+              TrainerStatusPill(
+                label: 'ثبت: ${TrainerConsoleFormat.jalaliDate(order.createdAt)}',
+                tone: TrainerTone.neutral,
+                compact: true,
+              ),
+              if (order.daysToExpiry > 0)
+                TrainerStatusPill(
+                  label:
+                      'اعتبار: ${TrainerConsoleFormat.count(order.daysToExpiry)} روز',
+                  tone: order.daysToExpiry <= 7
+                      ? TrainerTone.danger
+                      : TrainerTone.info,
+                  compact: true,
+                ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          if (!order.canEdit && order.programSentAt != null)
+            DecoratedBox(
+              decoration: BoxDecoration(
+                color: p.surfaceElevated,
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: p.borderSubtle),
+              ),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 9),
+                child: Row(
+                  children: [
+                    Icon(LucideIcons.lock, size: 14, color: p.textTertiary),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        'مهلت ویرایش برنامه به پایان رسیده است. برای هماهنگی از چت استفاده کنید.',
+                        style: TextStyle(
+                          fontFamily: AppTheme.fontFamily,
+                          fontSize: 11.5,
+                          color: p.textSecondary,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            )
+          else if (isConsulting)
+            FilledButton.icon(
+              onPressed: onOpenChat,
+              style: FilledButton.styleFrom(
+                backgroundColor: p.accent,
+                foregroundColor: p.onAccent,
+                elevation: 0,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(10),
+                ),
+              ),
+              icon: const Icon(LucideIcons.messageSquare, size: 15),
+              label: const Text(
+                'شروع جلسه مشاوره در چت',
+                style: TextStyle(
+                  fontFamily: AppTheme.fontFamily,
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+            )
+          else
+            Row(
+              children: [
+                if (!isDietOnly)
+                  Expanded(
+                    child: FilledButton.icon(
+                      onPressed: onOpenWorkout,
+                      style: FilledButton.styleFrom(
+                        backgroundColor: p.accent,
+                        foregroundColor: p.onAccent,
+                        elevation: 0,
+                        padding: const EdgeInsets.symmetric(vertical: 10),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                      ),
+                      icon: Icon(
+                        order.workoutProgramId != null
+                            ? LucideIcons.pencil
+                            : LucideIcons.dumbbell,
+                        size: 15,
+                      ),
+                      label: Text(
+                        order.workoutProgramId != null
+                            ? 'ویرایش تمرینی'
+                            : 'ساخت تمرینی',
+                        style: const TextStyle(
+                          fontFamily: AppTheme.fontFamily,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w800,
+                        ),
                       ),
                     ),
                   ),
-                )
-              : _Initials(initials: initials),
-        ),
-      ),
-    );
-  }
-}
-
-class _Initials extends StatelessWidget {
-  const _Initials({required this.initials});
-  final String initials;
-
-  @override
-  Widget build(BuildContext context) {
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: AppTheme.goldColor.withValues(alpha: 0.15),
-      ),
-      child: Center(
-        child: Text(
-          initials,
-          style: TextStyle(
-            fontFamily: AppTheme.fontFamily,
-            color: AppTheme.goldColor,
-            fontWeight: FontWeight.w600,
-            fontSize: 18.sp,
-          ),
-        ),
+                if (isPackage) const SizedBox(width: 8),
+                if (isDietOnly || isPackage)
+                  Expanded(
+                    child: FilledButton.icon(
+                      onPressed: onOpenDiet,
+                      style: FilledButton.styleFrom(
+                        backgroundColor: p.tone(TrainerTone.success).bg,
+                        foregroundColor: p.tone(TrainerTone.success).fg,
+                        elevation: 0,
+                        side: BorderSide(
+                          color: p.tone(TrainerTone.success).border,
+                        ),
+                        padding: const EdgeInsets.symmetric(vertical: 10),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                      ),
+                      icon: Icon(
+                        order.mealPlanId != null
+                            ? LucideIcons.pencil
+                            : LucideIcons.utensils,
+                        size: 15,
+                      ),
+                      label: Text(
+                        order.mealPlanId != null ? 'ویرایش غذایی' : 'ساخت غذایی',
+                        style: const TextStyle(
+                          fontFamily: AppTheme.fontFamily,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+        ],
       ),
     );
   }

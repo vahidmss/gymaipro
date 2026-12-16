@@ -82,6 +82,7 @@ class AuthService {
           await prefs.setString('refresh_token', refreshToken);
         }
         await prefs.remove('register_token');
+        BackendAuth.instance.notifySignedIn();
 
         return BackendAuth.instance.currentSession;
       }

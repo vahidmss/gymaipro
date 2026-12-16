@@ -89,7 +89,7 @@ void openMainSocial({int initialTab = 0}) {
 }
 
 /// میز کار مربی (تب پایین / منوی همبرگری).
-void openMainTrainerDashboard({int initialTab = 0}) {
+void openMainTrainerDashboard({int? initialTab}) {
   popRootNavigatorOverlays();
   MainNavigationScreen.navigateToTrainerDashboard(initialTab: initialTab);
 }
@@ -137,7 +137,7 @@ bool tryNavigateIntegratedRoute(
       openMainSocial(initialTab: subTab ?? 0);
       return true;
     case '/trainer-dashboard':
-      openMainTrainerDashboard(initialTab: subTab ?? 0);
+      openMainTrainerDashboard(initialTab: subTab);
       return true;
     case '/trainer-channel':
       final navigator = rootNavigator;

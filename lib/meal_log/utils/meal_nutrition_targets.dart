@@ -161,11 +161,34 @@ class MealNutritionTargets {
     );
     final progressCalories = goalKcal ?? tdee;
 
-    final proteinTarget = isMale ? weight * 2.2 : weight * 1.9;
-    final carbsPercentage = isMale ? 0.47 : 0.42;
-    final fatPercentage = isMale ? 0.23 : 0.28;
-    final carbsTarget = (progressCalories * carbsPercentage) / 4.0;
-    final fatTarget = (progressCalories * fatPercentage) / 9.0;
+    // For clinical obesity (BMI > 30), cap protein reference mass to BMI 30
+    // equivalent so protein targets remain realistic and never distort calories.
+    final heightM = height / 100.0;
+    final bmi = weight / (heightM * heightM);
+    final refWeight = bmi > 30.0 ? (30.0 * heightM * heightM) : weight;
+    final rawProtein = isMale ? refWeight * 2.2 : refWeight * 1.9;
+    final maxProteinFromKcal = (progressCalories * 0.42) / 4.0;
+    final proteinTarget = rawProtein > maxProteinFromKcal
+        ? maxProteinFromKcal
+        : rawProtein;
+
+    // Ensure P*4 + C*4 + F*9 == progressCalories exactly (no macro contradiction).
+    final proteinKcal = proteinTarget * 4.0;
+    final remainingAfterProtein = (progressCalories - proteinKcal).clamp(
+      0.0,
+      progressCalories,
+    );
+    final desiredFatKcal = progressCalories * (isMale ? 0.25 : 0.28);
+    final fatKcal = desiredFatKcal.clamp(
+      (progressCalories * 0.18).clamp(0.0, remainingAfterProtein),
+      remainingAfterProtein,
+    );
+    final carbsKcal = (remainingAfterProtein - fatKcal).clamp(
+      0.0,
+      progressCalories,
+    );
+    final carbsTarget = carbsKcal / 4.0;
+    final fatTarget = fatKcal / 9.0;
 
     return MealNutritionTargets(
       calorieTarget: progressCalories,

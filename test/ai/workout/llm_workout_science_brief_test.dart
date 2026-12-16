@@ -150,6 +150,6 @@ void main() {
       experience: 'پیشرفته',
     );
     expect(brief, contains('ست هر حرکت مرکب: 4'));
-    expect(brief, contains('حداقل 12'));
+    expect(brief, contains('حداقل 10'));
   });
 }

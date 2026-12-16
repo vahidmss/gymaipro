@@ -1,0 +1,13 @@
+.local/
+.git/
+node_modules/
+dist/
+uploads/
+test/
+scripts/
+*.tsbuildinfo
+.env
+.env.*
+!.env.example
+*.log
+*.zip

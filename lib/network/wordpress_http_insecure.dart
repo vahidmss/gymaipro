@@ -1,17 +1,19 @@
 import 'dart:io';
 
+import 'package:flutter/foundation.dart';
 import 'package:gymaipro/config/app_config.dart';
 import 'package:gymaipro/network/gymaipro_insecure_tls_hosts.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/io_client.dart';
 
-/// IO-only: accept any server certificate (used only after a strict TLS attempt failed).
+/// IO-only: accept any server certificate (strictly disabled in release builds).
 Future<http.Response> insecureWordpressGet(
   Uri uri, {
   Map<String, String>? headers,
   Duration? timeout,
 }) async {
-  if (!AppConfig.allowInsecureTlsFallback ||
+  if (!kDebugMode ||
+      !AppConfig.allowInsecureTlsFallback ||
       !GymaiproInsecureTlsHosts.allowInsecureConnectionTo(uri.host)) {
     throw const HandshakeException(
       'Insecure TLS fallback is disabled for this host.',
@@ -36,7 +38,8 @@ Future<http.Response> insecureWordpressPost(
   Object? body,
   Duration? timeout,
 }) async {
-  if (!AppConfig.allowInsecureTlsFallback ||
+  if (!kDebugMode ||
+      !AppConfig.allowInsecureTlsFallback ||
       !GymaiproInsecureTlsHosts.allowInsecureConnectionTo(uri.host)) {
     throw const HandshakeException(
       'Insecure TLS fallback is disabled for this host.',

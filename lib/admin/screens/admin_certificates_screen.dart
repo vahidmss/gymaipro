@@ -1,6 +1,8 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
+import 'package:gymaipro/admin/console/admin_safety_dialogs.dart';
+import 'package:gymaipro/admin/services/admin_console_service.dart';
 import 'package:gymaipro/admin/services/admin_service.dart';
 import 'package:gymaipro/theme/app_theme.dart';
 import 'package:gymaipro/chat/widgets/user_avatar_widget.dart';
@@ -183,54 +185,32 @@ class _AdminCertificatesScreenState extends State<AdminCertificatesScreen> {
   }
 
   Future<void> _rejectCertificate(String certificateId) async {
-    final reasonController = TextEditingController();
-
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('رد مدرک'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Text('لطفاً دلیل رد مدرک را وارد کنید:'),
-            SizedBox(height: 16.h),
-            TextField(
-              controller: reasonController,
-              decoration: const InputDecoration(
-                labelText: 'دلیل رد',
-                border: OutlineInputBorder(),
-              ),
-              maxLines: 3,
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('لغو'),
-          ),
-          TextButton(
-            onPressed: () {
-              if (reasonController.text.isNotEmpty) {
-                Navigator.pop(context, true);
-              }
-            },
-            child: const Text('رد'),
-          ),
-        ],
-      ),
+    final reason = await showAdminReasonDialog(
+      context,
+      title: 'رد مدرک مربیگری',
+      description: 'دلیل رد این مدرک برای مربی ارسال و در گزارش ممیزی ثبت می‌شود.',
+      confirmLabel: 'رد مدرک',
+      destructive: true,
     );
 
-    final reason = reasonController.text;
-    reasonController.dispose();
-
-    if (confirmed != true || reason.isEmpty) return;
+    if (reason == null || reason.isEmpty || !mounted) return;
 
     try {
       final success = await _adminService.rejectCertificate(
         certificateId,
         reason,
       );
+      if (success) {
+        await AdminConsoleService.instance.recordAudit(
+          module: 'moderation',
+          action: 'CERT_REJECTED',
+          severity: 'warning',
+          targetType: 'certificate',
+          targetId: certificateId,
+          summary: 'رد مدرک مربیگری',
+          reason: reason,
+        );
+      }
       if (mounted) {
         if (success) {
           ScaffoldMessenger.of(context).showSnackBar(

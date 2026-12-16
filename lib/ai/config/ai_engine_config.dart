@@ -34,9 +34,8 @@ class AiEngineConfig {
   /// مسیر مستقیم کلاینت → OpenAI (وب و موبایل وقتی OPENAI_USE_PROXY=false).
   static bool get usesDeviceDirectRoute => AppConfig.aiUsesDeviceDirectRoute;
 
-  /// فقط وقتی OPENAI_USE_PROXY=true و Edge Functions فعال است.
-  static bool get usesServerProxyRoute =>
-      AppConfig.openaiUseProxy && true;
+  /// فقط وقتی OPENAI_USE_PROXY=true فعال است.
+  static bool get usesServerProxyRoute => AppConfig.openaiUseProxy;
 
   static bool get canAttemptOpenAi =>
       useOpenAiEngine &&

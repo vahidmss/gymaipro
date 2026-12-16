@@ -181,6 +181,13 @@ abstract final class LlmWorkoutProgramValidator {
         t.contains('leg');
   }
 
+  static bool _isUpperDay(String label) {
+    final t = label.toLowerCase();
+    return t.contains('بالاتنه') ||
+        t.contains('بالا تنه') ||
+        t.contains('upper');
+  }
+
   static List<String> _dayFocusIssues(
     String label,
     List<String> muscles,
@@ -228,6 +235,20 @@ abstract final class LlmWorkoutProgramValidator {
       if (foreign > 0) {
         issues.add(
           'روز پا نباید سینه/زیربغل/سرشانه/بازو داشته باشد '
+          '(الان $foreign حرکت نامرتبط).',
+        );
+      }
+    }
+
+    if (_isUpperDay(label)) {
+      final ok = countWhere(LlmWorkoutMuscleTags.isUpperOk);
+      final foreign = countWhere(LlmWorkoutMuscleTags.isUpperForeign);
+      if (ok < 3) {
+        issues.add('روز بالاتنه باید عمدتاً سینه/پشت/سرشانه/بازو باشد.');
+      }
+      if (foreign > 0) {
+        issues.add(
+          'روز بالاتنه نباید حرکت پا یا پایین‌تنه داشته باشد '
           '(الان $foreign حرکت نامرتبط).',
         );
       }

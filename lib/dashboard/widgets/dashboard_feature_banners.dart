@@ -159,7 +159,7 @@ class DashboardAiBanner extends StatelessWidget {
       imageAlignment: const Alignment(0, -0.6),
       fallbackIcon: LucideIcons.bot,
       title: 'مربی هوش مصنوعی',
-      subtitle: 'برنامه، تغذیه و سوالات تمرینی',
+      subtitle: 'برنامه تمرینی، تحلیل پیشرفت و مشاوره هوشمند',
       actionIcon: LucideIcons.sparkles,
       goldAction: true,
       titleSize: 14.5.sp,

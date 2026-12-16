@@ -2,6 +2,7 @@ import { foodScale } from '../../common/food-stats';
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service';
 import { assertCanAssignProgram } from '../../common/program-access';
+import { identitySelect } from '../../common/social-access';
 import { CreateFoodDto, CreateMealPlanDto, LogMealDto } from './dto/nutrition.dto';
 
 @Injectable()
@@ -123,7 +124,7 @@ export class NutritionService {
     return this.prisma.mealPlan.findFirst({
       where: { athleteId, isActive: true },
       include: {
-        trainer: { include: { profile: true } },
+        trainer: { select: identitySelect },
         days: {
           orderBy: { dayNumber: 'asc' },
           include: {

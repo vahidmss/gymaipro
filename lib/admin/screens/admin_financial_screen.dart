@@ -85,6 +85,7 @@ class _AdminFinancialScreenState extends State<AdminFinancialScreen> {
     required String title,
     required int value,
     required Color color,
+    bool isCurrency = true,
   }) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     return Container(
@@ -125,7 +126,7 @@ class _AdminFinancialScreenState extends State<AdminFinancialScreen> {
           ),
           SizedBox(height: 8.h),
           Text(
-            PaymentConstants.formatAmount(value),
+            isCurrency ? PaymentConstants.formatAmount(value) : '$value',
             style: TextStyle(
               color: isDark ? AppTheme.darkTextColor : AppTheme.lightTextColor,
               fontSize: 24.sp,
@@ -240,6 +241,7 @@ class _AdminFinancialScreenState extends State<AdminFinancialScreen> {
                                 title: 'تعداد تراکنش',
                                 value: _report['transaction_count'] as int? ?? 0,
                                 color: Colors.purple,
+                                isCurrency: false,
                               ),
                             ),
                           ],

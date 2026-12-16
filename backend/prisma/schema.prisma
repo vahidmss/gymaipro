@@ -108,6 +108,12 @@ model User {
   trainerClients        TrainerClientRelation[] @relation("TrainerClients")
   athleteTrainers       TrainerClientRelation[] @relation("AthleteTrainers")
   trainerReviewsWritten TrainerReview[]       @relation("ReviewsWritten")
+  trainerClientNotes    TrainerClientNote[]   @relation("TrainerNotesAuthored")
+  athleteClientNotes    TrainerClientNote[]   @relation("AthleteNotesTarget")
+  trainerCheckIns       TrainerCheckIn[]      @relation("TrainerCheckIns")
+  athleteCheckIns       TrainerCheckIn[]      @relation("AthleteCheckIns")
+  programTemplates      TrainerProgramTemplate[] @relation("TrainerProgramTemplates")
+  adminAuditLogs        AdminAuditLog[]       @relation("AdminAuditActor")
   achievements          UserAchievement[]
   notifications         Notification[]
   aiChatLogs            AiChatLog[]
@@ -117,6 +123,7 @@ model User {
   trainerPurchases      TrainerPurchase[] @relation("PurchaseBuyer")
   trainerSales          TrainerPurchase[] @relation("PurchaseTrainer")
   trainerAccount        TrainerFinanceAccount?
+  trainerLedgerEntries  TrainerLedgerEntry[]
   payouts               FinancePayout[]
   featureUsages         FeatureUsage[]
   workoutDailyLogs      WorkoutDailyLog[]
@@ -510,6 +517,67 @@ model TrainerReview {
   @@map("trainer_reviews")
 }
 
+model TrainerClientNote {
+  id        String   @id @default(uuid())
+  trainerId String
+  trainer   User     @relation("TrainerNotesAuthored", fields: [trainerId], references: [id], onDelete: Cascade)
+  athleteId String
+  athlete   User     @relation("AthleteNotesTarget", fields: [athleteId], references: [id], onDelete: Cascade)
+  category  String   @default("general") // general, injury, goal, nutrition, milestone, reminder
+  content   String   @db.Text
+  tags      Json?
+  isPinned  Boolean  @default(false)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([trainerId, athleteId, isPinned, updatedAt])
+  @@map("trainer_client_notes")
+}
+
+model TrainerCheckIn {
+  id              String    @id @default(uuid())
+  trainerId       String
+  trainer         User      @relation("TrainerCheckIns", fields: [trainerId], references: [id], onDelete: Cascade)
+  athleteId       String
+  athlete         User      @relation("AthleteCheckIns", fields: [athleteId], references: [id], onDelete: Cascade)
+  submittedBy     String    @default("athlete") // athlete | trainer
+  status          String    @default("pending") // pending | reviewed
+  weightKg        Float?
+  sleepQuality    Int?      // 1..5
+  energyLevel     Int?      // 1..5
+  sorenessLevel   Int?      // 1..5
+  adherenceScore  Int?      // 0..100
+  notes           String?   @db.Text
+  photos          Json?
+  trainerFeedback String?   @db.Text
+  reviewedAt      DateTime?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  @@index([trainerId, status, createdAt])
+  @@index([trainerId, athleteId, createdAt])
+  @@map("trainer_check_ins")
+}
+
+model TrainerProgramTemplate {
+  id            String   @id @default(uuid())
+  trainerId     String
+  trainer       User     @relation("TrainerProgramTemplates", fields: [trainerId], references: [id], onDelete: Cascade)
+  kind          String   // workout | meal
+  title         String
+  description   String?  @db.Text
+  goalTag       String?
+  levelTag      String?
+  durationWeeks Int      @default(4)
+  payload       Json
+  usageCount    Int      @default(0)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  @@index([trainerId, kind, updatedAt])
+  @@map("trainer_program_templates")
+}
+
 // -------------------------------------------------------------
 // CHAT & MESSAGING
 // -------------------------------------------------------------
@@ -576,8 +644,8 @@ model ChatParticipantState {
 model Wallet {
   id           String              @id @default(uuid())
   userId       String              @unique
-  user         User                @relation(fields: [userId], references: [id], onDelete: Cascade)
-  balance      Float               @default(0) // Tomans
+  user         User                @relation(fields: [userId], references: [id], onDelete: Restrict)
+  balance      Float               @default(0) // Tomans (non-negative enforced by DB CHECK)
   isFrozen     Boolean             @default(false)
   createdAt    DateTime            @default(now())
   updatedAt    DateTime            @updatedAt
@@ -588,15 +656,17 @@ model Wallet {
 }
 
 model WalletTransaction {
-  id           String            @id @default(uuid())
-  walletId     String
-  wallet       Wallet            @relation(fields: [walletId], references: [id], onDelete: Cascade)
-  amount       Float             // positive = credit, negative = debit
-  type         TransactionType
-  status       TransactionStatus @default(SUCCESS)
-  description  String?
-  trackingCode String?
-  createdAt    DateTime          @default(now())
+  id                String            @id @default(uuid())
+  walletId          String
+  wallet            Wallet            @relation(fields: [walletId], references: [id], onDelete: Restrict)
+  amount            Float             // positive = credit, negative = debit (Tomans)
+  balanceBeforeRial BigInt?
+  balanceAfterRial  BigInt?
+  type              TransactionType
+  status            TransactionStatus @default(SUCCESS)
+  description       String?
+  trackingCode      String?
+  createdAt         DateTime          @default(now())
 
   @@index([walletId, createdAt])
   @@map("wallet_transactions")
@@ -605,11 +675,11 @@ model WalletTransaction {
 model PaymentSession {
   id          String         @id @default(uuid())
   userId      String
-  user        User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user        User           @relation(fields: [userId], references: [id], onDelete: Restrict)
   amount      Float          // Tomans
   gateway     PaymentGateway @default(ZIBAL)
   status      PaymentStatus  @default(INITIATED)
-  trackId     String?
+  trackId     String?        @unique
   refNumber   String?
   orderType   String         // WALLET_TOPUP, TRAINER_PROGRAM, AI_PLAN, VIP_SUBSCRIPTION
   orderData   Json?
@@ -777,6 +847,8 @@ model FinanceOrder {
   @@index([trainerId, createdAt])
   @@index([userId, createdAt])
   @@index([discountCodeId, status])
+  @@index([refNumber])
+  @@index([status, expiresAt])
   @@map("finance_orders")
 }
 
@@ -835,14 +907,30 @@ model TrainerPurchase {
 }
 
 model TrainerFinanceAccount {
-  userId        String @id
-  user          User @relation(fields: [userId], references: [id], onDelete: Restrict)
-  balanceRial   Int @default(0)
-  reservedRial  Int @default(0)
+  userId        String  @id
+  user          User    @relation(fields: [userId], references: [id], onDelete: Restrict)
+  balanceRial   BigInt  @default(0)
+  reservedRial  BigInt  @default(0)
   isFrozen      Boolean @default(false)
   freezeReason  String?
   updatedAt     DateTime @updatedAt
   @@map("trainer_finance_accounts")
+}
+
+model TrainerLedgerEntry {
+  id                String   @id @default(uuid())
+  trainerId         String
+  trainer           User     @relation(fields: [trainerId], references: [id], onDelete: Restrict)
+  type              String   // ESCROW_RELEASE, PAYOUT_COMPLETE, WALLET_TRANSFER, ADMIN_REFUND
+  amountRial        BigInt   // signed delta in Rials
+  balanceBeforeRial BigInt
+  balanceAfterRial  BigInt
+  reference         String?
+  metadata          Json?
+  createdAt         DateTime @default(now())
+
+  @@index([trainerId, createdAt])
+  @@map("trainer_ledger_entries")
 }
 
 model FinancePayout {
@@ -922,6 +1010,28 @@ model FinanceAudit {
   @@index([userId, createdAt])
   @@index([entityId, action])
   @@map("finance_audit")
+}
+
+model AdminAuditLog {
+  id          String   @id @default(uuid())
+  actorId     String
+  actor       User     @relation("AdminAuditActor", fields: [actorId], references: [id], onDelete: Restrict)
+  module      String   // users, moderation, finance, pricing, comms, system
+  action      String
+  severity    String   @default("info") // info, warning, critical
+  targetType  String?
+  targetId    String?
+  summary     String
+  reason      String?  @db.Text
+  beforeState Json?
+  afterState  Json?
+  createdAt   DateTime @default(now())
+
+  @@index([module, createdAt])
+  @@index([actorId, createdAt])
+  @@index([targetType, targetId])
+  @@index([severity, createdAt])
+  @@map("admin_audit_logs")
 }
 
 model FeatureUsage {

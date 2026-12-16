@@ -1,7 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
-import 'package:gymaipro/features/legal/legal_copy.dart';
-import 'package:gymaipro/features/legal/navigation/legal_routes.dart';
 import 'package:gymaipro/payment/models/coach_plan_catalog.dart';
 import 'package:gymaipro/payment/models/payment_plan.dart';
 import 'package:gymaipro/payment/models/subscription.dart';
@@ -9,7 +7,6 @@ import 'package:gymaipro/payment/screens/payment_screen.dart';
 import 'package:gymaipro/payment/services/subscription_service.dart';
 import 'package:gymaipro/payment/widgets/subscription_card.dart';
 import 'package:gymaipro/theme/app_theme.dart';
-import 'package:gymaipro/utils/support_launcher.dart';
 import 'package:gymaipro/utils/widget_safety_utils.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
@@ -189,12 +186,6 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
                   physics: const AlwaysScrollableScrollPhysics(),
                   padding: EdgeInsets.fromLTRB(16.w, 8.h, 16.w, 28.h),
                   children: [
-                    _DemoNoticeCard(
-                      onContact: () =>
-                          Navigator.pushNamed(context, LegalRoutes.about),
-                      onCall: () => SupportLauncher.openPhone(context),
-                    ),
-                    SizedBox(height: 16.h),
                     Text(
                       'خرید برنامه یعنی چه؟',
                       style: TextStyle(
@@ -251,8 +242,8 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
                     ),
                     SizedBox(height: 4.h),
                     Text(
-                      'یک محصول، یک قیمت — مدت دسترسی را ادمین تنظیم می‌کند '
-                      '(پیش‌فرض ${CoachPlanCatalog.defaultValidityDays} روز).',
+                      'یک بسته کامل برای ${CoachPlanCatalog.defaultValidityDays} روز — '
+                      'بدون تمدید خودکار، شروع اعتبار از لحظه تحویل برنامه.',
                       style: TextStyle(
                         fontFamily: AppTheme.fontFamily,
                         fontSize: 12.sp,
@@ -420,104 +411,6 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
                 ),
               ),
             ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _DemoNoticeCard extends StatelessWidget {
-  const _DemoNoticeCard({
-    required this.onContact,
-    required this.onCall,
-  });
-
-  final VoidCallback onContact;
-  final VoidCallback onCall;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: double.infinity,
-      padding: EdgeInsets.all(14.w),
-      decoration: BoxDecoration(
-        color: context.cardColor,
-        borderRadius: BorderRadius.circular(14.r),
-        border: Border.all(
-          color: AppTheme.goldColor.withValues(alpha: 0.35),
-        ),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Icon(LucideIcons.flaskConical, color: AppTheme.goldColor, size: 20.sp),
-              SizedBox(width: 8.w),
-              Expanded(
-                child: Text(
-                  'پرداخت امن از طریق زیبال',
-                  style: TextStyle(
-                    fontFamily: AppTheme.fontFamily,
-                    fontWeight: FontWeight.w800,
-                    fontSize: 13.sp,
-                    color: context.textColor,
-                  ),
-                ),
-              ),
-            ],
-          ),
-          SizedBox(height: 8.h),
-          Text(
-            'اگر می‌خواهی پلن را آزمایش کنی، باگ دیدی، یا نظری درباره قیمت/امکانات داری، '
-            'مستقیم بگو. شماره: ${LegalCopy.supportPhoneDisplay}',
-            style: TextStyle(
-              fontFamily: AppTheme.fontFamily,
-              fontSize: 12.5.sp,
-              height: 1.55,
-              color: context.textSecondary,
-            ),
-          ),
-          SizedBox(height: 12.h),
-          Row(
-            children: [
-              Expanded(
-                child: OutlinedButton(
-                  onPressed: onCall,
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: context.textColor,
-                    side: BorderSide(color: context.separatorColor),
-                  ),
-                  child: Text(
-                    'تماس',
-                    style: TextStyle(
-                      fontFamily: AppTheme.fontFamily,
-                      fontWeight: FontWeight.w700,
-                      fontSize: 13.sp,
-                    ),
-                  ),
-                ),
-              ),
-              SizedBox(width: 8.w),
-              Expanded(
-                child: FilledButton(
-                  onPressed: onContact,
-                  style: FilledButton.styleFrom(
-                    backgroundColor: context.actionFill,
-                    foregroundColor: context.actionOnFill,
-                  ),
-                  child: Text(
-                    'بازخورد',
-                    style: TextStyle(
-                      fontFamily: AppTheme.fontFamily,
-                      fontWeight: FontWeight.w800,
-                      fontSize: 13.sp,
-                    ),
-                  ),
-                ),
-              ),
-            ],
           ),
         ],
       ),

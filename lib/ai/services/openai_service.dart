@@ -49,6 +49,8 @@ class OpenAIService {
     int? maxTokens,
     Map<String, dynamic>? responseFormat,
     Duration? requestTimeout,
+    String? feature,
+    String? requestKey,
   }) async {
     _ensureCallable();
 
@@ -58,6 +60,8 @@ class OpenAIService {
       if (temperature != null) 'temperature': temperature,
       if (maxTokens != null) 'max_tokens': maxTokens,
       if (responseFormat != null) 'response_format': responseFormat,
+      if (feature != null) 'feature': feature,
+      if (requestKey != null) 'requestKey': requestKey,
     };
 
     final timeout = requestTimeout ?? const Duration(seconds: 90);
@@ -295,7 +299,7 @@ class OpenAIService {
     if (!AppConfig.openaiUseProxy || _useServerProxy || !_isNetworkError(e)) {
       return false;
     }
-    return true && GymBackend.instance.client.auth.currentSession != null;
+    return GymBackend.instance.client.auth.currentSession != null;
   }
 
   String _networkErrorMessage(Object e) {

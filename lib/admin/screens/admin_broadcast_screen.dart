@@ -2,7 +2,9 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
+import 'package:gymaipro/admin/console/admin_safety_dialogs.dart';
 import 'package:gymaipro/admin/services/admin_broadcast_service.dart';
+import 'package:gymaipro/admin/services/admin_console_service.dart';
 import 'package:gymaipro/theme/app_theme.dart';
 import 'package:gymaipro/utils/widget_safety_utils.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -108,6 +110,39 @@ class _AdminBroadcastScreenState extends State<AdminBroadcastScreen>
       return;
     }
 
+    if (_selectedTargetType == 'all') {
+      final confirmed = await showAdminTypeToConfirmDialog(
+        context,
+        title: 'تأیید ارسال همگانی به کل کاربران',
+        description:
+            'این اعلان برای تمامی کاربران فعال اپلیکیشن ارسال می‌شود و پس از ارسال قابل لغو نیست.\nعنوان: ${_titleController.text.trim()}',
+        keyword: 'ارسال',
+        confirmLabel: 'ارسال برای همه',
+      );
+      if (!confirmed || !mounted) return;
+    } else {
+      final ok = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: const Text('تأیید ارسال اعلان'),
+          content: Text(
+            'آیا از ارسال این پیام برای گروه «$_selectedTargetType» اطمینان دارید؟',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('انصراف'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              child: const Text('ارسال'),
+            ),
+          ],
+        ),
+      );
+      if (ok != true || !mounted) return;
+    }
+
     WidgetSafetyUtils.safeSetState(this, () => _isSending = true);
 
     try {
@@ -151,6 +186,22 @@ class _AdminBroadcastScreenState extends State<AdminBroadcastScreen>
 
       if (mounted) {
         if (result['success'] == true) {
+          unawaited(
+            AdminConsoleService.instance.recordAudit(
+              module: 'comms',
+              action: 'broadcast_sent',
+              severity: _selectedTargetType == 'all' ? 'critical' : 'warning',
+              summary: 'ارسال اعلان همگانی: ${_titleController.text.trim()}',
+              targetType: 'broadcast',
+              reason: _titleController.text.trim(),
+              afterState: {
+                'target_type': _selectedTargetType,
+                if (_selectedTargetType == 'topic')
+                  'topic': _topicController.text.trim(),
+                'title': _titleController.text.trim(),
+              },
+            ),
+          );
           WidgetSafetyUtils.safeShowSnackBar(
             context,
             (result['message'] as String?) ?? 'ارسال موفق',

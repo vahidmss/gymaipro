@@ -1,4 +1,4 @@
-﻿import 'package:gymaipro/utils/auth_helper.dart';
+import 'package:gymaipro/utils/auth_helper.dart';
 import 'package:gymaipro/core/backend_client.dart';
 
 class MyClubService {
@@ -55,6 +55,7 @@ class MyClubService {
       final pendingFriendRequests = await _db
           .from('friendship_requests')
           .select('id')
+          .eq('direction', 'received')
           .eq('requested_id', userId)
           .eq('status', 'pending');
 

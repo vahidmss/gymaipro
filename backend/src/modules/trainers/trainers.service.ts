@@ -47,6 +47,21 @@ export class TrainersService {
       ];
     }
 
+    const orderBy: any[] =
+      filters.sortBy === 'price_low'
+        ? [{ monthlyFee: 'asc' }, { id: 'asc' }]
+        : filters.sortBy === 'price_high'
+          ? [{ monthlyFee: 'desc' }, { id: 'asc' }]
+          : filters.sortBy === 'experience'
+            ? [{ experienceYears: 'desc' }, { score: 'desc' }, { id: 'asc' }]
+            : [
+                { isVerified: 'desc' },
+                { score: 'desc' },
+                { experienceYears: 'desc' },
+                { activeClientsCount: 'desc' },
+                { id: 'asc' },
+              ];
+
     const [total, items] = await Promise.all([
       this.prisma.trainerDetail.count({ where }),
       this.prisma.trainerDetail.findMany({
@@ -63,12 +78,13 @@ export class TrainersService {
             where: { isApproved: true },
           },
         },
+        orderBy,
         skip,
         take: limit,
       }),
     ]);
 
-    // Calculate smart ranking score
+    // Calculate smart ranking score (sorting is already applied consistently at DB level before pagination)
     const ranked = items.map((trainer) => {
       const ratingScore = (trainer.score || 5.0) * 0.4; // max 2.0
       const expScore = Math.min(trainer.experienceYears || 0, 15) / 15 * 1.5; // max 1.5
@@ -81,17 +97,6 @@ export class TrainersService {
         rankScore,
       };
     });
-
-    // Sort
-    if (filters.sortBy === 'price_low') {
-      ranked.sort((a, b) => a.monthlyFee - b.monthlyFee);
-    } else if (filters.sortBy === 'price_high') {
-      ranked.sort((a, b) => b.monthlyFee - a.monthlyFee);
-    } else if (filters.sortBy === 'experience') {
-      ranked.sort((a, b) => b.experienceYears - a.experienceYears);
-    } else {
-      ranked.sort((a, b) => b.rankScore - a.rankScore);
-    }
 
     return {
       total,
@@ -167,7 +172,12 @@ export class TrainersService {
    * Add certificate for trainer.
    */
   async addCertificate(userId: string, dto: AddCertificateDto) {
-    return this.compatibility.saveCertificate(userId, { title: dto.title, fileUrl: dto.fileUrl, issuing_organization: dto.organization });
+    return this.compatibility.saveCertificate(userId, {
+      title: dto.title,
+      fileUrl: dto.fileUrl,
+      issuing_organization: dto.organization,
+      issuedYear: dto.issuedYear,
+    });
   }
 
   /**

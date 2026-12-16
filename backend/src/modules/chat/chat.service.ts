@@ -81,10 +81,87 @@ export class ChatService {
     return this.conversationRow(conv, userId);
   }
   async getMyConversations(userId: string) {
-    const rows = await this.prisma.chatConversation.findMany({ where: {
-      OR: [{ participant1Id: userId }, { participant2Id: userId }], states: { none: { userId, isHidden: true } },
-    }, orderBy: { lastMessageAt: 'desc' }, take: 200 });
-    return Promise.all(rows.map(row => this.conversationRow(row, userId)));
+    const rows = await this.prisma.chatConversation.findMany({
+      where: {
+        OR: [{ participant1Id: userId }, { participant2Id: userId }],
+        states: { none: { userId, isHidden: true } },
+      },
+      orderBy: { lastMessageAt: 'desc' },
+      take: 200,
+    });
+    if (!rows.length) return [];
+
+    // Batch-load all participants, states, unread messages, and latest messages (<= 4 queries instead of 1,001 N+1).
+    const convIds = rows.map(r => r.id);
+    const participantIds = [...new Set(rows.flatMap(r => [r.participant1Id, r.participant2Id]).filter(Boolean) as string[])];
+
+    const [users, states, unreadMessages, recentMessages] = await Promise.all([
+      this.prisma.user.findMany({ where: { id: { in: participantIds } }, select: identitySelect }),
+      this.prisma.chatParticipantState.findMany({ where: { conversationId: { in: convIds } } }),
+      this.prisma.chatMessage.findMany({
+        where: { conversationId: { in: convIds }, isDeleted: false, isRead: false },
+        select: { conversationId: true, senderId: true, createdAt: true },
+      }),
+      this.prisma.chatMessage.findMany({
+        where: { conversationId: { in: convIds }, isDeleted: false },
+        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+        distinct: ['conversationId'],
+        select: { conversationId: true, text: true, mediaUrl: true, createdAt: true, senderId: true },
+      }),
+    ]);
+
+    const userMap = new Map(users.map(u => [u.id, u]));
+    const stateMap = new Map<string, any>();
+    for (const s of states) stateMap.set(`${s.conversationId}:${s.userId}`, s);
+    const latestMap = new Map(recentMessages.map(m => [m.conversationId, m]));
+    const unreadByConv = new Map<string, Array<{ senderId: string; createdAt: Date }>>();
+    for (const m of unreadMessages) {
+      const list = unreadByConv.get(m.conversationId);
+      if (list) list.push(m);
+      else unreadByConv.set(m.conversationId, [m]);
+    }
+
+    return rows.map(conv => {
+      const a = conv.participant1Id ? userMap.get(conv.participant1Id) : undefined;
+      const b = conv.participant2Id ? userMap.get(conv.participant2Id) : undefined;
+      const s1 = conv.participant1Id ? stateMap.get(`${conv.id}:${conv.participant1Id}`) : undefined;
+      const s2 = conv.participant2Id ? stateMap.get(`${conv.id}:${conv.participant2Id}`) : undefined;
+      const convUnread = unreadByConv.get(conv.id) || [];
+      const countUnread = (participantId: string | null | undefined, state: any) => {
+        if (!participantId) return 0;
+        const clearedMs = state?.clearedAt ? new Date(state.clearedAt).getTime() : null;
+        let total = 0;
+        for (const msg of convUnread) {
+          if (msg.senderId !== participantId && (clearedMs == null || msg.createdAt.getTime() > clearedMs)) {
+            total++;
+          }
+        }
+        return total;
+      };
+      const u1 = countUnread(conv.participant1Id, s1);
+      const u2 = countUnread(conv.participant2Id, s2);
+      const latest = latestMap.get(conv.id);
+      return {
+        ...conv,
+        user1_id: conv.participant1Id,
+        user2_id: conv.participant2Id,
+        user1_name: a?.profile?.displayName || a?.username,
+        user2_name: b?.profile?.displayName || b?.username,
+        user1_avatar: a?.profile?.avatarUrl,
+        user2_avatar: b?.profile?.avatarUrl,
+        last_message: latest?.text || (latest?.mediaUrl ? 'Media' : null),
+        last_message_at: latest?.createdAt || null,
+        last_message_sender_id: latest?.senderId,
+        user1_unread_count: u1,
+        user2_unread_count: u2,
+        user1_last_read_at: s1?.lastReadAt,
+        user2_last_read_at: s2?.lastReadAt,
+        otherUser: userId === conv.participant1Id ? b : a,
+        unreadCount: userId === conv.participant1Id ? u1 : u2,
+        created_at: conv.createdAt,
+        updated_at: conv.updatedAt,
+      };
+    });
   }
   async getMessages(conversationId: string, userId: string, page = 1, limit = 50, offset?: number, includeDeleted = false, tombstones = false) {
     const conv = await this.assertCanAccessConversation(userId, conversationId);

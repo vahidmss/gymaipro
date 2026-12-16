@@ -56,6 +56,83 @@ class ExerciseSafetyEngine {
           ),
         );
       }
+      if (_wristLimitation(normalized) && exercise.wristLoad >= 0.45) {
+        safe = false;
+        reasons.add(
+          ExerciseIntelligenceReason(
+            code: 'safety.wrist_risk',
+            subject: exercise.canonicalName,
+            because: <String>[
+              'Wrist load too high for limitation: $limitation',
+              'WristLoad=${exercise.wristLoad}',
+            ],
+          ),
+        );
+      }
+      if (_elbowLimitation(normalized) && exercise.elbowLoad >= 0.5) {
+        safe = false;
+        reasons.add(
+          ExerciseIntelligenceReason(
+            code: 'safety.elbow_risk',
+            subject: exercise.canonicalName,
+            because: <String>[
+              'Elbow load too high for limitation: $limitation',
+              'ElbowLoad=${exercise.elbowLoad}',
+            ],
+          ),
+        );
+      }
+      if (_hipLimitation(normalized) && exercise.hipLoad >= 0.55) {
+        safe = false;
+        reasons.add(
+          ExerciseIntelligenceReason(
+            code: 'safety.hip_risk',
+            subject: exercise.canonicalName,
+            because: <String>[
+              'Hip load too high for limitation: $limitation',
+              'HipLoad=${exercise.hipLoad}',
+            ],
+          ),
+        );
+      }
+      if (_neckLimitation(normalized) &&
+          (exercise.spineLoad >= 0.5 || exercise.shoulderLoad >= 0.75)) {
+        safe = false;
+        reasons.add(
+          ExerciseIntelligenceReason(
+            code: 'safety.neck_risk',
+            subject: exercise.canonicalName,
+            because: <String>[
+              'Axial/overhead load too high for neck limitation: $limitation',
+            ],
+          ),
+        );
+      }
+      if (_ankleLimitation(normalized) && exercise.kneeLoad >= 0.7) {
+        safe = false;
+        reasons.add(
+          ExerciseIntelligenceReason(
+            code: 'safety.ankle_risk',
+            subject: exercise.canonicalName,
+            because: <String>[
+              'High-impact / deep-flexion lower load unsafe for ankle: $limitation',
+            ],
+          ),
+        );
+      }
+      if (_pregnancyOrHypertension(normalized) &&
+          (exercise.spineLoad >= 0.7 || exercise.injuryRisk >= 0.65)) {
+        safe = false;
+        reasons.add(
+          ExerciseIntelligenceReason(
+            code: 'safety.medical_precaution',
+            subject: exercise.canonicalName,
+            because: <String>[
+              'Heavy axial / Valsalva-prone movement excluded for: $limitation',
+            ],
+          ),
+        );
+      }
     }
 
     final meaningfulLimitations =
@@ -91,18 +168,68 @@ class ExerciseSafetyEngine {
   }
 
   bool _kneeLimitation(String limitation) {
-    return limitation.contains('زانو') || limitation.contains('knee');
+    return limitation.contains('زانو') ||
+        limitation.contains('knee') ||
+        limitation.contains('مینیسک') ||
+        limitation.contains('رباط') ||
+        limitation.contains('acl') ||
+        limitation.contains('پاتلا') ||
+        limitation.contains('غضروف');
   }
 
   bool _shoulderLimitation(String limitation) {
-    return limitation.contains('شانه') || limitation.contains('shoulder');
+    return limitation.contains('شانه') ||
+        limitation.contains('سرشانه') ||
+        limitation.contains('کتف') ||
+        limitation.contains('روتاتور') ||
+        limitation.contains('shoulder');
   }
 
   bool _backLimitation(String limitation) {
     return limitation.contains('کمر') ||
         limitation.contains('پشت') ||
         limitation.contains('back') ||
-        limitation.contains('دیسک');
+        limitation.contains('دیسک') ||
+        limitation.contains('سیاتیک') ||
+        limitation.contains('ستون فقرات') ||
+        limitation.contains('مهره');
+  }
+
+  bool _wristLimitation(String limitation) {
+    return (limitation.contains('مچ') && !limitation.contains('مچ پا')) ||
+        limitation.contains('wrist') ||
+        limitation.contains('تونل کارپال');
+  }
+
+  bool _elbowLimitation(String limitation) {
+    return limitation.contains('آرنج') ||
+        limitation.contains('elbow') ||
+        limitation.contains('تنیس البو');
+  }
+
+  bool _hipLimitation(String limitation) {
+    return limitation.contains('لگن') ||
+        limitation.contains('کشاله') ||
+        limitation.contains('hip');
+  }
+
+  bool _neckLimitation(String limitation) {
+    return limitation.contains('گردن') || limitation.contains('neck');
+  }
+
+  bool _ankleLimitation(String limitation) {
+    return limitation.contains('مچ پا') ||
+        limitation.contains('آشیل') ||
+        limitation.contains('ankle');
+  }
+
+  bool _pregnancyOrHypertension(String limitation) {
+    return limitation.contains('بارداری') ||
+        limitation.contains('حاملگی') ||
+        limitation.contains('pregnant') ||
+        limitation.contains('فشار خون') ||
+        limitation.contains('پرفشاری') ||
+        limitation.contains('hypertension');
   }
 
   bool _isNoInjuryLabel(String limitation) {

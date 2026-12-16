@@ -189,7 +189,9 @@ class ProgressUsageBanner extends StatelessWidget {
                   ),
                   SizedBox(height: 4.h),
                   Text(
-                    isNearLimit
+                    stats.remainingFree <= 0
+                        ? 'سقف تحلیل رایگان تمام شده — با برنامه مربی هوشمند نامحدود تحلیل کن'
+                        : stats.remainingFree == 1
                         ? 'یک تحلیل رایگان باقی مانده'
                         : '${stats.remainingFree} تحلیل رایگان باقی مانده',
                     style: TextStyle(

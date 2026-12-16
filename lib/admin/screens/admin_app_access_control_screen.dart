@@ -2,6 +2,8 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
+import 'package:gymaipro/admin/console/admin_safety_dialogs.dart';
+import 'package:gymaipro/admin/services/admin_console_service.dart';
 import 'package:gymaipro/services/app_access_control_service.dart';
 import 'package:gymaipro/theme/app_theme.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -66,16 +68,69 @@ class _AdminAppAccessControlScreenState
 
   Future<void> _save() async {
     if (_isSaving) return;
+    final minV = _minVersionController.text.trim();
+    final latestV = _latestVersionController.text.trim();
+    final updateUrl = _updateUrlController.text.trim();
+    final semver = RegExp(r'^\d+\.\d+\.\d+(\+\d+)?$');
+    if ((minV.isNotEmpty && !semver.hasMatch(minV)) ||
+        (latestV.isNotEmpty && !semver.hasMatch(latestV))) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('فرمت نسخه باید مانند 1.2.3 باشد'),
+          backgroundColor: AppTheme.errorColor,
+        ),
+      );
+      return;
+    }
+    if (updateUrl.isNotEmpty &&
+        !(updateUrl.startsWith('https://') || updateUrl.startsWith('http://'))) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('لینک بروزرسانی باید با https:// شروع شود'),
+          backgroundColor: AppTheme.errorColor,
+        ),
+      );
+      return;
+    }
+    if (_config.maintenanceMode || _config.forceUpdate) {
+      final ok = await showAdminTypeToConfirmDialog(
+        context,
+        title: 'تأیید اعمال محدودیت سراسری اپ',
+        description:
+            'فعال کردن حالت تعمیر یا آپدیت اجباری فوراً دسترسی همه کاربران را تحت تأثیر قرار می‌دهد.',
+        keyword: 'تایید',
+        confirmLabel: 'اعمال روی کل اپ',
+      );
+      if (!ok || !mounted) return;
+    }
     setState(() => _isSaving = true);
     final success = await _service.upsertConfig(
       _config.copyWith(
         maintenanceMessage: _maintenanceMessageController.text.trim(),
-        minSupportedVersion: _minVersionController.text.trim(),
-        latestVersion: _latestVersionController.text.trim(),
-        updateUrl: _updateUrlController.text.trim(),
+        minSupportedVersion: minV,
+        latestVersion: latestV,
+        updateUrl: updateUrl,
         aiChatUnavailableMessage: _aiChatMessageController.text.trim(),
       ),
     );
+    if (success) {
+      await AdminConsoleService.instance.recordAudit(
+        module: 'system',
+        action: 'APP_ACCESS_CONTROL_UPDATED',
+        severity: (_config.maintenanceMode || _config.forceUpdate)
+            ? 'critical'
+            : 'warning',
+        targetType: 'system_config',
+        summary:
+            'بروزرسانی کنترل دسترسی اپ (تعمیر: ${_config.maintenanceMode} · آپدیت اجباری: ${_config.forceUpdate})',
+        afterState: <String, dynamic>{
+          'maintenanceMode': _config.maintenanceMode,
+          'forceUpdate': _config.forceUpdate,
+          'minSupportedVersion': minV,
+          'latestVersion': latestV,
+        },
+      );
+    }
     if (!mounted) return;
     if (success) {
       _auditLogs = await _service.getAuditLogs();

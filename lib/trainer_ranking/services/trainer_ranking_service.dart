@@ -22,9 +22,6 @@ class TrainerRankingService {
   final ProfileRepository _profiles = ProfileRepository.instance;
   static const String _cacheKey = 'trainer_rankings_v2';
   static const Duration _cacheExpiry = Duration(minutes: 10);
-  static Future<void>? _bulkRankUpdateInFlight;
-  static DateTime? _lastBulkRankUpdate;
-  static const Duration _bulkRankUpdateCooldown = Duration(minutes: 10);
 
   // Check if cache is still valid
   Future<bool> get _isCacheValid async {
@@ -63,59 +60,10 @@ class TrainerRankingService {
         }
       }
 
-      // Full list screen may refresh rankings; dashboard preview uses stored ranks.
-      if (!skipBulkRankUpdate) {
-        await _updateAllTrainerRankings();
-      }
-
+      // Backend computes trainer rankings and active_clients_count atomically.
+      // Never trigger bulk client-side profile writes or full-table scans from an athlete screen.
       final response = await _profiles.fetchTrainersByRanking();
-      final trainers = response.map(_convertTrainerToUserProfile).toList();
-
-      // --- محاسبه تعداد شاگردان ---
-      // 1) شاگردان حقیقی از جدول trainer_clients با وضعیت active
-      final trainerClients = await _backend
-          .from('trainer_clients')
-          .select('trainer_id, client_id, status');
-
-      final Map<String, Set<String>> activeClientsByTrainer = {};
-      for (final rel in trainerClients) {
-        final m = Map<String, dynamic>.from(rel);
-        if (m['status'] == 'active' &&
-            m['trainer_id'] != null &&
-            m['client_id'] != null) {
-          final trainerId = m['trainer_id'] as String;
-          final clientId = m['client_id'] as String;
-          activeClientsByTrainer.putIfAbsent(trainerId, () => <String>{});
-          activeClientsByTrainer[trainerId]!.add(clientId);
-        }
-      }
-
-      // 2) شاگردان بر اساس برنامه‌های ساخته‌شده (برای سناریوی AI که رابطه مستقیم ندارند)
-      final workoutPrograms = await _backend
-          .from('workout_programs')
-          .select('trainer_id, user_id');
-
-      final Map<String, Set<String>> programStudentsByTrainer = {};
-      for (final program in workoutPrograms) {
-        final m = Map<String, dynamic>.from(program);
-        final String? trainerId = m['trainer_id'] as String?;
-        final String? userId = m['user_id'] as String?;
-        if (trainerId != null && userId != null) {
-          programStudentsByTrainer.putIfAbsent(trainerId, () => <String>{});
-          programStudentsByTrainer[trainerId]!.add(userId);
-        }
-      }
-
-      final updated = trainers.map((t) {
-        if (t.id == null) return t;
-        final id = t.id!;
-        final active = activeClientsByTrainer[id]?.length ?? 0;
-        // اگر مربی شاگرد فعال دارد همان عدد نمایش داده شود؛
-        // در غیر این صورت تعداد شاگردانِ بدست‌آمده از برنامه‌ها نمایش داده شود.
-        final byPrograms = programStudentsByTrainer[id]?.length ?? 0;
-        final count = active > 0 ? active : byPrograms;
-        return t.copyWith(studentCount: count);
-      }).toList();
+      final updated = response.map(_convertTrainerToUserProfile).toList();
 
       // ترتیب قطعی بر اساس امتیاز لیگ (همان دیتیل مربی)
       _sortByLeagueScore(updated);
@@ -330,82 +278,6 @@ class TrainerRankingService {
           .eq('role', 'trainer');
     } catch (e) {
       debugPrint('خطا در به‌روزرسانی آمار مربی: $e');
-    }
-  }
-
-  // به‌روزرسانی ranking همه مربیان
-  Future<void> _updateAllTrainerRankings() async {
-    if (_bulkRankUpdateInFlight != null) {
-      return _bulkRankUpdateInFlight!;
-    }
-    if (_lastBulkRankUpdate != null &&
-        DateTime.now().difference(_lastBulkRankUpdate!) <
-            _bulkRankUpdateCooldown) {
-      return;
-    }
-
-    final future = _runBulkRankUpdate();
-    _bulkRankUpdateInFlight = future;
-    try {
-      await future;
-      _lastBulkRankUpdate = DateTime.now();
-    } finally {
-      if (identical(_bulkRankUpdateInFlight, future)) {
-        _bulkRankUpdateInFlight = null;
-      }
-    }
-  }
-
-  Future<void> _runBulkRankUpdate() async {
-    try {
-      final trainersResponse = await _profiles.fetchProfilesByRole(
-        'trainer',
-      );
-
-      if (trainersResponse.isEmpty) return;
-
-      final trainerIds = trainersResponse
-          .map((t) => (t as Map)['id']?.toString() ?? '')
-          .where((id) => id.isNotEmpty)
-          .toList();
-      if (trainerIds.isEmpty) return;
-
-      // همان معیار امتیاز لیگ که در دیتیل مربی نمایش داده می‌شود
-      final leagueService = TrainerLeaguePointsService();
-      final scored = await Future.wait(
-        trainerIds.map((id) async {
-          final points = await leagueService.computeTotalPoints(id);
-          return <String, Object>{'id': id, 'score': points};
-        }),
-      );
-
-      scored.sort(
-        (a, b) => (b['score']! as int).compareTo(a['score']! as int),
-      );
-
-      for (var i = 0; i < scored.length; i++) {
-        final trainerId = scored[i]['id']! as String;
-        final score = scored[i]['score']! as int;
-        final ranking = i + 1;
-
-        await _backend
-            .from('profiles')
-            .update({
-              'ranking': ranking,
-              'trainer_score': score,
-              'updated_at': DateTime.now().toIso8601String(),
-            })
-            .eq('id', trainerId)
-            .eq('role', 'trainer');
-      }
-
-      // کش قدیمی را باطل کن تا لیست با رتبهٔ تازه بیاید
-      await CacheService.clear(_cacheKey);
-      debugPrint(
-        '✅ Ranking مربیان با امتیاز لیگ به‌روزرسانی شد (${scored.length} نفر)',
-      );
-    } catch (e) {
-      debugPrint('خطا در به‌روزرسانی ranking مربیان: $e');
     }
   }
 

@@ -206,14 +206,25 @@ class LiveWorkoutCompletionService {
     required int completedSets,
   }) async {
     final prefs = _preferences ?? await SharedPreferences.getInstance();
+    final now = DateTime.now();
     final fatigue = (completedSets * 2).clamp(0, 40);
-    final previous =
+    var baseline =
         int.tryParse(prefs.getString('recovery_score_$userId') ?? '') ?? 70;
-    final next = (previous - fatigue).clamp(15, 100);
+    final rawPrevAt = prefs.getString('last_workout_completed_at_$userId');
+    final prevAt = DateTime.tryParse(rawPrevAt ?? '');
+    if (prevAt != null) {
+      final restDays = now
+          .difference(DateTime(prevAt.year, prevAt.month, prevAt.day))
+          .inDays;
+      if (restDays > 0) {
+        baseline = (baseline + restDays * 10).clamp(baseline, 100);
+      }
+    }
+    final next = (baseline - fatigue).clamp(15, 100);
     await prefs.setString('recovery_score_$userId', '$next');
     await prefs.setString(
       'last_workout_completed_at_$userId',
-      DateTime.now().toIso8601String(),
+      now.toIso8601String(),
     );
   }
 

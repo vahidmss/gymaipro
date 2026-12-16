@@ -45,23 +45,24 @@ export class SmsService {
    * Send pattern SMS via Payamito / IPPanel BaseServiceNumber.
    */
   async sendPattern(phone: string, bodyId: number, parameters: string[]): Promise<boolean> {
+    const nodeEnv = String(this.configService.get('NODE_ENV') || '').trim().toLowerCase();
     if (this.configService.get('SMS_TRANSPORT') === 'console') {
-      if (this.configService.get('NODE_ENV') === 'production') return false;
+      if (nodeEnv !== 'development' && nodeEnv !== 'test') return false;
       this.logger.log('Local SMS simulator: delivery skipped (development only).');
       return true;
     }
     const normalizedPhone = this.normalizePhone(phone);
-    const text = parameters.map((p) => p.trim()).join(';');
+    const text = parameters.map((p) => p.replace(/[;\r\n]+/g, ' ').trim()).join(';');
 
     if (!this.username || !this.password || !bodyId) {
-      if (this.configService.get('NODE_ENV') === 'production') {
-        this.logger.error('SMS credentials are required in production');
+      if (nodeEnv !== 'development' && nodeEnv !== 'test') {
+        this.logger.error('SMS credentials are required outside local development/test');
         return false;
       }
       this.logger.warn(
-        `[DEV SMS SIMULATOR] Payamito credentials or BodyID not set. To: ${normalizedPhone}, BodyID: ${bodyId}, Text: "${text}"`,
+        `[DEV SMS SIMULATOR] Payamito credentials or BodyID not set. To: ${normalizedPhone}, BodyID: ${bodyId}`,
       );
-      return true; // Simulate success in dev
+      return true; // Simulate success only in explicit dev/test
     }
 
     try {
@@ -83,7 +84,24 @@ export class SmsService {
         },
       );
 
-      this.logger.log(`Payamito SMS response: ${JSON.stringify(response.data)}`);
+      const data = response.data as Record<string, any> | undefined;
+      const retStatus = Number(data?.RetStatus ?? data?.retStatus);
+      const rawValue = String(data?.Value ?? data?.value ?? '').trim();
+      const numericValue = Number(rawValue);
+      const accepted =
+        retStatus === 1 &&
+        rawValue.length >= 4 &&
+        Number.isFinite(numericValue) &&
+        numericValue > 0;
+
+      if (!accepted) {
+        this.logger.error(
+          `Payamito SMS gateway rejected message (RetStatus=${retStatus}, StrRetStatus=${String(data?.StrRetStatus ?? '')})`,
+        );
+        return false;
+      }
+
+      this.logger.log(`Payamito SMS accepted (RetStatus=${retStatus})`);
       return true;
     } catch (error) {
       this.logger.error('Payamito SMS request failed', axios.isAxiosError(error) ? error.response?.status : 'Unknown transport error');

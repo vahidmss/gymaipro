@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
+import 'package:gymaipro/admin/console/admin_safety_dialogs.dart';
+import 'package:gymaipro/admin/services/admin_console_service.dart';
 import 'package:gymaipro/admin/services/admin_service.dart';
 import 'package:gymaipro/payment/utils/payment_constants.dart';
 import 'package:gymaipro/theme/app_theme.dart';
@@ -50,45 +52,55 @@ class _AdminPaymentsScreenState extends State<AdminPaymentsScreen> {
     }
   }
 
+  final Set<String> _refundingIds = <String>{};
+
   Future<void> _refundTransaction(String transactionId) async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('بازپرداخت تراکنش'),
-        content: const Text('آیا مطمئن هستید که می‌خواهید این تراکنش را بازپرداخت کنید؟'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('لغو'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: const Text('بازپرداخت'),
-          ),
-        ],
-      ),
+    if (_refundingIds.contains(transactionId)) return;
+    final reason = await showAdminReasonDialog(
+      context,
+      title: 'بازپرداخت تراکنش مالی',
+      description:
+          'مبلغ این تراکنش به کیف پول کاربر مسترد شده و دلیل آن در گزارش ممیزی ثبت می‌شود.',
+      confirmLabel: 'انجام بازپرداخت',
+      destructive: true,
     );
 
-    if (confirmed != true) return;
+    if (reason == null || !mounted) return;
 
-    final success = await _adminService.refundTransaction(transactionId);
-    if (mounted) {
+    setState(() => _refundingIds.add(transactionId));
+    try {
+      final success = await _adminService.refundTransaction(transactionId);
       if (success) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('تراکنش با موفقیت بازپرداخت شد'),
-            backgroundColor: Colors.green,
-          ),
-        );
-        _loadTransactions();
-      } else {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('خطا در بازپرداخت تراکنش'),
-            backgroundColor: Colors.red,
-          ),
+        await AdminConsoleService.instance.recordAudit(
+          module: 'finance',
+          action: 'PAYMENT_REFUNDED',
+          severity: 'critical',
+          targetType: 'payment',
+          targetId: transactionId,
+          summary: 'بازپرداخت تراکنش مالی',
+          reason: reason,
         );
       }
+      if (mounted) {
+        if (success) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('تراکنش با موفقیت بازپرداخت شد'),
+              backgroundColor: Colors.green,
+            ),
+          );
+          _loadTransactions();
+        } else {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('خطا در بازپرداخت تراکنش'),
+              backgroundColor: Colors.red,
+            ),
+          );
+        }
+      }
+    } finally {
+      if (mounted) setState(() => _refundingIds.remove(transactionId));
     }
   }
 

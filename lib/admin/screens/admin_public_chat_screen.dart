@@ -138,63 +138,63 @@ class _AdminPublicChatScreenState extends State<AdminPublicChatScreen> {
 
     final confirmed = await showDialog<bool>(
       context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('مسدود کردن در چت عمومی'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Text('مدت مسدودیت را انتخاب کنید:'),
-            const SizedBox(height: 8),
-            DropdownButton<Duration>(
-              value: selectedDuration,
-              items: const [
-                DropdownMenuItem(
-                  value: Duration(days: 1),
-                  child: Text('۱ روز'),
-                ),
-                DropdownMenuItem(
-                  value: Duration(days: 3),
-                  child: Text('۳ روز'),
-                ),
-                DropdownMenuItem(
-                  value: Duration(days: 7),
-                  child: Text('۷ روز'),
-                ),
-                DropdownMenuItem(
-                  value: Duration(days: 30),
-                  child: Text('۳۰ روز'),
-                ),
-              ],
-              onChanged: (value) {
-                if (value != null) {
-                  selectedDuration = value;
-                  // ignore: invalid_use_of_protected_member
-                  (context as Element).markNeedsBuild();
-                }
-              },
-            ),
-            const SizedBox(height: 12),
-            TextField(
-              controller: reasonController,
-              maxLines: 4,
-              decoration: const InputDecoration(
-                labelText: 'متن پیام / دلیل بلاک',
-                border: OutlineInputBorder(),
+      builder: (dialogCtx) => StatefulBuilder(
+        builder: (dialogCtx, setDialogState) => AlertDialog(
+          title: const Text('مسدود کردن در چت عمومی'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Text('مدت مسدودیت را انتخاب کنید:'),
+              const SizedBox(height: 8),
+              DropdownButton<Duration>(
+                value: selectedDuration,
+                items: const [
+                  DropdownMenuItem(
+                    value: Duration(days: 1),
+                    child: Text('۱ روز'),
+                  ),
+                  DropdownMenuItem(
+                    value: Duration(days: 3),
+                    child: Text('۳ روز'),
+                  ),
+                  DropdownMenuItem(
+                    value: Duration(days: 7),
+                    child: Text('۷ روز'),
+                  ),
+                  DropdownMenuItem(
+                    value: Duration(days: 30),
+                    child: Text('۳۰ روز'),
+                  ),
+                ],
+                onChanged: (value) {
+                  if (value != null) {
+                    setDialogState(() => selectedDuration = value);
+                  }
+                },
               ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: reasonController,
+                maxLines: 4,
+                decoration: const InputDecoration(
+                  labelText: 'متن پیام / دلیل بلاک',
+                  border: OutlineInputBorder(),
+                ),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogCtx, false),
+              child: const Text('لغو'),
+            ),
+            TextButton(
+              onPressed: () => Navigator.pop(dialogCtx, true),
+              style: TextButton.styleFrom(foregroundColor: Colors.red),
+              child: const Text('مسدود کن'),
             ),
           ],
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('لغو'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(context, true),
-            style: TextButton.styleFrom(foregroundColor: Colors.red),
-            child: const Text('مسدود کن'),
-          ),
-        ],
       ),
     );
 

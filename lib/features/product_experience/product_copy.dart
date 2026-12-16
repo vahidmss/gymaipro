@@ -88,7 +88,7 @@ abstract final class ProductCopy {
   @Deprecated('Use coachLoadFailed')
   static const String previewLoadFailed = coachLoadFailed;
   static const String buildProgram = 'ساخت برنامه';
-  static const String buildProgramCta = 'بساز برنامه‌ام';
+  static const String buildProgramCta = 'برنامه‌ام را بساز';
   static const String buildProgramAlreadyPaidHint = 'قبلاً حساب شده';
   static const String buildProgramPayOnBuildHint =
       'با زدن «بساز»، هزینه گرفته می‌شه. '

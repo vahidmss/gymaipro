@@ -95,9 +95,15 @@ void main() {
       );
 
       expect(plan.budget.maxTokens, PromptBudget.standard.maxTokens);
-      expect(plan.budget.availablePromptTokens, 2800);
+      expect(
+        plan.budget.availablePromptTokens,
+        PromptBudget.standard.availableInputTokens,
+      );
       expect(plan.estimatedTokens, greaterThan(0));
-      expect(plan.budget.remainingTokens, 2800 - plan.estimatedTokens);
+      expect(
+        plan.budget.remainingTokens,
+        PromptBudget.standard.availableInputTokens - plan.estimatedTokens,
+      );
     });
 
     test('sorts sections by priority', () {

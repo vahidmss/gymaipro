@@ -17,6 +17,7 @@ class SubscriptionCapabilityMap {
         CoachSubscriptionPlan.coachPro: <CoachCapability>{
           CoachCapability.generateWorkout,
           CoachCapability.modifyWorkout,
+          CoachCapability.analyzeProgress,
           CoachCapability.explainHeatmap,
           CoachCapability.recoveryAnalysis,
           CoachCapability.advancedMemory,

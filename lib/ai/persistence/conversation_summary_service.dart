@@ -155,6 +155,7 @@ class ConversationSummaryService {
       ],
       maxTokens: 280,
       temperature: 0.2,
+      feature: 'conversation_summary',
     );
   }
 }

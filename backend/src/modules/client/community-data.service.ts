@@ -99,7 +99,11 @@ export class CommunityDataService {
       if (kind === 'custom_exercises' || kind === 'custom_music') {
         if (typeof data.title !== 'string' || !data.title.trim() || data.title.length > 200 || !['public','private'].includes(data.visibility || 'private')) throw new BadRequestException();
         data.created_by = owner; data.visibility ||= 'private';
-        if (kind === 'custom_exercises' && !admin) data.approved = (previous?.data as any)?.approved === true;
+        if (kind === 'custom_exercises' && !admin) {
+          const wasApproved = (previous?.data as any)?.approved === true;
+          data.approved = wasApproved;
+          data.is_public = wasApproved ? data.is_public === true : false;
+        }
       }
       if (kind === 'exercise_comments') {
         if (typeof data.content !== 'string' || !data.content.trim() || data.content.length > 5000 || data.rating != null && (!Number.isInteger(data.rating) || data.rating < 1 || data.rating > 5)) throw new BadRequestException('Invalid comment');

@@ -147,12 +147,17 @@ export class FinanceService {
     this.store.changed(user, ...(row.trainerId ? [row.trainerId] : []));
     return this.receipt(row);
   }
+  paymentStartUrl(trackId: string) {
+    return typeof this.gateway?.startUrl === "function"
+      ? this.gateway.startUrl(trackId)
+      : `https://gateway.zibal.ir/start/${trackId}`;
+  }
   receipt(row: FinanceOrder) {
     const snapshot = object(row.snapshot);
     const paymentUrl =
       row.trackId &&
       !["completed", "refunded", "cancelled", "failed"].includes(row.status)
-        ? `https://gateway.zibal.ir/start/${row.trackId}`
+        ? this.paymentStartUrl(row.trackId)
         : null;
     return {
       success: ["completed", "pending", "processing"].includes(row.status),
@@ -209,7 +214,19 @@ export class FinanceService {
     if (row.status === "completed" || row.status === "refunded")
       return this.receipt(row);
     // Callback query strings never prove success. Only the configured merchant's response does.
-    const verified = await this.gateway.verify(trackId);
+    let verified = await this.gateway.verify(trackId);
+    if (verified.result === 201 && verified.amount == null && typeof this.gateway.inquiry === "function") {
+      const inquiry = await this.gateway.inquiry(trackId);
+      if (inquiry.result === 100 && inquiry.status === 1) {
+        verified = {
+          ...verified,
+          amount: inquiry.amount,
+          refNumber: verified.refNumber ?? inquiry.refNumber,
+          orderId: verified.orderId ?? inquiry.orderId,
+          status: inquiry.status,
+        };
+      }
+    }
     if (
       ![100, 201].includes(verified.result) ||
       verified.amount !== row.amountRial ||
@@ -229,18 +246,13 @@ export class FinanceService {
       const owner = await tx.user.findUniqueOrThrow({
         where: { id: row.userId },
       });
-      if (
-        ["failed", "cancelled"].includes(current.status) ||
-        current.expiresAt < new Date() ||
-        !owner.isActive ||
-        owner.isBanned
-      ) {
+      const refundSettledToWallet = async (reasonText: string) => {
         await this.store.walletDelta(
           tx,
           row.userId,
           row.amountRial,
           "DEPOSIT",
-          "بازگشت پرداخت سفارش منقضی یا لغوشده به کیف پول",
+          reasonText,
           row.id,
         );
         await this.store.audit(
@@ -249,15 +261,31 @@ export class FinanceService {
           row.userId,
           "late_payment_refund",
           row.id,
-          {},
+          { reason: reasonText },
           `late-refund:${row.id}`,
         );
         return tx.financeOrder.update({
           where: { id: row.id },
           data: { status: "refunded", fulfilledAt: new Date() },
         });
+      };
+      if (
+        ["failed", "cancelled"].includes(current.status) ||
+        current.expiresAt < new Date() ||
+        !owner.isActive ||
+        owner.isBanned
+      ) {
+        return refundSettledToWallet("بازگشت پرداخت سفارش منقضی یا لغوشده به کیف پول");
       }
-      return this.fulfill(tx, receipt);
+      try {
+        return await this.fulfill(tx, receipt);
+      } catch (err) {
+        if (err instanceof BadRequestException || err instanceof NotFoundException) {
+          // Bank debit already settled: never strand customer funds on unfulfillable target.
+          return refundSettledToWallet("بازگشت خودکار پرداخت تسویه‌شده به‌دلیل عدم امکان تکمیل سفارش");
+        }
+        throw err;
+      }
     });
     this.store.changed(row.userId, ...(row.trainerId ? [row.trainerId] : []));
     return this.receipt(saved);
@@ -822,14 +850,22 @@ export class FinanceService {
           },
         },
       });
+      const deliveries = object(object(row.metadata).deliveries);
+      const hasPartialDelivery = Object.keys(deliveries).length > 0;
+      const escrowBlocked =
+        row.releasedAt != null ||
+        ["frozen", "withdrawable", "refunded"].includes(row.escrowStatus);
+      const relationWasAccepted =
+        relation?.status === "ACCEPTED" || relation?.startDate != null;
       if (
         row.order.status !== "completed" ||
         row.programSentAt ||
-        (actor === row.userId &&
-          (row.status === "active" || relation?.status === "ACCEPTED"))
+        hasPartialDelivery ||
+        escrowBlocked ||
+        (actor === row.userId && (row.status === "active" || relationWasAccepted))
       ) {
         throw new BadRequestException(
-          "پس از پذیرش یا تحویل، بازپرداخت نیاز به بررسی مدیر دارد",
+          "پس از پذیرش، تحویل، آزادسازی یا مسدودی امانت، بازپرداخت نیاز به بررسی مدیر دارد",
         );
       }
       const why = text(reason || "لغو درخواست پیش از تحویل", "علت", 1000);
@@ -896,11 +932,28 @@ export class FinanceService {
       create: { userId: trainer },
       update: {},
     });
-    integer(account.balanceRial + amount, "درآمد");
+    const beforeBalance = Number(account.balanceRial);
+    const nextBalance = beforeBalance + amount;
+    if (!Number.isSafeInteger(nextBalance) || nextBalance < 0) {
+      throw new BadRequestException("سقف عددی موجودی حساب مربی پر شده است؛ لطفاً ابتدا تسویه انجام دهید");
+    }
     await tx.trainerFinanceAccount.update({
       where: { userId: trainer },
-      data: { balanceRial: { increment: amount } },
+      data: { balanceRial: { increment: BigInt(amount) } },
     });
+    if ((tx as any).trainerLedgerEntry?.create) {
+      await (tx as any).trainerLedgerEntry.create({
+        data: {
+          trainerId: trainer,
+          type: "ESCROW_RELEASE",
+          amountRial: BigInt(amount),
+          balanceBeforeRial: BigInt(beforeBalance),
+          balanceAfterRial: BigInt(nextBalance),
+          reference: rows.map((r) => r.id).join(",").slice(0, 200),
+          metadata: { purchaseIds: rows.map((r) => r.id) },
+        },
+      });
+    }
     for (const row of rows) {
       await tx.trainerPurchase.update({
         where: { id: row.id },
@@ -918,28 +971,36 @@ export class FinanceService {
     }
   }
   async refreshEscrow(actor: string, subscriptionId?: string) {
-    return this.store.transaction(async (tx) => {
-      const user = await this.store.user(tx, actor);
-      let trainers = [actor];
-      if (subscriptionId) {
-        const row = await tx.trainerPurchase.findUnique({
-          where: { id: subscriptionId },
-        });
-        if (
-          !row ||
-          (user.role !== "ADMIN" &&
-            row.userId !== actor &&
-            row.trainerId !== actor)
-        )
-          throw new NotFoundException();
-        trainers = [row.trainerId];
-      } else if (user.role === "ADMIN")
-        trainers = (await tx.trainerFinanceAccount.findMany()).map(
-          (r) => r.userId,
-        );
-      for (const trainer of trainers) await this.releaseMatured(tx, trainer);
-      return { success: true };
-    });
+    const user = await this.store.user(this.store.prisma, actor);
+    let trainers = [actor];
+    if (subscriptionId) {
+      const row = await this.store.prisma.trainerPurchase.findUnique({
+        where: { id: subscriptionId },
+      });
+      if (
+        !row ||
+        (user.role !== "ADMIN" &&
+          row.userId !== actor &&
+          row.trainerId !== actor)
+      )
+        throw new NotFoundException();
+      trainers = [row.trainerId];
+    } else if (user.role === "ADMIN") {
+      trainers = (await this.store.prisma.trainerFinanceAccount.findMany({ select: { userId: true } })).map(
+        (r) => r.userId,
+      );
+    }
+    const failedTrainers: string[] = [];
+    for (const trainer of trainers) {
+      try {
+        await this.store.transaction(async (tx) => {
+          await this.releaseMatured(tx, trainer);
+        }, `trainer-escrow:${trainer}`);
+      } catch {
+        failedTrainers.push(trainer);
+      }
+    }
+    return { success: failedTrainers.length === 0, failedTrainers };
   }
   async earnings(actor: string, trainer: string) {
     await this.store.visible(actor, trainer);
@@ -973,9 +1034,11 @@ export class FinanceService {
                 : "hold";
         sums[key] += r.trainerAmountRial;
       }
+      const accountBalance = Number(account?.balanceRial || 0);
+      const accountReserved = Number(account?.reservedRial || 0);
       sums.withdrawable =
         account && !account.isFrozen
-          ? account.balanceRial - account.reservedRial
+          ? accountBalance - accountReserved
           : 0;
       let available = sums.withdrawable;
       const allEarnings = rows.map((r) => {
@@ -1037,15 +1100,15 @@ export class FinanceService {
         ...sums,
         pending: sums.hold,
         total_earnings: rows.reduce((n, r) => n + r.trainerAmountRial, 0),
-        reserved: account?.reservedRial || 0,
+        reserved: accountReserved,
         onHold: sums.hold + sums.frozen,
-        total: sums.hold + sums.frozen + (account?.balanceRial || 0),
+        total: sums.hold + sums.frozen + accountBalance,
         pendingProgram: sums.in_platform,
         pendingProgramCount: allEarnings.filter((r) => r.is_pending_program)
           .length,
         inEditWindow: sums.edit_window,
         inEditWindowCount: allEarnings.filter((r) => r.is_edit_window).length,
-        pendingPayouts: account?.reservedRial || 0,
+        pendingPayouts: accountReserved,
         holdDays: settings.hold_days,
         editWindowDays: settings.edit_window_days,
         commissionPercentage: settings.commission_percentage,
@@ -1081,6 +1144,7 @@ export class FinanceService {
         id,
         { reason },
       );
+      const now = new Date();
       const result = await tx.trainerPurchase.update({
         where: { id },
         data:
@@ -1089,7 +1153,9 @@ export class FinanceService {
             : body.action === "release"
               ? {
                   escrowStatus: "hold",
-                  releaseAt: new Date(),
+                  releaseAt: now,
+                  programSentAt: row.programSentAt ?? now,
+                  status: "active",
                   frozenReason: null,
                 }
               : {
@@ -1161,14 +1227,14 @@ export class FinanceService {
       if (
         !account ||
         account.isFrozen ||
-        account.balanceRial - account.reservedRial < amount
+        Number(account.balanceRial) - Number(account.reservedRial) < amount
       )
         throw new BadRequestException(
           "درآمد قابل برداشت کافی نیست یا برداشت مسدود است",
         );
       await tx.trainerFinanceAccount.update({
         where: { userId: user },
-        data: { reservedRial: { increment: amount } },
+        data: { reservedRial: { increment: BigInt(amount) } },
       });
       const payout = await tx.financePayout.create({
         data: {
@@ -1249,7 +1315,7 @@ export class FinanceService {
         const reason = text(body.reason, "علت", 1000);
         await tx.trainerFinanceAccount.update({
           where: { userId: payout.trainerId },
-          data: { reservedRial: { decrement: payout.amountRial } },
+          data: { reservedRial: { decrement: BigInt(payout.amountRial) } },
         });
         await this.store.audit(
           tx,
@@ -1283,13 +1349,27 @@ export class FinanceService {
           throw new BadRequestException("برداشت مربی مسدود است");
         if (await tx.financePayout.findUnique({ where: { reference } }))
           throw new BadRequestException("شماره پیگیری قبلاً ثبت شده است");
+        const beforeBal = Number(account.balanceRial);
         await tx.trainerFinanceAccount.update({
           where: { userId: payout.trainerId },
           data: {
-            balanceRial: { decrement: payout.amountRial },
-            reservedRial: { decrement: payout.amountRial },
+            balanceRial: { decrement: BigInt(payout.amountRial) },
+            reservedRial: { decrement: BigInt(payout.amountRial) },
           },
         });
+        if ((tx as any).trainerLedgerEntry?.create) {
+          await (tx as any).trainerLedgerEntry.create({
+            data: {
+              trainerId: payout.trainerId,
+              type: "PAYOUT_COMPLETE",
+              amountRial: BigInt(-payout.amountRial),
+              balanceBeforeRial: BigInt(beforeBal),
+              balanceAfterRial: BigInt(beforeBal - payout.amountRial),
+              reference,
+              metadata: { payoutId: id, penaltyRial: payout.penaltyRial },
+            },
+          });
+        }
         await this.store.audit(
           tx,
           actor,
@@ -1337,13 +1417,26 @@ export class FinanceService {
       if (
         !account ||
         account.isFrozen ||
-        account.balanceRial - account.reservedRial < amount
+        Number(account.balanceRial) - Number(account.reservedRial) < amount
       )
         throw new BadRequestException("درآمد آزاد کافی نیست");
+      const beforeTransferBal = Number(account.balanceRial);
       await tx.trainerFinanceAccount.update({
         where: { userId: user },
-        data: { balanceRial: { decrement: amount } },
+        data: { balanceRial: { decrement: BigInt(amount) } },
       });
+      if ((tx as any).trainerLedgerEntry?.create) {
+        await (tx as any).trainerLedgerEntry.create({
+          data: {
+            trainerId: user,
+            type: "WALLET_TRANSFER",
+            amountRial: BigInt(-amount),
+            balanceBeforeRial: BigInt(beforeTransferBal),
+            balanceAfterRial: BigInt(beforeTransferBal - amount),
+            reference: key,
+          },
+        });
+      }
       await this.store.walletDelta(
         tx,
         user,
@@ -1382,14 +1475,28 @@ export class FinanceService {
           const account = await tx.trainerFinanceAccount.findUniqueOrThrow({
             where: { userId: p.trainerId },
           });
-          if (account.balanceRial - account.reservedRial < p.trainerAmountRial)
+          if (Number(account.balanceRial) - Number(account.reservedRial) < p.trainerAmountRial)
             throw new BadRequestException(
               "درآمد این خرید برداشت شده است؛ تطبیق مالی دستی لازم است",
             );
+          const beforeRefundBal = Number(account.balanceRial);
           await tx.trainerFinanceAccount.update({
             where: { userId: p.trainerId },
-            data: { balanceRial: { decrement: p.trainerAmountRial } },
+            data: { balanceRial: { decrement: BigInt(p.trainerAmountRial) } },
           });
+          if ((tx as any).trainerLedgerEntry?.create) {
+            await (tx as any).trainerLedgerEntry.create({
+              data: {
+                trainerId: p.trainerId,
+                type: "ADMIN_REFUND",
+                amountRial: BigInt(-p.trainerAmountRial),
+                balanceBeforeRial: BigInt(beforeRefundBal),
+                balanceAfterRial: BigInt(beforeRefundBal - p.trainerAmountRial),
+                reference: order.id,
+                metadata: { purchaseId: p.id, reason: why },
+              },
+            });
+          }
         }
         await tx.trainerPurchase.update({
           where: { id: p.id },
@@ -1558,20 +1665,69 @@ export class FinanceService {
         dedupeKey,
       );
       return { success: true };
-    });
+    }, `ai:${user}`);
   }
-  async requireAiAccess(user: string) {
+  async requireAiAccess(user: string, allowPendingProgram = false) {
     await this.store.user(this.store.prisma, user);
     const subscription = await this.store.prisma.financeSubscription.findFirst({
       where: { userId: user, status: "active", expiryDate: { gt: new Date() } },
     });
-    if (!subscription)
+    const started = object(subscription?.metadata).entitlement_started === true;
+    if (!subscription || (!started && !allowPendingProgram))
       throw new ForbiddenException(
-        "برای استفاده از سرویس ابری مربی، خرید برنامه معتبر لازم است",
+        "برای استفاده از سرویس ابری مربی، خرید و فعال‌سازی برنامه معتبر لازم است",
       );
     return subscription;
   }
-  async authorizeCoachChat(user: string, requestKey: unknown) {
+  async authorizeWorkoutGeneration(user: string, requestKey?: unknown) {
+    return this.store.transaction(async (tx) => {
+      await this.store.user(tx, user);
+      const sub = await tx.financeSubscription.findFirst({
+        where: { userId: user, status: "active", expiryDate: { gt: new Date() } },
+      });
+      if (!sub) {
+        throw new ForbiddenException("برای ساخت برنامه اختصاصی، خرید بسته مربی هوشمند لازم است");
+      }
+      const dayKey = `day:${new Date(Date.now() + 210 * 60000).toISOString().slice(0, 10)}`;
+      if (typeof requestKey === "string" && requestKey.trim().length >= 8) {
+        const key = text(requestKey, "شناسه ساخت برنامه", 120, 8);
+        const dedupeKey = `wgen:${user}:${key}`;
+        const prior = await tx.financeAudit.findUnique({ where: { dedupeKey } });
+        if (prior) {
+          const data = object(prior.data);
+          if (Date.now() - prior.createdAt.getTime() > 15 * 60000 || Number(data.cloud_calls || 1) >= 6) {
+            throw new ForbiddenException("تعداد تلاش‌های مجاز برای این ساخت برنامه به پایان رسید");
+          }
+          await tx.financeAudit.update({
+            where: { id: prior.id },
+            data: { data: { ...data, cloud_calls: Number(data.cloud_calls || 1) + 1 } },
+          });
+          return sub;
+        }
+        await this.store.audit(tx, user, user, "workout_gen_used", key, { cloud_calls: 1 }, dedupeKey);
+      }
+      const used = await tx.featureUsage.upsert({
+        where: {
+          userId_feature_usageType: {
+            userId: user,
+            feature: "workout_gen_calls",
+            usageType: dayKey,
+          },
+        },
+        create: { userId: user, feature: "workout_gen_calls", usageType: dayKey, count: 0 },
+        update: {},
+      });
+      if (used.count >= 20) {
+        throw new ForbiddenException("سقف روزانه ساخت برنامه تمرینی تکمیل شده است");
+      }
+      await tx.featureUsage.update({
+        where: { id: used.id },
+        data: { count: { increment: 1 } },
+      });
+      return sub;
+    }, `ai:${user}`);
+  }
+  async authorizeCoachChat(user: string, requestKey: unknown, hasToolResult = false) {
     const key = text(requestKey, "شناسه گفتگو", 120, 8);
     return this.store.transaction(async (tx) => {
       await this.store.user(tx, user);
@@ -1580,6 +1736,7 @@ export class FinanceService {
       if (prior) {
         const data = object(prior.data);
         if (
+          !hasToolResult ||
           Date.now() - prior.createdAt.getTime() > 10 * 60000 ||
           Number(data.cloud_calls || 1) >= 4
         )
@@ -1592,7 +1749,7 @@ export class FinanceService {
             data: { ...data, cloud_calls: Number(data.cloud_calls || 1) + 1 },
           },
         });
-        return;
+        return { unlimited: Boolean(data.unlimited) };
       }
       const sub = await tx.financeSubscription.findFirst({
         where: {
@@ -1603,28 +1760,29 @@ export class FinanceService {
       });
       const unlimited =
         !!sub && object(sub.metadata).entitlement_started === true;
-      if (!unlimited) {
-        const usageType = `day:${new Date(Date.now() + 210 * 60000).toISOString().slice(0, 10)}`;
-        const used = await tx.featureUsage.upsert({
-          where: {
-            userId_feature_usageType: {
-              userId: user,
-              feature: "coach_chat",
-              usageType,
-            },
+      const usageType = `day:${new Date(Date.now() + 210 * 60000).toISOString().slice(0, 10)}`;
+      const dailyLimit = unlimited ? 80 : 10;
+      const used = await tx.featureUsage.upsert({
+        where: {
+          userId_feature_usageType: {
+            userId: user,
+            feature: "coach_chat",
+            usageType,
           },
-          create: { userId: user, feature: "coach_chat", usageType, count: 0 },
-          update: {},
-        });
-        if (used.count >= 10)
-          throw new ForbiddenException(
-            "سقف ده پیام رایگان مشاوره امروز تمام شده است",
-          );
-        await tx.featureUsage.update({
-          where: { id: used.id },
-          data: { count: { increment: 1 } },
-        });
-      }
+        },
+        create: { userId: user, feature: "coach_chat", usageType, count: 0 },
+        update: {},
+      });
+      if (used.count >= dailyLimit)
+        throw new ForbiddenException(
+          unlimited
+            ? "سقف مصرف منصفانه روزانه گفتگوی مربی تکمیل شده است"
+            : "سقف ده پیام رایگان مشاوره امروز تمام شده است",
+        );
+      await tx.featureUsage.update({
+        where: { id: used.id },
+        data: { count: { increment: 1 } },
+      });
       await this.store.audit(
         tx,
         user,
@@ -1634,7 +1792,8 @@ export class FinanceService {
         { unlimited, cloud_calls: 1 },
         dedupeKey,
       );
-    });
+      return { unlimited };
+    }, `ai:${user}`);
   }
   async authorizeProgressCloud(user: string, requestKey: unknown) {
     const key = text(requestKey, "شناسه تحلیل", 120, 8);
@@ -1654,6 +1813,6 @@ export class FinanceService {
         where: { id: usage.id },
         data: { data: { ...object(usage.data), cloud_requested: true } },
       });
-    });
+    }, `ai:${user}`);
   }
 }

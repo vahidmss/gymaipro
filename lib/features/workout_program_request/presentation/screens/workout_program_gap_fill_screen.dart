@@ -2,12 +2,15 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:gymaipro/ai/knowledge/workout_science.dart';
+import 'package:gymaipro/ai/workout/labels/workout_session_labels.dart';
 import 'package:gymaipro/design_system/components/gym_button.dart';
 import 'package:gymaipro/design_system/layout/page_padding.dart';
 import 'package:gymaipro/design_system/layout/page_scaffold.dart';
 import 'package:gymaipro/design_system/theme/gym_colors.dart';
 import 'package:gymaipro/design_system/theme/gym_spacing.dart';
 import 'package:gymaipro/design_system/theme/gym_theme_context.dart';
+import 'package:gymaipro/features/coach/presentation/widgets/coach_plan_purchase_sheet.dart';
 import 'package:gymaipro/features/product_experience/navigation/workout_program_request_navigation.dart';
 import 'package:gymaipro/features/product_experience/product_copy.dart';
 import 'package:gymaipro/features/workout_program_request/application/workout_program_gap_fill_service.dart';
@@ -15,11 +18,11 @@ import 'package:gymaipro/features/workout_program_request/application/workout_pr
 import 'package:gymaipro/features/workout_program_request/application/workout_program_token_service.dart';
 import 'package:gymaipro/features/workout_program_request/domain/workout_program_gap_answers.dart';
 import 'package:gymaipro/features/workout_program_request/domain/workout_program_request_defaults.dart';
-import 'package:gymaipro/features/workout_program_request/presentation/widgets/workout_program_access_sheet.dart';
 import 'package:gymaipro/features/workout_program_request/presentation/widgets/workout_program_build_progress.dart';
 import 'package:gymaipro/features/workout_today/navigation/workout_today_route.dart';
 import 'package:gymaipro/payment/services/pending_direct_payment_tracker.dart';
 import 'package:gymaipro/theme/app_theme.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 /// Asks useful essentials (+ optional advanced), then builds a real program.
 ///
@@ -214,9 +217,9 @@ class _WorkoutProgramGapFillScreenState
     } catch (_) {}
 
     if (!mounted) return false;
-    final purchased = await showWorkoutProgramAccessSheet(
+    final purchased = await showCoachPlanPurchaseSheet(
       context,
-      access: access,
+      currentPlan: access.plan,
       openProgramBuilderOnSuccess: false,
       returnTarget: PendingDirectPaymentTracker.returnTargetWorkoutBuilder,
     );
@@ -459,7 +462,16 @@ class _WorkoutProgramGapFillScreenState
                             ),
                           ),
                         ],
-                        GymSpacing.gapXxl,
+                        GymSpacing.gapLg,
+                        _BlueprintTeaserCard(
+                          daysPerWeek: _daysPerWeek,
+                          experience: _experience,
+                          goal: _goal,
+                          equipment: _equipment,
+                          sessionMinutes: _sessionMinutes,
+                          injuries: _injuries,
+                        ),
+                        GymSpacing.gapLg,
                         GymButton(
                           label: ProductCopy.buildProgramCta,
                           fullWidth: true,
@@ -765,6 +777,110 @@ class _AdvancedSection extends StatelessWidget {
           ),
         ],
       ],
+    );
+  }
+}
+
+/// Live personalized blueprint preview shown BEFORE checkout so the user sees
+/// exactly what science-backed split & protections their program will include.
+class _BlueprintTeaserCard extends StatelessWidget {
+  const _BlueprintTeaserCard({
+    required this.daysPerWeek,
+    required this.experience,
+    required this.goal,
+    required this.equipment,
+    required this.sessionMinutes,
+    required this.injuries,
+  });
+
+  final int daysPerWeek;
+  final String experience;
+  final String goal;
+  final String equipment;
+  final int sessionMinutes;
+  final List<String> injuries;
+
+  @override
+  Widget build(BuildContext context) {
+    final beginner = WorkoutScience.isBeginnerExperience(experience);
+    final labels = WorkoutSessionLabels.forProfile(
+      daysPerWeek: daysPerWeek,
+      beginner: beginner,
+    );
+    final splitSummary = labels
+        .map((l) => l.contains('—') ? l.split('—').last.trim() : l)
+        .join(' · ');
+    final activeInjuries = injuries
+        .where((i) => !i.contains('ندارم') && i.trim().isNotEmpty)
+        .toList(growable: false);
+
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: context.gymPrimary.withValues(alpha: 0.08),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(
+          color: AppTheme.goldColor.withValues(alpha: 0.45),
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Row(
+            children: <Widget>[
+              Icon(LucideIcons.sparkles, color: AppTheme.goldColor, size: 18),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  'پیش‌نمایش نقشه اختصاصی برنامه تو',
+                  style: context.gymTextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w800,
+                    color: context.gymTextPrimary,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Text(
+            '$daysPerWeek روز در هفته ($splitSummary)',
+            style: context.gymTextStyle(
+              fontSize: 12.5,
+              fontWeight: FontWeight.w700,
+              color: context.gymPrimary,
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            'هدف: $goal · تجهیزات: $equipment · حدود $sessionMinutes دقیقه در جلسه',
+            style: context.gymTextStyle(
+              fontSize: 12,
+              color: context.gymTextSecondary,
+            ),
+          ),
+          if (activeInjuries.isNotEmpty) ...<Widget>[
+            const SizedBox(height: 4),
+            Text(
+              'فیلتر ایمنی فعال برای: ${activeInjuries.join('، ')}',
+              style: context.gymTextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w700,
+                color: AppTheme.goldColor,
+              ),
+            ),
+          ],
+          const SizedBox(height: 6),
+          Text(
+            'شامل: استراحت علمی بین ست‌ها، راهنمای RIR و پیشرفت ۴ هفته‌ای، جایگزینی هوشمند حرکت‌ها و چت نامحدود مربی.',
+            style: context.gymTextStyle(
+              fontSize: 11.5,
+              height: 1.5,
+              color: context.gymTextSecondary,
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

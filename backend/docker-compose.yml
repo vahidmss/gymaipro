@@ -1,0 +1,58 @@
+# Standalone local/staging stack for GymAI Pro Backend (completely isolated from Flutter & other DBs)
+services:
+  postgres:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-gymai}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-CHANGE_ME_LOCAL_ONLY}
+      POSTGRES_DB: ${POSTGRES_DB:-GymAI}
+    ports:
+      - "127.0.0.1:5433:5432"
+    volumes:
+      - gymai_pg_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-gymai} -d ${POSTGRES_DB:-GymAI}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes"]
+    ports:
+      - "127.0.0.1:6379:6379"
+    volumes:
+      - gymai_redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  backend:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    env_file:
+      - .env
+    environment:
+      HOST: 0.0.0.0
+      PORT: 3001
+      UPLOAD_DEST: /app/uploads
+    ports:
+      - "127.0.0.1:3001:3001"
+    volumes:
+      - gymai_uploads:/app/uploads
+
+volumes:
+  gymai_pg_data:
+  gymai_redis_data:
+  gymai_uploads:

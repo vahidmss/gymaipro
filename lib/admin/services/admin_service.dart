@@ -493,29 +493,31 @@ class AdminService {
     }
   }
 
-  /// شارژ دستی کیف پول (فقط موجودی را تغییر می‌دهد، total_charged را تغییر نمی‌دهد)
+  /// شارژ دستی کیف پول (مبلغ به ریال)
   Future<bool> chargeWalletManually(
     String userId,
-    int amount,
+    int amountRial,
     String description,
   ) async {
     final result = await FinanceApi.command('wallet/$userId/adjust', {
       'mode': 'credit',
-      'amount': amount,
+      'amountRial': amountRial,
+      'amount': amountRial,
       'reason': description,
     });
     return result['success'] == true;
   }
 
-  /// اصلاح مستقیم موجودی کیف پول (مثلاً از 500 به 300)
+  /// اصلاح مستقیم موجودی کیف پول (مبلغ به ریال)
   Future<bool> updateWalletBalanceDirectly(
     String userId,
-    int newBalance,
+    int newBalanceRial,
     String description,
   ) async {
     final result = await FinanceApi.command('wallet/$userId/adjust', {
       'mode': 'set',
-      'amount': newBalance,
+      'amountRial': newBalanceRial,
+      'amount': newBalanceRial,
       'reason': description,
     });
     return result['success'] == true;
@@ -799,32 +801,25 @@ class AdminService {
     }
   }
 
-  /// دریافت آمار مدارک
+  /// دریافت آمار مدارک (تجمیعی در یک کوئری به جای ۴ اسکن کامل)
   Future<Map<String, dynamic>> getCertificateStats() async {
     try {
-      final total = await _backend.from('certificates').select('id');
-      final totalCount = total.length;
-
-      final pending = await _backend
-          .from('certificates')
-          .select('id')
-          .eq('status', 'pending');
-      final pendingCount = pending.length;
-
-      final approved = await _backend
-          .from('certificates')
-          .select('id')
-          .eq('status', 'approved');
-      final approvedCount = approved.length;
-
-      final rejected = await _backend
-          .from('certificates')
-          .select('id')
-          .eq('status', 'rejected');
-      final rejectedCount = rejected.length;
-
+      final rows = await _backend.from('certificates').select('status');
+      var pendingCount = 0;
+      var approvedCount = 0;
+      var rejectedCount = 0;
+      for (final r in rows) {
+        final st = (r['status'] as String?) ?? 'pending';
+        if (st == 'approved') {
+          approvedCount++;
+        } else if (st == 'rejected') {
+          rejectedCount++;
+        } else {
+          pendingCount++;
+        }
+      }
       return {
-        'total': totalCount,
+        'total': rows.length,
         'pending': pendingCount,
         'approved': approvedCount,
         'rejected': rejectedCount,

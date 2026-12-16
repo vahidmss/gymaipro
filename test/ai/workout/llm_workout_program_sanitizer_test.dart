@@ -555,9 +555,11 @@ void main() {
       return total;
     }
 
-    expect(setsFor('chest'), greaterThanOrEqualTo(12));
-    expect(setsFor('quad'), greaterThanOrEqualTo(12));
-    expect(setsFor('back'), greaterThanOrEqualTo(12));
+    // Caloric-deficit (fatLoss) advanced minimum is 10 sets/muscle (~20% below
+    // hypertrophy to protect recovery in deficit).
+    expect(setsFor('chest'), greaterThanOrEqualTo(10));
+    expect(setsFor('quad'), greaterThanOrEqualTo(10));
+    expect(setsFor('back'), greaterThanOrEqualTo(10));
 
     final issues = LlmWorkoutProgramValidator.validate(
       lifted,

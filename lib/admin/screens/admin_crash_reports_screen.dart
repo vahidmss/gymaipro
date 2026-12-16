@@ -1,11 +1,16 @@
 import 'dart:async';
-
 import 'package:flutter/material.dart';
-import 'package:flutter_screenutil/flutter_screenutil.dart';
+import 'package:flutter/services.dart';
+import 'package:gymaipro/admin/models/admin_console_models.dart';
+import 'package:gymaipro/admin/services/admin_console_service.dart';
 import 'package:gymaipro/theme/app_theme.dart';
+import 'package:gymaipro/trainer_dashboard/console/trainer_console_components.dart';
+import 'package:gymaipro/trainer_dashboard/console/trainer_console_tokens.dart';
+import 'package:gymaipro/utils/safe_set_state.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
-import 'package:gymaipro/core/backend_client.dart';
 
+/// Platform-Wide Crash Reports & Triage Console
+/// (Fixes P0 bug where admin previously only saw their own crashes).
 class AdminCrashReportsScreen extends StatefulWidget {
   const AdminCrashReportsScreen({super.key});
 
@@ -15,208 +20,352 @@ class AdminCrashReportsScreen extends StatefulWidget {
 }
 
 class _AdminCrashReportsScreenState extends State<AdminCrashReportsScreen> {
+  final TextEditingController _searchCtrl = TextEditingController();
+  Timer? _debounce;
   bool _loading = true;
   String? _error;
-  List<Map<String, dynamic>> _rows = const [];
+  String _status = 'open';
+  bool _fatalOnly = false;
+  AdminCrashesResponse? _data;
 
   @override
   void initState() {
     super.initState();
-    unawaited(_load());
+    _load();
+  }
+
+  @override
+  void dispose() {
+    _debounce?.cancel();
+    _searchCtrl.dispose();
+    super.dispose();
   }
 
   Future<void> _load() async {
-    setState(() {
+    SafeSetState.call(this, () {
       _loading = true;
       _error = null;
     });
     try {
-      final response = await GymBackend.instance.client
-          .from('client_crash_reports')
-          .select()
-          .order('created_at', ascending: false)
-          .limit(80);
-      if (!mounted) return;
-      setState(() {
-        _rows = List<Map<String, dynamic>>.from(response);
+      final res = await AdminConsoleService.instance.listCrashes(
+        status: _status,
+        fatalOnly: _fatalOnly,
+        search: _searchCtrl.text.trim(),
+      );
+      SafeSetState.call(this, () {
+        _data = res;
         _loading = false;
       });
     } catch (e) {
-      if (!mounted) return;
-      setState(() {
+      SafeSetState.call(this, () {
+        _error = 'خطا در بارگذاری گزارش‌های کرش کل پلتفرم';
         _loading = false;
-        _error =
-            'جدول کرش پیدا نشد یا دسترسی ندارید. اسکریپت sql/create_client_crash_reports.sql را روی سوپابیس اجرا کنید.\n$e';
       });
     }
   }
 
-  @override
-  Widget build(BuildContext context) {
-    if (_loading) {
-      return const Center(
-        child: CircularProgressIndicator(color: AppTheme.goldColor),
+  Future<void> _triage(AdminCrashReportItem item, String nextStatus) async {
+    try {
+      await AdminConsoleService.instance.triageCrash(
+        crashId: item.id,
+        status: nextStatus,
+      );
+      await _load();
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('خطا در تغییر وضعیت کرش: $e')),
       );
     }
+  }
 
-    if (_error != null) {
-      return Center(
-        child: Padding(
-          padding: EdgeInsets.all(24.w),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                _error!,
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  fontFamily: AppTheme.fontFamily,
-                  color: context.textSecondary,
-                  fontSize: 13.sp,
-                  height: 1.5,
+  void _openStackSheet(AdminCrashReportItem item) {
+    final p = TrainerConsolePalette.of(context);
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: p.surface,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (ctx) => DraggableScrollableSheet(
+        expand: false,
+        initialChildSize: 0.72,
+        maxChildSize: 0.92,
+        builder: (_, scrollCtrl) => ListView(
+          controller: scrollCtrl,
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    item.errorType,
+                    style: TextStyle(
+                      fontFamily: AppTheme.fontFamily,
+                      fontSize: 15,
+                      fontWeight: FontWeight.w800,
+                      color: p.textPrimary,
+                    ),
+                  ),
                 ),
+                IconButton(
+                  tooltip: 'کپی Stack Trace',
+                  onPressed: () {
+                    Clipboard.setData(
+                      ClipboardData(
+                        text: '${item.errorType}\n${item.errorMessage}\n\n${item.stackTrace}',
+                      ),
+                    );
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(content: Text('متن خطا کپی شد')),
+                    );
+                  },
+                  icon: Icon(LucideIcons.copy, size: 18, color: p.accent),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Text(
+              item.errorMessage,
+              style: TextStyle(
+                fontFamily: AppTheme.fontFamily,
+                fontSize: 12.5,
+                color: p.textSecondary,
               ),
-              SizedBox(height: 16.h),
-              FilledButton(
-                onPressed: () {
-                  unawaited(_load());
-                },
-                style: FilledButton.styleFrom(
-                  backgroundColor: AppTheme.goldColor,
-                  foregroundColor: AppTheme.onGoldColor,
+            ),
+            if (item.stackTrace.isNotEmpty) ...[
+              const SizedBox(height: 12),
+              Directionality(
+                textDirection: TextDirection.ltr,
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: p.surfaceElevated,
+                    borderRadius: BorderRadius.circular(11),
+                    border: Border.all(color: p.border),
+                  ),
+                  child: Padding(
+                    padding: const EdgeInsets.all(10),
+                    child: SelectableText(
+                      item.stackTrace,
+                      style: TextStyle(
+                        fontFamily: 'monospace',
+                        fontSize: 11,
+                        color: p.textPrimary,
+                      ),
+                    ),
+                  ),
                 ),
-                child: const Text('تلاش دوباره'),
               ),
             ],
-          ),
+          ],
         ),
-      );
-    }
+      ),
+    );
+  }
 
-    if (_rows.isEmpty) {
-      return Center(
-        child: Text(
-          'هنوز کرشی گزارش نشده',
-          style: TextStyle(
-            fontFamily: AppTheme.fontFamily,
-            color: context.textSecondary,
-            fontSize: 14.sp,
-          ),
-        ),
-      );
-    }
+  @override
+  Widget build(BuildContext context) {
+    final p = TrainerConsolePalette.of(context);
+    final counts = _data?.counts ?? const <String, int>{};
+    final items = _data?.items ?? const <AdminCrashReportItem>[];
 
     return RefreshIndicator(
-      color: AppTheme.goldColor,
       onRefresh: _load,
-      child: ListView.separated(
-        padding: EdgeInsets.all(16.w),
-        itemCount: _rows.length,
-        separatorBuilder: (_, __) => SizedBox(height: 10.h),
-        itemBuilder: (context, index) {
-          final row = _rows[index];
-          final message = '${row['error_message'] ?? ''}';
-          final version =
-              '${row['app_version'] ?? '?'}+${row['build_number'] ?? '?'}';
-          final platform = '${row['platform'] ?? ''}';
-          final errorType = '${row['error_type'] ?? 'UnknownError'}';
-          final occurrenceCount =
-              (row['occurrence_count'] as num?)?.toInt() ?? 1;
-          final isFatal = row['is_fatal'] != false;
-          final createdAt = '${row['created_at'] ?? ''}';
-          final stackTrace = '${row['stack_trace'] ?? ''}'.trim();
-          return Container(
-            padding: EdgeInsets.all(14.w),
-            decoration: BoxDecoration(
-              color: context.cardColor,
-              borderRadius: BorderRadius.circular(14.r),
+      child: ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.fromLTRB(14, 14, 14, 28),
+        children: [
+          TextField(
+            controller: _searchCtrl,
+            onChanged: (_) {
+              _debounce?.cancel();
+              _debounce = Timer(const Duration(milliseconds: 300), _load);
+            },
+            decoration: InputDecoration(
+              hintText: 'جستجو در پیام خطا، نسخه اپ یا نام کاربر...',
+              prefixIcon: const Icon(LucideIcons.search, size: 18),
+              filled: true,
+              fillColor: p.surface,
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(12),
+                borderSide: BorderSide(color: p.border),
+              ),
             ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Icon(
-                      LucideIcons.alertTriangle,
-                      size: 16.sp,
-                      color: AppTheme.goldColor,
+          ),
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              Expanded(
+                child: TrainerFilterStrip(
+                  selected: _status,
+                  onSelected: (v) {
+                    SafeSetState.call(this, () => _status = v);
+                    _load();
+                  },
+                  options: [
+                    TrainerFilterOption(
+                      value: 'open',
+                      label: 'باز',
+                      count: counts['open'] ?? 0,
+                      tone: TrainerTone.danger,
                     ),
-                    SizedBox(width: 8.w),
-                    Expanded(
-                      child: Text(
-                        '$version · $platform · ${isFatal ? 'Fatal' : 'Error'}',
-                        style: TextStyle(
-                          fontFamily: AppTheme.fontFamily,
-                          fontSize: 12.sp,
-                          color: context.textSecondary,
-                        ),
-                      ),
+                    TrainerFilterOption(
+                      value: 'resolved',
+                      label: 'حل‌شده',
+                      count: counts['resolved'] ?? 0,
+                      tone: TrainerTone.success,
+                    ),
+                    TrainerFilterOption(
+                      value: 'ignored',
+                      label: 'نادیده',
+                      tone: TrainerTone.neutral,
+                    ),
+                    TrainerFilterOption(
+                      value: 'all',
+                      label: 'همه',
+                      count: counts['all'] ?? 0,
                     ),
                   ],
                 ),
-                SizedBox(height: 4.h),
-                Text(
-                  '$errorType - تکرار: $occurrenceCount',
-                  style: TextStyle(
-                    fontFamily: AppTheme.fontFamily,
-                    fontSize: 11.sp,
-                    color: context.textSecondary,
-                  ),
+              ),
+              const SizedBox(width: 8),
+              FilterChip(
+                selected: _fatalOnly,
+                label: const Text(
+                  'فقط Fatal',
+                  style: TextStyle(fontFamily: AppTheme.fontFamily, fontSize: 11.5),
                 ),
-                SizedBox(height: 8.h),
-                Text(
-                  message,
-                  maxLines: 4,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontFamily: AppTheme.fontFamily,
-                    fontSize: 13.sp,
-                    color: context.textColor,
-                    height: 1.4,
-                  ),
-                ),
-                if (createdAt.isNotEmpty) ...[
-                  SizedBox(height: 6.h),
-                  Text(
-                    createdAt,
-                    style: TextStyle(
-                      fontFamily: AppTheme.fontFamily,
-                      fontSize: 11.sp,
-                      color: context.textSecondary,
-                    ),
-                  ),
-                ],
-                if (stackTrace.isNotEmpty)
-                  ExpansionTile(
-                    tilePadding: EdgeInsets.zero,
-                    childrenPadding: EdgeInsets.zero,
-                    title: Text(
-                      'جزئیات فنی',
-                      style: TextStyle(
-                        fontFamily: AppTheme.fontFamily,
-                        fontSize: 12.sp,
-                        color: context.textSecondary,
-                      ),
-                    ),
-                    children: [
-                      Align(
-                        alignment: Alignment.centerLeft,
-                        child: SelectableText(
-                          stackTrace,
-                          style: TextStyle(
-                            fontFamily: 'monospace',
-                            fontSize: 10.sp,
-                            color: context.textSecondary,
-                            height: 1.35,
+                onSelected: (v) {
+                  SafeSetState.call(this, () => _fatalOnly = v);
+                  _load();
+                },
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          if (_loading && _data == null)
+            const TrainerSkeletonBox(height: 130, radius: 14)
+          else if (_error != null && _data == null)
+            TrainerErrorPanel(message: _error!, onRetry: _load)
+          else if (items.isEmpty)
+            const TrainerEmptyPanel(
+              icon: LucideIcons.checkCheck,
+              title: 'گزارش کرشی در این فیلتر وجود ندارد',
+              subtitle: 'کرش‌های تمام کاربران اپلیکیشن به صورت متمرکز اینجا گزارش می‌شوند.',
+            )
+          else
+            for (final item in items) ...[
+              TrainerPanel(
+                onTap: () => _openStackSheet(item),
+                borderColor: item.isFatal
+                    ? p.tone(TrainerTone.danger).border
+                    : p.border,
+                padding: const EdgeInsets.all(13),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            item.errorType,
+                            style: TextStyle(
+                              fontFamily: AppTheme.fontFamily,
+                              fontSize: 13.5,
+                              fontWeight: FontWeight.w800,
+                              color: p.textPrimary,
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                           ),
                         ),
+                        if (item.isFatal)
+                          const TrainerStatusPill(
+                            label: 'FATAL',
+                            tone: TrainerTone.danger,
+                            compact: true,
+                          ),
+                      ],
+                    ),
+                    if (item.errorMessage.isNotEmpty) ...[
+                      const SizedBox(height: 4),
+                      Text(
+                        item.errorMessage,
+                        style: TextStyle(
+                          fontFamily: AppTheme.fontFamily,
+                          fontSize: 12,
+                          color: p.textSecondary,
+                        ),
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
                       ),
                     ],
-                  ),
-              ],
-            ),
-          );
-        },
+                    const SizedBox(height: 8),
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 6,
+                      children: [
+                        TrainerStatusPill(
+                          label: item.platform,
+                          tone: TrainerTone.info,
+                          compact: true,
+                        ),
+                        if (item.appVersion.isNotEmpty)
+                          TrainerStatusPill(
+                            label: 'v${item.appVersion}',
+                            tone: TrainerTone.neutral,
+                            compact: true,
+                          ),
+                        TrainerStatusPill(
+                          label: item.user.displayName,
+                          tone: TrainerTone.brand,
+                          compact: true,
+                        ),
+                        TrainerStatusPill(
+                          label: TrainerConsoleFormat.relativeTime(item.createdAt),
+                          tone: TrainerTone.neutral,
+                          compact: true,
+                        ),
+                      ],
+                    ),
+                    if (item.triageStatus == 'open') ...[
+                      const SizedBox(height: 10),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: OutlinedButton.icon(
+                              onPressed: () => _triage(item, 'resolved'),
+                              icon: const Icon(LucideIcons.check, size: 14),
+                              label: const Text(
+                                'برطرف شد',
+                                style: TextStyle(
+                                  fontFamily: AppTheme.fontFamily,
+                                  fontSize: 11.5,
+                                ),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          OutlinedButton(
+                            onPressed: () => _triage(item, 'ignored'),
+                            child: const Text(
+                              'نادیده بگیر',
+                              style: TextStyle(
+                                fontFamily: AppTheme.fontFamily,
+                                fontSize: 11.5,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+              const SizedBox(height: 8),
+            ],
+        ],
       ),
     );
   }

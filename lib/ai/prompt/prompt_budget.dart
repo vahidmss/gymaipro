@@ -7,12 +7,13 @@ class PromptBudget {
     this.maxSectionTokens,
   });
 
-  /// Conservative default for dry-run planning.
+  /// Balanced default for modern 1M-context models without silently dropping
+  /// heatmap or truncating workout/memory sections.
   static const standard = PromptBudget(
-    maxTokens: 4000,
-    reservedResponseTokens: 1200,
+    maxTokens: 10000,
+    reservedResponseTokens: 2000,
     maxEstimatedCost: 1,
-    maxSectionTokens: 900,
+    maxSectionTokens: 2500,
   );
 
   /// Maximum total prompt+response tokens.

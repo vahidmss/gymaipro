@@ -9,9 +9,11 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiQuery, ApiTags } from '@nestjs/swagger';
+import { Role } from '@prisma/client';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
-import { Public } from '../../common/decorators/roles.decorator';
+import { Public, Roles } from '../../common/decorators/roles.decorator';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
+import { RolesGuard } from '../../common/guards/roles.guard';
 import { CreateWorkoutLogDto, CreateWorkoutProgramDto, CustomExerciseDto } from './dto/workouts.dto';
 import { WorkoutsService } from './workouts.service';
 
@@ -50,7 +52,9 @@ export class WorkoutsController {
   }
 
   @Post('exercises/custom')
-  @ApiOperation({ summary: 'ایجاد حرکت تمرینی سفارشی توسط کاربر یا مربی' })
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(Role.ADMIN)
+  @ApiOperation({ summary: 'ایجاد حرکت تمرینی سفارشی (فقط مدیر)' })
   async createCustomExercise(
     @CurrentUser('id') userId: string,
     @Body() dto: CustomExerciseDto,

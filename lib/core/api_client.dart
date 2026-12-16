@@ -13,12 +13,17 @@ class ApiClient {
   Future<bool>? _pendingRefresh;
   Dio? _refreshClient;
   String? _token;
+  VoidCallback? onSessionInvalidated;
 
   String? get accessToken => _token;
 
   void setToken(String? token) {
     _token = token;
     SocketService.instance.sessionChanged(token);
+  }
+
+  Future<void> ensureTokenLoaded() async {
+    await getAccessToken();
   }
 
   Future<String?> getAccessToken() async {
@@ -144,6 +149,7 @@ class ApiClient {
         await prefs.remove('access_token');
         await prefs.remove('refresh_token');
         setToken(null);
+        onSessionInvalidated?.call();
       }
       return false;
     } finally {

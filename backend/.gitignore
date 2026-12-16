@@ -1,0 +1,10 @@
+# Standalone backend .gitignore (allows splitting backend/ into an independent repo)
+node_modules/
+dist/
+.local/
+uploads/
+*.tsbuildinfo
+*.log
+.env
+.env.*
+!.env.example

@@ -91,12 +91,19 @@ class FinanceApi {
         }
         _sameUser(user);
         final result = await post(path, {...body, 'requestKey': intent['id']});
-        if (result['status'] == 'completed' ||
-            result['status'] == 'refunded' ||
-            result['status'] == 'failed' ||
-            result['status'] == 'cancelled' ||
-            result['success'] == true && path != 'checkout') {
+        final status = result['status']?.toString();
+        final isTerminal = status == 'completed' ||
+            status == 'refunded' ||
+            status == 'failed' ||
+            status == 'cancelled';
+        if (isTerminal || (result['success'] == true && path != 'checkout')) {
           await prefs.remove(key);
+        } else if (path == 'checkout') {
+          final txId = (result['transaction_id'] ?? result['id'])?.toString();
+          if (txId != null && txId.isNotEmpty) {
+            intent['transactionId'] = txId;
+            await prefs.setString(key, jsonEncode(intent));
+          }
         }
         return result;
       } catch (error) {
@@ -105,6 +112,25 @@ class FinanceApi {
         _pending.remove(key);
       }
     });
+  }
+
+  static Future<void> clearIntentForTransaction(String transactionId) async {
+    if (transactionId.isEmpty) return;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final keys = prefs.getKeys().where((k) => k.startsWith('finance_intent_')).toList();
+      for (final key in keys) {
+        final raw = prefs.getString(key);
+        if (raw == null) continue;
+        try {
+          final decoded = jsonDecode(raw);
+          if (decoded is Map<String, dynamic> &&
+              decoded['transactionId']?.toString() == transactionId) {
+            await prefs.remove(key);
+          }
+        } catch (_) {}
+      }
+    } catch (_) {}
   }
 
   static Future<Map<String, dynamic>> checkout(
@@ -121,9 +147,17 @@ class FinanceApi {
     String? trackId,
   }) async {
     try {
-      return await post('orders/$transactionId/verify', {
+      final result = await post('orders/$transactionId/verify', {
         if (trackId != null) 'trackId': trackId,
       });
+      final status = result['status']?.toString();
+      if (status == 'completed' ||
+          status == 'refunded' ||
+          status == 'failed' ||
+          status == 'cancelled') {
+        await clearIntentForTransaction(transactionId);
+      }
+      return result;
     } catch (error) {
       return {'success': false, 'error': message(error)};
     }
@@ -131,7 +165,15 @@ class FinanceApi {
 
   static Future<bool> completed(String id) async {
     try {
-      return (await get('orders/$id'))['status'] == 'completed';
+      final receipt = await get('orders/$id');
+      final status = receipt['status']?.toString();
+      if (status == 'completed' ||
+          status == 'refunded' ||
+          status == 'failed' ||
+          status == 'cancelled') {
+        await clearIntentForTransaction(id);
+      }
+      return status == 'completed';
     } catch (_) {
       return false;
     }
@@ -149,6 +191,9 @@ class FinanceApi {
         receipt['trackId'] != null) {
       final verified = await verify(id);
       if (verified['status'] != null) receipt = verified;
+    } else if (['completed', 'refunded', 'failed', 'cancelled']
+        .contains(receipt['status'])) {
+      await clearIntentForTransaction(id);
     }
     return receipt;
   }

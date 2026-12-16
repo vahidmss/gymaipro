@@ -389,8 +389,7 @@ class OpenAiCoachTurn {
     if (!AppConfig.openaiUseProxy || AiEngineConfig.usesServerProxyRoute) {
       return false;
     }
-    return true &&
-        GymBackend.instance.client.auth.currentSession != null &&
+    return GymBackend.instance.client.auth.currentSession != null &&
         _isNetwork(error);
   }
 

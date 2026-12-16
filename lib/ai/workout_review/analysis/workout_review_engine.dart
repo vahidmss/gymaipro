@@ -63,10 +63,20 @@ class WorkoutReviewEngine {
       metrics: metrics,
     );
 
+    final hasKneeLimitation = request.context.restrictions.any((r) {
+      final t = r.toLowerCase();
+      return t.contains('زانو') ||
+          t.contains('knee') ||
+          t.contains('مینیسک') ||
+          t.contains('رباط') ||
+          t.contains('acl');
+    });
+
     final issues = issueDetector.detect(
       program: request.program,
       metrics: metrics,
       scores: scores,
+      hasKneeLimitation: hasKneeLimitation,
     );
 
     final recommendations = recommendationBuilder.build(

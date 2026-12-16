@@ -70,7 +70,13 @@ class WorkoutReviewScoringEngine {
       deviation += delta / targetPerMuscle;
     }
     final avgDeviation = deviation / tracked.length;
-    return (100 - avgDeviation * 35).clamp(0, 100);
+    final isBeginner = WorkoutScience.isBeginnerExperience(
+      program.experienceLevel,
+    );
+    final beginnerExcessPenalty = (isBeginner && metrics.totalSets > 54)
+        ? ((metrics.totalSets - 54) * 1.5).clamp(0.0, 25.0)
+        : 0.0;
+    return (100 - avgDeviation * 35 - beginnerExcessPenalty).clamp(0, 100);
   }
 
   double _recoveryScore(WorkoutProgramMetrics metrics) {

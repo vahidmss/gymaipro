@@ -108,12 +108,20 @@ class _AdminWalletActionsScreenState extends State<AdminWalletActionsScreen> {
                       child: Text('همه'),
                     ),
                     DropdownMenuItem<String?>(
-                      value: 'charge',
-                      child: Text('شارژ'),
+                      value: 'manual_charge',
+                      child: Text('شارژ دستی'),
                     ),
                     DropdownMenuItem<String?>(
-                      value: 'adjustment',
-                      child: Text('اصلاح'),
+                      value: 'balance_adjustment',
+                      child: Text('اصلاح موجودی'),
+                    ),
+                    DropdownMenuItem<String?>(
+                      value: 'freeze',
+                      child: Text('مسدودسازی'),
+                    ),
+                    DropdownMenuItem<String?>(
+                      value: 'unfreeze',
+                      child: Text('رفع مسدودیت'),
                     ),
                   ],
                   onChanged: (value) {

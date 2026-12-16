@@ -8,10 +8,52 @@ class ExternalUrlLauncher {
 
   static bool _paymentBrowserOpen = false;
 
+  static const Set<String> _allowedExternalSchemes = {
+    'https',
+    'tel',
+    'mailto',
+    'tg',
+    'whatsapp',
+  };
+  static const Set<String> _allowedPaymentHosts = {
+    'gateway.zibal.ir',
+    'gymaipro.ir',
+    'www.gymaipro.ir',
+    'api.gymaipro.ir',
+  };
+
+  static bool _isAllowedExternalUri(Uri uri) {
+    final scheme = uri.scheme.toLowerCase();
+    if (_allowedExternalSchemes.contains(scheme)) return true;
+    if (kDebugMode &&
+        scheme == 'http' &&
+        const {'localhost', '127.0.0.1', '10.0.2.2'}.contains(uri.host.toLowerCase())) {
+      return true;
+    }
+    return false;
+  }
+
+  static bool _isAllowedPaymentUri(Uri uri) {
+    final host = uri.host.toLowerCase();
+    if (kDebugMode &&
+        (uri.scheme == 'http' || uri.scheme == 'https') &&
+        const {'localhost', '127.0.0.1', '10.0.2.2'}.contains(host)) {
+      return true;
+    }
+    return uri.scheme.toLowerCase() == 'https' &&
+        _allowedPaymentHosts.contains(host);
+  }
+
   /// درگاه پرداخت — وب: همان تب (ضروری برای برگشت PWA روی iOS).
   /// نیتیو: Custom Tab که با deeplink بسته می‌شود.
   static Future<bool> openPaymentUrl(String url) async {
-    final uri = Uri.parse(url);
+    final uri = Uri.tryParse(url.trim());
+    if (uri == null || !_isAllowedPaymentUri(uri)) {
+      if (kDebugMode) {
+        debugPrint('ExternalUrlLauncher: blocked untrusted payment URL');
+      }
+      return false;
+    }
     if (kDebugMode) {
       debugPrint('ExternalUrlLauncher: payment URL $uri');
     }
@@ -69,6 +111,12 @@ class ExternalUrlLauncher {
     Uri uri, {
     LaunchMode preferredMode = LaunchMode.externalApplication,
   }) async {
+    if (!_isAllowedExternalUri(uri)) {
+      if (kDebugMode) {
+        debugPrint('ExternalUrlLauncher: blocked disallowed URI scheme ${uri.scheme}');
+      }
+      return false;
+    }
     if (kDebugMode) {
       debugPrint('ExternalUrlLauncher: opening $uri');
     }

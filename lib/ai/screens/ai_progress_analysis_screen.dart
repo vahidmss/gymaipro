@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
+import 'package:gymaipro/ai/entitlement/coach_subscription_plan.dart';
 import 'package:gymaipro/ai/screens/progress_analysis_history_screen.dart';
 import 'package:gymaipro/ai/services/ai_progress_analysis_service.dart';
 import 'package:gymaipro/ai/services/progress_analysis_limit_service.dart';
@@ -7,7 +8,7 @@ import 'package:gymaipro/ai/services/progress_analysis_storage_service.dart';
 import 'package:gymaipro/ai/widgets/analysis_result_display.dart';
 import 'package:gymaipro/ai/widgets/ai_hub_ui.dart';
 import 'package:gymaipro/ai/widgets/progress_analysis_ui.dart';
-import 'package:gymaipro/payment/utils/payment_integration_helper.dart';
+import 'package:gymaipro/features/coach/presentation/widgets/coach_plan_purchase_sheet.dart';
 import 'package:gymaipro/theme/app_theme.dart';
 import 'package:gymaipro/utils/animation_utils.dart';
 import 'package:gymaipro/utils/safe_set_state.dart';
@@ -547,14 +548,14 @@ class _AIProgressAnalysisScreenState extends State<AIProgressAnalysisScreen>
     final limitCheck = await _analysisService.checkLimit();
     if (!mounted) return;
     if (!limitCheck.canUse) {
-      // نمایش دیالوگ پرداخت
-      PaymentIntegrationHelper.showAccessLimitDialog(
+      final purchased = await showCoachPlanPurchaseSheet(
         context,
-        featureName: 'progress_analysis',
-        customMessage:
-            limitCheck.message ??
-            'شما از استفاده رایگان خود استفاده کرده‌اید. برای استفاده نامحدود، اشتراک تهیه کنید.',
+        currentPlan: CoachSubscriptionPlan.free,
+        openProgramBuilderOnSuccess: false,
       );
+      if (purchased == true && mounted) {
+        await _loadUsageStats();
+      }
       return;
     }
 
@@ -583,11 +584,10 @@ class _AIProgressAnalysisScreenState extends State<AIProgressAnalysisScreen>
         _isAnalyzing = false;
         if (e.toString().contains('محدودیت')) {
           _errorMessage = e.toString().replaceAll('Exception: ', '');
-          // نمایش دیالوگ پرداخت در صورت محدودیت
-          PaymentIntegrationHelper.showAccessLimitDialog(
+          showCoachPlanPurchaseSheet(
             context,
-            featureName: 'progress_analysis',
-            customMessage: _errorMessage,
+            currentPlan: CoachSubscriptionPlan.free,
+            openProgramBuilderOnSuccess: false,
           );
         } else {
           _errorMessage = e.toString().replaceAll('Exception: ', '');

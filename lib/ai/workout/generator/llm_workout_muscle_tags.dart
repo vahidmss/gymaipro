@@ -13,7 +13,8 @@ abstract final class LlmWorkoutMuscleTags {
     return t.contains('shoulder') ||
         t.contains('شانه') ||
         t.contains('سرشانه') ||
-        t.contains('دلtoid') ||
+        t.contains('دلتوئید') ||
+        t.contains('دلتو') ||
         t.contains('delt');
   }
 
@@ -123,6 +124,16 @@ abstract final class LlmWorkoutMuscleTags {
         isTricep(t) ||
         (isShoulder(t) && !t.contains('posterior'));
   }
+
+  static bool isUpperOk(String m) =>
+      isChest(m) ||
+      isBack(m) ||
+      isShoulder(m) ||
+      isBicep(m) ||
+      isTricep(m) ||
+      isCore(m);
+
+  static bool isUpperForeign(String m) => !isUpperOk(m) && isLeg(m);
 
   /// Isolation chest/shoulder (fly, crossover, lateral raise) — not a press.
   static bool isIsolationPush(String name, String muscle) {

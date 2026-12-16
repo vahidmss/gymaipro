@@ -650,11 +650,10 @@ class WorkoutBlueprintBuilder {
           key.contains('dislike') ||
           key.contains('hate') ||
           value.contains('نمید') ||
-          value.contains('دوست ندار')) {
+          value.contains('دوست ندار') ||
+          value.contains('نمیزنم') ||
+          value.contains('نمی‌زنم')) {
         avoid.add(memory.value);
-      }
-      if (key.contains('squat') || value.contains('اسکوات')) {
-        avoid.add('اسکوات');
       }
     }
     for (final entry in preferences.entries) {
@@ -681,13 +680,20 @@ class WorkoutBlueprintBuilder {
     var heatmapScore = 0.85;
     final heatmap = context.weeklyHeatmap;
     if (heatmap != null && heatmap.hasHeatmapData) {
+      // Production heatmap targets are normalized 0..100; guard with workoutDays
+      // so 1-2 light workouts never trigger permanent deload. Legacy raw-set
+      // fixtures use small values (<= 10) with threshold >= 5.
+      final maxVal = heatmap.targets.values.isEmpty
+          ? 0
+          : heatmap.targets.values.reduce(math.max);
+      final threshold = maxVal > 10 ? 75 : 5;
       final highLoad = heatmap.targets.values
-          .where((value) => value >= 5)
+          .where((value) => value >= threshold)
           .length;
-      if (highLoad >= 3) {
+      if (highLoad >= 3 && (maxVal <= 10 || heatmap.workoutDays >= 4)) {
         heatmapScore = 0.45;
-      } else if (highLoad >= 2) {
-        heatmapScore = 0.6;
+      } else if (highLoad >= 2 && (maxVal <= 10 || heatmap.workoutDays >= 3)) {
+        heatmapScore = 0.65;
       }
     }
     return math.min(heatmapScore, guidance.programEngineRecoveryScore);

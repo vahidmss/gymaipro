@@ -20,8 +20,13 @@ Set-Location $Root
 
 $EnvFile = Join-Path $Root "env.web.json"
 if (-not (Test-Path $EnvFile)) {
-  Write-Host "env.web.json not found - generating from .env ..."
-  & (Join-Path $Root "scripts\generate-env-web.ps1")
+  $ExampleEnv = Join-Path $Root "env.web.example.json"
+  if (Test-Path $ExampleEnv) {
+    Write-Host "env.web.json not found - copying from env.web.example.json ..."
+    Copy-Item -Path $ExampleEnv -Destination $EnvFile
+  } else {
+    Write-Error "env.web.json and env.web.example.json not found."
+  }
 }
 
 function Get-LanIPv4 {

@@ -1,3 +1,4 @@
+import 'package:gymaipro/ai/knowledge/workout_science.dart';
 import 'package:gymaipro/ai/workout/labels/workout_session_labels.dart';
 import 'package:gymaipro/ai/workout/models/workout_day.dart' as ai;
 import 'package:gymaipro/ai/workout/models/workout_exercise.dart' as ai;
@@ -29,9 +30,19 @@ class AiToStoredWorkoutProgramMapper {
           .toList(growable: false),
     );
 
+    final goal = program.goal;
+    final isBeginner = WorkoutScience.isBeginnerExperience(
+      program.experienceLevel,
+    );
+
     final sessions = <stored.WorkoutSession>[
       for (var i = 0; i < days.length; i++)
-        _mapDay(days[i], label: uniqueLabels[i]),
+        _mapDay(
+          days[i],
+          label: uniqueLabels[i],
+          goal: goal,
+          isBeginner: isBeginner,
+        ),
     ];
 
     return stored.WorkoutProgram(
@@ -46,20 +57,44 @@ class AiToStoredWorkoutProgramMapper {
     );
   }
 
-  stored.WorkoutSession _mapDay(ai.WorkoutDay day, {required String label}) {
+  stored.WorkoutSession _mapDay(
+    ai.WorkoutDay day, {
+    required String label,
+    required TrainingGoal goal,
+    required bool isBeginner,
+  }) {
     final exercises = day.exercises
         .where((exercise) => exercise.catalogExerciseId > 0)
-        .map(_mapExercise)
+        .map(
+          (exercise) => _mapExercise(
+            exercise,
+            goal: goal,
+            isBeginner: isBeginner,
+          ),
+        )
         .toList(growable: false);
+
+    final dayNoteParts = day.notes
+        .map((n) => n.text.trim())
+        .where((t) => t.isNotEmpty)
+        .toList(growable: false);
+    final sessionNotes = dayNoteParts.isNotEmpty
+        ? dayNoteParts.join('\n')
+        : '۵ دقیقه گرم‌کردن پویا + ۲ ست سبک حرکت اول. ${WorkoutScience.restGuidance(goal)}';
 
     return stored.WorkoutSession(
       id: day.id.isEmpty ? const Uuid().v4() : day.id,
       day: label,
       exercises: exercises,
+      notes: sessionNotes,
     );
   }
 
-  stored.NormalExercise _mapExercise(ai.WorkoutExercise exercise) {
+  stored.NormalExercise _mapExercise(
+    ai.WorkoutExercise exercise, {
+    required TrainingGoal goal,
+    required bool isBeginner,
+  }) {
     final style = exercise.sets.any((set) => set.type == ai.WorkoutSetType.time)
         ? stored.ExerciseStyle.setsTime
         : stored.ExerciseStyle.setsReps;
@@ -72,11 +107,45 @@ class AiToStoredWorkoutProgramMapper {
           ]
         : exercise.sets.map(_mapSet).toList(growable: false);
 
+    final isCompound =
+        exercise.isCompound ||
+        WorkoutScience.isCompoundExercise(exercise.name, '');
+    final restSeconds =
+        exercise.restSeconds ??
+        (style == stored.ExerciseStyle.setsTime
+            ? 45
+            : (isCompound
+                  ? WorkoutScience.compoundRestSeconds(goal)
+                  : WorkoutScience.isolationRestSeconds(goal)));
+
+    final noteParts = exercise.notes
+        .map((n) => n.text.trim())
+        .where((t) => t.isNotEmpty)
+        .toList(growable: false);
+    final rirFromSet = exercise.sets
+        .map((s) => s.rir)
+        .whereType<int>()
+        .firstOrNull;
+    final String? mappedNote;
+    if (noteParts.isNotEmpty) {
+      mappedNote = noteParts.join(' · ');
+    } else if (style == stored.ExerciseStyle.setsReps) {
+      final rirLabel = rirFromSet != null
+          ? 'RIR $rirFromSet'
+          : (isBeginner ? 'RIR ۲–۳' : 'RIR ۱–۲');
+      mappedNote =
+          '$rirLabel · پس از تکمیل کامل تکرارها با فرم تمیز، جلسه بعد ۲.۵ تا ۵٪ وزنه اضافه کن.';
+    } else {
+      mappedNote = null;
+    }
+
     return stored.NormalExercise(
       exerciseId: exercise.catalogExerciseId,
       tag: exercise.primaryMuscle,
       style: style,
       sets: sets,
+      note: mappedNote,
+      restSeconds: restSeconds,
     );
   }
 

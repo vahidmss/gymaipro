@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:gymaipro/ai/models/ai_chat_message.dart';
+import 'package:gymaipro/ai/services/openai_service.dart';
 import 'package:gymaipro/features/coach_chat/application/coach_chat_facade.dart';
 import 'package:gymaipro/features/coach_chat/domain/coach_chat_models.dart';
 import 'package:gymaipro/features/coach_chat/state/coach_chat_state.dart';
@@ -12,10 +13,10 @@ class CoachChatViewModel extends ChangeNotifier {
   CoachChatViewModel({
     CoachChatFacade? facade,
     CoachChatState initialState = const CoachChatState.empty(),
-  }) : _facade = facade,
+  }) : _facade = facade ?? CoachChatFacade(),
        _state = initialState;
 
-  final CoachChatFacade? _facade;
+  final CoachChatFacade _facade;
   CoachChatState _state;
   bool _loaded = false;
   bool _isDisposed = false;
@@ -56,7 +57,7 @@ class CoachChatViewModel extends ChangeNotifier {
       ),
     );
     try {
-      final result = await (_facade ?? CoachChatFacade()).load();
+      final result = await _facade.load();
       if (_isDisposed || token != _requestToken) return;
       ProductAnalytics.track(ProductAnalyticsEvent.coachChatOpened);
       _setState(result.state);
@@ -67,7 +68,7 @@ class CoachChatViewModel extends ChangeNotifier {
           status: CoachChatStatus.error,
           messages: _state.messages,
           suggestedPrompts: _state.suggestedPrompts,
-          errorMessage: error.toString(),
+          errorMessage: _userFriendlyError(error),
           thinkingSteps: _state.thinkingSteps,
           quota: _state.quota,
         ),
@@ -117,7 +118,7 @@ class CoachChatViewModel extends ChangeNotifier {
           )
           .toList(growable: false);
 
-      final response = await (_facade ?? CoachChatFacade()).send(
+      final response = await _facade.send(
         prompt,
         history: history,
         onPartialText: (partial) {
@@ -165,7 +166,7 @@ class CoachChatViewModel extends ChangeNotifier {
         messages.add(response.message.copyWith(isStreaming: false));
       }
 
-      final quota = await (_facade ?? CoachChatFacade()).loadQuota();
+      final quota = await _facade.loadQuota();
       if (_isDisposed || token != _requestToken) return;
 
       _setState(
@@ -179,7 +180,7 @@ class CoachChatViewModel extends ChangeNotifier {
         ),
       );
       if (_isDisposed || token != _requestToken) return;
-      await (_facade ?? CoachChatFacade()).persistMessages(_state.messages);
+      await _facade.persistMessages(_state.messages);
     } on Object catch (error) {
       if (_isDisposed || token != _requestToken) return;
       final messages = List<CoachChatMessage>.from(_state.messages)
@@ -189,10 +190,17 @@ class CoachChatViewModel extends ChangeNotifier {
           status: CoachChatStatus.error,
           messages: messages,
           isThinking: false,
-          errorMessage: error.toString(),
+          errorMessage: _userFriendlyError(error),
         ),
       );
     }
+  }
+
+  String _userFriendlyError(Object error) {
+    if (error is OpenAIException && error.message.trim().isNotEmpty) {
+      return error.message.trim();
+    }
+    return 'ارتباط با مربی هوشمند برقرار نشد. چند لحظه بعد دوباره تلاش کن.';
   }
 
   Future<void> sendSuggestedPrompt(CoachChatSuggestedPrompt prompt) {

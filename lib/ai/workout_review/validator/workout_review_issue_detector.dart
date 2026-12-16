@@ -14,6 +14,7 @@ class WorkoutReviewIssueDetector {
     required WorkoutProgram program,
     required WorkoutProgramMetrics metrics,
     required WorkoutReviewScore scores,
+    bool hasKneeLimitation = false,
   }) {
     final issues = <WorkoutReviewIssue>[];
 
@@ -83,7 +84,10 @@ class WorkoutReviewIssueDetector {
       );
     }
 
-    if (metrics.kneeStressTotal > 22 || metrics.kneeHeavyExerciseCount >= 3) {
+    final kneeStressExceeded = hasKneeLimitation
+        ? (metrics.kneeStressTotal > 22 || metrics.kneeHeavyExerciseCount >= 3)
+        : (metrics.kneeStressTotal > 34 || metrics.kneeHeavyExerciseCount >= 5);
+    if (kneeStressExceeded) {
       issues.add(
         WorkoutReviewIssue(
           code: WorkoutReviewIssueCode.tooMuchKneeStress,

@@ -15,23 +15,57 @@ abstract final class AiExerciseMuscleNormalizer {
     if (_has(name, n, const ['پرس سینه', 'بالا سینه', 'بالاسینه', 'بنچ', 'bench press'])) {
       return 'chest';
     }
-    if (_has(name, n, const ['قفسه سینه', 'کراس اور', 'کراس‌اور', 'کrossover', 'فلای سینه', 'پک دک'])) {
+    if (_has(name, n, const [
+      'قفسه سینه',
+      'کراس اور',
+      'کراس‌اور',
+      'کراس',
+      'crossover',
+      'فلای سینه',
+      'پک دک',
+    ])) {
       return 'chest';
     }
-    if (_has(name, n, const ['شنا سوئدی', 'شنای سوئدی', 'push.?up', 'push up'])) {
+    if (_has(name, n, const [
+      'شنا سوئدی',
+      'شنای سوئدی',
+      'push-up',
+      'pushup',
+      'push up',
+    ])) {
       return 'chest';
     }
     if (_has(name, n, const ['پول اور', 'پول‌اور', 'pullover'])) {
       return 'chest';
     }
 
-    if (_has(name, n, const ['پرس سرشانه', 'آرنولد', 'overhead press', 'military press', 'ohp'])) {
+    if (_has(name, n, const [
+      'پرس سرشانه',
+      'آرنولد',
+      'دلتوئید قدامی',
+      'overhead press',
+      'military press',
+      'ohp',
+    ])) {
       return 'shoulder_anterior';
     }
-    if (_has(name, n, const ['نشر جانب', 'نشر از جانب', 'lateral raise'])) {
+    if (_has(name, n, const [
+      'نشر جانب',
+      'نشر از جانب',
+      'دلتوئید میانی',
+      'lateral raise',
+    ])) {
       return 'shoulder_lateral';
     }
-    if (_has(name, n, const ['نشر پشت', 'فیس پول', 'فیس‌پول', 'face pull', 'rear delt'])) {
+    if (_has(name, n, const [
+      'نشر پشت',
+      'نشر خم',
+      'دلتوئید خلفی',
+      'فیس پول',
+      'فیس‌پول',
+      'face pull',
+      'rear delt',
+    ])) {
       return 'shoulder_posterior';
     }
     if (_has(name, n, const ['شراگ', 'کول هالتر', 'کول دمبل', 'shrug'])) {
@@ -64,12 +98,14 @@ abstract final class AiExerciseMuscleNormalizer {
 
     if (_has(name, n, const [
       'زیربغل',
+      'زیر بغل',
       'بارفیکس',
       'لت پول',
       'لت‌پول',
       'پول دان',
       'پول‌دان',
       'رویینگ',
+      'روئینگ',
       'قایقی',
       'تی بار',
       'تی‌بار',
@@ -78,7 +114,7 @@ abstract final class AiExerciseMuscleNormalizer {
       'pull up',
       'chin',
       'row',
-    ]) && !_has(name, n, const ['روئینگ', 'rowing', 'بایک'])) {
+    ]) && !_has(name, n, const ['کاردیو', 'هوازی', 'ergometer', 'بایک'])) {
       return 'back_lat';
     }
 
@@ -125,11 +161,67 @@ abstract final class AiExerciseMuscleNormalizer {
       'دوچرخه ثابت',
       'stationary bike',
       'exercise bike',
+      'اسکی فضایی',
+      'طناب زدن',
+      'jump rope',
     ])) {
       return 'full_body';
     }
 
     return null;
+  }
+
+  /// Detects gym machines, cable stations, and barbells from exercise names so
+  /// mislabeled "بدون تجهیزات" catalog rows never leak into home/bodyweight plans.
+  static bool looksLikeGymMachineOrCable(String rawName) {
+    final name = rawName.trim();
+    if (name.isEmpty) return false;
+    final n = name.toLowerCase();
+    return _has(name, n, const [
+      'دستگاه',
+      'ماشین',
+      'پرس پا',
+      'جلو پا',
+      'پشت پا خوابیده',
+      'پشت پا نشسته',
+      'پشت پا ایستاده',
+      'کابل',
+      'سیم‌کش',
+      'سیم کش',
+      'لت پول',
+      'لت‌پول',
+      'پول دان',
+      'پول‌دان',
+      'اسمیت',
+      'هاک',
+      'هک اسکوات',
+      'پک دک',
+      'کراس اور',
+      'کراس‌اور',
+      'تی بار',
+      'تی‌بار',
+      'وی بار',
+      'وی‌بار',
+      'تردمیل',
+      'الپتیکال',
+      'دوچرخه ثابت',
+      'هالتر',
+      'دمبل',
+      'لاری',
+      'پارالل',
+      'machine',
+      'cable',
+      'smith',
+      'leg press',
+      'leg curl',
+      'leg extension',
+      'pulldown',
+      'pec deck',
+      'barbell',
+      'dumbbell',
+      't-bar',
+      'hack squat',
+    ]);
   }
 
   /// Prefer inferred muscle when the stored tag conflicts or is empty.
@@ -174,6 +266,10 @@ abstract final class AiExerciseMuscleNormalizer {
     }
     if (i == 'traps' && (s.contains('trap') || s.contains('کول'))) return true;
     if (i == 'lower_back' && (s.contains('lower') || s.contains('کمر'))) {
+      return true;
+    }
+    if (i == 'cardio' &&
+        (s.contains('cardio') || s.contains('کاردیو') || s.contains('هوازی'))) {
       return true;
     }
     if (i == 'full_body' && (s.contains('full') || s.contains('کل بدن'))) {

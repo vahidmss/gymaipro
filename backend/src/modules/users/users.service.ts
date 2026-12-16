@@ -130,6 +130,10 @@ export class UsersService {
         id: { not: currentUserId },
         isActive: true,
         isBanned: false,
+        isSystem: false,
+        profile: { isPublicProfile: true },
+        blocksInitiated: { none: { blockedId: currentUserId } },
+        blocksReceived: { none: { blockerId: currentUserId } },
         OR: [
           { username: { contains: query, mode: 'insensitive' } },
           { profile: { displayName: { contains: query, mode: 'insensitive' } } },

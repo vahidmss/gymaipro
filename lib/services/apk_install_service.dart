@@ -37,13 +37,37 @@ class ApkInstallService {
     }
   }
 
+  static const Set<String> _allowedDownloadHosts = {
+    'dl.gymaipro.ir',
+    'gymaipro.ir',
+    'www.gymaipro.ir',
+    'api.gymaipro.ir',
+  };
+  static const int _maxApkBytes = 200 * 1024 * 1024;
+
+  static bool isTrustedApkUri(Uri uri) {
+    final host = uri.host.toLowerCase();
+    if (kDebugMode &&
+        (uri.scheme == 'http' || uri.scheme == 'https') &&
+        (host == 'localhost' || host == '127.0.0.1' || host == '10.0.2.2')) {
+      return true;
+    }
+    if (uri.scheme != 'https') return false;
+    return _allowedDownloadHosts.contains(host);
+  }
+
   Future<String?> downloadApk({
     required String url,
     ApkDownloadProgress? onProgress,
   }) async {
     if (!isSupported) return null;
     final uri = Uri.tryParse(url.trim());
-    if (uri == null) return null;
+    if (uri == null || !isTrustedApkUri(uri)) {
+      if (kDebugMode) {
+        debugPrint('ApkInstallService: rejected untrusted APK URL');
+      }
+      return null;
+    }
 
     _isBusy = true;
     http.Client? client;
@@ -59,16 +83,22 @@ class ApkInstallService {
 
       client = http.Client();
       final request = http.Request('GET', uri);
-      final response = await client.send(request);
+      final response = await client.send(request).timeout(const Duration(seconds: 60));
       if (response.statusCode < 200 || response.statusCode >= 300) {
         throw HttpException('HTTP ${response.statusCode}');
       }
 
       final totalBytes = response.contentLength;
+      if (totalBytes != null && totalBytes > _maxApkBytes) {
+        throw const FormatException('حجم فایل APK بیش از حد مجاز است');
+      }
       var received = 0;
       sink = file.openWrite();
       await for (final chunk in response.stream) {
         received += chunk.length;
+        if (received > _maxApkBytes) {
+          throw const FormatException('حجم فایل APK بیش از حد مجاز است');
+        }
         sink.add(chunk);
         onProgress?.call(received, totalBytes);
       }

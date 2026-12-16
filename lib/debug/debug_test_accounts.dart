@@ -1,6 +1,6 @@
 import 'package:flutter/foundation.dart';
 
-/// Fixed debug-only test accounts seeded by [sql/seed_debug_test_accounts.sql].
+/// Local-only accounts created with `npm run seed:debug` in backend/.
 ///
 /// Never used in release builds — all call sites must gate on [kDebugMode].
 class DebugTestAccount {
@@ -23,7 +23,7 @@ class DebugTestAccount {
   }
 }
 
-/// Canonical list matching the SQL seed script.
+/// Canonical list matching backend/src/modules/auth/debug-accounts.ts.
 abstract final class DebugTestAccounts {
   static const athlete = DebugTestAccount(
     phone: '09129999001',

@@ -198,7 +198,9 @@ export class FinanceCatalog {
                 (1 - Number(details.package_discount_pct || 0) / 100),
             )
           : serviceType === "consulting"
-            ? Math.floor(Number(details.monthly_training_cost || 0) / 2)
+            ? Number(details.monthly_consulting_cost || 0) > 0
+              ? Number(details.monthly_consulting_cost)
+              : Math.floor(Number(details.monthly_training_cost || 0) / 2)
             : details[field];
       original = integer(Number(tomans) * 10, "قیمت خدمت مربی", 1, 500_000_000);
       if (value.kind === "PROGRAM_RENEWAL") {

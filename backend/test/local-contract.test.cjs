@@ -12,26 +12,40 @@ const { PrismaService } = require('../src/prisma/prisma.service');
 const { HealthController } = require('../src/health.controller');
 
 const secret = 'local-test-only-secret-that-is-not-used-by-the-application';
+const refreshSecret = 'local-test-only-refresh-secret-that-is-not-used-by-application';
 const phone = '09123456789';
+const localDevEnv = {
+  NODE_ENV: 'development',
+  SMS_TRANSPORT: 'console',
+  HOST: '127.0.0.1',
+  DATABASE_URL: 'postgresql://fixture:fixture@127.0.0.1:5432/GymAI',
+  JWT_SECRET: secret,
+  JWT_REFRESH_SECRET: refreshSecret,
+};
 function authFixture(overrides = {}, smsResult = true) {
   const stored = [];
   const prisma = {
     otpCode: {
       findFirst: async ({ where }) => stored.find((r) => r.phone === where.phone &&
         (!where.code || r.code === where.code) && (where.isUsed === undefined || r.isUsed === where.isUsed)),
-      create: async ({ data }) => { const row = { id: 'otp-1', isUsed: false, ...data }; stored.push(row); return row; },
-      update: async ({ data }) => Object.assign(stored[0], data),
+      create: async ({ data }) => { const row = { id: `otp-${stored.length + 1}`, isUsed: false, ...data }; stored.push(row); return row; },
+      update: async ({ data }) => Object.assign(stored[stored.length - 1], data),
       updateMany: async ({ where, data }) => {
-        const row = stored.find((r) => r.id === where.id && r.isUsed === where.isUsed);
-        if (!row) return { count: 0 };
-        Object.assign(row, data); return { count: 1 };
+        let count = 0;
+        for (const row of stored) {
+          if ((where.id ? row.id === where.id : row.phone === where.phone) && row.isUsed === where.isUsed) {
+            Object.assign(row, data);
+            count++;
+          }
+        }
+        return { count };
       },
     },
     user: { findUnique: async () => null },
     ...overrides,
   };
   const jwt = new JwtService({ secret });
-  return { service: new AuthService(prisma, jwt, new ConfigService({ NODE_ENV: 'development' }), { sendOtp: async () => smsResult }), jwt, stored, prisma };
+  return { service: new AuthService(prisma, jwt, new ConfigService(localDevEnv), { sendOtp: async () => smsResult }), jwt, stored, prisma };
 }
 
 test('registration DTO rejects missing verification proof and invalid phones', async () => {

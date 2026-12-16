@@ -92,34 +92,39 @@ class _AdminChatManagementScreenState extends State<AdminChatManagementScreen> {
 
   Future<void> _sendWarning(String conversationId) async {
     final controller = TextEditingController();
-    final confirmed = await showDialog<String>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('ارسال هشدار'),
-        content: TextField(
-          controller: controller,
-          decoration: const InputDecoration(
-            hintText: 'متن هشدار را وارد کنید...',
-            border: OutlineInputBorder(),
+    String? confirmed;
+    try {
+      confirmed = await showDialog<String>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: const Text('ارسال هشدار'),
+          content: TextField(
+            controller: controller,
+            decoration: const InputDecoration(
+              hintText: 'متن هشدار را وارد کنید...',
+              border: OutlineInputBorder(),
+            ),
+            maxLines: 3,
           ),
-          maxLines: 3,
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('لغو'),
+            ),
+            TextButton(
+              onPressed: () {
+                if (controller.text.trim().isNotEmpty) {
+                  Navigator.pop(context, controller.text.trim());
+                }
+              },
+              child: const Text('ارسال'),
+            ),
+          ],
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('لغو'),
-          ),
-          TextButton(
-            onPressed: () {
-              if (controller.text.trim().isNotEmpty) {
-                Navigator.pop(context, controller.text.trim());
-              }
-            },
-            child: const Text('ارسال'),
-          ),
-        ],
-      ),
-    );
+      );
+    } finally {
+      controller.dispose();
+    }
 
     if (confirmed == null || confirmed.isEmpty) return;
 

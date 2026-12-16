@@ -57,6 +57,7 @@ class SessionAnalysisNarrativeService {
         temperature: 0.4,
         maxTokens: 420,
         requestTimeout: const Duration(seconds: 25),
+        feature: 'session_narrative',
       );
       final cleaned = text.trim();
       if (cleaned.isEmpty) return null;

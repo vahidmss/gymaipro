@@ -224,6 +224,7 @@ class NotificationFallbackSyncService {
     final rows = await GymBackend.instance.client
         .from('friendship_requests')
         .select('id')
+        .eq('direction', 'received')
         .eq('requested_id', user.id)
         .eq('status', 'pending');
     return (rows as List<dynamic>).length;

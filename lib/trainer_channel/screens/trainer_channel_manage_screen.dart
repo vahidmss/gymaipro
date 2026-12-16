@@ -12,6 +12,7 @@ import 'package:gymaipro/trainer_channel/theme/trainer_channel_theme.dart';
 import 'package:gymaipro/trainer_channel/widgets/trainer_channel_compose_bar.dart';
 import 'package:gymaipro/trainer_channel/widgets/trainer_channel_edit_sheet.dart';
 import 'package:gymaipro/trainer_channel/widgets/trainer_channel_feed_list.dart';
+import 'package:gymaipro/trainer_dashboard/console/trainer_management_shell.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 /// مدیریت و ارسال پست کانال — شبیه تلگرام
@@ -268,8 +269,21 @@ class _TrainerChannelManageScreenState extends State<TrainerChannelManageScreen>
 
     // فوری از UI حذف کن (مثل تلگرام)
     final previous = _posts;
+    final previousChannel = _channel;
     setState(() {
       _posts = _posts.where((p) => p.id != post.id).toList();
+      if (_channel != null) {
+        final ch = _channel!;
+        _channel = TrainerChannel(
+          id: ch.id,
+          trainerId: ch.trainerId,
+          isEnabled: ch.isEnabled,
+          createdAt: ch.createdAt,
+          updatedAt: DateTime.now(),
+          postCount: ch.postCount > 0 ? ch.postCount - 1 : 0,
+          lastPostAt: ch.lastPostAt,
+        );
+      }
       _changed = true;
     });
 
@@ -284,7 +298,10 @@ class _TrainerChannelManageScreenState extends State<TrainerChannelManageScreen>
       );
     } catch (e) {
       if (!mounted) return;
-      setState(() => _posts = previous);
+      setState(() {
+        _posts = previous;
+        _channel = previousChannel;
+      });
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(e.toString().replaceFirst('Exception: ', '')),
@@ -335,11 +352,50 @@ class _TrainerChannelManageScreenState extends State<TrainerChannelManageScreen>
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final inShell = TrainerChromeScope.isInsideShell(context);
 
     return PopScope(
       child: Scaffold(
         backgroundColor: TrainerChannelTheme.scaffoldBackground(isDark),
-        appBar: AppBar(
+        appBar: inShell
+            ? AppBar(
+                automaticallyImplyLeading: false,
+                backgroundColor: TrainerChannelTheme.appBarBackground(isDark),
+                elevation: 0,
+                toolbarHeight: 46,
+                title: !_loading
+                    ? Text(
+                        '${_posts.length} پست · امروز $_remainingToday پست باقی‌مانده',
+                        style: TextStyle(
+                          fontFamily: AppTheme.fontFamily,
+                          fontSize: 12.sp,
+                          fontWeight: FontWeight.w600,
+                          color: isDark
+                              ? AppTheme.darkTextSecondary
+                              : AppTheme.lightTextSecondary,
+                        ),
+                      )
+                    : null,
+                actions: [
+                  TextButton.icon(
+                    onPressed: _showChannelMenu,
+                    icon: const Icon(
+                      LucideIcons.settings2,
+                      size: 16,
+                      color: AppTheme.goldColor,
+                    ),
+                    label: Text(
+                      'تنظیمات کانال',
+                      style: TextStyle(
+                        fontFamily: AppTheme.fontFamily,
+                        fontSize: 12.sp,
+                        color: AppTheme.goldColor,
+                      ),
+                    ),
+                  ),
+                ],
+              )
+            : AppBar(
           backgroundColor: TrainerChannelTheme.appBarBackground(isDark),
           leading: IconButton(
             onPressed: () => Navigator.pop(context, _changed),

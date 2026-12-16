@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'package:flutter/foundation.dart';
+import 'package:gymaipro/admin/services/admin_console_service.dart';
 import 'package:gymaipro/admin/services/exercise_v3_sync_mapper.dart';
 import 'package:gymaipro/config/app_config.dart';
 import 'package:gymaipro/models/exercise.dart';
@@ -180,7 +181,9 @@ class ExerciseSyncService {
     if (v3Item != null) {
       ExerciseV3SyncMapper.applyToGymBackendRow(backendData, v3Item);
     }
-    await _client.from('ai_exercises').upsert(backendData, onConflict: 'id');
+    await AdminConsoleService.instance.upsertExercises(<Map<String, dynamic>>[
+      backendData,
+    ]);
   }
 
   Map<String, dynamic> _exerciseToGymBackendData(

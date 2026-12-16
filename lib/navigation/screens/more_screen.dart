@@ -356,7 +356,8 @@ class _MoreScreenState extends State<MoreScreen> {
             _MoreTile(
               icon: LucideIcons.clipboardList,
               title: 'خرید برنامه مربی هوشمند',
-              subtitle: 'یک برنامه منعطف برای ${CoachPlanCatalog.defaultValidityDays} روز',
+              subtitle:
+                  'یک برنامه منعطف برای ${CoachPlanCatalog.defaultValidityDays} روز',
               onTap: () => unawaited(_openAiProgramPurchase()),
             ),
             SizedBox(height: 8.h),
@@ -378,8 +379,8 @@ class _MoreScreenState extends State<MoreScreen> {
               _sectionLabel(context, 'ابزارهای دیباگ'),
               _MoreTile(
                 icon: LucideIcons.refreshCw,
-                title: 'ابزارهای دیباگ',
-                subtitle: 'اکانت تستی · پرمیوم AI · بدون OTP',
+                title: 'ابزارهای دیباگ و سوییچ اکانت',
+                subtitle: 'سوییچ اکانت روی گوشی · افزودن اکانت با OTP · پرمیوم AI',
                 onTap: () => unawaited(showDebugAccountSwitcherSheet(context)),
               ),
             ],

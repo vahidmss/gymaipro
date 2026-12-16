@@ -74,12 +74,15 @@ class EntityRuleEngine {
     }
   }
 
+  static final RegExp _wordChar = RegExp(r'[\p{L}\p{N}\u200c]', unicode: true);
+
   List<EntityMatch> _evaluateKeywordRule(EntityRule rule, String message) {
     final matches = <EntityMatch>[];
     for (final synonym in rule.synonyms) {
       for (final term in synonym.terms) {
         final needle = rule.caseInsensitive ? term.toLowerCase() : term;
-        final index = message.indexOf(needle);
+        if (needle.isEmpty) continue;
+        final index = _findWordBoundedIndex(message, needle);
         if (index < 0) continue;
         matches.add(
           EntityMatch(
@@ -96,6 +99,24 @@ class EntityRuleEngine {
       }
     }
     return List<EntityMatch>.unmodifiable(matches);
+  }
+
+  /// Ensures short/standalone Persian & Latin keywords (e.g. 'زن', 'کش', 'پا')
+  /// never match inside unrelated words like 'وزنم', 'کشش', or 'سیم‌کش'.
+  int _findWordBoundedIndex(String text, String needle) {
+    var offset = 0;
+    while (offset <= text.length - needle.length) {
+      final index = text.indexOf(needle, offset);
+      if (index < 0) return -1;
+      final end = index + needle.length;
+      final prevOk =
+          index == 0 || !_wordChar.hasMatch(text.substring(index - 1, index));
+      final nextOk =
+          end == text.length || !_wordChar.hasMatch(text.substring(end, end + 1));
+      if (prevOk && nextOk) return index;
+      offset = index + 1;
+    }
+    return -1;
   }
 
   List<EntityMatch> _evaluateRegexRule(EntityRule rule, String message) {

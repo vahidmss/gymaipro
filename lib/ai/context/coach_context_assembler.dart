@@ -83,11 +83,23 @@ class CoachContextAssembler {
       patch.preferences ?? const <String, Object?>{},
     );
     final memoryProjection = _memoryProjector.project(memories);
-    profile.addAll(memoryProjection.profile);
+    // Explicit DB profile values always take precedence over chat-inferred memory.
+    for (final entry in memoryProjection.profile.entries) {
+      final existing = profile[entry.key];
+      final existingEmpty =
+          existing == null ||
+          (existing is String && existing.trim().isEmpty) ||
+          (existing is Iterable && existing.isEmpty);
+      if (existingEmpty && entry.value != null) {
+        profile[entry.key] = entry.value;
+      }
+    }
     goals.addAll(memoryProjection.goals);
     restrictions.addAll(memoryProjection.restrictions);
     equipment.addAll(memoryProjection.equipment);
-    preferences.addAll(memoryProjection.preferences);
+    for (final entry in memoryProjection.preferences.entries) {
+      preferences.putIfAbsent(entry.key, () => entry.value);
+    }
     // Questionnaire / lifestyle aliases often live under preferences.
     for (final key in <String>[
       ...CoachProfileMetrics.heightKeys,

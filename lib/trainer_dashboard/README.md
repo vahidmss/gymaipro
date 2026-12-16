@@ -1,132 +1,24 @@
-# داشبورد مربی (Trainer Dashboard)
+# Trainer Management Console (`lib/trainer_dashboard`)
 
-## 📋 **توضیحات کلی**
+Quiet-Chrome, High-Density coaching management console inspired by Niventa's `ManagementShell` and global coaching platforms (TrueCoach, Everfit, ABC Trainerize, Hevy Coach), adapted natively to Gymaipro's Dark & Light Gold design system.
 
-ماژول داشبورد مربی برای مدیریت شاگردان و روابط مربی-شاگرد طراحی شده است. این ماژول فقط برای کاربران با نقش `trainer` قابل دسترسی است.
+## Architecture
 
-## 🏗️ **ساختار فایل‌ها**
+- **Adaptive Shell**: `console/trainer_management_shell.dart`
+  - Mobile (`< 900px`): Quiet chrome TopBar + quick nav strip + grouped RTL Drawer with live badge counts.
+  - Tablet (`900..1180px`): Collapsible RTL Rail Sidebar.
+  - Desktop/Web (`>= 1180px`): Grouped RTL Sidebar across 4 operational groups + TopBar + constrained content body.
+- **Shared Tokens & Components**: `console/trainer_console_tokens.dart`, `console/trainer_console_components.dart`, `console/trainer_module_hero.dart`.
+- **Typed API Layer**: `models/trainer_console_models.dart`, `services/trainer_console_service.dart` hitting NestJS `/trainers/console/*`.
 
-```
-lib/trainer_dashboard/
-├── screens/
-│   └── client_management/
-│       └── client_management_screen.dart
-├── services/
-│   ├── trainer_client_service.dart
-│   └── user_search_service.dart
-├── widgets/
-│   ├── athlete_search_widget.dart
-│   └── relationship_stats_widget.dart
-├── models/
-│   └── trainer_client.dart
-└── README.md
-```
+## Modules
 
-## 🎯 **قابلیت‌ها**
-
-### **مدیریت شاگردان**
-- ✅ مشاهده لیست شاگردان
-- ✅ افزودن شاگرد جدید
-- ✅ حذف شاگرد
-- ✅ نمایش آمار روابط
-
-### **جستجوی ورزشکاران**
-- ✅ جستجو بر اساس username
-- ✅ نمایش اطلاعات ورزشکار
-- ✅ بررسی وجود رابطه قبلی
-
-### **آمار و گزارش‌گیری**
-- ✅ تعداد شاگردان فعال
-- ✅ تعداد شاگردان غیرفعال
-- ✅ تعداد شاگردان مسدود
-
-## 🔧 **سرویس‌ها**
-
-### **TrainerClientService**
-مدیریت روابط مربی-شاگرد:
-- `createTrainerClientRelationship()` - ایجاد رابطه جدید
-- `getTrainerClients()` - دریافت لیست شاگردان
-- `updateRelationshipStatus()` - به‌روزرسانی وضعیت
-- `endRelationship()` - پایان رابطه
-- `getRelationshipStats()` - دریافت آمار
-
-### **UserSearchService**
-جستجو و مدیریت کاربران:
-- `searchAthletes()` - جستجوی ورزشکاران
-- `getUserProfile()` - دریافت پروفایل کاربر
-- `hasRelationship()` - بررسی وجود رابطه
-- `hasPendingRequest()` - بررسی وجود درخواست
-
-## 🎨 **ویجت‌ها**
-
-### **AthleteSearchWidget**
-ویجت جستجوی ورزشکاران با قابلیت‌های:
-- جستجوی real-time
-- نمایش نتایج با کارت‌های زیبا
-- انتخاب ورزشکار
-
-### **RelationshipStatsWidget**
-نمایش آمار روابط با:
-- کارت‌های رنگی برای هر وضعیت
-- آیکون‌های مناسب
-- نمایش تعداد
-
-## 📱 **صفحات**
-
-### **ClientManagementScreen**
-صفحه اصلی مدیریت شاگردان شامل:
-- **تب شاگردان**: نمایش لیست شاگردان فعلی
-- **تب افزودن شاگرد**: جستجو و افزودن شاگرد جدید
-- **آمار**: نمایش آمار روابط
-
-## 🔐 **امنیت**
-
-- فقط کاربران با نقش `trainer` می‌توانند به این ماژول دسترسی داشته باشند
-- تمام عملیات با RLS (Row Level Security) محافظت می‌شوند
-- بررسی مجوزها قبل از هر عملیات
-
-## 🚀 **استفاده**
-
-```dart
-// انتقال به صفحه داشبورد مربی
-Navigator.push(
-  context,
-  MaterialPageRoute(
-    builder: (context) => const ClientManagementScreen(),
-  ),
-);
-```
-
-## 🔄 **آینده**
-
-### **قابلیت‌های پیشنهادی:**
-- [ ] صفحه آمار تفصیلی هر شاگرد
-- [ ] سیستم پیام‌رسانی داخلی
-- [ ] مدیریت برنامه‌های تمرینی
-- [ ] سیستم امتیازدهی و نظرات
-- [ ] گزارش‌گیری پیشرفته
-
-### **بهینه‌سازی‌ها:**
-- [ ] کش کردن داده‌ها
-- [ ] لودینگ lazy
-- [ ] فیلترهای پیشرفته
-- [ ] جستجوی پیشرفته
-
-## 📝 **نکات مهم**
-
-1. **بررسی نقش کاربر**: قبل از نمایش این ماژول، حتماً نقش کاربر را بررسی کنید
-2. **مدیریت خطاها**: تمام عملیات async با try-catch محافظت شده‌اند
-3. **UI Responsive**: تمام ویجت‌ها responsive طراحی شده‌اند
-4. **Performance**: از `mounted` check برای جلوگیری از memory leak استفاده شده
-
-## 🐛 **عیب‌یابی**
-
-### **خطاهای رایج:**
-- **"relation does not exist"**: جدول‌های مربوطه در دیتابیس ایجاد نشده
-- **"permission denied"**: RLS policies درست تنظیم نشده
-- **"user not found"**: کاربر در جدول profiles وجود ندارد
-
-### **راه‌حل‌ها:**
-1. اجرای migration های دیتابیس
-2. بررسی RLS policies
-3. اطمینان از وجود کاربر در جدول profiles 
+1. **Executive Dashboard (`screens/trainer_executive_dashboard.dart`)**: KPI grid, Onboarding Readiness checklist, inline Triage Queue, Quick Actions, Retention Radar, Recent Activity timeline.
+2. **Orders & Requests Triage (`screens/trainer_requests_tab.dart`)**: Zero-N+1 unified orders & pending student requests desk with SLA countdowns and edit-window states.
+3. **Check-Ins Queue (`screens/trainer_check_ins_page.dart`)**: Weekly biofeedback check-ins triage & feedback composer.
+4. **Client Roster & 360 Hub (`screens/client_management/client_management_screen.dart`, `client_360_detail_screen.dart`, `client_360_tabs.dart`)**: Smart segments, fuzzy search add-student sheet, 14-day adherence & weight trend chart, programs, private CRM notes, confidential medical info, subscription history.
+5. **Content & Templates Studio (`screens/trainer_content_tab.dart`, `trainer_templates_tab.dart`, `custom_exercises_tab.dart`, `custom_musics_tab.dart`)**: Reusable Workout/Meal templates with 1-click client assignment + custom exercises/music.
+6. **Services & Pricing (`screens/trainer_services_tab.dart`)**: Single-source-of-truth pricing (syncs `Profile.clientDetails` & `TrainerDetail`), independent consulting fee, working package toggle & discount slider.
+7. **Finance & Ledger (`screens/trainer_finance_tab.dart`, `trainer_payout_request_screen.dart`)**: Deduplicated single-fetch overview, escrow pipeline, monthly revenue bar chart, immutable double-entry `TrainerLedgerEntry` feed, validated 16-digit card payout.
+8. **Channel (`lib/trainer_channel/screens/trainer_channel_manage_screen.dart`)**: Embedded seamlessly in the shell with fixed optimistic `postCount` updates.
+9. **Profile, Certificates & Reviews (`screens/trainer_profile_tab.dart`)**: Bio, specializations, certificate verification, student reviews & rating distribution, 1-tap public storefront preview.

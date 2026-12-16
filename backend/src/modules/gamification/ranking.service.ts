@@ -6,11 +6,25 @@ import * as fs from 'fs';
 import * as path from 'path';
 
 const day = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Tehran' }).format(new Date());
-const definitions: Array<{code: string; title: string; description: string; target: number; points: number}> = JSON.parse(fs.readFileSync(path.join(__dirname, '../../..', 'prisma/data/achievements.json'), 'utf8'));
+function loadAchievements(): Array<{code: string; title: string; description: string; target: number; points: number}> {
+  const candidates = [
+    path.join(__dirname, '../../..', 'prisma/data/achievements.json'),
+    path.join(process.cwd(), 'prisma/data/achievements.json'),
+    path.join(process.cwd(), 'dist/prisma/data/achievements.json'),
+  ];
+  for (const candidate of candidates) {
+    if (fs.existsSync(candidate)) {
+      return JSON.parse(fs.readFileSync(candidate, 'utf8'));
+    }
+  }
+  return [];
+}
+const definitions = loadAchievements();
 const leagues = [['diamond', 6000], ['platinum', 2500], ['gold', 1000], ['silver', 300], ['bronze', 0]] as const;
 const cap = (n: any, max: number) => Math.max(0, Math.min(max, Number(n) || 0));
 @Injectable()
 export class RankingService {
+  private leaderboardCache?: { expiresAt: number; rows: any[] };
   constructor(private prisma: PrismaService) {}
   async login(userId: string) {
     return this.prisma.$transaction(async tx => {
@@ -91,16 +105,65 @@ export class RankingService {
     return result;
   }
   async list(userId: string | undefined, q: any = {}) {
-    const users = await this.prisma.user.findMany({ where: { role: 'ATHLETE', isActive: true, isBanned: false, isSystem: false,
-      OR: [{ profile: { isPublicProfile: true } }, ...(userId ? [{ id: userId }] : [])] }, select: { id: true }, take: 1000, orderBy: { id: 'asc' } });
-    const rows = [];
-    // Bounded concurrency keeps local PostgreSQL's connection pool available.
-    for (let i = 0; i < users.length; i += 8) rows.push(...await Promise.all(users.slice(i, i + 8).map(u => this.snapshot(u.id))));
-    rows.sort((a, b) => b.total_score - a.total_score || a.user_id.localeCompare(b.user_id));
-    const ranks = new Map<string, number>();
-    return rows.map((r, i) => { const rank = (ranks.get(r.current_league) || 0) + 1; ranks.set(r.current_league, rank); const { achievements, breakdown, ...safe } = r; return { ...safe, global_rank: i + 1, league_rank: rank }; })
+    const now = Date.now();
+    const useCache = !userId;
+    let rankedRows: any[];
+    if (useCache && this.leaderboardCache && this.leaderboardCache.expiresAt > now) {
+      rankedRows = this.leaderboardCache.rows;
+    } else {
+      // Single indexed query over Profile.points prevents unauthenticated 7,001-query DoS amplification.
+      const users = await this.prisma.user.findMany({
+        where: {
+          role: 'ATHLETE',
+          isActive: true,
+          isBanned: false,
+          isSystem: false,
+          OR: [{ profile: { isPublicProfile: true } }, ...(userId ? [{ id: userId }] : [])],
+        },
+        select: {
+          ...identitySelect,
+          profile: {
+            select: {
+              displayName: true,
+              firstName: true,
+              lastName: true,
+              avatarUrl: true,
+              points: true,
+              league: true,
+              updatedAt: true,
+            },
+          },
+        },
+        orderBy: [{ profile: { points: 'desc' } }, { id: 'asc' }],
+        take: 1000,
+      });
+      const ranks = new Map<string, number>();
+      rankedRows = users.map((u, i) => {
+        const totalScore = Math.max(0, Number(u.profile?.points) || 0);
+        const [computedLeague, min] = leagues.find(([, threshold]) => totalScore >= threshold)!;
+        const league = computedLeague;
+        const leagueRank = (ranks.get(league) || 0) + 1;
+        ranks.set(league, leagueRank);
+        return {
+          user_id: u.id,
+          total_score: totalScore,
+          current_league: league,
+          league_points: Math.max(0, totalScore - min),
+          rank_updated_at: (u.profile?.updatedAt || new Date()).toISOString(),
+          profiles: identityRow(u),
+          global_rank: i + 1,
+          league_rank: leagueRank,
+        };
+      });
+      if (useCache) {
+        this.leaderboardCache = { expiresAt: now + 30_000, rows: rankedRows };
+      }
+    }
+    const offset = Math.max(0, Number(q.offset) || 0);
+    const limit = Math.min(100, Math.max(1, Number(q.limit) || 50));
+    return rankedRows
       .filter(r => (!q.user_id || r.user_id === q.user_id) && (!q.current_league || r.current_league === q.current_league))
-      .slice(Math.max(0, Number(q.offset) || 0), Math.max(0, Number(q.offset) || 0) + Math.min(1000, Math.max(1, Number(q.limit) || 100)));
+      .slice(offset, offset + limit);
   }
   async score(userId: string, target?: string) {
     if (target && target !== userId) {

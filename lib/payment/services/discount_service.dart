@@ -165,7 +165,7 @@ class DiscountService {
             )
           ''')
           .eq('user_id', userId)
-          .order('used_at', ascending: false)
+          .order('created_at', ascending: false)
           .range(offset, offset + limit - 1);
 
       return List<Map<String, dynamic>>.from(response);

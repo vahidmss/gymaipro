@@ -1,12 +1,8 @@
-import 'dart:convert';
-
 import 'package:gymaipro/academy/models/fitness_legend.dart';
-import 'package:gymaipro/network/wordpress_http.dart';
+import 'package:gymaipro/core/api_client.dart';
 import 'package:gymaipro/utils/cache_service.dart';
 
 class FitnessLegendService {
-  static const String _baseUrl =
-      'https://gymaipro.ir/wp-json/wp/v2/fitness_legends?_embed=true';
   static const String _cacheKey = 'academy_fitness_legends';
   static const Duration _cacheExpiry = Duration(minutes: 15);
 
@@ -30,16 +26,13 @@ class FitnessLegendService {
       }
     }
 
-    final uri = Uri.parse('$_baseUrl&per_page=$perPage&page=$page');
-    final response = await wordpressGet(
-      uri,
-      headers: {'Accept': 'application/json'},
+    final response = await ApiClient.instance.get<List<dynamic>>(
+      '/content/fitness-legends',
+      queryParameters: {'page': page, 'per_page': perPage},
     );
 
-    if (response.statusCode == 200) {
-      final List<dynamic> decoded =
-          json.decode(utf8.decode(response.bodyBytes)) as List<dynamic>;
-      final legends = FitnessLegend.listFromWordPress(decoded);
+    if (response.statusCode == 200 && response.data != null) {
+      final legends = FitnessLegend.listFromWordPress(response.data!);
 
       // Cache first page
       if (page == 1) {
@@ -53,18 +46,12 @@ class FitnessLegendService {
   }
 
   static Future<FitnessLegend> fetchLegendById(int id) async {
-    final uri = Uri.parse(
-      'https://gymaipro.ir/wp-json/wp/v2/fitness_legends/$id?_embed=true',
-    );
-    final response = await wordpressGet(
-      uri,
-      headers: {'Accept': 'application/json'},
+    final response = await ApiClient.instance.get<Map<String, dynamic>>(
+      '/content/fitness-legends/$id',
     );
 
-    if (response.statusCode == 200) {
-      final Map<String, dynamic> decoded =
-          json.decode(utf8.decode(response.bodyBytes)) as Map<String, dynamic>;
-      return FitnessLegend.fromWordPressJson(decoded);
+    if (response.statusCode == 200 && response.data != null) {
+      return FitnessLegend.fromWordPressJson(response.data!);
     }
     throw Exception('Failed to load legend $id: ${response.statusCode}');
   }

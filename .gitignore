@@ -86,3 +86,6 @@ android/*.keystore
 # Firebase / secrets (never commit)
 secrets/
 **/firebase-service-account*.json
+Secret.docx
+*.docx
+Microsoft/

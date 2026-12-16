@@ -79,55 +79,68 @@ class _CoachOrbitMenuState extends State<CoachOrbitMenu>
 
   @override
   Widget build(BuildContext context) {
-    // Extra room for 2-line labels under orbit chips.
-    final size = (widget.orbitRadius + 64) * 2;
-    final center = size / 2;
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final maxWidth = constraints.maxWidth.isFinite
+            ? constraints.maxWidth
+            : (widget.orbitRadius + 64) * 2;
+        final desiredSize = (widget.orbitRadius + 64) * 2;
+        final size = math.min(desiredSize, maxWidth).clamp(240.0, desiredSize);
+        final scaleRatio = size / desiredSize;
+        final effectiveRadius = widget.orbitRadius * scaleRatio;
+        final effectiveCore = widget.coreSize * scaleRatio.clamp(0.82, 1.0);
+        final center = size / 2;
 
-    return FadeTransition(
-      opacity: _fade,
-      child: ScaleTransition(
-        scale: _scale,
-        child: SizedBox(
-          width: size,
-          height: size,
-          child: Stack(
-            clipBehavior: Clip.none,
-            children: <Widget>[
-              AnimatedBuilder(
-                animation: _ringSpin,
-                builder: (context, _) {
-                  return CustomPaint(
-                    size: Size(size, size),
-                    painter: _OrbitRingPainter(
-                      color: context.gymBorder.withValues(alpha: 0.5),
-                      accent: context.gymPrimary.withValues(alpha: 0.35),
-                      radius: widget.orbitRadius,
-                      rotation: _ringSpin.value * math.pi * 2,
-                    ),
-                  );
-                },
+        return FadeTransition(
+          opacity: _fade,
+          child: ScaleTransition(
+            scale: _scale,
+            child: SizedBox(
+              width: size,
+              height: size,
+              child: Stack(
+                clipBehavior: Clip.none,
+                children: <Widget>[
+                  AnimatedBuilder(
+                    animation: _ringSpin,
+                    builder: (context, _) {
+                      return CustomPaint(
+                        size: Size(size, size),
+                        painter: _OrbitRingPainter(
+                          color: context.gymBorder.withValues(alpha: 0.5),
+                          accent: context.gymPrimary.withValues(alpha: 0.35),
+                          radius: effectiveRadius,
+                          rotation: _ringSpin.value * math.pi * 2,
+                        ),
+                      );
+                    },
+                  ),
+                  ..._buildOrbitItems(center, effectiveRadius),
+                  Align(
+                    child: CoachPresenceCore(size: effectiveCore),
+                  ),
+                ],
               ),
-              ..._buildOrbitItems(center),
-              Align(
-                child: CoachPresenceCore(size: widget.coreSize),
-              ),
-            ],
+            ),
           ),
-        ),
-      ),
+        );
+      },
     );
   }
 
-  List<Widget> _buildOrbitItems(double center) {
-    // Clock positions: top, right, bottom, left (screen coords, y down).
-    const anglesDeg = <double>[-90, 0, 90, 180];
+  List<Widget> _buildOrbitItems(double center, double radius) {
     final actions = widget.actions.take(4).toList();
+    // Symmetrical 120-degree layout for 3 actions (top, bottom-right, bottom-left)
+    // and classic 4-point clock layout when 4 actions are provided.
+    final anglesDeg = actions.length == 3
+        ? const <double>[-90, 30, 150]
+        : const <double>[-90, 0, 90, 180];
 
     return List<Widget>.generate(actions.length, (index) {
       final action = actions[index];
       final rad = anglesDeg[index] * math.pi / 180;
-      final dx = math.cos(rad) * widget.orbitRadius;
-      final dy = math.sin(rad) * widget.orbitRadius;
+      final dx = math.cos(rad) * radius;
+      final dy = math.sin(rad) * radius;
       const itemWidth = 86.0;
       const itemHeight = 82.0;
       final delay = 0.12 + index * 0.07;

@@ -443,16 +443,15 @@ class RouteService {
         );
       case '/trainer-dashboard':
         final args = settings.arguments;
-        final initialTabIndex = args is int
+        final int? initialTabIndex = args is int
             ? args
             : (args is Map<String, dynamic>
-                      ? (args['initialTabIndex'] as int?) ??
-                            (args['initialTab'] as int?)
-                      : null) ??
-                  0;
+                ? (args['initialTabIndex'] as int?) ??
+                    (args['initialTab'] as int?)
+                : null);
         return MaterialPageRoute(
           builder: (_) => TrainerDashboardScreen(
-            initialTabIndex: initialTabIndex.clamp(0, 6),
+            initialTabIndex: initialTabIndex?.clamp(0, 9),
           ),
         );
       case '/trainer-channel':

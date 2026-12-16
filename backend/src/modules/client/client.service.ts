@@ -19,7 +19,8 @@ const preferenceFields = new Set([
   'experience_level', 'preferred_training_days', 'preferred_training_time',
   'fitness_goals', 'medical_conditions', 'dietary_preferences', 'nutrition_goal_mode',
   'target_weight_kg', 'weekly_rate_kg', 'calorie_goal_kcal', 'calorie_goal_source',
-  'calorie_goal_updated_at', 'goal_reached_at', 'is_online', 'last_seen_at', 'last_active_at',
+  'calorie_goal_updated_at', 'goal_reached_at', 'active_meal_plan_id',
+  'is_online', 'last_seen_at', 'last_active_at',
 ]);
 
 @Injectable()
@@ -169,7 +170,8 @@ export class ClientService {
     }
     const priceFields = ['monthly_training_cost', 'monthly_diet_cost', 'monthly_consulting_cost', 'package_discount_pct', 'package_final_cost'];
     const serviceFields = ['service_training_enabled', 'service_diet_enabled', 'service_consulting_enabled', 'service_package_enabled'];
-    if ([...priceFields, ...serviceFields].some(field => body[field] !== undefined)) {
+    const pricingUpdated = [...priceFields, ...serviceFields].some(field => body[field] !== undefined);
+    if (pricingUpdated) {
       const owner = await this.prisma.user.findUniqueOrThrow({ where: { id: userId } });
       if (owner.role !== 'TRAINER' || owner.isSystem) throw new ForbiddenException('قیمت‌گذاری فقط برای مربی مجاز است');
       for (const field of priceFields) {
@@ -183,7 +185,9 @@ export class ClientService {
         if (typeof body[field] !== 'boolean') throw new BadRequestException('وضعیت خدمت نامعتبر است');
         details[field] = body[field];
       }
-      details.monthly_consulting_cost = Math.floor(Number(details.monthly_training_cost || 0) / 2);
+      if (body.monthly_consulting_cost === undefined && !Number(details.monthly_consulting_cost || 0)) {
+        details.monthly_consulting_cost = Math.floor(Number(details.monthly_training_cost || 0) / 2);
+      }
       details.package_final_cost = Math.floor((Number(details.monthly_training_cost || 0) + Number(details.monthly_diet_cost || 0)) * (1 - Number(details.package_discount_pct || 0) / 100));
     }
     data.clientDetails = details;
@@ -205,6 +209,24 @@ export class ClientService {
         if (data.activeSessionDate && !(data.activeWorkoutProgramId === undefined ? existing.activeWorkoutProgramId : data.activeWorkoutProgramId)) throw new BadRequestException('ابتدا یک برنامه را فعال کنید');
       }
       await tx.profile.update({ where: { userId }, data });
+      if (pricingUpdated) {
+        const trainingFee = Number(details.monthly_training_cost || 0);
+        const dietFee = Number(details.monthly_diet_cost || 0);
+        await tx.trainerDetail.upsert({
+          where: { userId },
+          create: {
+            userId,
+            monthlyFee: trainingFee,
+            workoutProgramFee: trainingFee,
+            mealPlanFee: dietFee,
+          },
+          update: {
+            monthlyFee: trainingFee,
+            workoutProgramFee: trainingFee,
+            mealPlanFee: dietFee,
+          },
+        });
+      }
       if (body.username !== undefined) await tx.user.update({ where: { id: userId }, data: { username: body.username as string } });
     });
     return (await this.profiles(userId))[0];
@@ -212,7 +234,7 @@ export class ClientService {
 
   async exercises(query: Query = {}) {
     const published = (await this.prisma.clientDocument.findMany({ where: { kind: 'custom_exercises',
-      user: { isActive: true, isBanned: false, role: { in: ['TRAINER', 'ADMIN'] } } } })).filter(r => object(r.data).is_public === true);
+      user: { isActive: true, isBanned: false, role: { in: ['TRAINER', 'ADMIN'] } } } })).filter(r => object(r.data).is_public === true && object(r.data).approved === true);
     const publicIds = published.map(r => customCatalogId(r.id));
     const rows = await this.prisma.exercise.findMany({ where: {
       ...(query.id ? { id: Number(query.id) } : {}),
@@ -426,7 +448,8 @@ export class ClientService {
     if (!existing && athleteId !== userId) {
       await assertCanAssignProgram(this.prisma, userId, athleteId);
     }
-    if (body.trainer_id && body.trainer_id !== existing?.trainerId && body.trainer_id !== (athleteId !== userId ? userId : null)) {
+    const isSelfAiProgram = athleteId === userId && body.trainer_id === AI_TRAINER_ID;
+    if (body.trainer_id && !isSelfAiProgram && body.trainer_id !== existing?.trainerId && body.trainer_id !== (athleteId !== userId ? userId : null)) {
       throw new ForbiddenException('انتساب مربی از این مسیر مجاز نیست');
     }
     const document = { ...(existing?.clientDocument || {}), ...body };
@@ -472,6 +495,32 @@ export class ClientService {
       const delegate: any = kind === 'workout' ? tx.workoutProgram : tx.mealPlan;
       const row = await delegate.findFirst({ where: { id, OR: [{ athleteId: userId }, { trainerId: userId }] } });
       if (!row) throw new NotFoundException();
+      if (row.athleteId !== userId) {
+        await assertCanAssignProgram(tx as any, userId, row.athleteId);
+      }
+      const deliveryKey = kind === 'food' ? 'diet' : 'training';
+      const [linkedPurchase, linkedPendingOrder] = await Promise.all([
+        tx.trainerPurchase.findFirst({
+          where: {
+            order: { status: 'completed' },
+            OR: [
+              { programId: row.id },
+              { metadata: { path: ['deliveries', deliveryKey], equals: row.id } },
+            ],
+          },
+          select: { id: true },
+        }),
+        tx.financeOrder.findFirst({
+          where: {
+            programId: row.id,
+            status: { in: ['pending', 'processing'] },
+          },
+          select: { id: true },
+        }),
+      ]);
+      if (linkedPurchase || linkedPendingOrder) {
+        throw new BadRequestException('برنامه متصل به خرید یا سفارش فعال قابل حذف نیست');
+      }
       if (kind === 'workout') await tx.profile.updateMany({ where: { activeWorkoutProgramId: id }, data: { activeWorkoutProgramId: null, activeSessionDate: null } });
       await delegate.delete({ where: { id: row.id } });
     });

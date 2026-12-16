@@ -191,6 +191,7 @@ ${hint != null && hint.trim().isNotEmpty ? 'راهنمای کوتاه: ${hint.tr
           maxTokens: maxTokens,
           responseFormat: const {'type': 'json_object'},
           requestTimeout: _requestTimeout,
+          feature: 'exercise_metadata',
         );
 
         final decoded = jsonDecode(content.trim());

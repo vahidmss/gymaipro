@@ -312,12 +312,15 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.textContaining('مبلغ قابل پرداخت:'), findsOneWidget);
     expect(quotes, [null]);
+    await tester.ensureVisible(find.text('کد تخفیف داری؟'));
+    await tester.tap(find.text('کد تخفیف داری؟'));
+    await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField), 'save');
     await tester.pumpAndSettle();
     expect(find.textContaining('برای دیدن مبلغ نهایی'), findsOneWidget);
     expect(checkouts, isEmpty);
-    await tester.ensureVisible(find.text('بررسی کد تخفیف'));
-    await tester.tap(find.text('بررسی کد تخفیف'));
+    await tester.ensureVisible(find.text('اعمال کد تخفیف'));
+    await tester.tap(find.text('اعمال کد تخفیف'));
     await tester.pumpAndSettle();
     expect(quotes, [null, 'SAVE']);
     expect(find.textContaining('تخفیف اعمال‌شده:'), findsOneWidget);
@@ -348,10 +351,13 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('کد تخفیف داری؟'));
+    await tester.tap(find.text('کد تخفیف داری؟'));
+    await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField), 'OLD');
     await tester.pump();
-    await tester.ensureVisible(find.text('بررسی کد تخفیف'));
-    await tester.tap(find.text('بررسی کد تخفیف'));
+    await tester.ensureVisible(find.text('اعمال کد تخفیف'));
+    await tester.tap(find.text('اعمال کد تخفیف'));
     await tester.pump();
     await tester.enterText(find.byType(TextField), 'NEW');
     delayed.complete(_json(_quote(900000)));

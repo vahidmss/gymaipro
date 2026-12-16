@@ -76,11 +76,25 @@ class WorkoutContextAdapter {
 
   Map<String, Object?> _summarizeExercise(WorkoutExercise exercise) {
     if (exercise is NormalExercise) {
+      final repsList = exercise.sets
+          .map((s) => s.reps)
+          .whereType<int>()
+          .toList(growable: false);
+      final weightsList = exercise.sets
+          .map((s) => s.weight)
+          .whereType<double>()
+          .where((w) => w > 0)
+          .toList(growable: false);
       return <String, Object?>{
         'type': 'normal',
-        'name': exercise.tag,
+        'muscle': exercise.tag,
         'exercise_id': exercise.exerciseId,
         'sets': exercise.sets.length,
+        if (repsList.isNotEmpty) 'reps': repsList.join('/'),
+        if (weightsList.isNotEmpty) 'weight_kg': weightsList.first,
+        if (exercise.restSeconds != null) 'rest_seconds': exercise.restSeconds,
+        if (exercise.note != null && exercise.note!.trim().isNotEmpty)
+          'note': exercise.note!.trim(),
       };
     }
     if (exercise is SupersetExercise) {

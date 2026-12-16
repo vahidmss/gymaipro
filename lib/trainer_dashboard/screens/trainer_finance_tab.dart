@@ -1,36 +1,42 @@
+import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter_screenutil/flutter_screenutil.dart';
+import 'package:gymaipro/core/backend_client.dart';
 import 'package:gymaipro/payment/services/payout_service.dart';
 import 'package:gymaipro/payment/utils/payment_constants.dart';
 import 'package:gymaipro/theme/app_theme.dart';
+import 'package:gymaipro/trainer_dashboard/console/trainer_console_components.dart';
+import 'package:gymaipro/trainer_dashboard/console/trainer_console_tokens.dart';
+import 'package:gymaipro/trainer_dashboard/console/trainer_module_hero.dart';
+import 'package:gymaipro/trainer_dashboard/models/trainer_console_models.dart';
 import 'package:gymaipro/trainer_dashboard/screens/trainer_payout_request_screen.dart';
+import 'package:gymaipro/trainer_dashboard/services/trainer_console_service.dart';
 import 'package:gymaipro/trainer_dashboard/services/trainer_finance_service.dart';
-import 'package:gymaipro/utils/widget_safety_utils.dart';
+import 'package:gymaipro/utils/safe_set_state.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
-import 'package:shamsi_date/shamsi_date.dart';
-import 'package:gymaipro/core/backend_client.dart';
 
+/// Unified Trainer Finance, Escrow Pipeline & Immutable Double-Entry Ledger Console.
 class TrainerFinanceTab extends StatefulWidget {
-  const TrainerFinanceTab({super.key});
+  const TrainerFinanceTab({
+    super.key,
+    this.onDataChanged,
+  });
+
+  final VoidCallback? onDataChanged;
 
   @override
   State<TrainerFinanceTab> createState() => _TrainerFinanceTabState();
 }
 
 class _TrainerFinanceTabState extends State<TrainerFinanceTab> {
-  final _finance = TrainerFinanceService();
-  final _payoutService = PayoutService();
-  bool _loading = true;
-  Map<String, dynamic> _data = const {};
-  Map<String, dynamic> _stats = const {};
+  final TrainerFinanceService _financeService = TrainerFinanceService();
+  final PayoutService _payoutService = PayoutService();
 
-  static const _serviceNames = {
-    'training': 'برنامه تمرینی',
-    'diet': 'برنامه غذایی',
-    'consulting': 'مشاوره و نظارت',
-    'package': 'بسته کامل',
-  };
+  bool _loading = true;
+  String? _error;
+  String _view = 'ledger'; // ledger | escrow
+  Map<String, dynamic> _overview = const <String, dynamic>{};
+  TrainerLedgerResponse? _ledger;
 
   @override
   void initState() {
@@ -39,32 +45,51 @@ class _TrainerFinanceTabState extends State<TrainerFinanceTab> {
   }
 
   Future<void> _load() async {
-    WidgetSafetyUtils.safeSetState(this, () => _loading = true);
-    try {
-      final user = GymBackend.instance.client.auth.currentUser;
-      if (user != null) {
-        final results = await Future.wait([
-          _finance.getTrainerFinanceOverview(user.id),
-          _finance.getTrainerStats(user.id),
-        ]);
-        if (mounted) {
-          WidgetSafetyUtils.safeSetState(this, () {
-            _data = results[0];
-            _stats = results[1];
-          });
-        }
-      }
-    } finally {
-      if (mounted) {
-        WidgetSafetyUtils.safeSetState(this, () => _loading = false);
-      }
+    final user = GymBackend.instance.client.auth.currentUser;
+    if (user == null) {
+      SafeSetState.call(this, () => _loading = false);
+      return;
     }
+
+    SafeSetState.call(this, () {
+      _loading = true;
+      _error = null;
+    });
+
+    try {
+      // 1 single finance overview call + immutable ledger call in parallel
+      final results = await Future.wait<Object?>([
+        _financeService.getTrainerFinanceOverview(user.id),
+        TrainerConsoleService.instance.getLedger(limit: 40),
+      ]);
+      SafeSetState.call(this, () {
+        _overview = results[0]! as Map<String, dynamic>;
+        _ledger = results[1] as TrainerLedgerResponse?;
+        _loading = false;
+      });
+    } catch (e) {
+      SafeSetState.call(this, () {
+        _error = 'خطا در دریافت اطلاعات مالی';
+        _loading = false;
+      });
+    }
+  }
+
+  Future<void> _openPayoutScreen() async {
+    await Navigator.of(context).push<bool>(
+      MaterialPageRoute<bool>(
+        builder: (_) => const TrainerPayoutRequestScreen(),
+      ),
+    );
+    if (!mounted) return;
+    await _load();
+    widget.onDataChanged?.call();
   }
 
   Future<void> _showTransferToWalletDialog(int maxWithdrawable) async {
     final user = GymBackend.instance.client.auth.currentUser;
     if (user == null) return;
-
+    final p = TrainerConsolePalette.of(context);
     final controller = TextEditingController();
 
     final confirmed = await showDialog<bool>(
@@ -72,18 +97,18 @@ class _TrainerFinanceTabState extends State<TrainerFinanceTab> {
       builder: (ctx) => Directionality(
         textDirection: TextDirection.rtl,
         child: AlertDialog(
-          backgroundColor: context.cardColor,
+          backgroundColor: p.surface,
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(16.r),
-            side: BorderSide(color: context.separatorColor),
+            borderRadius: BorderRadius.circular(16),
+            side: BorderSide(color: p.border),
           ),
           title: Text(
             'انتقال به کیف پول شخصی',
             style: TextStyle(
               fontFamily: AppTheme.fontFamily,
-              fontSize: 14.sp,
-              fontWeight: FontWeight.w700,
-              color: context.textColor,
+              fontSize: 15,
+              fontWeight: FontWeight.w800,
+              color: p.textPrimary,
             ),
           ),
           content: Column(
@@ -94,29 +119,23 @@ class _TrainerFinanceTabState extends State<TrainerFinanceTab> {
                 'حداکثر قابل انتقال: ${PaymentConstants.formatAmount(maxWithdrawable)}',
                 style: TextStyle(
                   fontFamily: AppTheme.fontFamily,
-                  fontSize: 12.5.sp,
-                  color: context.textSecondary,
-                  height: 1.45,
+                  fontSize: 12,
+                  color: p.textSecondary,
                 ),
               ),
-              SizedBox(height: 12.h),
+              const SizedBox(height: 12),
               TextField(
                 controller: controller,
                 keyboardType: TextInputType.number,
                 inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                decoration: const InputDecoration(
+                decoration: InputDecoration(
                   labelText: 'مبلغ (تومان)',
-                  hintText: 'مثلاً ۵۰۰۰۰۰',
-                  labelStyle: TextStyle(fontFamily: AppTheme.fontFamily),
-                ),
-              ),
-              SizedBox(height: 8.h),
-              Text(
-                'مبلغ به کیف پول شخصی می‌رود و برای خرید در اپ قابل استفاده است.',
-                style: TextStyle(
-                  fontFamily: AppTheme.fontFamily,
-                  fontSize: 11.sp,
-                  color: context.textSecondary,
+                  hintText: 'مثلاً 500000',
+                  filled: true,
+                  fillColor: p.surfaceElevated,
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(11),
+                  ),
                 ),
               ),
             ],
@@ -129,8 +148,8 @@ class _TrainerFinanceTabState extends State<TrainerFinanceTab> {
             FilledButton(
               onPressed: () => Navigator.pop(ctx, true),
               style: FilledButton.styleFrom(
-                backgroundColor: AppTheme.goldColor,
-                foregroundColor: AppTheme.onGoldColor,
+                backgroundColor: p.accent,
+                foregroundColor: p.onAccent,
               ),
               child: const Text('انتقال'),
             ),
@@ -139,1061 +158,572 @@ class _TrainerFinanceTabState extends State<TrainerFinanceTab> {
       ),
     );
 
-    final rawAmount = controller.text.trim();
+    final raw = controller.text.trim();
     controller.dispose();
-
     if (confirmed != true || !mounted) return;
 
-    final amountToman = int.tryParse(rawAmount);
-    if (amountToman == null || amountToman <= 0) {
-      WidgetSafetyUtils.safeShowSnackBar(
-        context,
-        'مبلغ معتبر وارد کنید',
-        backgroundColor: AppTheme.errorColor,
+    final toman = int.tryParse(raw);
+    if (toman == null || toman <= 0) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('مبلغ معتبر وارد کنید')),
       );
       return;
     }
 
-    final amountRial = amountToman * 10;
-
-    if (!mounted) return;
-    WidgetSafetyUtils.safeShowSnackBar(
-      context,
-      'در حال انتقال...',
-      backgroundColor: AppTheme.goldColor,
-    );
-
     final result = await _payoutService.transferEarningsToPersonalWallet(
       trainerId: user.id,
-      amount: amountRial,
+      amount: toman * 10,
     );
-
     if (!mounted) return;
-
     if (result['success'] == true) {
       await _load();
+      widget.onDataChanged?.call();
       if (!mounted) return;
-      WidgetSafetyUtils.safeShowSnackBar(
-        context,
-        result['message'] as String? ?? 'انتقال انجام شد',
-        backgroundColor: AppTheme.successColor,
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            (result['message'] as String?) ?? 'انتقال با موفقیت انجام شد',
+            style: const TextStyle(fontFamily: AppTheme.fontFamily),
+          ),
+        ),
       );
     } else {
-      WidgetSafetyUtils.safeShowSnackBar(
-        context,
-        result['error'] as String? ?? 'خطا در انتقال',
-        backgroundColor: AppTheme.errorColor,
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            (result['error'] as String?) ?? 'خطا در انتقال',
+            style: const TextStyle(fontFamily: AppTheme.fontFamily),
+          ),
+        ),
       );
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final p = TrainerConsolePalette.of(context);
+    final width = MediaQuery.sizeOf(context).width;
+    final horizontal = width >= 1100 ? 24.0 : 14.0;
 
-    if (_loading) {
-      return const Center(
-        child: CircularProgressIndicator(
-          valueColor: AlwaysStoppedAnimation<Color>(AppTheme.goldColor),
+    if (_loading && _overview.isEmpty) {
+      return ListView(
+        padding: EdgeInsets.fromLTRB(horizontal, 14, horizontal, 28),
+        children: const [
+          TrainerSkeletonBox(height: 82, radius: 18),
+          SizedBox(height: 14),
+          TrainerSkeletonBox(height: 148, radius: 18),
+          SizedBox(height: 14),
+          TrainerSkeletonBox(height: 180, radius: 16),
+        ],
+      );
+    }
+    if (_error != null && _overview.isEmpty) {
+      return Center(
+        child: Padding(
+          padding: EdgeInsets.all(horizontal),
+          child: TrainerErrorPanel(message: _error!, onRetry: _load),
         ),
       );
     }
 
-    final int withdrawable = _data['withdrawable'] as int? ?? 0;
-    final int onHold = _data['onHold'] as int? ?? 0;
-    final int frozen = _data['frozen'] as int? ?? 0;
-    final int totalVisible = _data['total'] as int? ?? 0;
-    final int pendingProgram = _data['pendingProgram'] as int? ?? 0;
-    final int pendingProgramCount = _data['pendingProgramCount'] as int? ?? 0;
-    final int inEditWindow = _data['inEditWindow'] as int? ?? 0;
-    final int inEditWindowCount = _data['inEditWindowCount'] as int? ?? 0;
-    final int pendingPayouts = _data['pendingPayouts'] as int? ?? 0;
-    final int holdDays = _data['holdDays'] as int? ?? 3;
-    final int editWindowDays = _data['editWindowDays'] as int? ?? 3;
-    final double commissionPct =
-        (_data['commissionPercentage'] as num?)?.toDouble() ?? 0.0;
-    final int lifetimeNet = _data['lifetimeNetEarnings'] as int? ?? 0;
-    final int lifetimeCommission = _data['lifetimeCommission'] as int? ?? 0;
-    final Map<String, int> monthly = Map<String, int>.from(
-      (_data['monthly'] as Map?)?.map(
-            (k, v) => MapEntry(k.toString(), (v as num?)?.toInt() ?? 0),
-          ) ??
-          {},
-    );
-    final List<Map<String, dynamic>> allEarnings =
-        (_data['allEarnings'] as List?)?.cast<Map<String, dynamic>>() ?? [];
+    final withdrawable = (_overview['withdrawable'] as int?) ?? 0;
+    final pendingProgram = (_overview['pendingProgram'] as int?) ?? 0;
+    final inEditWindow = (_overview['inEditWindow'] as int?) ?? 0;
+    final onHold = (_overview['onHold'] as int?) ?? 0;
+    final frozen = (_overview['frozen'] as int?) ?? 0;
+    final lifetimeNet = (_overview['lifetimeNetEarnings'] as int?) ?? 0;
+    final commissionPct =
+        (_overview['commissionPercentage'] as num?)?.toDouble() ?? 0.0;
+    final monthly = (_overview['monthly'] as Map<String, int>?) ??
+        const <String, int>{};
+    final allEarnings = (_overview['allEarnings'] as List?)
+            ?.whereType<Map<String, dynamic>>()
+            .toList() ??
+        const <Map<String, dynamic>>[];
+    final ledgerItems = _ledger?.items ?? const <TrainerLedgerItem>[];
 
-    final holdOnly = (onHold - frozen).clamp(0, onHold);
-    final hasPipeline = pendingProgramCount > 0 || inEditWindowCount > 0;
-
-    final double responseRate =
-        (_stats['responseRate'] as num?)?.toDouble() ?? 0.0;
-    final double onTimeDeliveryRate =
-        (_stats['onTimeDeliveryRate'] as num?)?.toDouble() ?? 0.0;
-    final int waitingPrograms =
-        _stats['subscriptionsWithoutProgram'] as int? ?? 0;
-    final int activeClients = _stats['activeClients'] as int? ?? 0;
-
-    return Directionality(
-      textDirection: TextDirection.rtl,
-      child: RefreshIndicator(
-        onRefresh: _load,
-        color: AppTheme.goldColor,
-        child: ListView(
-          physics: const AlwaysScrollableScrollPhysics(),
-          padding: EdgeInsets.all(16.w),
-          children: [
-            _performanceStrip(
-              isDark,
-              responseRate: responseRate,
-              onTimeDeliveryRate: onTimeDeliveryRate,
-              activeClients: activeClients,
-              waitingPrograms: waitingPrograms,
-            ),
-            SizedBox(height: 14.h),
-
-            _heroBalanceCard(withdrawable, isDark),
-            if (pendingPayouts > 0) ...[
-              SizedBox(height: 8.h),
-              _hintCard(
-                isDark,
-                '${PaymentConstants.formatAmount(pendingPayouts)} در '
-                'درخواست برداشت در جریان است و از موجودی قابل برداشت کسر شده.',
-              ),
-            ],
-
-            if (withdrawable > 0) ...[
-              SizedBox(height: 12.h),
-              _withdrawActions(withdrawable),
-            ],
-
-            SizedBox(height: 12.h),
-            Row(
-              children: [
-                Expanded(
-                  child: _metricTile(
-                    'در انتظار آزادسازی',
-                    holdOnly,
-                    LucideIcons.clock,
-                    AppTheme.fatColor,
-                    isDark,
-                    subtitle: '$holdDays روز پس از ارسال',
-                  ),
-                ),
-                SizedBox(width: 10.w),
-                Expanded(
-                  child: _metricTile(
-                    'موجودی قابل مشاهده',
-                    totalVisible,
-                    LucideIcons.eye,
-                    AppTheme.carbsColor,
-                    isDark,
-                    subtitle: 'قابل برداشت + در انتظار',
-                  ),
-                ),
-              ],
-            ),
-
-            if (frozen > 0) ...[
-              SizedBox(height: 10.h),
-              _metricTile(
-                'مسدود شده',
-                frozen,
-                LucideIcons.lock,
-                AppTheme.errorColor,
-                isDark,
-                subtitle: 'توسط پشتیبانی — برای پیگیری تماس بگیرید',
-                fullWidth: true,
-              ),
-            ],
-
-            if (hasPipeline) ...[
-              SizedBox(height: 20.h),
-              _sectionHeader(
-                'در صف (هنوز قابل برداشت نیست)',
-                LucideIcons.listOrdered,
-                isDark,
-              ),
-              SizedBox(height: 10.h),
-              if (pendingProgramCount > 0)
-                _pipelineRow(
-                  isDark,
-                  LucideIcons.fileQuestion,
-                  'منتظر ارسال برنامه',
-                  '$pendingProgramCount مورد',
-                  PaymentConstants.formatAmount(pendingProgram),
-                  'پس از ارسال، $editWindowDays روز فرصت ویرایش دارید.',
-                ),
-              if (pendingProgramCount > 0 && inEditWindowCount > 0)
-                SizedBox(height: 8.h),
-              if (inEditWindowCount > 0)
-                _pipelineRow(
-                  isDark,
-                  LucideIcons.pencil,
-                  'دوره ویرایش برنامه',
-                  '$inEditWindowCount مورد',
-                  PaymentConstants.formatAmount(inEditWindow),
-                  'بعد از ویرایش، $holdDays روز نگه‌داری شروع می‌شود.',
-                ),
-            ],
-
-            SizedBox(height: 20.h),
-            _sectionHeader('خلاصه کل', LucideIcons.trendingUp, isDark),
-            SizedBox(height: 10.h),
-            _groupedCard(
-              isDark: isDark,
-              children: [
-                _summaryRow(
-                  'کل درآمد شما (پرداخت‌شده)',
-                  lifetimeNet,
-                  LucideIcons.trendingUp,
-                  isDark,
-                ),
-                _groupDivider(isDark),
-                _summaryRow(
-                  'کمیسیون پلتفرم${commissionPct > 0 ? ' (${commissionPct.toStringAsFixed(commissionPct % 1 == 0 ? 0 : 1)}%)' : ''}',
-                  lifetimeCommission,
-                  LucideIcons.percent,
-                  isDark,
-                ),
-              ],
-            ),
-
-            if (monthly.isNotEmpty) ...[
-              SizedBox(height: 20.h),
-              _sectionHeader('درآمد ماهانه', LucideIcons.calendar, isDark),
-              SizedBox(height: 10.h),
-              ..._sortedMonthlyEntries(
-                monthly,
-              ).take(6).map((e) => _monthlyRow(e.key, e.value, isDark)),
-            ],
-
-            SizedBox(height: 12.h),
-            _lifecycleGuide(isDark, editWindowDays, holdDays),
-
-            SizedBox(height: 20.h),
-            _sectionHeader('لیست درآمدها', LucideIcons.history, isDark),
-            SizedBox(height: 10.h),
-            if (allEarnings.isEmpty)
-              _emptyState(isDark)
-            else
-              ...allEarnings.map((e) => _earningTile(e, isDark)),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _performanceStrip(
-    bool isDark, {
-    required double responseRate,
-    required double onTimeDeliveryRate,
-    required int activeClients,
-    required int waitingPrograms,
-  }) {
-    String pct(double v) =>
-        '${v.toStringAsFixed(v < 10 && v % 1 != 0 ? 1 : 0)}%';
-
-    final tiles = [
-      (pct(responseRate), 'نرخ پاسخ', LucideIcons.target, AppTheme.goldColor),
-      (
-        pct(onTimeDeliveryRate),
-        'تحویل به‌موقع',
-        LucideIcons.checkCircle2,
-        AppTheme.successColor,
-      ),
-      (
-        activeClients.toString(),
-        'مشتری فعال',
-        LucideIcons.userCheck,
-        AppTheme.carbsColor,
-      ),
-      (
-        waitingPrograms.toString(),
-        'منتظر برنامه',
-        LucideIcons.hourglass,
-        AppTheme.fatColor,
-      ),
-    ];
-
-    return Container(
-      padding: EdgeInsets.symmetric(horizontal: 10.w, vertical: 12.h),
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(16.r),
-        color: isDark ? context.cardColor : AppTheme.lightSurfaceColor,
-        border: Border.all(
-          color: AppTheme.goldColor.withValues(alpha: isDark ? 0.15 : 0.2),
-        ),
-      ),
-      child: Row(
+    return RefreshIndicator(
+      onRefresh: _load,
+      child: ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: EdgeInsets.fromLTRB(horizontal, 14, horizontal, 32),
         children: [
-          for (var i = 0; i < tiles.length; i++) ...[
-            if (i > 0)
-              Container(
-                width: 1,
-                height: 36.h,
-                margin: EdgeInsets.symmetric(horizontal: 4.w),
-                color: AppTheme.goldColor.withValues(alpha: 0.12),
-              ),
-            Expanded(
-              child: Column(
-                children: [
-                  Icon(tiles[i].$3, size: 14.sp, color: tiles[i].$4),
-                  SizedBox(height: 4.h),
-                  Text(
-                    tiles[i].$1,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontFamily: AppTheme.fontFamily,
-                      fontSize: 13.sp,
-                      fontWeight: FontWeight.bold,
-                      color: tiles[i].$4,
-                    ),
-                  ),
-                  Text(
-                    tiles[i].$2,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      fontFamily: AppTheme.fontFamily,
-                      fontSize: 9.5.sp,
-                      color: context.textSecondary,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ],
-      ),
-    );
-  }
+          TrainerModuleHero(
+            title: 'مالی، امانت و تسویه',
+            subtitle:
+                'موجودی قابل برداشت، چرخه آزادسازی امانت و دفتر کل تراکنش‌های مربی',
+            icon: LucideIcons.wallet,
+            badgeLabel:
+                'کارمزد ${TrainerConsoleFormat.toPersianDigits(commissionPct.toStringAsFixed(0))}٪',
+            badgeTone: TrainerTone.neutral,
+            onRefresh: _load,
+          ),
+          const SizedBox(height: 14),
 
-  Widget _heroBalanceCard(int withdrawable, bool isDark) {
-    return Container(
-      width: double.infinity,
-      padding: EdgeInsets.all(20.w),
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topRight,
-          end: Alignment.bottomLeft,
-          colors: isDark
-              ? [
-                  AppTheme.successColor.withValues(alpha: 0.25),
-                  AppTheme.successColor.withValues(alpha: 0.1),
-                ]
-              : [
-                  AppTheme.successColor.withValues(alpha: 0.16),
-                  AppTheme.successColor.withValues(alpha: 0.06),
-                ],
-        ),
-        borderRadius: BorderRadius.circular(16.r),
-        border: Border.all(
-          color: AppTheme.successColor.withValues(alpha: isDark ? 0.35 : 0.25),
-        ),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Icon(
-                LucideIcons.wallet,
-                color: AppTheme.successColor,
-                size: 22.sp,
-              ),
-              SizedBox(width: 8.w),
-              Text(
-                'قابل برداشت',
-                style: TextStyle(
-                  fontFamily: AppTheme.fontFamily,
-                  fontSize: 14.sp,
-                  fontWeight: FontWeight.w600,
-                  color: context.textSecondary,
-                ),
-              ),
-            ],
-          ),
-          SizedBox(height: 10.h),
-          Text(
-            PaymentConstants.formatAmount(withdrawable),
-            style: TextStyle(
-              fontFamily: AppTheme.fontFamily,
-              fontSize: 26.sp,
-              fontWeight: FontWeight.bold,
-              color: context.textColor,
+          // Hero Balance Card
+          TrainerPanel(
+            borderColor: p.accentBorder,
+            backgroundColor: Color.alphaBlend(
+              p.accentSoft.withValues(alpha: 0.45),
+              p.surface,
             ),
-          ),
-          if (withdrawable == 0) ...[
-            SizedBox(height: 6.h),
-            Text(
-              'پس از ارسال برنامه و پایان دوره انتظار اینجا آزاد می‌شود.',
-              style: TextStyle(
-                fontFamily: AppTheme.fontFamily,
-                fontSize: 11.5.sp,
-                height: 1.4,
-                color: context.textSecondary,
-              ),
-            ),
-          ],
-        ],
-      ),
-    );
-  }
-
-  Widget _withdrawActions(int withdrawable) {
-    return Column(
-      children: [
-        SizedBox(
-          width: double.infinity,
-          child: FilledButton.icon(
-            onPressed: () => _showTransferToWalletDialog(withdrawable),
-            icon: Icon(LucideIcons.wallet, size: 18.sp),
-            label: Text(
-              'انتقال به کیف پول شخصی',
-              style: TextStyle(
-                fontFamily: AppTheme.fontFamily,
-                fontSize: 14.sp,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-            style: FilledButton.styleFrom(
-              backgroundColor: AppTheme.goldColor,
-              foregroundColor: AppTheme.onGoldColor,
-              padding: EdgeInsets.symmetric(vertical: 12.h),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(12.r),
-              ),
-            ),
-          ),
-        ),
-        SizedBox(height: 8.h),
-        SizedBox(
-          width: double.infinity,
-          child: OutlinedButton.icon(
-            onPressed: () {
-              WidgetSafetyUtils.safeNavigate(
-                context,
-                () => const TrainerPayoutRequestScreen(),
-              );
-              Future<void>.delayed(const Duration(milliseconds: 500), () {
-                if (mounted) _load();
-              });
-            },
-            icon: Icon(LucideIcons.landmark, size: 18.sp),
-            label: Text(
-              'برداشت به حساب بانکی',
-              style: TextStyle(
-                fontFamily: AppTheme.fontFamily,
-                fontSize: 13.sp,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-            style: OutlinedButton.styleFrom(
-              foregroundColor: AppTheme.goldColor,
-              side: BorderSide(
-                color: AppTheme.goldColor.withValues(alpha: 0.45),
-              ),
-              padding: EdgeInsets.symmetric(vertical: 11.h),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(12.r),
-              ),
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _metricTile(
-    String title,
-    int amount,
-    IconData icon,
-    Color color,
-    bool isDark, {
-    String? subtitle,
-    bool fullWidth = false,
-  }) {
-    final tile = Container(
-      padding: EdgeInsets.all(14.w),
-      decoration: BoxDecoration(
-        color: isDark ? context.cardColor : AppTheme.lightSurfaceColor,
-        borderRadius: BorderRadius.circular(16.r),
-        border: Border.all(color: color.withValues(alpha: isDark ? 0.25 : 0.2)),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Icon(icon, size: 16.sp, color: color),
-              SizedBox(width: 6.w),
-              Expanded(
-                child: Text(
-                  title,
-                  style: TextStyle(
-                    fontFamily: AppTheme.fontFamily,
-                    fontSize: 12.sp,
-                    color: context.textSecondary,
-                  ),
-                ),
-              ),
-            ],
-          ),
-          SizedBox(height: 8.h),
-          Text(
-            PaymentConstants.formatAmount(amount),
-            style: TextStyle(
-              fontFamily: AppTheme.fontFamily,
-              fontSize: 16.sp,
-              fontWeight: FontWeight.bold,
-              color: context.textColor,
-            ),
-          ),
-          if (subtitle != null) ...[
-            SizedBox(height: 4.h),
-            Text(
-              subtitle,
-              style: TextStyle(
-                fontFamily: AppTheme.fontFamily,
-                fontSize: 10.sp,
-                color: context.textSecondary,
-                height: 1.35,
-              ),
-            ),
-          ],
-        ],
-      ),
-    );
-    return fullWidth ? tile : tile;
-  }
-
-  Widget _pipelineRow(
-    bool isDark,
-    IconData icon,
-    String title,
-    String countLabel,
-    String amountLabel,
-    String hint,
-  ) {
-    return Container(
-      padding: EdgeInsets.all(14.w),
-      decoration: BoxDecoration(
-        color: isDark ? context.cardColor : AppTheme.lightSurfaceColor,
-        borderRadius: BorderRadius.circular(16.r),
-        border: Border.all(
-          color: AppTheme.goldColor.withValues(alpha: isDark ? 0.15 : 0.2),
-        ),
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Container(
-            padding: EdgeInsets.all(8.w),
-            decoration: BoxDecoration(
-              color: AppTheme.goldColor.withValues(alpha: 0.12),
-              borderRadius: BorderRadius.circular(10.r),
-            ),
-            child: Icon(icon, size: 18.sp, color: AppTheme.goldColor),
-          ),
-          SizedBox(width: 12.w),
-          Expanded(
+            padding: const EdgeInsets.all(16),
             child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Text(
-                  title,
-                  style: TextStyle(
-                    fontFamily: AppTheme.fontFamily,
-                    fontSize: 13.sp,
-                    fontWeight: FontWeight.w600,
-                    color: context.textColor,
-                  ),
-                ),
-                SizedBox(height: 4.h),
-                Text(
-                  '$countLabel · $amountLabel',
-                  style: TextStyle(
-                    fontFamily: AppTheme.fontFamily,
-                    fontSize: 12.sp,
-                    color: AppTheme.goldColor,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-                SizedBox(height: 4.h),
-                Text(
-                  hint,
-                  style: TextStyle(
-                    fontFamily: AppTheme.fontFamily,
-                    fontSize: 10.5.sp,
-                    color: context.textSecondary,
-                    height: 1.4,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _lifecycleGuide(bool isDark, int editDays, int holdDays) {
-    final steps = [
-      'پرداخت شاگرد → درآمد ثبت می‌شود',
-      'ارسال برنامه → $editDays روز ویرایش',
-      'پایان ویرایش → $holdDays روز انتظار',
-      'پایان انتظار → قابل برداشت',
-    ];
-
-    return Container(
-      decoration: BoxDecoration(
-        color: isDark ? AppTheme.darkCardColor : AppTheme.lightCardColor,
-        borderRadius: BorderRadius.circular(16.r),
-        border: Border.all(
-          color: isDark
-              ? AppTheme.darkGreySeparator
-              : AppTheme.lightDividerColor,
-        ),
-      ),
-      child: Theme(
-        data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
-        child: ExpansionTile(
-          tilePadding: EdgeInsets.symmetric(horizontal: 14.w),
-          childrenPadding: EdgeInsets.fromLTRB(14.w, 0, 14.w, 14.h),
-          leading: Icon(
-            LucideIcons.info,
-            size: 18.sp,
-            color: AppTheme.goldColor,
-          ),
-          title: Text(
-            'مسیر آزادسازی درآمد',
-            style: TextStyle(
-              fontFamily: AppTheme.fontFamily,
-              fontSize: 13.sp,
-              fontWeight: FontWeight.w600,
-              color: context.textColor,
-            ),
-          ),
-          children: [
-            ...List.generate(steps.length, (i) {
-              return Padding(
-                padding: EdgeInsets.only(
-                  bottom: i < steps.length - 1 ? 8.h : 0,
-                ),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+                Row(
                   children: [
                     Text(
-                      '${i + 1}.',
+                      'موجودی قابل برداشت',
                       style: TextStyle(
                         fontFamily: AppTheme.fontFamily,
-                        fontSize: 12.sp,
-                        fontWeight: FontWeight.bold,
-                        color: AppTheme.goldColor,
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w700,
+                        color: p.textSecondary,
                       ),
                     ),
-                    SizedBox(width: 8.w),
+                    const Spacer(),
+                    TrainerStatusPill(
+                      label:
+                          'کل درآمد خالص: ${TrainerConsoleFormat.tomanFromRial(lifetimeNet)}',
+                      tone: TrainerTone.brand,
+                      compact: true,
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  TrainerConsoleFormat.tomanFromRial(withdrawable),
+                  style: TextStyle(
+                    fontFamily: AppTheme.fontFamily,
+                    fontSize: 26,
+                    fontWeight: FontWeight.w900,
+                    color: p.textPrimary,
+                    fontFeatures: TrainerConsoleFormat.tabularFigures,
+                  ),
+                ),
+                const SizedBox(height: 14),
+                Row(
+                  children: [
                     Expanded(
-                      child: Text(
-                        steps[i],
-                        style: TextStyle(
-                          fontFamily: AppTheme.fontFamily,
-                          fontSize: 12.sp,
-                          height: 1.5,
-                          color: context.textSecondary,
+                      child: FilledButton.icon(
+                        onPressed: _openPayoutScreen,
+                        style: FilledButton.styleFrom(
+                          backgroundColor: p.accent,
+                          foregroundColor: p.onAccent,
+                          elevation: 0,
+                          padding: const EdgeInsets.symmetric(vertical: 11),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(11),
+                          ),
+                        ),
+                        icon: const Icon(LucideIcons.landmark, size: 16),
+                        label: const Text(
+                          'درخواست تسویه بانکی',
+                          style: TextStyle(
+                            fontFamily: AppTheme.fontFamily,
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        onPressed: withdrawable > 0
+                            ? () => _showTransferToWalletDialog(withdrawable)
+                            : null,
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: p.textPrimary,
+                          side: BorderSide(color: p.border),
+                          padding: const EdgeInsets.symmetric(vertical: 11),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(11),
+                          ),
+                        ),
+                        icon: const Icon(LucideIcons.arrowLeftRight, size: 15),
+                        label: const Text(
+                          'انتقال به کیف پول',
+                          style: TextStyle(
+                            fontFamily: AppTheme.fontFamily,
+                            fontSize: 12,
+                            fontWeight: FontWeight.w700,
+                          ),
                         ),
                       ),
                     ),
                   ],
                 ),
-              );
-            }),
+              ],
+            ),
+          ),
+          const SizedBox(height: 16),
+
+          // Escrow Pipeline Grid
+          const TrainerSectionHeader(
+            title: 'چرخه امانت و آزادسازی',
+            subtitle: 'تفکیک مبالغ در حال انتظار تحویل، مهلت ویرایش و نگهداری',
+            icon: LucideIcons.shieldCheck,
+          ),
+          const SizedBox(height: 10),
+          TrainerResponsiveGrid(
+            mobileColumns: 2,
+            children: [
+              TrainerMetricCard(
+                label: 'در انتظار برنامه',
+                value: TrainerConsoleFormat.tomanFromRial(
+                  pendingProgram,
+                  withUnit: false,
+                ),
+                icon: LucideIcons.clock,
+                tone: TrainerTone.warning,
+                caption: 'تومان · پس از تحویل آزاد می‌شود',
+              ),
+              TrainerMetricCard(
+                label: 'مهلت ویرایش',
+                value: TrainerConsoleFormat.tomanFromRial(
+                  inEditWindow,
+                  withUnit: false,
+                ),
+                icon: LucideIcons.pencilLine,
+                tone: TrainerTone.info,
+                caption: 'تومان · بازه ۳ روزه اصلاح',
+              ),
+              TrainerMetricCard(
+                label: 'در حال نگهداری',
+                value: TrainerConsoleFormat.tomanFromRial(
+                  onHold,
+                  withUnit: false,
+                ),
+                icon: LucideIcons.lock,
+                tone: TrainerTone.violet,
+                caption: 'تومان · در آستانه آزادسازی',
+              ),
+              TrainerMetricCard(
+                label: 'مسدود / بررسی',
+                value: TrainerConsoleFormat.tomanFromRial(
+                  frozen,
+                  withUnit: false,
+                ),
+                icon: LucideIcons.shieldAlert,
+                tone: frozen > 0 ? TrainerTone.danger : TrainerTone.neutral,
+                caption: 'تومان',
+              ),
+            ],
+          ),
+          const SizedBox(height: 18),
+
+          // Monthly Revenue Chart
+          if (monthly.isNotEmpty) ...[
+            const TrainerSectionHeader(
+              title: 'روند درآمد ماهانه',
+              subtitle: 'تومان بر اساس ماه‌های اخیر',
+              icon: LucideIcons.barChart3,
+            ),
+            const SizedBox(height: 10),
+            TrainerPanel(
+              padding: const EdgeInsets.fromLTRB(12, 16, 12, 10),
+              child: SizedBox(
+                height: 170,
+                child: _MonthlyBarChart(monthly: monthly),
+              ),
+            ),
+            const SizedBox(height: 18),
           ],
-        ),
+
+          // Toggle between Ledger & Escrow details
+          TrainerFilterStrip(
+            selected: _view,
+            onSelected: (v) => SafeSetState.call(this, () => _view = v),
+            options: [
+              TrainerFilterOption(
+                value: 'ledger',
+                label: 'دفتر کل تراکنش‌ها',
+                count: ledgerItems.length,
+              ),
+              TrainerFilterOption(
+                value: 'escrow',
+                label: 'جزئیات سفارش‌های مالی',
+                count: allEarnings.length,
+                tone: TrainerTone.info,
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+
+          if (_view == 'ledger') ...[
+            if (ledgerItems.isEmpty)
+              const TrainerEmptyPanel(
+                icon: LucideIcons.bookOpen,
+                title: 'تراکنشی در دفتر کل ثبت نشده است',
+                subtitle:
+                    'آزادسازی امانت، انتقال به کیف پول و تسویه‌های بانکی اینجا با موجودی قبل و بعد ثبت می‌شوند.',
+              )
+            else
+              TrainerPanel(
+                padding: EdgeInsets.zero,
+                child: Column(
+                  children: [
+                    for (var i = 0; i < ledgerItems.length; i++) ...[
+                      if (i > 0) Divider(height: 1, color: p.borderSubtle),
+                      _LedgerEntryRow(entry: ledgerItems[i]),
+                    ],
+                  ],
+                ),
+              ),
+          ] else ...[
+            if (allEarnings.isEmpty)
+              const TrainerEmptyPanel(
+                icon: LucideIcons.receipt,
+                title: 'سابقه درآمدی ثبت نشده است',
+                subtitle: 'سفارش‌های تکمیل‌شده شاگردان اینجا لیست می‌شوند.',
+              )
+            else
+              TrainerPanel(
+                padding: EdgeInsets.zero,
+                child: Column(
+                  children: [
+                    for (var i = 0; i < allEarnings.length; i++) ...[
+                      if (i > 0) Divider(height: 1, color: p.borderSubtle),
+                      _EscrowEarningRow(item: allEarnings[i]),
+                    ],
+                  ],
+                ),
+              ),
+          ],
+        ],
       ),
     );
   }
+}
 
-  Widget _earningTile(Map<String, dynamic> e, bool isDark) {
-    final buyer = e['buyer'] as Map<String, dynamic>?;
-    final first = (buyer?['first_name'] as String?)?.trim() ?? '';
-    final last = (buyer?['last_name'] as String?)?.trim() ?? '';
-    final name = '$first $last'.trim().isNotEmpty
-        ? '$first $last'.trim()
-        : (buyer?['username'] as String? ?? 'کاربر');
-    final amount = e['amount'] as int? ?? 0;
-    final status = e['status'] as String? ?? '';
-    final statusLabel = e['status_label'] as String? ?? status;
-    final isFrozen = e['is_frozen'] == true;
-    final isAvailable = e['is_available'] == true && !isFrozen;
-    final isPendingProgram = e['is_pending_program'] == true;
-    final isEditWindow = e['is_edit_window'] == true;
-    final serviceType = e['service_type'] as String?;
-    final serviceName = _serviceNames[serviceType] ?? serviceType ?? 'سرویس';
+class _MonthlyBarChart extends StatelessWidget {
+  const _MonthlyBarChart({required this.monthly});
 
-    Color statusColor;
-    IconData statusIcon;
-    String statusText;
+  final Map<String, int> monthly;
 
-    if (isFrozen) {
-      statusColor = AppTheme.errorColor;
-      statusIcon = LucideIcons.lock;
-      statusText = 'مسدود شده';
-    } else if (isAvailable) {
-      statusColor = AppTheme.successColor;
-      statusIcon = LucideIcons.checkCircle;
-      statusText = 'قابل برداشت';
-    } else if (isPendingProgram) {
-      statusColor = context.textSecondary;
-      statusIcon = LucideIcons.fileQuestion;
-      statusText = 'منتظر ارسال برنامه';
-    } else if (isEditWindow) {
-      statusColor = AppTheme.carbsColor;
-      statusIcon = LucideIcons.pencil;
-      statusText = _editWindowSubtitle(e);
-    } else if (status == 'hold') {
-      statusColor = AppTheme.fatColor;
-      statusIcon = LucideIcons.clock;
-      statusText = _holdSubtitle(e);
-    } else {
-      statusColor = AppTheme.fatColor;
-      statusIcon = LucideIcons.clock;
-      statusText = statusLabel;
-    }
+  @override
+  Widget build(BuildContext context) {
+    final p = TrainerConsolePalette.of(context);
+    final entries = monthly.entries.toList()
+      ..sort((a, b) => a.key.compareTo(b.key));
+    final recent = entries.length > 6 ? entries.sublist(entries.length - 6) : entries;
+    final maxVal = recent
+        .map((e) => (e.value / 10).abs())
+        .fold<double>(1, (a, b) => a > b ? a : b);
 
-    return Container(
-      margin: EdgeInsets.only(bottom: 10.h),
-      padding: EdgeInsets.all(14.w),
-      decoration: BoxDecoration(
-        color: context.cardColor,
-        borderRadius: BorderRadius.circular(16.r),
-        border: Border.all(
-          color: isDark
-              ? AppTheme.darkGreySeparator
-              : AppTheme.lightDividerColor,
+    return BarChart(
+      BarChartData(
+        maxY: maxVal * 1.18,
+        gridData: FlGridData(
+          drawVerticalLine: false,
+          getDrawingHorizontalLine: (_) =>
+              FlLine(color: p.borderSubtle, strokeWidth: 1),
         ),
+        borderData: FlBorderData(show: false),
+        titlesData: FlTitlesData(
+          topTitles: const AxisTitles(),
+          rightTitles: const AxisTitles(),
+          leftTitles: const AxisTitles(),
+          bottomTitles: AxisTitles(
+            sideTitles: SideTitles(
+              showTitles: true,
+              getTitlesWidget: (val, _) {
+                final idx = val.toInt();
+                if (idx < 0 || idx >= recent.length) return const SizedBox.shrink();
+                final key = recent[idx].key;
+                final shortKey = key.length >= 7 ? key.substring(5, 7) : key;
+                return Padding(
+                  padding: const EdgeInsets.only(top: 6),
+                  child: Text(
+                    TrainerConsoleFormat.toPersianDigits(shortKey),
+                    style: TextStyle(
+                      fontFamily: AppTheme.fontFamily,
+                      fontSize: 10.5,
+                      color: p.textSecondary,
+                    ),
+                  ),
+                );
+              },
+            ),
+          ),
+        ),
+        barGroups: [
+          for (var i = 0; i < recent.length; i++)
+            BarChartGroupData(
+              x: i,
+              barRods: [
+                BarChartRodData(
+                  toY: (recent[i].value / 10).abs(),
+                  color: p.accent,
+                  width: 18,
+                  borderRadius: const BorderRadius.vertical(
+                    top: Radius.circular(6),
+                  ),
+                ),
+              ],
+            ),
+        ],
       ),
+    );
+  }
+}
+
+class _LedgerEntryRow extends StatelessWidget {
+  const _LedgerEntryRow({required this.entry});
+
+  final TrainerLedgerItem entry;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = TrainerConsolePalette.of(context);
+    final isCredit = entry.amountRial >= 0;
+    final tone = isCredit ? TrainerTone.success : TrainerTone.info;
+    final label = switch (entry.type) {
+      'ESCROW_RELEASE' => 'آزادسازی امانت',
+      'PAYOUT_COMPLETE' => 'تسویه بانکی',
+      'WALLET_TRANSFER' => 'انتقال به کیف پول',
+      'ADMIN_REFUND' => 'بازگشت وجه',
+      _ => entry.type,
+    };
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 11),
       child: Row(
         children: [
-          Container(
-            width: 44.w,
-            height: 44.h,
+          DecoratedBox(
             decoration: BoxDecoration(
-              color: statusColor.withValues(alpha: 0.12),
-              borderRadius: BorderRadius.circular(12.r),
+              color: p.tone(tone).bg,
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(color: p.tone(tone).border),
             ),
-            child: Icon(statusIcon, color: statusColor, size: 22.sp),
+            child: SizedBox(
+              width: 34,
+              height: 34,
+              child: Icon(
+                isCredit ? LucideIcons.arrowDownLeft : LucideIcons.arrowUpRight,
+                size: 16,
+                color: p.tone(tone).fg,
+              ),
+            ),
           ),
-          SizedBox(width: 12.w),
+          const SizedBox(width: 10),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  name,
+                  label,
                   style: TextStyle(
                     fontFamily: AppTheme.fontFamily,
-                    fontSize: 14.sp,
-                    fontWeight: FontWeight.w600,
-                    color: context.textColor,
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                    color: p.textPrimary,
                   ),
                 ),
-                SizedBox(height: 3.h),
+                const SizedBox(height: 2),
                 Text(
-                  serviceName,
+                  'مانده پس از تراکنش: ${TrainerConsoleFormat.tomanFromRial(entry.balanceAfterRial)}',
                   style: TextStyle(
                     fontFamily: AppTheme.fontFamily,
-                    fontSize: 11.sp,
-                    color: context.textSecondary,
-                  ),
-                ),
-                SizedBox(height: 4.h),
-                Text(
-                  statusText,
-                  style: TextStyle(
-                    fontFamily: AppTheme.fontFamily,
-                    fontSize: 11.sp,
-                    color: statusColor,
-                    fontWeight: FontWeight.w500,
+                    fontSize: 11,
+                    color: p.textSecondary,
                   ),
                 ),
               ],
             ),
           ),
-          Text(
-            PaymentConstants.formatAmount(amount),
-            style: TextStyle(
-              fontFamily: AppTheme.fontFamily,
-              fontSize: 14.sp,
-              fontWeight: FontWeight.bold,
-              color: context.textColor,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  String _holdSubtitle(Map<String, dynamic> e) {
-    final until = _parseDate(e['hold_until'] as String?);
-    if (until != null) {
-      return 'آزادسازی تا ${_formatJalali(until)}';
-    }
-    return 'در انتظار آزادسازی';
-  }
-
-  String _editWindowSubtitle(Map<String, dynamic> e) {
-    final until = _parseDate(e['edit_until'] as String?);
-    if (until != null) {
-      return 'ویرایش تا ${_formatJalali(until)}';
-    }
-    return 'دوره ویرایش برنامه';
-  }
-
-  DateTime? _parseDate(String? raw) {
-    if (raw == null) return null;
-    try {
-      return DateTime.parse(raw);
-    } catch (_) {
-      return null;
-    }
-  }
-
-  String _formatJalali(DateTime dt) {
-    final j = Jalali.fromDateTime(dt.toLocal());
-    const months = [
-      '',
-      'فروردین',
-      'اردیبهشت',
-      'خرداد',
-      'تیر',
-      'مرداد',
-      'شهریور',
-      'مهر',
-      'آبان',
-      'آذر',
-      'دی',
-      'بهمن',
-      'اسفند',
-    ];
-    return '${j.day} ${months[j.month]}';
-  }
-
-  Widget _emptyState(bool isDark) {
-    return Container(
-      padding: EdgeInsets.all(28.w),
-      decoration: BoxDecoration(
-        color: context.cardColor,
-        borderRadius: BorderRadius.circular(16.r),
-        border: Border.all(
-          color: isDark
-              ? AppTheme.darkGreySeparator
-              : AppTheme.lightDividerColor,
-        ),
-      ),
-      child: Column(
-        children: [
-          Icon(LucideIcons.wallet, size: 56.sp, color: context.textSecondary),
-          SizedBox(height: 12.h),
-          Text(
-            'هنوز درآمدی ثبت نشده',
-            style: TextStyle(
-              fontFamily: AppTheme.fontFamily,
-              fontSize: 14.sp,
-              fontWeight: FontWeight.w600,
-              color: context.textSecondary,
-            ),
-          ),
-          SizedBox(height: 8.h),
-          Text(
-            'پس از اولین پرداخت موفق شاگرد، درآمدها اینجا نمایش داده می‌شوند.',
-            textAlign: TextAlign.center,
-            style: TextStyle(
-              fontFamily: AppTheme.fontFamily,
-              fontSize: 12.sp,
-              color: context.textSecondary,
-              height: 1.55,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  List<MapEntry<String, int>> _sortedMonthlyEntries(Map<String, int> monthly) {
-    final entries = monthly.entries.toList()
-      ..sort((a, b) => b.key.compareTo(a.key));
-    return entries;
-  }
-
-  Widget _monthlyRow(String monthKey, int amount, bool isDark) {
-    return Container(
-      margin: EdgeInsets.only(bottom: 8.h),
-      padding: EdgeInsets.symmetric(horizontal: 14.w, vertical: 12.h),
-      decoration: BoxDecoration(
-        color: isDark ? context.cardColor : AppTheme.lightSurfaceColor,
-        borderRadius: BorderRadius.circular(16.r),
-        border: Border.all(
-          color: AppTheme.goldColor.withValues(alpha: isDark ? 0.12 : 0.15),
-        ),
-      ),
-      child: Row(
-        children: [
-          Icon(LucideIcons.calendar, size: 16.sp, color: AppTheme.goldColor),
-          SizedBox(width: 10.w),
-          Expanded(
-            child: Text(
-              _formatMonthKey(monthKey),
-              style: TextStyle(
-                fontFamily: AppTheme.fontFamily,
-                fontSize: 13.sp,
-                color: context.textColor,
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              Text(
+                '${isCredit ? '+' : '-'}${TrainerConsoleFormat.tomanFromRial(entry.amountRial.abs())}',
+                style: TextStyle(
+                  fontFamily: AppTheme.fontFamily,
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w800,
+                  color: p.tone(tone).fg,
+                  fontFeatures: TrainerConsoleFormat.tabularFigures,
+                ),
               ),
-            ),
-          ),
-          Text(
-            PaymentConstants.formatAmount(amount),
-            style: TextStyle(
-              fontFamily: AppTheme.fontFamily,
-              fontSize: 13.sp,
-              fontWeight: FontWeight.bold,
-              color: context.textColor,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  String _formatMonthKey(String key) {
-    final parts = key.split('-');
-    if (parts.length != 2) return key;
-    final year = int.tryParse(parts[0]);
-    final month = int.tryParse(parts[1]);
-    if (year == null || month == null) return key;
-    const months = [
-      '',
-      'فروردین',
-      'اردیبهشت',
-      'خرداد',
-      'تیر',
-      'مرداد',
-      'شهریور',
-      'مهر',
-      'آبان',
-      'آذر',
-      'دی',
-      'بهمن',
-      'اسفند',
-    ];
-    if (month < 1 || month > 12) return key;
-    return '${months[month]} $year';
-  }
-
-  Widget _sectionHeader(String title, IconData icon, bool isDark) {
-    return Row(
-      children: [
-        Icon(icon, size: 18.sp, color: AppTheme.goldColor),
-        SizedBox(width: 8.w),
-        Text(
-          title,
-          style: TextStyle(
-            fontFamily: AppTheme.fontFamily,
-            fontSize: 16.sp,
-            fontWeight: FontWeight.bold,
-            color: context.textColor,
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _hintCard(bool isDark, String text) {
-    return Container(
-      width: double.infinity,
-      padding: EdgeInsets.all(12.w),
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(12.r),
-        color: AppTheme.goldColor.withValues(alpha: isDark ? 0.08 : 0.06),
-        border: Border.all(
-          color: AppTheme.goldColor.withValues(alpha: isDark ? 0.2 : 0.25),
-        ),
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Icon(
-            LucideIcons.info,
-            size: 16.sp,
-            color: AppTheme.goldColor.withValues(alpha: 0.9),
-          ),
-          SizedBox(width: 8.w),
-          Expanded(
-            child: Text(
-              text,
-              style: TextStyle(
-                fontFamily: AppTheme.fontFamily,
-                color: context.textSecondary,
-                fontSize: 11.sp,
-                height: 1.45,
+              Text(
+                TrainerConsoleFormat.jalaliDate(entry.createdAt),
+                style: TextStyle(
+                  fontFamily: AppTheme.fontFamily,
+                  fontSize: 10.5,
+                  color: p.textTertiary,
+                ),
               ),
-            ),
+            ],
           ),
         ],
       ),
     );
   }
+}
 
-  Widget _groupedCard({required bool isDark, required List<Widget> children}) {
-    return Container(
-      decoration: BoxDecoration(
-        color: isDark ? context.cardColor : AppTheme.lightSurfaceColor,
-        borderRadius: BorderRadius.circular(16.r),
-        border: Border.all(
-          color: AppTheme.goldColor.withValues(alpha: isDark ? 0.12 : 0.15),
-        ),
-      ),
-      child: Column(children: children),
+class _EscrowEarningRow extends StatelessWidget {
+  const _EscrowEarningRow({required this.item});
+
+  final Map<String, dynamic> item;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = TrainerConsolePalette.of(context);
+    final amount = (item['trainer_amount_rial'] as num?)?.toInt() ??
+        (item['amount'] as num?)?.toInt() ??
+        0;
+    final label = (item['status_label'] as String?) ??
+        (item['status'] as String?) ??
+        'نامشخص';
+    final athleteName = (item['athlete_name'] as String?) ??
+        (item['buyer_name'] as String?) ??
+        'شاگرد';
+    final service = TrainerConsoleFormat.serviceLabel(
+      item['service_type'] as String?,
     );
-  }
+    final status = (item['status'] as String?) ?? '';
+    final tone = switch (status) {
+      'withdrawable' || 'settled' => TrainerTone.success,
+      'frozen' => TrainerTone.danger,
+      'in_platform' => TrainerTone.warning,
+      _ => TrainerTone.info,
+    };
 
-  Widget _groupDivider(bool isDark) {
-    return Divider(
-      height: 1,
-      thickness: 1,
-      indent: 14.w,
-      endIndent: 14.w,
-      color: isDark ? AppTheme.darkGreySeparator : AppTheme.lightDividerColor,
-    );
-  }
-
-  Widget _summaryRow(String label, int amount, IconData icon, bool isDark) {
     return Padding(
-      padding: EdgeInsets.symmetric(horizontal: 14.w, vertical: 12.h),
+      padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 11),
       child: Row(
         children: [
-          Icon(icon, size: 16.sp, color: AppTheme.goldColor),
-          SizedBox(width: 10.w),
           Expanded(
-            child: Text(
-              label,
-              style: TextStyle(
-                fontFamily: AppTheme.fontFamily,
-                fontSize: 12.5.sp,
-                color: context.textSecondary,
-              ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  '$athleteName · $service',
+                  style: TextStyle(
+                    fontFamily: AppTheme.fontFamily,
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                    color: p.textPrimary,
+                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                const SizedBox(height: 4),
+                TrainerStatusPill(label: label, tone: tone, compact: true),
+              ],
             ),
           ),
+          const SizedBox(width: 8),
           Text(
-            PaymentConstants.formatAmount(amount),
+            TrainerConsoleFormat.tomanFromRial(amount),
             style: TextStyle(
               fontFamily: AppTheme.fontFamily,
-              fontSize: 14.sp,
-              fontWeight: FontWeight.bold,
-              color: context.textColor,
+              fontSize: 12.5,
+              fontWeight: FontWeight.w800,
+              color: p.textPrimary,
+              fontFeatures: TrainerConsoleFormat.tabularFigures,
             ),
           ),
         ],

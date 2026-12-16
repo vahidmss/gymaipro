@@ -80,7 +80,7 @@ class MainNavigationScreen extends StatefulWidget {
   }
 
   /// میز کار مربی — همان اسلات hub
-  static void navigateToTrainerDashboard({int initialTab = 0}) {
+  static void navigateToTrainerDashboard({int? initialTab}) {
     final state = _currentState;
     if (state != null && state.mounted) {
       state._navigateToTrainerDashboard(initialTab);
@@ -305,7 +305,7 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
         }
         if (_isTrainer) {
           return TrainerDashboardScreen(
-            initialTabIndex: _pendingTrainerDashboardTabIndex ?? 0,
+            initialTabIndex: _pendingTrainerDashboardTabIndex,
           );
         }
         return MyClubMainScreen(initialTabIndex: _pendingMyClubTabIndex);
@@ -355,7 +355,7 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
     _onNavItemTapped(NavigationConstants.roleTabIndex);
   }
 
-  void _navigateToTrainerDashboard(int initialTab) {
+  void _navigateToTrainerDashboard(int? initialTab) {
     if (_isAdmin) {
       _onNavItemTapped(NavigationConstants.hubIndex);
       return;

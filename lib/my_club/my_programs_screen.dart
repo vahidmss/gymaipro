@@ -628,11 +628,19 @@ class _MyProgramsScreenState extends State<MyProgramsScreen> {
                       icon: LucideIcons.folderSearch,
                       title: 'هنوز برنامه‌ای ندارید',
                       subtitle:
-                          'از مربی برنامه بگیرید یا مربی هوشمند جیم‌ای‌آی را فعال کنید',
-                      actionText: 'جستجوی مربی',
-                      actionIcon: LucideIcons.search,
-                      onAction: () =>
-                          Navigator.pushNamed(context, '/trainer-ranking'),
+                          'از مربی واقعی برنامه بگیرید یا در کمتر از یک دقیقه با مربی هوشمند جیم‌آی برنامه‌تان را بسازید',
+                      actionText: 'ساخت برنامه با مربی هوشمند',
+                      actionIcon: LucideIcons.sparkles,
+                      onAction: () => Navigator.pushNamed(context, '/coach'),
+                    ),
+                    SizedBox(height: 8.h),
+                    Center(
+                      child: TextButton.icon(
+                        onPressed: () =>
+                            Navigator.pushNamed(context, '/trainer-ranking'),
+                        icon: const Icon(LucideIcons.search, size: 16),
+                        label: const Text('جستجوی مربی واقعی'),
+                      ),
                     ),
                   ],
                 ),

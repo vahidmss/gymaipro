@@ -1,9 +1,15 @@
+import 'dart:convert';
 import 'dart:typed_data';
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gymaipro/auth/services/auth_service.dart';
+import 'package:gymaipro/config/app_config.dart';
 import 'package:gymaipro/core/api_client.dart';
+import 'package:gymaipro/core/app_api_bridge.dart';
 import 'package:gymaipro/core/backend_client.dart';
+import 'package:gymaipro/core/client_secret_guard.dart';
+import 'package:gymaipro/core/web_proxy_url.dart';
+import 'package:gymaipro/services/apk_install_service.dart';
 import 'package:gymaipro/services/otp_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -128,8 +134,13 @@ void main() {
     () async {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setString('register_token', 'phone-proof');
+      final futureExp =
+          DateTime.now().add(const Duration(hours: 1)).millisecondsSinceEpoch ~/
+              1000;
+      final jwt =
+          '${base64UrlEncode(utf8.encode('{"alg":"HS256"}'))}.${base64UrlEncode(utf8.encode(jsonEncode({'sub': 'user-new-1', 'phone': '09123456789', 'role': 'ATHLETE', 'exp': futureExp})))}.sig';
       adapter.response =
-          '{"accessToken":"new-token","refreshToken":"new-refresh"}';
+          '{"accessToken":"$jwt","refreshToken":"new-refresh"}';
       final session = await AuthService().signUpWithPhone(
         '09123456789',
         'new_user',
@@ -137,8 +148,38 @@ void main() {
       expect(adapter.requests.single.data['registerToken'], 'phone-proof');
       expect(prefs.getString('register_token'), isNull);
       expect(session, isNotNull);
+      expect(session!.user.id, 'user-new-1');
+      expect(session.isExpired, isFalse);
     },
   );
+
+  test('security hardening: malformed tokens yield null user, expired JWT detected, untrusted APK blocked', () {
+    ApiClient.instance.setToken('not-a-valid-jwt');
+    expect(BackendAuth.instance.currentUser, isNull);
+
+    final pastExp =
+        DateTime.now().subtract(const Duration(minutes: 5)).millisecondsSinceEpoch ~/
+            1000;
+    final expiredJwt =
+        '${base64UrlEncode(utf8.encode('{"alg":"HS256"}'))}.${base64UrlEncode(utf8.encode(jsonEncode({'sub': 'u1', 'phone': '09123456789', 'role': 'ATHLETE', 'exp': pastExp})))}.sig';
+    final expiredSession = BackendSession(
+      accessToken: expiredJwt,
+      user: BackendUser(id: 'u1'),
+    );
+    expect(expiredSession.isExpired, isTrue);
+
+    expect(ClientSecretGuard.blocksClientSmsCredentials, isTrue);
+    expect(ClientSecretGuard.blocksDirectPaymentGatewayApi, isTrue);
+    expect(AppConfig.zibalMerchantId, isEmpty);
+    expect(AppConfig.zibalApiKey, isEmpty);
+    expect(
+      WebProxyUrl.resolve('https://dl.gymaipro.ir/music/track.mp3'),
+      'https://dl.gymaipro.ir/music/track.mp3',
+    );
+    expect(ApkInstallService.isTrustedApkUri(Uri.parse('https://dl.gymaipro.ir/app.apk')), isTrue);
+    expect(ApkInstallService.isTrustedApkUri(Uri.parse('http://dl.gymaipro.ir/app.apk')), isFalse);
+    expect(ApkInstallService.isTrustedApkUri(Uri.parse('https://evil.example.com/app.apk')), isFalse);
+  });
 
   test('signup without phone verification never sends a request', () async {
     await expectLater(

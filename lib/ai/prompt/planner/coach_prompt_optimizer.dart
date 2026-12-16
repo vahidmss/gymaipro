@@ -41,11 +41,12 @@ class CoachPromptOptimizer {
     }
 
     if (_tokenTotal(working) > budget.availablePromptTokens) {
-      _removeType(
+      _compressType(
         working,
-        removed,
+        compressed,
         CoachPromptSectionType.heatmap,
-        'Removed heatmap because prompt budget was low.',
+        0.5,
+        'Compressed heatmap instead of removing it when prompt budget was tight.',
       );
     }
 
@@ -98,24 +99,6 @@ class CoachPromptOptimizer {
       });
   }
 
-  void _removeType(
-    List<CoachPromptSection> sections,
-    List<CoachPromptSection> removed,
-    CoachPromptSectionType type,
-    String reason,
-  ) {
-    final indexes = <int>[];
-    for (var index = 0; index < sections.length; index++) {
-      final section = sections[index];
-      if (section.type == type && !section.required) indexes.add(index);
-    }
-    for (final index in indexes.reversed) {
-      removed.add(
-        sections.removeAt(index).copyWith(removed: true, reason: reason),
-      );
-    }
-  }
-
   void _compressType(
     List<CoachPromptSection> sections,
     List<CoachPromptSection> compressed,
@@ -164,18 +147,23 @@ class CoachPromptOptimizer {
 
   Object _compressedContent(Object content) {
     if (content is String) {
-      if (content.length <= 160) return content;
-      return '${content.substring(0, 160)}...';
+      if (content.length <= 600) return content;
+      return '${content.substring(0, 600)}...';
     }
     if (content is Map<String, Object?>) {
-      return <String, Object?>{
-        'summary': content.entries.take(4).map((entry) {
-          return '${entry.key}: ${entry.value}';
-        }).join(' | '),
-      };
+      final compact = <String, Object?>{};
+      for (final entry in content.entries.take(8)) {
+        final v = entry.value;
+        if (v is List && v.length > 6) {
+          compact[entry.key] = v.take(6).toList(growable: false);
+        } else {
+          compact[entry.key] = v;
+        }
+      }
+      return compact;
     }
     if (content is Iterable<Object?>) {
-      return content.take(4).toList(growable: false);
+      return content.take(6).toList(growable: false);
     }
     return content;
   }

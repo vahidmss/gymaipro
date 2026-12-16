@@ -12,9 +12,8 @@ class PushNotificationPolicy {
   /// Master toggle — off by default until Firebase is reachable for users.
   static bool get isFcmPushEnabled => AppConfig.firebasePushEnabled;
 
-  /// Client may call Edge Functions that deliver via FCM.
-  static bool get shouldAttemptServerPush =>
-      isFcmPushEnabled && true;
+  /// Client may call server push endpoints that deliver via FCM.
+  static bool get shouldAttemptServerPush => isFcmPushEnabled;
 
   /// Local tray fallback when push is off or the device channel looks unhealthy.
   static bool shouldShowFallbackTray({required bool pushHealthy}) {
@@ -29,10 +28,6 @@ class PushNotificationPolicy {
       debugPrint(
         '🔔 Push mode: hybrid — FCM when reachable, auto in-app fallback on '
         'filtered networks (runtime health via PushHealthMonitor)',
-      );
-    } else if (isFcmPushEnabled && !true) {
-      debugPrint(
-        '🔔 Push mode: FCM flag on but Edge Functions disabled — local fallback only',
       );
     } else {
       debugPrint(

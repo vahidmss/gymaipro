@@ -118,10 +118,12 @@ class _TrainerPayoutRequestScreenState
       return;
     }
 
-    if (_cardNumberController.text.trim().isEmpty) {
+    final cleanCardNumber =
+        _cardNumberController.text.replaceAll(RegExp(r'[^0-9]'), '');
+    if (cleanCardNumber.length != 16) {
       WidgetSafetyUtils.safeShowSnackBar(
         context,
-        'لطفاً شماره کارت را وارد کنید',
+        'شماره کارت باید دقیقاً ۱۶ رقم باشد',
         backgroundColor: Colors.red,
       );
       return;
@@ -140,10 +142,10 @@ class _TrainerPayoutRequestScreenState
     try {
       final result = await _payoutService.createPayoutRequest(
         amount: amountInRial,
-        cardNumber: _cardNumberController.text.trim(),
+        cardNumber: cleanCardNumber,
         cardOwnerName: _cardOwnerController.text.trim(),
         bankName: _bankNameController.text.trim().isNotEmpty
-? _bankNameController.text.trim()
+            ? _bankNameController.text.trim()
             : null,
       );
 
@@ -298,10 +300,21 @@ class _TrainerPayoutRequestScreenState
                           suffixIcon: IconButton(
                             icon: const Icon(LucideIcons.maximize2),
                             onPressed: () {
-                              final maxAmount = (_withdrawable ~/ 10).clamp(
-                                PaymentConstants.minWithdrawalAmount ~/ 10,
-                                PaymentConstants.maxWithdrawalAmount ~/ 10,
-                              );
+                              if (_withdrawable <
+                                  PaymentConstants.minWithdrawalAmount) {
+                                WidgetSafetyUtils.safeShowSnackBar(
+                                  context,
+                                  'موجودی قابل برداشت کمتر از حداقل مجاز (${PaymentConstants.formatAmount(PaymentConstants.minWithdrawalAmount)}) است',
+                                  backgroundColor: Colors.orange,
+                                );
+                                return;
+                              }
+                              final maxAllowedToman =
+                                  PaymentConstants.maxWithdrawalAmount ~/ 10;
+                              final availableToman = _withdrawable ~/ 10;
+                              final maxAmount = availableToman < maxAllowedToman
+                                  ? availableToman
+                                  : maxAllowedToman;
                               _amountController.text = maxAmount.toString();
                             },
                             tooltip: 'حداکثر',

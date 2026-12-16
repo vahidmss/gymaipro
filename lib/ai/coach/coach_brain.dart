@@ -222,6 +222,8 @@ class CoachBrain {
         return !context.conversationSummary.placeholder ||
             context.conversationSummary.messageCount > 0;
       case AIContextProviderKey.nutrition:
+        return context.nutrition.isNotEmpty ||
+            context.preferences.containsKey(provider.name);
       case AIContextProviderKey.supplements:
       case AIContextProviderKey.appHelp:
       case AIContextProviderKey.diagnostics:

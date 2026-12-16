@@ -20,6 +20,8 @@
     "prisma:migrate": "prisma migrate dev",
     "prisma:deploy": "prisma migrate deploy",
     "prisma:seed": "ts-node prisma/bootstrap.ts",
+    "seed:debug": "node scripts/seed-debug-accounts.cjs",
+    "test:debug-accounts": "node scripts/smoke-debug-accounts.cjs",
     "prisma:studio": "prisma studio",
     "test:social": "node scripts/smoke-social.cjs",
     "test:data": "node scripts/smoke-data.cjs",

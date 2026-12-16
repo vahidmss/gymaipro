@@ -52,9 +52,14 @@ export class CatalogWriteService {
               userId: actor,
             },
           });
-          if (!source || object(source.data).is_public !== true)
+          const sourceData = object(source?.data);
+          if (
+            !source ||
+            sourceData.is_public !== true ||
+            (user.role !== "ADMIN" && sourceData.approved !== true)
+          )
             throw new ForbiddenException(
-              "تمرین عمومی متعلق به این حساب یافت نشد",
+              "تمرین عمومی تاییدشده متعلق به این حساب یافت نشد",
             );
           id = customCatalogId(source.id);
           isCustom = true;
@@ -154,7 +159,7 @@ export class CatalogWriteService {
         result.push({ ...sourceData, id: row.id });
       }
       return result;
-    });
+    }, "catalog");
     return Array.isArray(body) ? rows : rows[0];
   }
   async remove(actor: string, id: number) {
@@ -177,7 +182,7 @@ export class CatalogWriteService {
         String(id),
       );
       return { id }; // Retain historical program/log foreign keys.
-    });
+    }, "catalog");
   }
 }
 @Controller("client/exercises")

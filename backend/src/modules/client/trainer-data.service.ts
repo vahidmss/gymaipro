@@ -2,7 +2,35 @@ import { BadRequestException, ForbiddenException, Injectable, NotFoundException 
 import { PrismaService } from '../../prisma/prisma.service';
 import { identityRow, identitySelect, assertNotBlocked } from '../../common/social-access';
 import { RealtimeService } from '../../common/realtime.module';
-const statuses = { pending: 'PENDING', active: 'ACCEPTED', accepted: 'ACCEPTED', rejected: 'REJECTED', ended: 'TERMINATED' } as const;
+const statuses = {
+  pending: 'PENDING',
+  active: 'ACCEPTED',
+  accepted: 'ACCEPTED',
+  rejected: 'REJECTED',
+  ended: 'TERMINATED',
+  inactive: 'TERMINATED',
+  blocked: 'TERMINATED',
+} as const;
+const clientIdentitySelect = {
+  id: true,
+  username: true,
+  role: true,
+  profile: {
+    select: {
+      firstName: true,
+      lastName: true,
+      displayName: true,
+      avatarUrl: true,
+      height: true,
+      weight: true,
+      fitnessGoal: true,
+      bio: true,
+      streakDays: true,
+      lastActivityDate: true,
+      league: true,
+    },
+  },
+} as const;
 @Injectable()
 export class TrainerDataService {
   constructor(private prisma: PrismaService, private events: RealtimeService) {}
@@ -11,11 +39,36 @@ export class TrainerDataService {
     if (!actor || !['TRAINER', 'ADMIN'].includes(actor.role) || actor.isSystem) throw new ForbiddenException();
     return actor;
   }
-  private relation(r: any) {
-    return { id: r.id, trainer_id: r.trainerId, client_id: r.athleteId,
+  private clientRow(user: any, includeMetrics: boolean) {
+    const base = identityRow(user);
+    if (!includeMetrics) return base;
+    return {
+      ...base,
+      height: user.profile?.height ?? null,
+      weight: user.profile?.weight ?? null,
+      fitness_goals: user.profile?.fitnessGoal ? [user.profile.fitnessGoal] : [],
+      fitness_goal: user.profile?.fitnessGoal ?? null,
+      bio: user.profile?.bio ?? null,
+      streak_days: user.profile?.streakDays ?? 0,
+      last_activity_date: user.profile?.lastActivityDate ?? null,
+      league: user.profile?.league ?? null,
+    };
+  }
+  private relation(r: any, viewerId?: string) {
+    const isTrainerViewer = viewerId === r.trainerId;
+    return {
+      id: r.id,
+      trainer_id: r.trainerId,
+      client_id: r.athleteId,
       status: r.status === 'ACCEPTED' ? 'active' : r.status === 'TERMINATED' ? 'ended' : r.status.toLowerCase(),
-      created_at: r.createdAt, updated_at: r.updatedAt,
-      ...(r.athlete ? { client: identityRow(r.athlete) } : {}), ...(r.trainer ? { trainer: identityRow(r.trainer) } : {}) };
+      start_date: r.startDate,
+      end_date: r.endDate,
+      notes: r.notes,
+      created_at: r.createdAt,
+      updated_at: r.updatedAt,
+      ...(r.athlete ? { client: this.clientRow(r.athlete, isTrainerViewer) } : {}),
+      ...(r.trainer ? { trainer: identityRow(r.trainer) } : {}),
+    };
   }
   private page(rows: any[], q: any) { return rows.slice(Math.max(0, Number(q.offset) || 0), Math.max(0, Number(q.offset) || 0) + Math.min(1000, Math.max(1, Number(q.limit) || 200))); }
   async relations(user: string, q: any) {
@@ -24,10 +77,51 @@ export class TrainerDataService {
       AND: [{ OR: [{ trainerId: user }, { athleteId: user }] },
         ...(q.id ? [{ id: q.id }] : []), ...(q.trainer_id ? [{ trainerId: q.trainer_id }] : []),
         ...(q.client_id ? [{ athleteId: q.client_id }] : []), ...(q.status ? [{ status: statuses[q.status] }] : [])],
-    }, include: { athlete: { select: identitySelect }, trainer: { select: identitySelect } }, orderBy: { updatedAt: 'desc' }, take: 1000 });
-    return this.page(rows.map(r => this.relation(r)), q);
+    }, include: { athlete: { select: clientIdentitySelect }, trainer: { select: identitySelect } }, orderBy: { updatedAt: 'desc' }, take: 1000 });
+    return this.page(rows.map(r => this.relation(r, user)), q);
   }
   async request(user: string, body: any) {
+    const requestedTrainerId = String(body.trainer_id || '').trim();
+    const requestedClientId = String(body.client_id || '').trim();
+    const isTrainerAddingClient = Boolean(
+      requestedTrainerId && requestedTrainerId === user && requestedClientId && requestedClientId !== user,
+    );
+
+    if (isTrainerAddingClient) {
+      await this.trainer(user);
+      const athlete = await this.prisma.user.findUnique({ where: { id: requestedClientId } });
+      if (!athlete || athlete.isSystem || !athlete.isActive || athlete.isBanned) {
+        throw new BadRequestException('ورزشکار معتبر یافت نشد');
+      }
+      const desiredStatus = body.status === 'pending' ? 'PENDING' : 'ACCEPTED';
+      const row = await this.prisma.$transaction(async tx => {
+        await tx.$queryRawUnsafe('SELECT id FROM users WHERE id IN ($1,$2) ORDER BY id FOR UPDATE', user, athlete.id);
+        await assertNotBlocked(tx, user, athlete.id);
+        const saved = await tx.trainerClientRelation.upsert({
+          where: { trainerId_athleteId: { trainerId: user, athleteId: athlete.id } },
+          create: {
+            trainerId: user,
+            athleteId: athlete.id,
+            status: desiredStatus,
+            startDate: desiredStatus === 'ACCEPTED' ? new Date() : null,
+            notes: typeof body.notes === 'string' ? body.notes.slice(0, 2000) : null,
+          },
+          update: {
+            status: desiredStatus,
+            startDate: desiredStatus === 'ACCEPTED' ? new Date() : null,
+            endDate: null,
+            ...(typeof body.notes === 'string' ? { notes: body.notes.slice(0, 2000) } : {}),
+          },
+          include: { athlete: { select: clientIdentitySelect }, trainer: { select: identitySelect } },
+        });
+        const count = await tx.trainerClientRelation.count({ where: { trainerId: user, status: 'ACCEPTED' } });
+        await tx.trainerDetail.updateMany({ where: { userId: user }, data: { activeClientsCount: count } });
+        return saved;
+      });
+      for (const actor of [user, athlete.id]) this.events.user(actor, 'trainer_changed', { refresh: true });
+      return this.relation(row, user);
+    }
+
     if (body.client_id && body.client_id !== user || body.status && body.status !== 'pending') throw new ForbiddenException();
     if (body.trainer_id === user) throw new BadRequestException();
     const target = await this.prisma.user.findUnique({ where: { id: body.trainer_id || '' } });
@@ -41,7 +135,7 @@ export class TrainerDataService {
         create: { trainerId: target.id, athleteId: user }, update: { status: 'PENDING', startDate: null, endDate: null } });
     });
     this.events.user(target.id, 'trainer_changed', { refresh: true });
-    return this.relation(row);
+    return this.relation(row, user);
   }
   async updateRelation(user: string, id: string | undefined, body: any, q: any) {
     if (!statuses[body.status]) throw new BadRequestException('Invalid status');
@@ -50,21 +144,41 @@ export class TrainerDataService {
       OR: [{ trainerId: user }, { athleteId: user }],
     } });
     if (!row) throw new NotFoundException();
-    const status = statuses[body.status];
+    const rawStatus = String(body.status);
+    const status = statuses[rawStatus];
     if (status === 'PENDING' || row.trainerId !== user && status !== 'TERMINATED') throw new ForbiddenException();
     const updated = await this.prisma.$transaction(async tx => {
       await tx.$queryRawUnsafe('SELECT id FROM users WHERE id IN ($1,$2) ORDER BY id FOR UPDATE', row.trainerId, row.athleteId);
       const current = await tx.trainerClientRelation.findUniqueOrThrow({ where: { id: row.id } });
-      if (status !== current.status && status !== 'TERMINATED' && current.status !== 'PENDING') throw new BadRequestException('Request is no longer pending');
-      if (status === 'ACCEPTED') await assertNotBlocked(tx, row.trainerId, row.athleteId);
-      const saved = await tx.trainerClientRelation.update({ where: { id: row.id }, data: { status,
-        ...(status === 'ACCEPTED' ? { startDate: current.startDate || new Date(), endDate: null } : status === 'TERMINATED' ? { endDate: new Date() } : {}) } });
+      const canReactivate = row.trainerId === user && status === 'ACCEPTED' && current.status === 'TERMINATED';
+      if (status !== current.status && status !== 'TERMINATED' && current.status !== 'PENDING' && !canReactivate) {
+        throw new BadRequestException('Request is no longer pending');
+      }
+      if (rawStatus === 'blocked' && row.trainerId === user) {
+        await tx.userBlock.upsert({
+          where: { blockerId_blockedId: { blockerId: row.trainerId, blockedId: row.athleteId } },
+          create: { blockerId: row.trainerId, blockedId: row.athleteId },
+          update: {},
+        });
+      } else if (status === 'ACCEPTED' && row.trainerId === user) {
+        await tx.userBlock.deleteMany({ where: { blockerId: row.trainerId, blockedId: row.athleteId } });
+        await assertNotBlocked(tx, row.trainerId, row.athleteId);
+      }
+      const saved = await tx.trainerClientRelation.update({
+        where: { id: row.id },
+        data: {
+          status,
+          ...(typeof body.notes === 'string' ? { notes: body.notes.slice(0, 2000) } : {}),
+          ...(status === 'ACCEPTED' ? { startDate: current.startDate || new Date(), endDate: null } : status === 'TERMINATED' ? { endDate: new Date() } : {}),
+        },
+        include: { athlete: { select: clientIdentitySelect }, trainer: { select: identitySelect } },
+      });
       const count = await tx.trainerClientRelation.count({ where: { trainerId: row.trainerId, status: 'ACCEPTED' } });
       await tx.trainerDetail.updateMany({ where: { userId: row.trainerId }, data: { activeClientsCount: count } });
       return saved;
     });
     for (const actor of [row.trainerId, row.athleteId]) this.events.user(actor, 'trainer_changed', { refresh: true });
-    return this.relation(updated);
+    return this.relation(updated, user);
   }
   async deleteRelation(user: string, id: string, q: any) {
     const rows = await this.relations(user, { ...q, ...(id ? { id } : {}) });
@@ -207,7 +321,7 @@ export class TrainerDataService {
     return this.prisma.$transaction(async tx => {
       const detail = await tx.trainerDetail.upsert({ where: { userId: user }, create: { userId: user }, update: {} });
       const row = await tx.trainerCertificate.create({ data: { trainerDetailId: detail.id, title: body.title,
-        organization: body.issuing_organization || null, fileUrl: url }, include: { trainerDetail: { select: { userId: true } } } });
+        organization: body.issuing_organization || null, issuedYear: body.issuedYear || body.issued_year || null, fileUrl: url }, include: { trainerDetail: { select: { userId: true } } } });
       const data: any = { type: String(body.type || 'other').slice(0, 80), description: String(body.description || '').slice(0, 5000), review_status: 'pending' };
       await tx.clientDocument.create({ data: { userId: user, kind: 'certificate_metadata', key: row.id, data } });
       return this.certificate(row, data);

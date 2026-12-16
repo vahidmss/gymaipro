@@ -67,6 +67,7 @@ class CoachChatComposer extends StatefulWidget {
     required this.enabled,
     this.quotaHint,
     this.quotaExhausted = false,
+    this.onUpgradeTap,
     super.key,
   });
 
@@ -74,6 +75,7 @@ class CoachChatComposer extends StatefulWidget {
   final bool enabled;
   final String? quotaHint;
   final bool quotaExhausted;
+  final VoidCallback? onUpgradeTap;
 
   @override
   State<CoachChatComposer> createState() => _CoachChatComposerState();
@@ -143,6 +145,32 @@ class _CoachChatComposerState extends State<CoachChatComposer> {
                     : context.textSecondary,
               ),
             ),
+            if (widget.quotaExhausted && widget.onUpgradeTap != null) ...<Widget>[
+              const SizedBox(height: 8),
+              FilledButton.icon(
+                onPressed: widget.onUpgradeTap,
+                style: FilledButton.styleFrom(
+                  backgroundColor: AppTheme.goldColor,
+                  foregroundColor: AppTheme.onGoldColor,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 10,
+                  ),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                ),
+                icon: const Icon(LucideIcons.sparkles, size: 16),
+                label: Text(
+                  'ساخت برنامه هوشمند + چت نامحدود',
+                  style: TextStyle(
+                    fontFamily: AppTheme.fontFamily,
+                    fontSize: 13,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ),
+            ],
             const SizedBox(height: 8),
           ],
           Row(

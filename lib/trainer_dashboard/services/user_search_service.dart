@@ -1,4 +1,4 @@
-﻿import 'package:gymaipro/profile/repositories/profile_repository.dart';
+import 'package:gymaipro/profile/repositories/profile_repository.dart';
 import 'package:gymaipro/core/backend_client.dart';
 
 class UserSearchService {
@@ -12,7 +12,7 @@ class UserSearchService {
   // جستجوی ورزشکاران (برای مربی‌ها)
   Future<List<Map<String, dynamic>>> searchAthletes(String query) async {
     try {
-      return _profiles.searchByUsernameAndRole(
+      return await _profiles.searchByUsernameAndRole(
         query,
         role: 'athlete',
       );
@@ -24,7 +24,7 @@ class UserSearchService {
   // دریافت اطلاعات کامل کاربر بر اساس یوزرنیم
   Future<Map<String, dynamic>?> getUserProfile(String username) async {
     try {
-      return _profiles.fetchProfileByUsername(username);
+      return await _profiles.fetchProfileByUsername(username);
     } catch (e) {
       throw Exception('خطا در دریافت اطلاعات کاربر: $e');
     }

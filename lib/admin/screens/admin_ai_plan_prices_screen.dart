@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
+import 'package:gymaipro/admin/services/admin_console_service.dart';
 import 'package:gymaipro/payment/models/ai_coach_plan_price.dart';
 import 'package:gymaipro/payment/models/coach_plan_catalog.dart';
 import 'package:gymaipro/payment/services/ai_coach_plan_price_service.dart';
@@ -91,6 +92,31 @@ class _AdminAiPlanPricesScreenState extends State<AdminAiPlanPricesScreen> {
       return;
     }
 
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(
+          'تأیید تغییر قیمت ${CoachPlanCatalog.persianTitleForId(planId)}',
+        ),
+        content: Text(
+          'مبلغ جدید: ${PaymentConstants.formatAmount(priceRial)}\n'
+          'مدت اعتبار: $validityDays روز\n'
+          'وضعیت: ${form.isActive ? 'فعال' : 'غیرفعال'}',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('انصراف'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('ثبت قیمت جدید'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+
     setState(() {
       _isSaving = true;
       _savingPlanId = planId;
@@ -107,6 +133,23 @@ class _AdminAiPlanPricesScreenState extends State<AdminAiPlanPricesScreen> {
       );
       if (!mounted) return;
       if (saved != null) {
+        unawaited(
+          AdminConsoleService.instance.recordAudit(
+            module: 'pricing',
+            action: 'ai_plan_price_updated',
+            severity: 'warning',
+            summary:
+                'به‌روزرسانی قیمت پلن ${CoachPlanCatalog.persianTitleForId(planId)}',
+            targetType: 'ai_plan_price',
+            targetId: planId,
+            afterState: {
+              'title': title,
+              'price_rial': priceRial,
+              'validity_days': validityDays,
+              'is_active': form.isActive,
+            },
+          ),
+        );
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text('قیمت ${CoachPlanCatalog.persianTitleForId(planId)} ذخیره شد'),

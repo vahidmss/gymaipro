@@ -1,5 +1,13 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { IsEnum, IsNumber, IsOptional, IsString } from 'class-validator';
+import {
+  IsDateString,
+  IsEnum,
+  IsNumber,
+  IsOptional,
+  IsString,
+  Max,
+  Min,
+} from 'class-validator';
 
 export class UpdateProfileDto {
   @ApiProperty({ example: 'علی رضایی', required: false })
@@ -19,16 +27,21 @@ export class UpdateProfileDto {
 
   @ApiProperty({ example: '2000-01-01', required: false })
   @IsOptional()
+  @IsDateString()
   birthDate?: string;
 
   @ApiProperty({ example: 178, required: false })
   @IsOptional()
   @IsNumber()
+  @Min(80)
+  @Max(250)
   height?: number;
 
   @ApiProperty({ example: 75.5, required: false })
   @IsOptional()
   @IsNumber()
+  @Min(20)
+  @Max(350)
   weight?: number;
 
   @ApiProperty({ example: 'moderately_active', required: false })
@@ -50,15 +63,21 @@ export class UpdateProfileDto {
 export class RecordWeightDto {
   @ApiProperty({ example: 75.5, description: 'وزن بر حسب کیلوگرم' })
   @IsNumber()
+  @Min(20)
+  @Max(350)
   weight: number;
 
   @ApiProperty({ example: 178, required: false, description: 'قد بر حسب سانتی‌متر' })
   @IsOptional()
   @IsNumber()
+  @Min(80)
+  @Max(250)
   height?: number;
 
   @ApiProperty({ example: 15.2, required: false, description: 'درصد چربی بدن' })
   @IsOptional()
   @IsNumber()
+  @Min(2)
+  @Max(70)
   bodyFat?: number;
 }

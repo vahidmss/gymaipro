@@ -86,6 +86,7 @@ class _TrainerDetailScreenState extends State<TrainerDetailScreen>
   bool _serviceTrainingEnabled = false;
   bool _serviceDietEnabled = false;
   bool _serviceConsultEnabled = false;
+  bool _servicePackageEnabled = true;
 
   // فیلدهای تازه از پروفایل (نه فقط snapshot ورودی)
   int? _ranking;
@@ -410,6 +411,8 @@ class _TrainerDetailScreenState extends State<TrainerDetailScreen>
           _serviceConsultEnabled =
               (json?['service_consulting_enabled'] as bool?) ??
                   (_consultingCost > 0);
+          _servicePackageEnabled =
+              (json?['service_package_enabled'] as bool?) ?? true;
           _isLoadingServices = false;
         });
       }
@@ -2140,7 +2143,7 @@ class _TrainerDetailScreenState extends State<TrainerDetailScreen>
     final consultPurchasable =
         _serviceConsultEnabled && consultingCost > 0;
     final packagePurchasable =
-        packageFinal > 0 && packageParts.length >= 2;
+        _servicePackageEnabled && packageFinal > 0 && packageParts.length >= 2;
 
     return ListView(
       padding: EdgeInsets.fromLTRB(16.w, 8.h, 16.w, 24.h),
@@ -2575,7 +2578,7 @@ class _PaymentBottomSheetState extends State<_PaymentBottomSheet>
               ),
               const Spacer(),
               Text(
-                '${PaymentConstants.formatAmount(widget.walletBalance)} تومان',
+                PaymentConstants.formatAmount(widget.walletBalance),
                 style: TextStyle(
                   fontFamily: AppTheme.fontFamily,
                   color: widget.walletBalance >= (widget.cost * 10).round()

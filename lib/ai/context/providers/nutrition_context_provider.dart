@@ -3,6 +3,7 @@ import 'package:gymaipro/ai/context/context_models.dart';
 import 'package:gymaipro/ai/context/providers/base_context_provider.dart';
 import 'package:gymaipro/meal_log/models/food_log.dart';
 import 'package:gymaipro/meal_log/services/meal_log_service.dart';
+import 'package:gymaipro/meal_log/services/nutrition_goal_service.dart';
 import 'package:gymaipro/meal_log/utils/meal_log_utils.dart';
 import 'package:gymaipro/meal_log/utils/meal_nutrition_targets.dart';
 import 'package:gymaipro/meal_log/utils/nutrition_copy.dart';
@@ -88,7 +89,12 @@ class NutritionContextProvider implements AIContextProvider {
     try {
       final nutrition = <String, Object?>{};
 
-      final profile = await SimpleProfileService.getCurrentProfile();
+      final rawProfile = await SimpleProfileService.getCurrentProfile();
+      final profile = rawProfile == null
+          ? null
+          : await NutritionGoalService.mergeLocalGoalIntoProfile(
+              Map<String, dynamic>.from(rawProfile),
+            );
       final targets = MealNutritionTargets.fromProfile(profile);
       nutrition['daily_targets'] = NutritionCopy.dailyTargetsMap(targets);
 

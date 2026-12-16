@@ -9,6 +9,10 @@ export interface JwtPayload {
   phone: string;
   role: string;
   username?: string;
+  typ?: 'access' | 'refresh';
+  jti?: string;
+  familyId?: string;
+  purpose?: string;
 }
 
 @Injectable()
@@ -20,13 +24,16 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
     super({
       jwtFromRequest: ExtractJwt.fromAuthHeaderAsBearerToken(),
       ignoreExpiration: false,
-      secretOrKey: configService.get<string>('JWT_SECRET', 'gymaipro_ultra_secure_jwt_secret_token_key_2026'),
+      secretOrKey: configService.getOrThrow<string>('JWT_SECRET'),
     });
   }
 
   async validate(payload: JwtPayload) {
-    if (!payload.sub || !payload.phone || !payload.role) {
+    if (!payload.sub || !payload.phone || !payload.role || payload.purpose === 'registration') {
       throw new UnauthorizedException('توکن ورود نامعتبر است');
+    }
+    if (payload.typ && payload.typ !== 'access') {
+      throw new UnauthorizedException('نوع توکن ورود نامعتبر است');
     }
     const user = await this.prisma.user.findUnique({
       where: { id: payload.sub },

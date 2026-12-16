@@ -189,6 +189,16 @@ class MemoryFactConfirmationService {
   bool? _parseVerdict(String message) {
     final normalized = message.trim().toLowerCase();
     if (normalized.isEmpty) return null;
+    // Never hijack real follow-up questions or multi-clause messages such as
+    // «باشه پس فردا چی بزنم؟» as confirmation verdicts.
+    if (normalized.contains('؟') || normalized.contains('?')) return null;
+    final words = normalized
+        .split(RegExp(r'\s+'))
+        .where((w) => w.isNotEmpty)
+        .toList(growable: false);
+    if (words.isEmpty || words.length > 3 || normalized.length > 24) {
+      return null;
+    }
 
     const yes = <String>[
       'بله',
@@ -198,6 +208,8 @@ class MemoryFactConfirmationService {
       'درست',
       'اوکی',
       'باشه',
+      'تایید',
+      'تأیید',
       'yes',
       'y',
       'ok',
@@ -209,6 +221,7 @@ class MemoryFactConfirmationService {
       'نخیر',
       'اشتباه',
       'غلط',
+      'لغو',
       'no',
       'n',
       'cancel',
@@ -217,19 +230,9 @@ class MemoryFactConfirmationService {
     if (yes.contains(normalized)) return true;
     if (no.contains(normalized)) return false;
 
-    for (final token in yes) {
-      if (normalized == token ||
-          normalized.startsWith('$token ') ||
-          normalized.endsWith(' $token')) {
-        return true;
-      }
-    }
-    for (final token in no) {
-      if (normalized == token ||
-          normalized.startsWith('$token ') ||
-          normalized.endsWith(' $token')) {
-        return false;
-      }
+    if (words.length <= 2) {
+      if (yes.contains(words.first)) return true;
+      if (no.contains(words.first)) return false;
     }
     return null;
   }

@@ -58,15 +58,18 @@ class _AdminProgramsScreenState extends State<AdminProgramsScreen>
   }
 
   Future<void> _loadMealPlans() async {
+    if (mounted) setState(() => _isLoading = true);
     try {
       final plans = await _adminService.getAllMealPlans();
       if (mounted) {
         setState(() {
           _mealPlans = plans;
+          _isLoading = false;
         });
       }
     } catch (e) {
       if (mounted) {
+        setState(() => _isLoading = false);
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text('خطا در بارگذاری برنامه‌های رژیمی: $e'),

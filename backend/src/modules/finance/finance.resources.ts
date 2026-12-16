@@ -117,7 +117,14 @@ export function purchaseRow(r: any) {
     updated_at: iso(r.updatedAt),
   };
 }
-export function payoutRow(r: any) {
+function maskCardNumber(card?: string | null): string | null {
+  if (!card) return null;
+  const digits = String(card).replace(/\D/g, "");
+  if (digits.length < 8) return "****";
+  return `${digits.slice(0, 4)}-****-****-${digits.slice(-4)}`;
+}
+export function payoutRow(r: any, revealCard = false) {
+  const digits = String(r.cardNumber || "").replace(/\D/g, "");
   return {
     id: r.id,
     trainer_id: r.trainerId,
@@ -126,7 +133,8 @@ export function payoutRow(r: any) {
     penalty_amount: r.penaltyRial,
     penalty_reason: r.penaltyReason,
     status: r.status,
-    card_number: r.cardNumber,
+    card_number: revealCard ? r.cardNumber : maskCardNumber(r.cardNumber),
+    card_last4: digits.length >= 4 ? digits.slice(-4) : null,
     card_owner_name: r.cardOwnerName,
     bank_name: r.bankName,
     admin_notes: r.adminNotes,
@@ -147,6 +155,7 @@ export function discountRow(r: any) {
     type: r.type,
     value: r.value,
     status: r.status,
+    is_active: r.status === "active",
     max_discount_amount: r.maxDiscountRial,
     min_purchase_amount: r.minPurchaseRial,
     usage_limit: r.maxUsagePerUser
@@ -155,6 +164,7 @@ export function discountRow(r: any) {
         ? "total"
         : "unlimited",
     max_total_usage: r.maxTotalUsage,
+    max_usage: r.maxTotalUsage,
     max_usage_per_user: r.maxUsagePerUser,
     used_count: r.usedCount,
     start_date: iso(r.startDate),
@@ -226,7 +236,10 @@ export class FinanceResources {
     if (q.all === "true") await this.store.admin(actor);
     const rows =
       q.all === "true"
-        ? await this.store.prisma.wallet.findMany({ take: 1000 })
+        ? await this.store.prisma.wallet.findMany({
+            orderBy: { updatedAt: "desc" },
+            take: Math.min(500, Math.max(1, Number(q.limit) || 200)),
+          })
         : [
             await this.store.prisma.wallet.upsert({
               where: { userId: target },
@@ -234,29 +247,35 @@ export class FinanceResources {
               update: {},
             }),
           ];
-    const results: any[] = [];
-    for (const r of rows) {
-      const earnings = await this.finance.earnings(actor, r.userId);
-      const [topups, legacyTopups, spent] = await Promise.all([
-        this.store.prisma.financeOrder.aggregate({
+    if (!rows.length) return [];
+
+    // Constant-time batched aggregates (eliminates N+1 query bomb when all=true)
+    const userIds = rows.map((r) => r.userId);
+    const walletIds = rows.map((r) => r.id);
+    const [topupGroups, legacyGroups, spentGroups, trainerAccounts, trainerSales] =
+      await Promise.all([
+        this.store.prisma.financeOrder.groupBy({
+          by: ["userId"],
           where: {
-            userId: r.userId,
+            userId: { in: userIds },
             kind: "WALLET_TOPUP",
             status: "completed",
           },
           _sum: { amountRial: true },
         }),
-        this.store.prisma.paymentSession.aggregate({
+        this.store.prisma.paymentSession.groupBy({
+          by: ["userId"],
           where: {
-            userId: r.userId,
+            userId: { in: userIds },
             orderType: "WALLET_TOPUP",
             status: "SUCCESS",
           },
           _sum: { amount: true },
         }),
-        this.store.prisma.walletTransaction.aggregate({
+        this.store.prisma.walletTransaction.groupBy({
+          by: ["walletId"],
           where: {
-            walletId: r.id,
+            walletId: { in: walletIds },
             status: "SUCCESS",
             amount: { lt: 0 },
             type: {
@@ -270,29 +289,62 @@ export class FinanceResources {
           },
           _sum: { amount: true },
         }),
+        this.store.prisma.trainerFinanceAccount.findMany({
+          where: { userId: { in: userIds } },
+        }),
+        this.store.prisma.trainerPurchase.groupBy({
+          by: ["trainerId"],
+          where: {
+            trainerId: { in: userIds },
+            order: { status: "completed" },
+          },
+          _sum: { trainerAmountRial: true },
+        }),
       ]);
+
+    const topupMap = new Map(topupGroups.map((g) => [g.userId, g._sum.amountRial || 0]));
+    const legacyMap = new Map(legacyGroups.map((g) => [g.userId, g._sum.amount || 0]));
+    const spentMap = new Map(spentGroups.map((g) => [g.walletId, g._sum.amount || 0]));
+    const accountMap = new Map(trainerAccounts.map((a) => [a.userId, a]));
+    const salesMap = new Map(
+      trainerSales.map((g) => [g.trainerId, g._sum.trainerAmountRial || 0] as const),
+    );
+
+    const results = rows.map((r) => {
       const balance = walletRials(r.balance);
-      results.push({
+      const acct = accountMap.get(r.userId);
+      const withdrawable =
+        acct && !acct.isFrozen
+          ? Math.max(0, Number(acct.balanceRial) - Number(acct.reservedRial))
+          : 0;
+      return {
         id: r.id,
         user_id: r.userId,
         balance,
         available_balance: r.isFrozen ? 0 : balance,
         blocked_balance: r.isFrozen ? balance : 0,
         total_charged:
-          (topups._sum.amountRial || 0) +
-          Math.round((legacyTopups._sum.amount || 0) * 10),
-        total_spent: Math.round(-(spent._sum.amount || 0) * 10),
-        trainer_earnings: earnings.total_earnings,
-        trainer_withdrawable: earnings.withdrawable,
+          (topupMap.get(r.userId) || 0) +
+          Math.round((legacyMap.get(r.userId) || 0) * 10),
+        total_spent: Math.round(-(spentMap.get(r.id) || 0) * 10),
+        trainer_earnings: salesMap.get(r.userId) || 0,
+        trainer_withdrawable: withdrawable,
         is_active: !r.isFrozen,
         is_verified: true,
         minimum_balance: 0,
         maximum_balance: 1_000_000_000,
         created_at: iso(r.createdAt),
         updated_at: iso(r.updatedAt),
-      });
-    }
-    return pageRows(results, q, ["id", "user_id"]);
+      };
+    });
+    return pageRows(results, q, [
+      "id",
+      "user_id",
+      "balance",
+      "available_balance",
+      "total_charged",
+      "total_spent",
+    ]);
   }
   async list(actor: string, kind: string, q: Record<string, string> = {}) {
     const user = await this.store.user(this.store.prisma, actor);
@@ -357,6 +409,10 @@ export class FinanceResources {
         user_id: r.wallet.userId,
         type: r.amount >= 0 ? "charge" : "payment",
         amount: Math.abs(Math.round(r.amount * 10)),
+        balance_before:
+          r.balanceBeforeRial != null ? Number(r.balanceBeforeRial) : 0,
+        balance_after:
+          r.balanceAfterRial != null ? Number(r.balanceAfterRial) : 0,
         description: r.description || "",
         reference_id: r.trackingCode,
         created_at: iso(r.createdAt),
@@ -412,7 +468,7 @@ export class FinanceResources {
                 r.kind === "WALLET_TOPUP" ? "wallet_charge" : "direct_payment",
               track_id: r.trackId,
               payment_url: r.trackId
-                ? `https://gateway.zibal.ir/start/${r.trackId}`
+                ? this.finance.paymentStartUrl(r.trackId)
                 : null,
             },
       );
@@ -514,7 +570,7 @@ export class FinanceResources {
           ...page,
           where: { AND: [admin ? {} : { trainerId: actor }, page.where] },
         } as any)
-      ).map(payoutRow);
+      ).map((r) => payoutRow(r, admin));
     } else if (
       kind === "ai_coach_plan_prices" ||
       kind === "commission_settings"
@@ -644,6 +700,7 @@ export class FinanceResources {
           transaction_id: r.id,
           original_amount: r.originalAmountRial,
           discount_amount: r.discountAmountRial,
+          used_at: iso(r.createdAt),
           created_at: iso(r.createdAt),
         }));
       } else
@@ -656,15 +713,22 @@ export class FinanceResources {
             take,
             orderBy: { createdAt: "desc" },
           })
-        ).map((r) => ({
-          ...object(r.data),
-          id: r.id,
-          user_id: r.userId,
-          action: r.action,
-          subscription_id: r.entityId,
-          admin_id: r.actorId,
-          created_at: iso(r.createdAt),
-        }));
+        ).map((r) => {
+          const data = object(r.data);
+          return {
+            ...data,
+            id: r.id,
+            user_id: r.userId,
+            target_user_id: r.userId,
+            action: r.action,
+            action_type: data.action_type || data.mode || r.action,
+            description: data.description || data.reason || "",
+            balance_after: data.balance_after ?? (data.balance_before != null && data.amount != null ? Number(data.balance_before) + Number(data.amount) : undefined),
+            subscription_id: r.entityId,
+            admin_id: r.actorId,
+            created_at: iso(r.createdAt),
+          };
+        });
     } else throw new NotFoundException("منبع مالی ناشناخته است");
     return paged
       ? rows
@@ -675,6 +739,9 @@ export class FinanceResources {
           "code",
           "session_type",
           "order_id",
+          "action_type",
+          "target_user_id",
+          "used_at",
         ]);
   }
   async saveDiscount(actor: string, body: any, id?: string) {
@@ -686,6 +753,12 @@ export class FinanceResources {
         : null;
       if (id && !old) throw new NotFoundException();
       const b = { ...(old ? discountRow(old) : {}), ...body };
+      if (typeof body.is_active === "boolean" && body.status === undefined) {
+        b.status = body.is_active ? "active" : "inactive";
+      }
+      if (body.max_usage !== undefined && body.max_total_usage === undefined) {
+        b.max_total_usage = body.max_usage;
+      }
       const code = text(b.code, "کد", 64).toUpperCase();
       if (
         !/^[A-Z0-9_-]{3,64}$/.test(code) ||
@@ -809,7 +882,7 @@ export class FinanceResources {
       in_hold: 0,
       withdrawable: accounts
         .filter((a) => !a.isFrozen)
-        .reduce((n, a) => n + a.balanceRial - a.reservedRial, 0),
+        .reduce((n, a) => n + Number(a.balanceRial) - Number(a.reservedRial), 0),
       frozen: 0,
       count,
     };
@@ -891,8 +964,9 @@ export class FinanceResources {
     const mode = body.mode || "credit";
     if (!["credit", "set", "freeze", "unfreeze"].includes(mode))
       throw new BadRequestException();
+    const rawAmount = body.amountRial !== undefined ? body.amountRial : body.amount;
     const value = ["credit", "set"].includes(mode)
-      ? integer(body.amount, "مبلغ", mode === "set" ? 0 : 1)
+      ? integer(rawAmount, "مبلغ", mode === "set" ? 0 : 1)
       : 0;
     await this.store.transaction(async (tx) => {
       await this.store.admin(actor, tx);
@@ -921,6 +995,8 @@ export class FinanceResources {
         where: { id: wallet.id },
       });
       const before = walletRials(current.balance);
+      const delta = mode === "set" ? value - before : mode === "credit" ? value : 0;
+      const after = before + delta;
       if (["freeze", "unfreeze"].includes(mode))
         await tx.wallet.update({
           where: { id: wallet.id },
@@ -930,7 +1006,7 @@ export class FinanceResources {
         await this.store.walletDelta(
           tx,
           owner,
-          mode === "set" ? value - before : value,
+          delta,
           "ADMIN_ADJUSTMENT",
           reason,
           key,
@@ -943,14 +1019,18 @@ export class FinanceResources {
         wallet.id,
         {
           mode,
+          action_type: mode === "credit" ? "manual_charge" : mode === "set" ? "balance_adjustment" : mode,
+          target_user_id: owner,
           reason,
+          description: reason,
           request_amount: value,
-          amount: mode === "set" ? value - before : value,
+          amount: delta,
           balance_before: before,
+          balance_after: after,
         },
         dedupeKey,
       );
-    });
+    }, `wallet:${owner}`);
     this.store.changed(owner);
     return { success: true };
   }

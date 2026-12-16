@@ -4,6 +4,7 @@ import { ApiBearerAuth, ApiOperation, ApiQuery, ApiTags } from '@nestjs/swagger'
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { Public } from '../../common/decorators/roles.decorator';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
+import { RateLimit } from '../../common/guards/rate-limit.guard';
 import { GamificationService } from './gamification.service';
 
 @ApiTags('Gamification & Rankings')
@@ -14,6 +15,7 @@ export class GamificationController {
   constructor(private readonly gamificationService: GamificationService, private readonly ranking: RankingService) {}
 
   @Public()
+  @RateLimit(30, 60)
   @Get('leaderboard')
   @ApiOperation({ summary: 'دریافت جدول برترین کاربران بر اساس امتیاز (لیدربورد)' })
   @ApiQuery({ name: 'limit', required: false })

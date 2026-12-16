@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
+import 'package:gymaipro/admin/services/admin_console_service.dart';
 import 'package:gymaipro/admin/services/admin_service.dart';
+import 'package:gymaipro/trainer_dashboard/console/trainer_console_tokens.dart';
 import 'package:gymaipro/theme/app_theme.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
@@ -133,13 +135,35 @@ class _AdminDiscountCodesScreenState extends State<AdminDiscountCodesScreen> {
       ),
     );
 
+    final rawValue = int.tryParse(valueController.text.trim()) ?? 0;
+    final normalizedCode = codeController.text.trim().toUpperCase();
+    final maxUsage = maxUsageController.text.isNotEmpty
+        ? int.tryParse(maxUsageController.text.trim())
+        : null;
+    if (confirmed == true &&
+        selectedType == 'percentage' &&
+        (rawValue <= 0 || rawValue > 100)) {
+      codeController.dispose();
+      valueController.dispose();
+      maxUsageController.dispose();
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('درصد تخفیف باید بین ۱ تا ۱۰۰ باشد'),
+            backgroundColor: Colors.red,
+          ),
+        );
+      }
+      return;
+    }
     final codeData = <String, dynamic>{
-      'code': codeController.text.trim(),
+      'code': normalizedCode,
+      'title': 'کد تخفیف $normalizedCode',
       'type': selectedType,
-      'value': int.tryParse(valueController.text) ?? 0,
-      'max_usage': maxUsageController.text.isNotEmpty
-          ? int.tryParse(maxUsageController.text)
-          : null,
+      // Backend expects fixed discount value in Rials (Tomans * 10).
+      'value': selectedType == 'fixed' ? rawValue * 10 : rawValue,
+      'max_total_usage': maxUsage,
+      'status': isActive ? 'active' : 'inactive',
       'is_active': isActive,
     };
     codeController.dispose();
@@ -149,6 +173,16 @@ class _AdminDiscountCodesScreenState extends State<AdminDiscountCodesScreen> {
     if (confirmed != true) return;
 
     final success = await _adminService.createDiscountCode(codeData);
+    if (success) {
+      await AdminConsoleService.instance.recordAudit(
+        module: 'pricing',
+        action: 'DISCOUNT_CREATED',
+        targetType: 'discount',
+        targetId: normalizedCode,
+        summary: 'ایجاد کد تخفیف $normalizedCode',
+        afterState: codeData,
+      );
+    }
     if (mounted) {
       if (success) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -170,10 +204,23 @@ class _AdminDiscountCodesScreenState extends State<AdminDiscountCodesScreen> {
   }
 
   Future<void> _toggleCodeStatus(String codeId, bool currentStatus) async {
+    final nextActive = !currentStatus;
     final success = await _adminService.updateDiscountCode(
       codeId,
-      {'is_active': !currentStatus},
+      {
+        'status': nextActive ? 'active' : 'inactive',
+        'is_active': nextActive,
+      },
     );
+    if (success) {
+      await AdminConsoleService.instance.recordAudit(
+        module: 'pricing',
+        action: nextActive ? 'DISCOUNT_ENABLED' : 'DISCOUNT_DISABLED',
+        targetType: 'discount',
+        targetId: codeId,
+        summary: nextActive ? 'فعال‌سازی کد تخفیف' : 'غیرفعال‌سازی کد تخفیف',
+      );
+    }
     if (mounted) {
       if (success) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -288,10 +335,15 @@ class _AdminDiscountCodesScreenState extends State<AdminDiscountCodesScreen> {
                           final code = _codes[index];
                           final codeText = code['code'] as String? ?? '';
                           final type = code['type'] as String? ?? 'percentage';
-                          final value = code['value'] as int? ?? 0;
-                          final maxUsage = code['max_usage'] as int?;
-                          final usedCount = code['used_count'] as int? ?? 0;
-                          final isActive = code['is_active'] as bool? ?? true;
+                          final value = (code['value'] as num?)?.toInt() ?? 0;
+                          final maxUsage =
+                              (code['max_total_usage'] as num?)?.toInt() ??
+                              (code['max_usage'] as num?)?.toInt();
+                          final usedCount =
+                              (code['used_count'] as num?)?.toInt() ?? 0;
+                          final isActive = code['status'] != null
+                              ? code['status'] == 'active'
+                              : (code['is_active'] as bool? ?? true);
 
                           return Card(
                             margin: EdgeInsets.symmetric(horizontal: 16.w, vertical: 8.h),
@@ -314,8 +366,8 @@ class _AdminDiscountCodesScreenState extends State<AdminDiscountCodesScreen> {
                                 children: [
                                   Text(
                                     type == 'percentage'
-                                        ? '$value% تخفیف'
-                                        : '${value.toString().replaceAllMapped(RegExp(r'(\d{1,3})(?=(\d{3})+(?!\d))'), (Match m) => '${m[1]},')} تومان تخفیف',
+                                        ? '${TrainerConsoleFormat.count(value)}٪ تخفیف'
+                                        : '${TrainerConsoleFormat.tomanFromRial(value)} تخفیف',
                                     style: TextStyle(
                                       color: isDark
                                           ? AppTheme.darkTextColor.withValues(alpha: 0.7)

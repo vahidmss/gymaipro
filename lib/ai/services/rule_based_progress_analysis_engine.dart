@@ -146,23 +146,38 @@ class RuleBasedProgressAnalysisEngine {
     buf.writeln('• روند کلی: ${_trendLabel(trend)}');
 
     if (weightHistory.length >= 2) {
-      final first = _weightFromRecord(weightHistory.last);
-      final last = _weightFromRecord(weightHistory.first);
-      if (first != null && last != null) {
-        final delta = last - first;
+      final firstDate = _dateFromRecord(weightHistory.first);
+      final lastDate = _dateFromRecord(weightHistory.last);
+      // Support both ascending (oldest..newest) and descending lists reliably.
+      final isDescending =
+          firstDate != null && lastDate != null && firstDate.isAfter(lastDate);
+      final oldestWeight = _weightFromRecord(
+        isDescending ? weightHistory.last : weightHistory.first,
+      );
+      final newestWeight = _weightFromRecord(
+        isDescending ? weightHistory.first : weightHistory.last,
+      );
+      if (oldestWeight != null && newestWeight != null) {
+        final delta = newestWeight - oldestWeight;
         final sign = delta > 0 ? '+' : '';
         buf.writeln(
           '• تغییر در بازه: $sign${delta.toStringAsFixed(1)} کیلوگرم',
         );
         if (delta.abs() > 2) {
           buf.writeln(
-            '  → نوسان محسوس — بررسی کنید آبیاری، خواب و کالری با هدف هم‌خوان باشد.',
+            '  → نوسان محسوس — بررسی کنید آب‌رسانی (هیدراتاسیون)، خواب و کالری با هدف هم‌خوان باشد.',
           );
         }
       }
     }
 
     return buf.toString();
+  }
+
+  DateTime? _dateFromRecord(dynamic record) {
+    if (record is! Map) return null;
+    final raw = record['recorded_at'] ?? record['date'] ?? record['created_at'];
+    return DateTime.tryParse(raw?.toString() ?? '');
   }
 
   double? _weightFromRecord(dynamic record) {

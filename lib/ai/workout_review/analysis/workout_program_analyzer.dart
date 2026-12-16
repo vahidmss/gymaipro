@@ -5,6 +5,7 @@ import 'package:gymaipro/ai/exercise/models/exercise_intelligence_query.dart';
 import 'package:gymaipro/ai/exercise/models/exercise_profile.dart';
 import 'package:gymaipro/ai/exercise/runtime/exercise_intelligence_runtime.dart';
 import 'package:gymaipro/ai/knowledge/workout_science.dart';
+import 'package:gymaipro/ai/workout/equipment/workout_equipment_tokens.dart';
 import 'package:gymaipro/ai/workout/models/workout_exercise.dart';
 import 'package:gymaipro/ai/workout/models/workout_program.dart';
 import 'package:gymaipro/ai/workout/models/workout_set.dart';
@@ -254,9 +255,8 @@ class WorkoutProgramAnalyzer {
       return difficulty == ExerciseDifficultyLevel.beginner ||
           difficulty == ExerciseDifficultyLevel.intermediate;
     }
-    if (WorkoutScience.isAdvancedExperience(experience)) {
-      return difficulty != ExerciseDifficultyLevel.beginner;
-    }
+    // Intermediate and advanced lifters legitimately perform foundational
+    // staple movements tagged as beginner (e.g., bench press, lat pulldown).
     return true;
   }
 
@@ -265,10 +265,18 @@ class WorkoutProgramAnalyzer {
     String exerciseEquipment,
   ) {
     if (available.isEmpty) return true;
-    final normalizedAvailable = available.map((e) => e.toLowerCase()).toSet();
+    final expanded = WorkoutEquipmentTokens.expand(available)
+        .map((e) => e.toLowerCase())
+        .toSet();
+    final joined = expanded.join(' ');
+    if (joined.contains('باشگاه کامل') || joined.contains('full gym')) {
+      return true;
+    }
     final token = exerciseEquipment.toLowerCase();
-    if (token.contains('بدون')) return true;
-    return normalizedAvailable.any(token.contains);
+    if (token.isEmpty || token.contains('بدون') || token.contains('وزن بدن')) {
+      return true;
+    }
+    return expanded.any(token.contains);
   }
 
   static int _averageReps(WorkoutExercise exercise) {

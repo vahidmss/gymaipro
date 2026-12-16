@@ -152,7 +152,13 @@ class BackendClient {
 /// Client-side session and JWT manager
 class BackendAuth {
   static final BackendAuth instance = BackendAuth._();
-  BackendAuth._();
+  BackendAuth._() {
+    ApiClient.instance.onSessionInvalidated = () {
+      _authStateController.add(
+        BackendAuthState(BackendAuthEvent.signedOut, null),
+      );
+    };
+  }
 
   final StreamController<BackendAuthState> _authStateController =
       StreamController<BackendAuthState>.broadcast();
@@ -223,6 +229,7 @@ class BackendAuth {
             ? Map<String, dynamic>.from(payloadMap)
             : <String, dynamic>{};
         final sub = payload['sub']?.toString() ?? '';
+        if (sub.isEmpty) return null;
         final phone = payload['phone']?.toString() ?? '';
         final role = payload['role']?.toString() ?? 'ATHLETE';
 
@@ -240,12 +247,16 @@ class BackendAuth {
       }
     } catch (_) {}
 
-    return BackendUser(
-      id: 'default_user',
-      phone: '',
-      role: 'ATHLETE',
-      userMetadata: {},
-    );
+    return null;
+  }
+
+  void notifySignedIn() {
+    final session = currentSession;
+    if (session != null) {
+      _authStateController.add(
+        BackendAuthState(BackendAuthEvent.signedIn, session),
+      );
+    }
   }
 
   BackendSession? get currentSession {
@@ -258,11 +269,23 @@ class BackendAuth {
 
   Future<void> signOut() async {
     final prefs = await SharedPreferences.getInstance();
+    final refreshToken = prefs.getString('refresh_token');
+    if (ApiClient.instance.accessToken != null &&
+        ApiClient.instance.accessToken!.isNotEmpty) {
+      try {
+        await ApiClient.instance.post<dynamic>(
+          '/auth/logout',
+          data: {
+            if (refreshToken != null && refreshToken.isNotEmpty)
+              'refreshToken': refreshToken,
+          },
+        );
+      } catch (_) {}
+    }
     await prefs.remove('access_token');
     await prefs.remove('refresh_token');
     await prefs.remove('register_token');
     ApiClient.instance.setToken(null);
-    ApiClient.instance.init();
     SocketService.instance.disconnect();
     _authStateController.add(
       BackendAuthState(BackendAuthEvent.signedOut, null),
@@ -317,7 +340,22 @@ class BackendSession {
     this.expiresIn,
   });
 
-  bool get isExpired => false;
+  bool get isExpired {
+    try {
+      final parts = accessToken.split('.');
+      if (parts.length != 3) return true;
+      final payload = jsonDecode(
+        utf8.decode(base64Url.decode(base64Url.normalize(parts[1]))),
+      );
+      if (payload is Map<String, dynamic> && payload['exp'] is num) {
+        final expMs = (payload['exp'] as num).toInt() * 1000;
+        return DateTime.now().millisecondsSinceEpoch >= expMs;
+      }
+    } catch (_) {
+      return true;
+    }
+    return false;
+  }
 }
 
 class BackendCountResponse {

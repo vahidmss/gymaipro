@@ -224,31 +224,136 @@ class ExerciseProfileMapper {
     var elbow = 0.0;
     var wrist = 0.0;
 
-    if (name.contains('اسکوات') || name.contains('squat') || name.contains('لانج')) {
-      knee = compound ? 0.75 : 0.45;
-      hip = compound ? 0.55 : 0.35;
-      spine = compound ? 0.45 : 0.2;
+    // Knee / squat / lunge / leg-machine loads
+    if (name.contains('اسکوات') ||
+        name.contains('اسکات') ||
+        name.contains('squat') ||
+        name.contains('لانج') ||
+        name.contains('لانگز') ||
+        name.contains('lunge') ||
+        name.contains('بلغاری')) {
+      knee = compound ? 0.78 : 0.55;
+      hip = compound ? 0.6 : 0.4;
+      spine = compound ? 0.5 : 0.25;
     }
-    if (name.contains('ددلیفت') || name.contains('deadlift')) {
+    if (name.contains('جلو پا') ||
+        name.contains('leg extension') ||
+        name.contains('پرس پا') ||
+        name.contains('leg press') ||
+        name.contains('هاک') ||
+        name.contains('هک اسکوات')) {
+      if (knee < 0.7) knee = 0.7;
+      if (name.contains('پرس پا') || name.contains('leg press') || name.contains('هاک')) {
+        if (spine < 0.5) spine = 0.5;
+        if (hip < 0.55) hip = 0.55;
+      }
+    }
+    if (name.contains('پرش') ||
+        name.contains('جامپ') ||
+        name.contains('jump') ||
+        name.contains('بورپی') ||
+        name.contains('برپی') ||
+        name.contains('burpee')) {
+      if (knee < 0.75) knee = 0.75;
+      if (spine < 0.45) spine = 0.45;
+    }
+
+    // Spine / axial & lumbar-shear loads (L4-L5 protection)
+    if (name.contains('ددلیفت') ||
+        name.contains('deadlift') ||
+        name.contains('رومانیایی') ||
+        name.contains('گودمورنینگ') ||
+        name.contains('good morning')) {
       spine = 0.85;
-      hip = 0.7;
-      knee = 0.35;
+      hip = 0.75;
+      if (knee < 0.35) knee = 0.35;
     }
-    if (name.contains('پرس') && name.contains('سینه')) {
-      shoulder = 0.55;
-      elbow = 0.35;
+    if (name.contains('زیربغل خم') ||
+        name.contains('زیر بغل خم') ||
+        name.contains('هالتر خم') ||
+        name.contains('تی بار') ||
+        name.contains('تی‌بار') ||
+        name.contains('t-bar') ||
+        name.contains('bent over') ||
+        name.contains('پشت کمر') ||
+        name.contains('فیله') ||
+        name.contains('hyperextension') ||
+        name.contains('back extension')) {
+      if (spine < 0.7) spine = 0.7;
+      if (hip < 0.5) hip = 0.5;
     }
-    if (name.contains('سرشانه') || name.contains('overhead')) {
-      shoulder = 0.8;
-      spine = 0.35;
+    if (name.contains('کرانچ') ||
+        name.contains('دراز و نشست') ||
+        name.contains('sit-up') ||
+        name.contains('sit up') ||
+        name.contains('crunch')) {
+      if (spine < 0.5) spine = 0.5;
     }
-    if (name.contains('جلو بازو') || name.contains('curl')) {
-      elbow = 0.55;
-      wrist = 0.25;
+
+    // Shoulder / pressing / overhead / dip loads (exclude safe rear-delt rehab moves)
+    final isRearDeltSafe =
+        name.contains('فیس پول') ||
+        name.contains('فیس‌پول') ||
+        name.contains('face pull') ||
+        name.contains('نشر خم') ||
+        name.contains('rear delt') ||
+        name.contains('چرخش خارجی');
+    if (!isRearDeltSafe) {
+      if (name.contains('پرس') && name.contains('سینه')) {
+        shoulder = 0.55;
+        elbow = 0.35;
+        wrist = 0.35;
+      }
+      if (name.contains('دیپ') ||
+          name.contains('پارالل') ||
+          name.contains('dip') ||
+          name.contains('پشت گردن') ||
+          name.contains('کول هالتر') ||
+          name.contains('upright row')) {
+        if (shoulder < 0.8) shoulder = 0.8;
+        if (elbow < 0.5) elbow = 0.5;
+        if (wrist < 0.45) wrist = 0.45;
+      }
+      if (name.contains('سرشانه') ||
+          name.contains('آرنولد') ||
+          name.contains('overhead') ||
+          name.contains('military press')) {
+        if (shoulder < 0.8) shoulder = 0.8;
+        if (spine < 0.45) spine = 0.45;
+        if (wrist < 0.35) wrist = 0.35;
+      }
+      if (name.contains('قفسه') ||
+          name.contains('فلای') ||
+          name.contains('پک دک') ||
+          name.contains('fly')) {
+        if (shoulder < 0.55) shoulder = 0.55;
+      }
     }
-    if (name.contains('پشت بازو') || name.contains('tricep')) {
-      elbow = 0.5;
-      shoulder = 0.25;
+
+    // Elbow & wrist loads
+    if (name.contains('جلو بازو') ||
+        name.contains('جلوبازو') ||
+        name.contains('curl')) {
+      if (elbow < 0.55) elbow = 0.55;
+      if (wrist < 0.45) wrist = 0.45;
+    }
+    if (name.contains('پشت بازو') ||
+        name.contains('پشت‌بازو') ||
+        name.contains('اسکال') ||
+        name.contains('tricep') ||
+        name.contains('skull')) {
+      if (elbow < 0.65) elbow = 0.65;
+      if (wrist < 0.45) wrist = 0.45;
+      if (shoulder < 0.25) shoulder = 0.25;
+    }
+    if (name.contains('شنا سوئدی') ||
+        name.contains('شنای سوئدی') ||
+        name.contains('push-up') ||
+        name.contains('push up') ||
+        name.contains('پلانک') ||
+        name.contains('plank')) {
+      if (wrist < 0.5) wrist = 0.5;
+      if (!isRearDeltSafe && shoulder < 0.35) shoulder = 0.35;
     }
 
     if (pattern == ExerciseMovementPattern.hinge && spine == 0) {

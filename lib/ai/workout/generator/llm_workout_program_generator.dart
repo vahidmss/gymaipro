@@ -17,6 +17,7 @@ import 'package:gymaipro/ai/workout_review/runtime/workout_review_runtime.dart';
 import 'package:gymaipro/ai/workout/labels/workout_session_labels.dart';
 import 'package:gymaipro/ai/workout/models/workout_day.dart';
 import 'package:gymaipro/ai/workout/models/workout_exercise.dart';
+import 'package:gymaipro/ai/workout/models/workout_note.dart';
 import 'package:gymaipro/ai/workout/models/workout_program.dart';
 import 'package:gymaipro/ai/workout/models/workout_set.dart';
 import 'package:gymaipro/ai/workout/models/workout_week.dart';
@@ -79,6 +80,7 @@ class LlmWorkoutProgramGenerator {
     final curatedList = curated.toList(growable: false);
 
     try {
+      final requestKey = _uuid.v4();
       var prompt = _buildPrompt(context: context, curated: curatedList);
       final program = await _requestAndParse(
         prompt: prompt,
@@ -86,6 +88,7 @@ class LlmWorkoutProgramGenerator {
         context: context,
         byId: byId,
         daysPerWeek: daysPerWeek,
+        requestKey: requestKey,
       );
 
       if (program == null) {
@@ -121,6 +124,7 @@ class LlmWorkoutProgramGenerator {
           context: context,
           byId: byId,
           daysPerWeek: daysPerWeek,
+          requestKey: requestKey,
         );
         if (repaired == null) {
           // Keep last sanitized attempt; try local sanitize-only pass below.
@@ -174,6 +178,7 @@ class LlmWorkoutProgramGenerator {
         daysPerWeek: daysPerWeek,
         curatedList: curatedList,
         allowedIds: allowedIds,
+        requestKey: requestKey,
       );
 
       return LlmWorkoutProgramOutcome.success(current);
@@ -251,6 +256,7 @@ class LlmWorkoutProgramGenerator {
     required int daysPerWeek,
     required List<Exercise> curatedList,
     required Set<int> allowedIds,
+    String? requestKey,
   }) async {
     final notes = _reviewRepairNotes(current, context, curatedList);
     if (notes.isEmpty) return current;
@@ -269,6 +275,7 @@ class LlmWorkoutProgramGenerator {
       context: context,
       byId: byId,
       daysPerWeek: daysPerWeek,
+      requestKey: requestKey,
     );
     if (repaired == null) return current;
 
@@ -311,6 +318,7 @@ class LlmWorkoutProgramGenerator {
     required CoachContext context,
     required Map<int, Exercise> byId,
     required int daysPerWeek,
+    String? requestKey,
   }) async {
     final content = await _openAi.sendCompletion(
       messages: <Map<String, String>>[
@@ -327,6 +335,8 @@ class LlmWorkoutProgramGenerator {
       maxTokens: _maxTokens,
       responseFormat: const <String, dynamic>{'type': 'json_object'},
       requestTimeout: _timeout,
+      feature: 'workout_generation',
+      requestKey: requestKey,
     );
 
     return _parseProgram(
@@ -402,18 +412,19 @@ $catalogLines
    ممنوع: «حرکات آشنا»، «با حرکات پایه»، «جذاب با …»، توضیح متا داخل اسم، قالب «برنامه X — N روزه».
 2. دقیقاً $days جلسه با نام یکتا و فارسی. قالب اجباری: «روز N — نقش».
    برای $days روز از این الگوی نام‌گذاری استفاده کن:
-${_sessionNamingGuide(days)}
+${_sessionNamingGuide(days, experience)}
    ممنوع: دو جلسه با نام یکسان (مثلاً دو تا فقط «فشار»).
    اگر نقش تکراری است شماره بگذار: بالاتنه ۱ / بالاتنه ۲ یا فشار ۱ / فشار ۲.
 3. هر جلسه قدرتی حداقل ۵ حرکت.
-4. ترتیب هر روز: عضله‌ها را پشت‌سرهم نگه دار (سینه→سینه، بعد سرشانه، بعد پشت‌بازو). شکم/زمان‌دار همیشه آخر. بین عضله‌ها نپر.
+4. ترتیب هر روز: عضله‌ها را پشت‌سرهم نگه دار (سینه→سینه، بعد سرشانه، بعد پشت‌بازو). حرکات چندمفصلی اول، تک‌مفصلی بعد، شکم/زمان‌دار همیشه آخر.
 5. روز فشار: حداکثر ۳ سینه (۲ پرس + ۱ ایزوله مثل قفسه/کراس) و حداکثر ۲ سرشانه؛ حتماً ۱ پشت‌بازو. پنج پرس پشت‌سرهم ممنوع.
 6. روز کشش: پشت/زیربغل با هم، بعد جلوبازو، شکم آخر؛ ممنوع اسکوات/پا/سینه/پشت‌بازو.
 7. روز پا: چهارسر با هم → همسترینگ/باسن → ساق → شکم آخر؛ ممنوع سینه/زیربغل/سرشانه.
-8. تعداد ست را از «نسخه علمی اجباری» بالا بگیر — برای ۳روزه روی مرکب ۴ ست بگذار تا حجم هفتگی کم نیاید.
-9. فقط exercise_id از فهرست؛ بین روزها حرکت تکراری نگذار.
-10. حرکات ★رایج را ترجیح بده وقتی موجودند.
-11. در notes ننویس «هر هفته ۲.۵ کیلو اضافه کن». کامل کردن ست/تکرار برنامه موفقیت است؛ افزایش وزنه فقط بعد از ثبات فرم.
+8. روز بالاتنه: فقط سینه/پشت/سرشانه/بازو/شکم؛ حرکت پا و پایین‌تنه در روز بالاتنه ممنوع.
+9. تعداد ست را از «نسخه علمی اجباری» بالا بگیر — برای ۳روزه PPL روی مرکب ۴ ست بگذار تا حجم هفتگی کم نیاید.
+10. فقط exercise_id از فهرست؛ بین روزها حرکت تکراری نگذار.
+11. حرکات ★رایج را ترجیح بده وقتی موجودند.
+12. در notes ننویس «هر هفته ۲.۵ کیلو اضافه کن». از اصل Double Progression و کنترل فرم بگو (ابتدا رسیدن به سقف تکرار با RIR مناسب، سپس افزایش تدریجی وزنه).
 
 ### JSON خروجی (فقط همین)
 {
@@ -421,12 +432,16 @@ ${_sessionNamingGuide(days)}
   "sessions": [
     {
       "name": "برچسب روز",
-      "notes": "یادداشت کوتاه اختیاری",
+      "notes": "گرم‌کردن ۵ دقیقه + ۲ ست سبک حرکت اول؛ نکته پیشرفت جلسه",
       "exercises": [
         {
           "exercise_id": 1234,
           "name": "نام دقیق از فهرست",
           "style": "sets_reps",
+          "rest_seconds": 120,
+          "rir": 2,
+          "tempo": "3-0-1-0",
+          "note": "نکته کوتاه فرم یا پیشرفت",
           "sets": [{"reps": 10}, {"reps": 10}, {"reps": 8}]
         }
       ]
@@ -485,6 +500,23 @@ $previousJson
       final exercisesRaw = session['exercises'];
       if (exercisesRaw is! List) continue;
 
+      final sessionNoteText = (session['notes'] ?? session['note'] ?? '')
+          .toString()
+          .trim();
+      final sessionNotes = sessionNoteText.isEmpty
+          ? const <WorkoutNote>[]
+          : <WorkoutNote>[
+              WorkoutNote(
+                id: _uuid.v4(),
+                text: sessionNoteText,
+                scope: WorkoutNoteScope.day,
+              ),
+            ];
+      final goal = WorkoutScience.goalFromProfile(
+        context.goals,
+        '${_experience(context)} ${context.goals.join(' ')}',
+      );
+
       final exercises = <WorkoutExercise>[];
       var order = 0;
       for (final exItem in exercisesRaw) {
@@ -500,8 +532,61 @@ $previousJson
         }
         if (catalogExercise == null) continue;
 
+        final isCompound = WorkoutScience.isCompoundExercise(
+          catalogExercise.name,
+          catalogExercise.exerciseType,
+        );
         final style = (ex['style']?.toString() ?? 'sets_reps').toLowerCase();
-        final sets = _parseSets(ex, preferTime: style.contains('time'));
+        final parsedRir = int.tryParse(ex['rir']?.toString() ?? '')?.clamp(0, 5);
+        final rawSets = _parseSets(ex, preferTime: style.contains('time'));
+        final sets = parsedRir == null
+            ? rawSets
+            : rawSets
+                  .map(
+                    (s) => WorkoutSet(
+                      id: s.id,
+                      order: s.order,
+                      type: s.type,
+                      reps: s.reps,
+                      timeSeconds: s.timeSeconds,
+                      weightKg: s.weightKg,
+                      rir: s.rir ?? parsedRir,
+                      progression: s.progression,
+                    ),
+                  )
+                  .toList(growable: false);
+
+        final parsedRest = int.tryParse(
+          (ex['rest_seconds'] ?? ex['restSeconds'] ?? '').toString(),
+        );
+        final restSeconds = parsedRest != null && parsedRest >= 20
+            ? parsedRest.clamp(30, 240)
+            : (isCompound
+                  ? WorkoutScience.compoundRestSeconds(goal)
+                  : WorkoutScience.isolationRestSeconds(goal));
+
+        final noteParts = <String>[];
+        if (parsedRir != null) {
+          noteParts.add('RIR $parsedRir');
+        }
+        final tempo = (ex['tempo'] ?? '').toString().trim();
+        if (tempo.isNotEmpty && tempo.length <= 16) {
+          noteParts.add('تمپو $tempo');
+        }
+        final rawNote = (ex['note'] ?? ex['notes'] ?? '').toString().trim();
+        if (rawNote.isNotEmpty) {
+          noteParts.add(rawNote);
+        }
+        final exerciseNotes = noteParts.isEmpty
+            ? const <WorkoutNote>[]
+            : <WorkoutNote>[
+                WorkoutNote(
+                  id: _uuid.v4(),
+                  text: noteParts.join(' · '),
+                  scope: WorkoutNoteScope.exercise,
+                ),
+              ];
+
         exercises.add(
           WorkoutExercise(
             id: _uuid.v4(),
@@ -515,8 +600,11 @@ $previousJson
                 .toList(growable: false),
             equipment: catalogExercise.equipment,
             difficulty: catalogExercise.difficulty,
+            isCompound: isCompound,
+            restSeconds: restSeconds,
             order: order,
             sets: sets,
+            notes: exerciseNotes,
           ),
         );
         order++;
@@ -528,6 +616,7 @@ $previousJson
           id: _uuid.v4(),
           dayIndex: dayIndex,
           label: label.isEmpty ? 'روز ${dayIndex + 1}' : label,
+          notes: sessionNotes,
           exercises: exercises,
         ),
       );
@@ -571,8 +660,11 @@ $previousJson
     );
   }
 
-  String _sessionNamingGuide(int days) {
-    final labels = WorkoutSessionLabels.forDaysPerWeek(days);
+  String _sessionNamingGuide(int days, String experience) {
+    final labels = WorkoutSessionLabels.forProfile(
+      daysPerWeek: days,
+      beginner: WorkoutScience.isBeginnerExperience(experience),
+    );
     return labels.map((l) => '   - $l').join('\n');
   }
 

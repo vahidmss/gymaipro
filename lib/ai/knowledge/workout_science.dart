@@ -129,21 +129,47 @@ class WorkoutScience {
 
   static TrainingGoal goalFromProfile(List<String> goals, String profileText) {
     final blob = '${goals.join(' ')} $profileText'.toLowerCase();
-    if (blob.contains('قدرت') || blob.contains('power')) {
+    final hasFatLoss =
+        blob.contains('چربی') ||
+        blob.contains('لاغر') ||
+        blob.contains('کاهش وزن') ||
+        blob.contains('کات') ||
+        blob.contains('fat') ||
+        blob.contains('cut') ||
+        blob.contains('weight loss');
+    final hasHypertrophy =
+        blob.contains('حجم') ||
+        blob.contains('عضله') ||
+        blob.contains('هایپرتروفی') ||
+        blob.contains('hypertrophy') ||
+        blob.contains('muscle') ||
+        blob.contains('bulk');
+    final hasStrength =
+        blob.contains('قدرت') ||
+        blob.contains('power') ||
+        blob.contains('strength');
+    final hasEndurance =
+        blob.contains('استقامت') ||
+        blob.contains('کاردیو') ||
+        blob.contains('endurance');
+
+    if (hasStrength && !hasHypertrophy && !hasFatLoss) {
       return TrainingGoal.strength;
     }
-    if (blob.contains('چربی') ||
-        blob.contains('لاغر') ||
-        blob.contains('کاهش وزن')) {
+    if (hasFatLoss && !hasHypertrophy) {
       return TrainingGoal.fatLoss;
     }
-    if (blob.contains('استقامت') || blob.contains('کاردیو')) {
-      return TrainingGoal.endurance;
-    }
-    if (blob.contains('حجم') ||
-        blob.contains('عضله') ||
-        blob.contains('هایپرتروفی')) {
+    if (hasHypertrophy) {
       return TrainingGoal.hypertrophy;
+    }
+    if (hasFatLoss) {
+      return TrainingGoal.fatLoss;
+    }
+    if (hasStrength) {
+      return TrainingGoal.strength;
+    }
+    if (hasEndurance) {
+      return TrainingGoal.endurance;
     }
     return TrainingGoal.general;
   }
@@ -151,33 +177,28 @@ class WorkoutScience {
   static MuscleBucket muscleBucket(String mainMuscle) {
     final m = mainMuscle.trim().toLowerCase();
     if (m.contains('سینه') || m.contains('chest')) return MuscleBucket.chest;
-    if (m.contains('پشت') ||
-        m.contains('کول') ||
-        m.contains('back') ||
-        m.contains('lat') ||
-        m.contains('لت') ||
-        m.contains('trap')) {
-      return MuscleBucket.back;
-    }
-    if (m.contains('شانه') || m.contains('دلتو') || m.contains('shoulder')) {
+    // Specific compound/substring buckets MUST precede generic 'پشت' / 'lat'
+    // so 'shoulder_lateral', 'پشت پا', and 'پشت بازو' are never misclassified as back.
+    if (m.contains('شانه') ||
+        m.contains('دلتو') ||
+        m.contains('shoulder') ||
+        m.contains('deltoid') ||
+        m.contains('rear delt')) {
       return MuscleBucket.shoulders;
-    }
-    if (m.contains('چهار') ||
-        m.contains('ران') ||
-        m.contains('quad') ||
-        (m.contains('پا') && !m.contains('پشت') && !m.contains('ساق'))) {
-      return MuscleBucket.quads;
     }
     if (m.contains('همستر') ||
         m.contains('hamstring') ||
-        m.contains('پشت پا')) {
+        m.contains('پشت پا') ||
+        m.contains('پشت‌ پا') ||
+        m.contains('پشت‌پا')) {
       return MuscleBucket.hamstrings;
     }
-    if (m.contains('گلوت') ||
-        m.contains('باسن') ||
-        m.contains('glute') ||
-        m.contains('hip')) {
-      return MuscleBucket.glutes;
+    if (m.contains('سه‌سر') ||
+        m.contains('سه سر') ||
+        m.contains('پشت‌بازو') ||
+        m.contains('پشت بازو') ||
+        m.contains('tricep')) {
+      return MuscleBucket.triceps;
     }
     if (m.contains('دوسر') ||
         m.contains('بایسپ') ||
@@ -186,12 +207,29 @@ class WorkoutScience {
         m.contains('bicep')) {
       return MuscleBucket.biceps;
     }
-    if (m.contains('سه‌سر') ||
-        m.contains('سه سر') ||
-        m.contains('پشت‌بازو') ||
-        m.contains('پشت بازو') ||
-        m.contains('tricep')) {
-      return MuscleBucket.triceps;
+    if (m.contains('پشت') ||
+        m.contains('کول') ||
+        m.contains('زیربغل') ||
+        m.contains('زیر بغل') ||
+        m.contains('کمر') ||
+        m.contains('back') ||
+        m.contains('lat') ||
+        m.contains('لت') ||
+        m.contains('trap')) {
+      return MuscleBucket.back;
+    }
+    if (m.contains('گلوت') ||
+        m.contains('باسن') ||
+        m.contains('glute') ||
+        m.contains('hip')) {
+      return MuscleBucket.glutes;
+    }
+    if (m.contains('ساق') || m.contains('calf')) return MuscleBucket.calves;
+    if (m.contains('چهار') ||
+        m.contains('ران') ||
+        m.contains('quad') ||
+        (m.contains('پا') && !m.contains('پشت') && !m.contains('ساق'))) {
+      return MuscleBucket.quads;
     }
     if (m.contains('شکم') ||
         m.contains('کرانچ') ||
@@ -203,7 +241,6 @@ class WorkoutScience {
         m.contains('شكم')) {
       return MuscleBucket.core;
     }
-    if (m.contains('ساق') || m.contains('calf')) return MuscleBucket.calves;
     if (m.contains('کاردیو') || m.contains('هوازی') || m.contains('cardio')) {
       return MuscleBucket.cardio;
     }
@@ -284,19 +321,73 @@ class WorkoutScience {
   static bool isCompoundExercise(String name, String type) {
     final n = name.toLowerCase();
     if (type.contains('کاردیو') || type.contains('هوازی')) return false;
+    const isolationExclusions = [
+      'فیس پول',
+      'فیس‌پول',
+      'face pull',
+      'ساق پا',
+      'پرس ساق',
+      'calf',
+      'پشت بازو',
+      'پشت‌بازو',
+      'جلو بازو',
+      'جلوبازو',
+      'جلو پا',
+      'پشت پا',
+      'نشر',
+      'قفسه',
+      'فلای',
+      'کرانچ',
+      'شراگ',
+      'curl',
+      'extension',
+      'raise',
+      'fly',
+      'shrug',
+      'pushdown',
+      'kickback',
+    ];
+    if (isolationExclusions.any(n.contains)) return false;
     const compounds = [
       'اسکوات',
+      'اسکات',
       'ددلیفت',
+      'رومانیایی',
       'پرس',
       'زیر بغل',
+      'زیربغل',
+      'بارفیکس',
+      'قایقی',
+      'روئینگ',
+      'رویینگ',
+      'تی بار',
+      'تی‌بار',
+      'دیپ',
+      'پارالل',
+      'هیپ تراست',
+      'هیپ‌تراست',
       'لانج',
+      'لانگز',
       'چین',
-      'پول',
+      'لت پول',
+      'لت‌پول',
+      'پول دان',
+      'پول‌دان',
+      'شنا سوئدی',
+      'شنای سوئدی',
       'row',
       'squat',
       'deadlift',
       'bench',
       'press',
+      'pull-up',
+      'pull up',
+      'pulldown',
+      'dip',
+      'lunge',
+      'thrust',
+      'push-up',
+      'push up',
     ];
     return compounds.any(n.contains);
   }
@@ -304,13 +395,13 @@ class WorkoutScience {
   static String restGuidance(TrainingGoal goal) {
     switch (goal) {
       case TrainingGoal.strength:
-        return 'استراحت بین ست‌های اصلی: ۲–۳ دقیقه.';
+        return 'استراحت بین ست‌های اصلی: ۲ تا ۳ دقیقه (تک‌مفصلی ۹۰ ثانیه).';
       case TrainingGoal.fatLoss:
-        return 'استراحت بین ست‌ها: ۴۵–۹۰ ثانیه؛ ضربان را بالا نگه دارید.';
+        return 'استراحت بین ست‌های چندمفصلی: ۹۰–۱۲۰ ثانیه (برای حفظ قدرت و عضله در کات)؛ تک‌مفصلی: ۴۵–۶۰ ثانیه.';
       case TrainingGoal.endurance:
-        return 'استراحت کوتاه (۳۰–۶۰ ثانیه) یا سوپرست سبک.';
+        return 'استراحت کوتاه (۳۰–۶۰ ثانیه) یا سوپرست کنترل‌شده.';
       default:
-        return 'استراحت بین ست‌ها: ۶۰–۹۰ ثانیه (حرکت‌های بزرگ تا ۱۲۰ ثانیه).';
+        return 'استراحت بین ست‌های چندمفصلی: ۹۰–۱۲۰ ثانیه؛ تک‌مفصلی: ۶۰–۷۵ ثانیه.';
     }
   }
 
@@ -320,6 +411,7 @@ class WorkoutScience {
   /// — <5 sets/week inferior; ~10+ better. Practice ceiling from Helms, Aragon
   /// & Fitschen 2014 (JISSN) and RP volume landmarks (Israetel): 10–20 for
   /// trained lifters. Beginners sit at the low end (ACSM 2009 Position Stand).
+  /// Caloric-deficit (fatLoss) lowers MRV by ~20% to preserve recovery & strength.
   static WeeklySetBand weeklySetBand({
     required TrainingGoal goal,
     required String experience,
@@ -343,8 +435,18 @@ class WorkoutScience {
         if (beginner) return const WeeklySetBand(min: 6, target: 8, max: 12);
         if (advanced) return const WeeklySetBand(min: 10, target: 14, max: 18);
         return const WeeklySetBand(min: 8, target: 12, max: 16);
-      case TrainingGoal.hypertrophy:
       case TrainingGoal.fatLoss:
+        // Caloric deficit reduces MRV (~20% lower than hypertrophy) so lifters
+        // preserve lean mass and mechanical tension without CNS burnout.
+        if (small) {
+          return beginner
+              ? const WeeklySetBand(min: 4, target: 6, max: 8)
+              : const WeeklySetBand(min: 6, target: 8, max: 12);
+        }
+        if (beginner) return const WeeklySetBand(min: 6, target: 8, max: 12);
+        if (advanced) return const WeeklySetBand(min: 10, target: 13, max: 18);
+        return const WeeklySetBand(min: 8, target: 11, max: 15);
+      case TrainingGoal.hypertrophy:
         if (small) {
           return beginner
               ? const WeeklySetBand(min: 4, target: 6, max: 10)
@@ -365,23 +467,24 @@ class WorkoutScience {
   }
 
   /// Sessions per muscle per week. Schoenfeld et al. 2016 (Sports Med):
-  /// ≥2x/week beats 1x when volume can be distributed.
+  /// ≥2x/week beats 1x when volume can be distributed (including 3-day Full Body).
   static int muscleFrequencyForDays(int daysPerWeek) {
     if (daysPerWeek <= 2) return 2;
-    if (daysPerWeek == 3) return 1;
+    if (daysPerWeek == 3) return 2;
     if (daysPerWeek == 4) return 2;
     return 2;
   }
 
   /// Compound rest (seconds). Schoenfeld et al. 2016 rest-interval review:
-  /// ≥2 min favors hypertrophy on multi-joint work vs <1 min.
+  /// ≥2 min favors hypertrophy & strength preservation even during fat loss.
   static int compoundRestSeconds(TrainingGoal goal) {
     switch (goal) {
       case TrainingGoal.strength:
         return 180;
-      case TrainingGoal.fatLoss:
       case TrainingGoal.endurance:
         return 60;
+      case TrainingGoal.fatLoss:
+        return 120;
       default:
         return 120;
     }
@@ -391,9 +494,10 @@ class WorkoutScience {
     switch (goal) {
       case TrainingGoal.strength:
         return 90;
-      case TrainingGoal.fatLoss:
       case TrainingGoal.endurance:
         return 45;
+      case TrainingGoal.fatLoss:
+        return 60;
       default:
         return 75;
     }

@@ -46,7 +46,6 @@ class AIProgressAnalysisService {
       // جمع‌آوری داده‌ها
       final progressData = await _collectProgressData(userId, days ?? 30);
       final requestKey = const Uuid().v4();
-      await _limitService.recordUsage(requestKey: requestKey);
       final analysisText = await _generateAnalysisText(
         progressData,
         requestKey: requestKey,
@@ -59,8 +58,9 @@ class AIProgressAnalysisService {
         analysisDate: DateTime.now(),
       );
 
-      // ذخیره تحلیل
+      // ذخیره تحلیل و سپس ثبت مصرف اعتبار (فقط در صورت موفقیت)
       await _storageService.saveAnalysis(analysis);
+      await _limitService.recordUsage(requestKey: requestKey);
 
       return analysis;
     } catch (e) {
@@ -134,14 +134,17 @@ class AIProgressAnalysisService {
     final bodyMeasurements = await _getBodyMeasurements(userId);
 
     // محاسبه آمار تمرینات
-    final workoutStats = _calculateWorkoutStats(workoutLogs);
+    final workoutStats = _calculateWorkoutStats(workoutLogs, periodDays: days);
+    final recentWeights = weightHistory.length <= 20
+        ? weightHistory
+        : weightHistory.sublist(weightHistory.length - 20);
 
     return {
       'period_days': days,
       'start_date': startDate.toIso8601String(),
       'end_date': endDate.toIso8601String(),
       'workout_stats': workoutStats,
-      'weight_history': weightHistory.take(20).toList(), // آخرین 20 رکورد
+      'weight_history': recentWeights, // آخرین 20 رکورد
       'weight_stats': weightStats,
       'body_measurements': bodyMeasurements,
       'profile': profileData,
@@ -149,7 +152,10 @@ class AIProgressAnalysisService {
   }
 
   /// محاسبه آمار تمرینات
-  Map<String, dynamic> _calculateWorkoutStats(List<WorkoutDailyLog> logs) {
+  Map<String, dynamic> _calculateWorkoutStats(
+    List<WorkoutDailyLog> logs, {
+    required int periodDays,
+  }) {
     if (logs.isEmpty) {
       return {
         'total_workouts': 0,
@@ -172,8 +178,7 @@ class AIProgressAnalysisService {
       }
     }
 
-    final daysDiff = logs.first.logDate.difference(logs.last.logDate).inDays;
-    final weeks = daysDiff > 0 ? daysDiff / 7.0 : 1.0;
+    final weeks = (periodDays / 7.0).clamp(1.0, 52.0);
     final avgWorkoutsPerWeek = logs.length / weeks;
 
     return {

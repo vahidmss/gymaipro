@@ -21,23 +21,34 @@ export class AllExceptionsFilter implements ExceptionFilter {
     let status = HttpStatus.INTERNAL_SERVER_ERROR;
     let message: string | object = 'خطای داخلی در برقراری ارتباط با سرور رخ داده است';
     let error = 'Internal Server Error';
+    let code: string | undefined;
 
     if (exception instanceof HttpException) {
       status = exception.getStatus();
+      error = HttpStatus[status]?.replace(/_/g, ' ') || 'Error';
       const res = exception.getResponse();
       if (typeof res === 'string') {
         message = res;
       } else if (typeof res === 'object' && res !== null) {
-        message = (res as any).message || res;
-        error = (res as any).error || error;
+        const obj = res as Record<string, any>;
+        if (typeof obj.code === 'string') {
+          code = obj.code;
+        }
+        if (obj.error && typeof obj.error === 'object' && typeof obj.error.message === 'string') {
+          message = obj.error.message;
+        } else {
+          message = obj.message ?? res;
+          if (typeof obj.error === 'string') {
+            error = obj.error;
+          }
+        }
       }
     } else if (exception instanceof Prisma.PrismaClientKnownRequestError) {
       // Handle known Prisma errors
       switch (exception.code) {
         case 'P2002': {
           status = HttpStatus.CONFLICT;
-          const target = (exception.meta?.target as string[])?.join(', ') || 'اطلاعات';
-          message = `این مقدار برای فیلد (${target}) قبلاً در سیستم ثبت شده است و تکراری می‌باشد.`;
+          message = 'این مقدار قبلاً در سیستم ثبت شده است و تکراری می‌باشد.';
           error = 'Unique Constraint Violation';
           break;
         }
@@ -84,6 +95,7 @@ export class AllExceptionsFilter implements ExceptionFilter {
 
     response.status(status).json({
       statusCode: status,
+      ...(code ? { code } : {}),
       message,
       error,
       timestamp: new Date().toISOString(),

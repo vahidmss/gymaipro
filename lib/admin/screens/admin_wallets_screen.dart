@@ -94,7 +94,7 @@ class _AdminWalletsScreenState extends State<AdminWalletsScreen> {
       ),
     );
 
-    final amount = int.tryParse(amountController.text) ?? 0;
+    final amountToman = int.tryParse(amountController.text.trim()) ?? 0;
     final description = descriptionController.text;
     amountController.dispose();
     descriptionController.dispose();
@@ -102,7 +102,7 @@ class _AdminWalletsScreenState extends State<AdminWalletsScreen> {
     if (confirmed != true) return;
     if (!mounted) return;
 
-    if (amount <= 0) {
+    if (amountToman <= 0) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text('مبلغ باید بیشتر از صفر باشد'),
@@ -112,9 +112,10 @@ class _AdminWalletsScreenState extends State<AdminWalletsScreen> {
       return;
     }
 
+    final amountRial = amountToman * 10;
     final success = await _adminService.chargeWalletManually(
       userId,
-      amount,
+      amountRial,
       description.isEmpty ? 'شارژ دستی توسط ادمین' : description,
     );
 
@@ -139,7 +140,8 @@ class _AdminWalletsScreenState extends State<AdminWalletsScreen> {
   }
 
   Future<void> _adjustWalletBalance(String userId, int currentAvailableBalance) async {
-    final balanceController = TextEditingController(text: currentAvailableBalance.toString());
+    final currentToman = currentAvailableBalance ~/ 10;
+    final balanceController = TextEditingController(text: currentToman.toString());
     final descriptionController = TextEditingController();
 
     final confirmed = await showDialog<bool>(
@@ -196,7 +198,7 @@ class _AdminWalletsScreenState extends State<AdminWalletsScreen> {
       ),
     );
 
-    final newBalance = int.tryParse(balanceController.text) ?? 0;
+    final newBalanceToman = int.tryParse(balanceController.text.trim()) ?? -1;
     final description = descriptionController.text;
     balanceController.dispose();
     descriptionController.dispose();
@@ -204,7 +206,7 @@ class _AdminWalletsScreenState extends State<AdminWalletsScreen> {
     if (confirmed != true) return;
     if (!mounted) return;
 
-    if (newBalance < 0) {
+    if (newBalanceToman < 0) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text('موجودی نمی‌تواند منفی باشد'),
@@ -214,9 +216,10 @@ class _AdminWalletsScreenState extends State<AdminWalletsScreen> {
       return;
     }
 
+    final newBalanceRial = newBalanceToman * 10;
     final success = await _adminService.updateWalletBalanceDirectly(
       userId,
-      newBalance,
+      newBalanceRial,
       description.isEmpty ? 'اصلاح موجودی توسط ادمین' : description,
     );
 
@@ -225,7 +228,7 @@ class _AdminWalletsScreenState extends State<AdminWalletsScreen> {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
-              'موجودی با موفقیت به ${PaymentConstants.formatAmount(newBalance)} تغییر یافت',
+              'موجودی با موفقیت به ${PaymentConstants.formatAmount(newBalanceRial)} تغییر یافت',
             ),
             backgroundColor: Colors.green,
           ),

@@ -176,7 +176,7 @@ class EntityRegistry {
       type: EntityType.age,
       ruleType: EntityRuleType.regex,
       weight: 1,
-      regexPattern: r'(\d{1,3})\s*(?:سال|سالم|years?\s*old)',
+      regexPattern: r'(\d{1,2})\s*(?:ساله|سالم|سال\s*سن|years?\s*old)',
       description: 'Age with years suffix.',
     ),
     EntityRule(
@@ -246,7 +246,7 @@ class EntityRegistry {
         ),
         EntitySynonym(
           value: 'resistance_band',
-          terms: <String>['کش', 'resistance band'],
+          terms: <String>['کش مقاومتی', 'کش ورزشی', 'کش', 'resistance band'],
         ),
       ],
     ),

@@ -16,8 +16,15 @@ import { PrismaService } from '../../prisma/prisma.service';
 import { ChatService } from './chat.service';
 import { RealtimeService } from '../../common/realtime.module';
 
+function wsCorsOrigin(origin: string | undefined, callback: (err: Error | null, allow?: boolean) => void) {
+  const isProd = process.env.NODE_ENV === 'production';
+  const allowed = (process.env.CORS_ORIGINS || '').split(',').map((v) => v.trim()).filter(Boolean);
+  const localDevelopment = !isProd && /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin || '');
+  callback(null, !origin || localDevelopment || allowed.includes(origin));
+}
+
 @WebSocketGateway({
-  cors: { origin: '*' },
+  cors: { origin: wsCorsOrigin, credentials: true },
   namespace: '/chat',
 })
 export class ChatGateway implements OnGatewayInit, OnGatewayConnection, OnGatewayDisconnect {
@@ -48,14 +55,18 @@ export class ChatGateway implements OnGatewayInit, OnGatewayConnection, OnGatewa
   }
 
   private async authenticate(client: Socket) {
-    const token = client.handshake.auth?.token || (client.handshake.query?.token as string) ||
-      client.handshake.headers?.authorization?.replace('Bearer ', '');
+    // Reject query-string JWTs to prevent leaking tokens in access logs/referrers.
+    const token = client.handshake.auth?.token ||
+      client.handshake.headers?.authorization?.replace(/^Bearer\s+/i, '');
     if (!token) throw new Error('Missing token');
     const payload = this.jwtService.verify(token);
-    if (!payload.sub || !payload.phone || !payload.role) throw new Error('Invalid access token');
+    if (!payload.sub || !payload.phone || !payload.role || (payload.typ && payload.typ !== 'access')) {
+      throw new Error('Invalid access token');
+    }
     const user = await this.prisma.user.findUnique({ where: { id: payload.sub } });
     if (!user || !user.isActive || user.isBanned || user.isSystem) throw new Error('Account unavailable');
     client.data.userId = user.id || payload.sub;
+    client.data.tokenExp = typeof payload.exp === 'number' ? payload.exp : undefined;
   }
 
   async handleConnection(client: Socket) {
@@ -182,8 +193,15 @@ export class ChatGateway implements OnGatewayInit, OnGatewayConnection, OnGatewa
   private async authenticatedUser(client: Socket) {
     const userId = client.data?.userId;
     if (!userId) throw new WsException('Authentication required');
+    if (typeof client.data?.tokenExp === 'number' && client.data.tokenExp * 1000 <= Date.now()) {
+      client.disconnect?.();
+      throw new WsException('Token expired');
+    }
     const user = await this.prisma.user.findUnique({ where: { id: userId } });
-    if (!user || !user.isActive || user.isBanned || user.isSystem) throw new WsException('Account unavailable');
+    if (!user || !user.isActive || user.isBanned || user.isSystem) {
+      client.disconnect?.();
+      throw new WsException('Account unavailable');
+    }
     return userId as string;
   }
 

@@ -248,18 +248,26 @@ class MealLogService {
     }
   }
 
-  /// Save food log locally for a specific date
+  String _localScope() {
+    final uid = _cachedProfileUserId ?? GymBackend.instance.client.auth.currentUser?.id;
+    return (uid == null || uid.isEmpty) ? 'anon' : uid;
+  }
+
+  /// Save food log locally for a specific date (scoped per userId)
   Future<void> saveLogLocal(FoodLog log) async {
     final prefs = await SharedPreferences.getInstance();
     final dateString = log.logDate.toIso8601String().substring(0, 10);
-    await prefs.setString('food_log_ $dateString', jsonEncode(log.toJson()));
+    await prefs.setString(
+      'food_log_${_localScope()}_$dateString',
+      jsonEncode(log.toJson()),
+    );
   }
 
-  /// Load food log locally for a specific date
+  /// Load food log locally for a specific date (scoped per userId)
   Future<FoodLog?> loadLogLocal(DateTime date) async {
     final prefs = await SharedPreferences.getInstance();
     final dateString = date.toIso8601String().substring(0, 10);
-    final jsonStr = prefs.getString('food_log_ $dateString');
+    final jsonStr = prefs.getString('food_log_${_localScope()}_$dateString');
     if (jsonStr == null) return null;
     final jsonMap = jsonDecode(jsonStr);
     return FoodLog.fromJson(jsonMap as Map<String, dynamic>);
@@ -269,28 +277,34 @@ class MealLogService {
   Future<void> saveLastSessionLocal(DateTime date, int session) async {
     final prefs = await SharedPreferences.getInstance();
     final dateString = date.toIso8601String().substring(0, 10);
-    await prefs.setInt('food_log_last_session_ $dateString', session);
+    await prefs.setInt(
+      'food_log_last_session_${_localScope()}_$dateString',
+      session,
+    );
   }
 
   /// Load last selected session for a date
   Future<int?> loadLastSessionLocal(DateTime date) async {
     final prefs = await SharedPreferences.getInstance();
     final dateString = date.toIso8601String().substring(0, 10);
-    return prefs.getInt('food_log_last_session_ $dateString');
+    return prefs.getInt('food_log_last_session_${_localScope()}_$dateString');
   }
 
   /// Save last selected plan for a date
   Future<void> saveLastPlanLocal(DateTime date, String planId) async {
     final prefs = await SharedPreferences.getInstance();
     final dateString = date.toIso8601String().substring(0, 10);
-    await prefs.setString('food_log_last_plan_ $dateString', planId);
+    await prefs.setString(
+      'food_log_last_plan_${_localScope()}_$dateString',
+      planId,
+    );
   }
 
   /// Load last selected plan for a date
   Future<String?> loadLastPlanLocal(DateTime date) async {
     final prefs = await SharedPreferences.getInstance();
     final dateString = date.toIso8601String().substring(0, 10);
-    return prefs.getString('food_log_last_plan_ $dateString');
+    return prefs.getString('food_log_last_plan_${_localScope()}_$dateString');
   }
 
   /// Get food logs for a date range

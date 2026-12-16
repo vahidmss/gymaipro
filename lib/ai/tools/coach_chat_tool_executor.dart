@@ -5,6 +5,7 @@ import 'package:gymaipro/features/product_experience/calendar_day.dart';
 import 'package:gymaipro/features/product_experience/recovery/last_night_sleep.dart';
 import 'package:gymaipro/meal_log/models/food_log.dart';
 import 'package:gymaipro/meal_log/services/meal_log_service.dart';
+import 'package:gymaipro/meal_log/services/nutrition_goal_service.dart';
 import 'package:gymaipro/meal_log/utils/meal_log_utils.dart';
 import 'package:gymaipro/meal_log/utils/meal_nutrition_targets.dart';
 import 'package:gymaipro/meal_log/utils/nutrition_copy.dart';
@@ -96,7 +97,12 @@ class CoachChatToolExecutor {
   }
 
   Future<Map<String, Object?>> _nutritionToday() async {
-    final profile = await SimpleProfileService.getCurrentProfile();
+    final rawProfile = await SimpleProfileService.getCurrentProfile();
+    final profile = rawProfile == null
+        ? null
+        : await NutritionGoalService.mergeLocalGoalIntoProfile(
+            Map<String, dynamic>.from(rawProfile),
+          );
     final targets = MealNutritionTargets.fromProfile(profile);
     final nutrition = <String, Object?>{
       'ok': true,
@@ -113,9 +119,13 @@ class CoachChatToolExecutor {
     if (consumed is Map) {
       final usedCal = _asInt(consumed['calories_kcal']) ?? 0;
       final usedPro = _asInt(consumed['protein_g']) ?? 0;
+      final calDiff = targetCalories - usedCal;
+      final proDiff = targetProtein - usedPro;
       nutrition['remaining'] = <String, Object?>{
-        'calories_kcal': (targetCalories - usedCal).clamp(0, targetCalories),
-        'protein_g': (targetProtein - usedPro).clamp(0, targetProtein),
+        'calories_kcal': calDiff,
+        'protein_g': proDiff,
+        if (calDiff < 0) 'excess_calories_kcal': calDiff.abs(),
+        if (proDiff < 0) 'excess_protein_g': proDiff.abs(),
       };
     }
 
@@ -181,7 +191,10 @@ class CoachChatToolExecutor {
       'recent_weigh_ins': <Object?>[
         for (final row in recent)
           <String, Object?>{
-            'date': row['recorded_at']?.toString().substring(0, 10),
+            'date': () {
+              final raw = row['recorded_at']?.toString() ?? '';
+              return raw.length >= 10 ? raw.substring(0, 10) : raw;
+            }(),
             'weight_kg': row['weight'],
           },
       ],

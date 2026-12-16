@@ -1,4 +1,4 @@
-﻿import 'package:gymaipro/payment/services/commission_service.dart';
+import 'package:gymaipro/payment/services/commission_service.dart';
 import 'package:gymaipro/payment/services/trainer_escrow_service.dart';
 import 'package:shamsi_date/shamsi_date.dart';
 import 'package:gymaipro/core/backend_client.dart';
@@ -62,7 +62,10 @@ class TrainerFinanceService {
   ) async {
     try {
       final visible = await _escrowService.getTrainerVisibleBalances(trainerId);
-      final stats = await getTrainerStats(trainerId);
+      final stats = await getTrainerStats(
+        trainerId,
+        visibleSnapshot: visible,
+      );
 
       final allEarnings =
           (visible['allEarnings'] as List?)?.cast<Map<String, dynamic>>() ?? [];
@@ -137,10 +140,14 @@ class TrainerFinanceService {
   }
 
   /// آمار کامل مربی
-  Future<Map<String, dynamic>> getTrainerStats(String trainerId) async {
+  Future<Map<String, dynamic>> getTrainerStats(
+    String trainerId, {
+    Map<String, dynamic>? visibleSnapshot,
+  }) async {
     try {
       final now = DateTime.now();
-      final visible = await _escrowService.getTrainerVisibleBalances(trainerId);
+      final visible =
+          visibleSnapshot ?? await _escrowService.getTrainerVisibleBalances(trainerId);
       final commissionSettings = await _commissionService.getActiveSettings();
       final commissionPct = commissionSettings?.commissionPercentage ?? 0.0;
 

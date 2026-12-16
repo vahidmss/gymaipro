@@ -1,11 +1,13 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:gymaipro/theme/app_theme.dart';
+import 'package:gymaipro/trainer_dashboard/console/trainer_console_tokens.dart';
+import 'package:gymaipro/trainer_dashboard/console/trainer_module_hero.dart';
 import 'package:gymaipro/trainer_dashboard/screens/custom_exercises_tab.dart';
 import 'package:gymaipro/trainer_dashboard/screens/custom_musics_tab.dart';
+import 'package:gymaipro/trainer_dashboard/screens/trainer_templates_tab.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
-/// Combined content hub: custom exercises + custom music.
+/// Unified Trainer Content Studio: Reusable Templates + Custom Exercises + Custom Music.
 class TrainerContentTab extends StatefulWidget {
   const TrainerContentTab({super.key});
 
@@ -14,53 +16,76 @@ class TrainerContentTab extends StatefulWidget {
 }
 
 class _TrainerContentTabState extends State<TrainerContentTab> {
-  int _segment = 0; // 0 = exercises, 1 = music
+  int _segment = 0; // 0 = templates, 1 = exercises, 2 = music
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final p = TrainerConsolePalette.of(context);
+    final width = MediaQuery.sizeOf(context).width;
+    final horizontal = width >= 1100 ? 24.0 : 14.0;
 
     return Column(
       children: [
         Padding(
-          padding: EdgeInsets.fromLTRB(16.w, 12.h, 16.w, 4.h),
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              color: isDark
-                  ? context.veryDarkBackground
-                  : AppTheme.lightSurfaceColor,
-              borderRadius: BorderRadius.circular(16.r),
-              border: Border.all(color: context.separatorColor),
-            ),
-            child: Padding(
-              padding: EdgeInsets.all(4.w),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: _SegmentChip(
-                      label: 'تمرین‌ها',
-                      icon: LucideIcons.dumbbell,
-                      selected: _segment == 0,
-                      onTap: () => setState(() => _segment = 0),
-                    ),
-                  ),
-                  Expanded(
-                    child: _SegmentChip(
-                      label: 'موزیک',
-                      icon: LucideIcons.music,
-                      selected: _segment == 1,
-                      onTap: () => setState(() => _segment = 1),
-                    ),
-                  ),
-                ],
+          padding: EdgeInsets.fromLTRB(horizontal, 14, horizontal, 10),
+          child: Column(
+            children: [
+              const TrainerModuleHero(
+                title: 'استودیو محتوا و بانک قالب‌ها',
+                subtitle:
+                    'قالب‌های آماده برنامه، حرکات اختصاصی و پلی‌لیست‌های مربیگری شما',
+                icon: LucideIcons.library,
               ),
-            ),
+              const SizedBox(height: 12),
+              DecoratedBox(
+                decoration: BoxDecoration(
+                  color: p.surface,
+                  borderRadius: BorderRadius.circular(13),
+                  border: Border.all(color: p.border),
+                ),
+                child: Padding(
+                  padding: const EdgeInsets.all(4),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: _SegmentChip(
+                          label: 'قالب‌ها',
+                          icon: LucideIcons.copyCheck,
+                          selected: _segment == 0,
+                          onTap: () => setState(() => _segment = 0),
+                        ),
+                      ),
+                      Expanded(
+                        child: _SegmentChip(
+                          label: 'حرکات من',
+                          icon: LucideIcons.dumbbell,
+                          selected: _segment == 1,
+                          onTap: () => setState(() => _segment = 1),
+                        ),
+                      ),
+                      Expanded(
+                        child: _SegmentChip(
+                          label: 'موزیک‌ها',
+                          icon: LucideIcons.music,
+                          selected: _segment == 2,
+                          onTap: () => setState(() => _segment = 2),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
           ),
         ),
         Expanded(
           child: IndexedStack(
             index: _segment,
-            children: const [CustomExercisesTab(), CustomMusicsTab()],
+            children: const [
+              TrainerTemplatesTab(),
+              CustomExercisesTab(),
+              CustomMusicsTab(),
+            ],
           ),
         ),
       ],
@@ -83,39 +108,38 @@ class _SegmentChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-
+    final p = TrainerConsolePalette.of(context);
     return Material(
       color: Colors.transparent,
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(12.r),
+        borderRadius: BorderRadius.circular(10),
         child: AnimatedContainer(
-          duration: const Duration(milliseconds: 180),
-          constraints: BoxConstraints(minHeight: 44.h),
-          padding: EdgeInsets.symmetric(vertical: 10.h),
+          duration: const Duration(milliseconds: 160),
+          padding: const EdgeInsets.symmetric(vertical: 9),
           decoration: BoxDecoration(
-            color: selected
-                ? AppTheme.goldColor.withValues(alpha: isDark ? 0.22 : 0.18)
-                : Colors.transparent,
-            borderRadius: BorderRadius.circular(12.r),
+            color: selected ? p.accentSoft : Colors.transparent,
+            borderRadius: BorderRadius.circular(10),
+            border: Border.all(
+              color: selected ? p.accentBorder : Colors.transparent,
+            ),
           ),
           child: Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
               Icon(
                 icon,
-                size: 16.sp,
-                color: selected ? AppTheme.goldColor : context.textSecondary,
+                size: 15,
+                color: selected ? p.accent : p.textSecondary,
               ),
-              SizedBox(width: 6.w),
+              const SizedBox(width: 6),
               Text(
                 label,
                 style: TextStyle(
                   fontFamily: AppTheme.fontFamily,
-                  fontSize: 13.sp,
-                  fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-                  color: selected ? context.textColor : context.textSecondary,
+                  fontSize: 12,
+                  fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
+                  color: selected ? p.accent : p.textSecondary,
                 ),
               ),
             ],

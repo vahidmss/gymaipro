@@ -39,6 +39,28 @@ abstract final class WorkoutSessionLabels {
     };
   }
 
+  /// Profile-aware session labels aligned with [LlmWorkoutScienceBrief]
+  /// (3-day beginners use 3x Full Body; 5-day uses PPL + Upper/Lower).
+  static List<String> forProfile({
+    required int daysPerWeek,
+    bool beginner = false,
+  }) {
+    final d = daysPerWeek.clamp(2, 6);
+    if (d == 3 && beginner) {
+      return ensureUnique(const <String>['تمام‌بدن', 'تمام‌بدن', 'تمام‌بدن']);
+    }
+    if (d == 5) {
+      return ensureUnique(const <String>[
+        'فشار',
+        'کشش',
+        'پا',
+        'بالاتنه',
+        'پایین‌تنه',
+      ]);
+    }
+    return forDaysPerWeek(d);
+  }
+
   static List<String> forStrategy(WorkoutSplitStrategy strategy, int days) {
     return switch (strategy) {
       WorkoutSplitStrategy.fullBody => ensureUnique(

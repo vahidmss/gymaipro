@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
+import 'package:gymaipro/profile/models/user_profile.dart';
+import 'package:gymaipro/profile/repositories/profile_repository.dart';
+import 'package:gymaipro/trainer_ranking/screens/trainer_detail_screen.dart';
 import 'package:gymaipro/my_club/widgets/unified_empty_state.dart';
 import 'package:gymaipro/theme/app_theme.dart';
 import 'package:gymaipro/trainer_dashboard/services/trainer_client_service.dart';
@@ -27,25 +30,27 @@ class _MyTrainersScreenState extends State<MyTrainersScreen> {
   }
 
   Future<void> _loadTrainers() async {
-    // Cache-first render
-    final cached = await CacheService.getJsonList('trainers_screen_cache');
-    if (cached != null) {
-      final trainers = cached
-          .map((e) => Map<String, dynamic>.from(e as Map<dynamic, dynamic>))
-          .toList();
-      SafeSetState.call(this, () {
-        _trainers = trainers;
-        _isLoading = false;
-      });
-    } else {
-      SafeSetState.call(this, () => _isLoading = true);
-    }
     try {
       final userId = await AuthHelper.getCurrentUserId();
       if (userId == null) {
         debugPrint('خطا: کاربر احراز هویت نشده');
         SafeSetState.call(this, () => _isLoading = false);
         return;
+      }
+
+      final cacheKey = 'trainers_screen_cache_$userId';
+      // User-scoped cache-first render (prevents cross-account leak)
+      final cached = await CacheService.getJsonList(cacheKey);
+      if (cached != null) {
+        final trainers = cached
+            .map((e) => Map<String, dynamic>.from(e as Map<dynamic, dynamic>))
+            .toList();
+        SafeSetState.call(this, () {
+          _trainers = trainers;
+          _isLoading = false;
+        });
+      } else {
+        SafeSetState.call(this, () => _isLoading = true);
       }
 
       debugPrint('در حال بارگذاری مربی‌ها برای کاربر: $userId');
@@ -56,8 +61,8 @@ class _MyTrainersScreenState extends State<MyTrainersScreen> {
         _trainers = trainers;
         _isLoading = false;
       });
-      // Update cache
-      await CacheService.setJson('trainers_screen_cache', trainers);
+      // Update user-scoped cache
+      await CacheService.setJson(cacheKey, trainers);
     } catch (e) {
       debugPrint('خطا در بارگذاری مربی‌ها: $e');
       SafeSetState.call(this, () => _isLoading = false);
@@ -170,11 +175,34 @@ class _MyTrainersScreenState extends State<MyTrainersScreen> {
     );
   }
 
-  void _viewProfile(Map<String, dynamic> trainer) {
-    Navigator.pushNamed(
+  Future<void> _viewProfile(Map<String, dynamic> trainer) async {
+    final trainerId = (trainer['trainer_id'] as String?) ??
+        ((trainer['trainer'] as Map<String, dynamic>?)?['id'] as String?);
+    if (trainerId == null || trainerId.isEmpty) return;
+
+    try {
+      final fullProfile = await ProfileRepository.instance.fetchProfile(
+        trainerId,
+      );
+      if (!mounted) return;
+      if (fullProfile != null) {
+        await Navigator.of(context).push<void>(
+          MaterialPageRoute<void>(
+            builder: (_) => TrainerDetailScreen(
+              trainer: UserProfile.fromJson(fullProfile),
+            ),
+          ),
+        );
+        return;
+      }
+    } catch (_) {
+      // Fallback below
+    }
+    if (!mounted) return;
+    await Navigator.pushNamed(
       context,
       '/trainer-profile',
-      arguments: trainer['trainer_id'],
+      arguments: trainerId,
     );
   }
 

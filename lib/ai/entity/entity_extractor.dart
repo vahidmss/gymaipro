@@ -4,6 +4,7 @@ import 'package:gymaipro/ai/entity/entity_normalizer.dart';
 import 'package:gymaipro/ai/entity/entity_registry.dart';
 import 'package:gymaipro/ai/entity/entity_result.dart';
 import 'package:gymaipro/ai/entity/entity_rule_engine.dart';
+import 'package:gymaipro/ai/entity/entity_type.dart';
 import 'package:gymaipro/ai/entity/entity_validator.dart';
 
 /// Rule-based user-message entity extractor.
@@ -72,16 +73,39 @@ class EntityExtractor {
         matches: sorted,
       );
 
-      selected.add(
-        _normalizer.normalizeMatch(
-          match: match,
-          confidence: confidence,
-          alternatives: alternatives,
-        ),
+      final normalized = _normalizer.normalizeMatch(
+        match: match,
+        confidence: confidence,
+        alternatives: alternatives,
       );
+      if (!_isPlausible(normalized)) continue;
+      selected.add(normalized);
     }
 
     selected.sort((a, b) => b.confidence.compareTo(a.confidence));
     return List<NormalizedEntity>.unmodifiable(selected);
+  }
+
+  bool _isPlausible(NormalizedEntity entity) {
+    final numeric = entity.value is num
+        ? (entity.value as num).toDouble()
+        : double.tryParse(entity.value.toString());
+    if (numeric == null) return true;
+    switch (entity.type) {
+      case EntityType.age:
+        return numeric >= 13 && numeric <= 95;
+      case EntityType.weight:
+        return numeric >= 30 && numeric <= 250;
+      case EntityType.height:
+        return (numeric >= 1.1 && numeric <= 2.35) ||
+            (numeric >= 110 && numeric <= 235);
+      case EntityType.sleepDuration:
+        return numeric >= 0.5 && numeric <= 24;
+      case EntityType.waterIntake:
+        if (entity.unit == 'ml') return numeric >= 100 && numeric <= 15000;
+        return numeric >= 0.2 && numeric <= 15;
+      default:
+        return true;
+    }
   }
 }

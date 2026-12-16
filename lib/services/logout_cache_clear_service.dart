@@ -138,9 +138,9 @@ class LogoutCacheClearService {
       final logKeys = keys
           .where(
             (k) =>
-                k.startsWith('food_log_ ') ||
-                k.startsWith('food_log_last_session_ ') ||
-                k.startsWith('food_log_last_plan_ '),
+                k.startsWith('food_log_') ||
+                k.startsWith('food_log_last_session_') ||
+                k.startsWith('food_log_last_plan_'),
           )
           .toList();
 

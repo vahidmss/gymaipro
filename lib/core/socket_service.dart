@@ -1,4 +1,4 @@
-﻿import 'dart:async';
+import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'dart:convert';
 import 'package:gymaipro/config/app_config.dart';
@@ -55,7 +55,7 @@ class SocketService {
     socket.onDisconnect((_) { if (identical(_socket, socket)) _isConnected = false; });
     socket.onConnectError((error) { if (kDebugMode) debugPrint('Socket connection unavailable'); });
     for (final name in ['new_message', 'message_updated', 'messages_read', 'conversation_changed',
-      'conversation_deleted', 'chat_presence_changed', 'social_changed', 'notification_changed', 'presence_update', 'user_typing']) {
+      'conversation_deleted', 'chat_presence_changed', 'social_changed', 'notification_changed', 'finance_changed', 'presence_update', 'user_typing']) {
       socket.on(name, (dynamic raw) {
         if (!identical(_socket, socket) || raw is! Map) return;
         final data = Map<String, dynamic>.from(raw);

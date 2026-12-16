@@ -145,6 +145,9 @@ class _CoachChatScreenState extends State<CoachChatScreen> {
                         enabled: !state.isThinking,
                         quotaHint: _quotaHint(state),
                         quotaExhausted: !(state.canSendChat),
+                        onUpgradeTap: () => unawaited(
+                          WorkoutProgramRequestNavigation.open(context),
+                        ),
                         onSend: (text) {
                           _pinnedToBottom = true;
                           unawaited(_viewModel.sendMessage(text));
@@ -253,7 +256,7 @@ class _CoachChatScreenState extends State<CoachChatScreen> {
   /// reverse:true → index 0 sits at the visual bottom (above composer).
   int _conversationItemCount(CoachChatState state) {
     var count = state.messages.length;
-    if (state.isThinking) count += 2; // thinking card + typing
+    if (state.isThinking) count += 1; // single clean thinking card
     if (state.hasError) count += 1;
     return count;
   }
@@ -276,12 +279,6 @@ class _CoachChatScreenState extends State<CoachChatScreen> {
 
     if (state.isThinking) {
       if (cursor == 0) {
-        return const Padding(
-          padding: EdgeInsets.only(bottom: GymSpacing.sm),
-          child: GymFadeSlide(child: CoachChatTypingIndicator()),
-        );
-      }
-      if (cursor == 1) {
         return Padding(
           padding: const EdgeInsets.only(bottom: GymSpacing.sm),
           child: GymFadeSlide(
@@ -289,7 +286,7 @@ class _CoachChatScreenState extends State<CoachChatScreen> {
           ),
         );
       }
-      cursor -= 2;
+      cursor -= 1;
     }
 
     final messageIndex = state.messages.length - 1 - cursor;

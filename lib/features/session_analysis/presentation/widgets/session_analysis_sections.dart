@@ -8,6 +8,7 @@ import 'package:gymaipro/design_system/theme/gym_theme_context.dart';
 import 'package:gymaipro/features/live_workout/presentation/live_workout_theme.dart';
 import 'package:gymaipro/features/product_experience/domain/coach_observation.dart';
 import 'package:gymaipro/features/product_experience/navigation/program_modify_navigation.dart';
+import 'package:gymaipro/features/product_experience/navigation/workout_program_request_navigation.dart';
 import 'package:gymaipro/features/product_experience/product_copy.dart';
 import 'package:gymaipro/features/session_analysis/application/session_analysis_narrative_service.dart';
 import 'package:gymaipro/features/session_analysis/domain/session_analysis_snapshot.dart';
@@ -140,9 +141,18 @@ class _SessionAnalysisBodyState extends State<SessionAnalysisBody> {
                 ),
                 SizedBox(height: 18.h),
                 GymButton(
-                  label: 'متوجه شدم',
+                  label: 'ساخت برنامه هوشمند شخصی',
+                  icon: LucideIcons.sparkles,
                   fullWidth: true,
+                  onPressed: () {
+                    Navigator.of(ctx).pop();
+                    WorkoutProgramRequestNavigation.open(context);
+                  },
+                ),
+                SizedBox(height: 8.h),
+                TextButton(
                   onPressed: () => Navigator.of(ctx).pop(),
+                  child: const Text('فعلاً نه'),
                 ),
               ],
             ),

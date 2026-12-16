@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:gymaipro/core/api_client.dart';
+import 'package:gymaipro/core/app_api_bridge.dart';
 import 'package:gymaipro/auth/utils/phone_utils.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -50,6 +51,7 @@ class OTPService {
           await prefs.setString('access_token', data['accessToken'] as String);
           ApiClient.instance.setToken(data['accessToken'] as String);
           await prefs.remove('register_token');
+          BackendAuth.instance.notifySignedIn();
         }
         if (data['refreshToken'] != null) {
           await prefs.setString(

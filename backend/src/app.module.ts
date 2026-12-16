@@ -1,9 +1,11 @@
 import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
+import { APP_GUARD } from '@nestjs/core';
 import { AdminModule } from './modules/admin/admin.module';
 import { AiModule } from './modules/ai/ai.module';
 import { AuthModule } from './modules/auth/auth.module';
 import { ChatModule } from './modules/chat/chat.module';
+import { ContentModule } from './modules/content/content.module';
 import { GamificationModule } from './modules/gamification/gamification.module';
 import { NotificationsModule } from './modules/notifications/notifications.module';
 import { NutritionModule } from './modules/nutrition/nutrition.module';
@@ -20,11 +22,18 @@ import { HealthController } from './health.controller';
 import { RealtimeModule } from './common/realtime.module';
 import { SocialModule } from './modules/social/social.module';
 import { FinanceModule } from './modules/finance/finance.module';
+import { validateEnv } from './common/config/env.validation';
+import { JwtAuthGuard } from './common/guards/jwt-auth.guard';
+import { RateLimitGuard } from './common/guards/rate-limit.guard';
 
 @Module({
   controllers: [HealthController],
+  providers: [
+    { provide: APP_GUARD, useClass: RateLimitGuard },
+    { provide: APP_GUARD, useClass: JwtAuthGuard },
+  ],
   imports: [
-    ConfigModule.forRoot({ isGlobal: true }),
+    ConfigModule.forRoot({ isGlobal: true, validate: validateEnv }),
     PrismaModule,
     RealtimeModule,
     SocialModule,
@@ -42,6 +51,7 @@ import { FinanceModule } from './modules/finance/finance.module';
     PaymentsModule,
     GamificationModule,
     AiModule,
+    ContentModule,
     NotificationsModule,
     AdminModule,
   ],

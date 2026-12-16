@@ -44,6 +44,7 @@ class ProgramModifyAiAdvisor {
             temperature: 0.6,
             maxTokens: 180,
             requestTimeout: const Duration(seconds: 8),
+            feature: 'program_modify_advice',
           )
           .timeout(const Duration(seconds: 9));
       final cleaned = text.trim();

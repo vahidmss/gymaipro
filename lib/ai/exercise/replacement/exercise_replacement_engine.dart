@@ -1,5 +1,6 @@
 import 'package:gymaipro/ai/exercise/compatibility/exercise_compatibility_engine.dart';
 import 'package:gymaipro/ai/exercise/fatigue/exercise_fatigue_engine.dart';
+import 'package:gymaipro/ai/exercise/models/exercise_intelligence_enums.dart';
 import 'package:gymaipro/ai/exercise/models/exercise_intelligence_query.dart';
 import 'package:gymaipro/ai/exercise/models/exercise_intelligence_reason.dart';
 import 'package:gymaipro/ai/exercise/models/exercise_profile.dart';
@@ -35,7 +36,11 @@ class ExerciseReplacementEngine {
 
       final samePattern = candidate.movementPattern == original.movementPattern;
       final sameMuscle = _sharesPrimaryMuscle(candidate, original);
-      if (!samePattern && !sameMuscle) continue;
+      if (original.movementPattern == ExerciseMovementPattern.isolation) {
+        if (!sameMuscle) continue;
+      } else {
+        if (!samePattern && !sameMuscle) continue;
+      }
 
       final compatibility = compatibilityEngine.evaluate(
         exercise: candidate,
@@ -128,31 +133,40 @@ class ExerciseReplacementEngine {
         text.contains('deltoid')) {
       return 'shoulder';
     }
-    if (text.contains('پشت') ||
-        text.contains('زیربغل') ||
-        text.contains('لت') ||
-        text.contains('back') ||
-        text.contains('lat')) {
-      return 'back';
-    }
-    if (text.contains('پا') ||
-        text.contains('ران') ||
-        text.contains('چهارسر') ||
+    if (text.contains('پشت پا') ||
+        text.contains('پشت‌ پا') ||
+        text.contains('پشت‌پا') ||
         text.contains('همستر') ||
+        text.contains('چهارسر') ||
+        text.contains('ران') ||
+        text.contains('باسن') ||
         text.contains('ساق') ||
         text.contains('quad') ||
         text.contains('ham') ||
         text.contains('glute') ||
-        text.contains('leg')) {
+        text.contains('calf') ||
+        text.contains('leg') ||
+        (text.contains('پا') && !text.contains('پشت بازو'))) {
       return 'legs';
     }
     if (text.contains('جلو بازو') ||
+        text.contains('جلوبازو') ||
         text.contains('پشت بازو') ||
+        text.contains('پشت‌بازو') ||
         text.contains('بازو') ||
         text.contains('bicep') ||
         text.contains('tricep') ||
         text.contains('arm')) {
       return 'arms';
+    }
+    if (text.contains('پشت') ||
+        text.contains('زیربغل') ||
+        text.contains('زیر بغل') ||
+        text.contains('لت') ||
+        text.contains('کول') ||
+        text.contains('back') ||
+        (text.contains('lat') && !text.contains('lateral'))) {
+      return 'back';
     }
     if (text.contains('شکم') ||
         text.contains('core') ||

@@ -167,7 +167,6 @@ class HeatmapSkill extends CoachRunnableSkill {
   Set<AIIntent> get supportedIntents => const <AIIntent>{
     AIIntent.workoutToday,
     AIIntent.recovery,
-    AIIntent.progressAnalysis,
   };
 
   @override

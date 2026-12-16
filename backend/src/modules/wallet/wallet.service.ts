@@ -98,8 +98,8 @@ export class WalletService {
     const wallet = await this.getWallet(userId);
 
     const updated = await this.prisma.$transaction(async (tx) => {
-      const changed = await tx.wallet.updateMany({ where: { id: wallet.id, balance: { gte: amount } }, data: { balance: { decrement: amount } } });
-      if (changed.count !== 1) throw new BadRequestException('Insufficient wallet balance');
+      const changed = await tx.wallet.updateMany({ where: { id: wallet.id, isFrozen: false, balance: { gte: amount } }, data: { balance: { decrement: amount } } });
+      if (changed.count !== 1) throw new BadRequestException('موجودی کیف پول کافی نیست یا کیف پول مسدود است');
       const w = await tx.wallet.findUniqueOrThrow({ where: { id: wallet.id } });
 
       await tx.walletTransaction.create({

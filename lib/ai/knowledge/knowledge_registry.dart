@@ -258,11 +258,11 @@ class KnowledgeRegistry {
       requiredKnowledge: <KnowledgeRequirement>[
         KnowledgeRequirements.activeProgram,
         KnowledgeRequirements.workoutHistory,
-        KnowledgeRequirements.restrictions,
         KnowledgeRequirements.profileBasics,
         KnowledgeRequirements.goals,
       ],
       optionalKnowledge: <KnowledgeRequirement>[
+        KnowledgeRequirements.restrictions,
         KnowledgeRequirements.equipment,
         KnowledgeRequirements.heatmap,
         KnowledgeRequirements.memory,
@@ -316,9 +316,9 @@ class KnowledgeRegistry {
       description: 'Answer questions about training or the active program.',
       requiredKnowledge: <KnowledgeRequirement>[
         KnowledgeRequirements.currentQuestion,
-        KnowledgeRequirements.activeProgram,
       ],
       optionalKnowledge: <KnowledgeRequirement>[
+        KnowledgeRequirements.activeProgram,
         KnowledgeRequirements.workoutHistory,
         KnowledgeRequirements.heatmap,
         KnowledgeRequirements.profileBasics,
@@ -372,9 +372,9 @@ class KnowledgeRegistry {
         KnowledgeRequirements.workoutHistory,
         KnowledgeRequirements.heatmap,
         KnowledgeRequirements.profileBasics,
-        KnowledgeRequirements.restrictions,
       ],
       optionalKnowledge: <KnowledgeRequirement>[
+        KnowledgeRequirements.restrictions,
         KnowledgeRequirements.recoverySignals,
         KnowledgeRequirements.memory,
       ],
@@ -413,9 +413,9 @@ class KnowledgeRegistry {
       requiredKnowledge: <KnowledgeRequirement>[
         KnowledgeRequirements.currentQuestion,
         KnowledgeRequirements.profileBasics,
-        KnowledgeRequirements.restrictions,
       ],
       optionalKnowledge: <KnowledgeRequirement>[
+        KnowledgeRequirements.restrictions,
         KnowledgeRequirements.goals,
         KnowledgeRequirements.supplements,
         KnowledgeRequirements.memory,

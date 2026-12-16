@@ -1,46 +1,19 @@
 import 'package:flutter/foundation.dart';
-import 'package:gymaipro/config/app_config.dart';
 import 'package:gymaipro/core/backend_client.dart';
 
-/// CORS-safe URLs for Flutter Web (images, WordPress REST, CDN files).
+/// URL helper for Flutter Web media and API resources.
+///
+/// Legacy Supabase `/functions/v1/music-proxy` rewriting was removed; media
+/// hosts now serve direct CORS headers configured by `scripts/fix-music-cdn-cors.sh`.
 abstract final class WebProxyUrl {
   static bool get enabled => kIsWeb;
 
-  static const _allowedHosts = {
-    'dl.gymaipro.ir',
-    'gymaipro.ir',
-    'www.gymaipro.ir',
-    'api.gymaipro.ir',
-  };
+  static bool needsProxy(String url) => false;
 
-  static bool needsProxy(String url) {
-    if (!enabled || url.trim().isEmpty) return false;
-    try {
-      final host = Uri.parse(url).host.toLowerCase();
-      return _allowedHosts.contains(host);
-    } catch (_) {
-      return false;
-    }
-  }
-
-  static String resolve(String url) {
-    if (!needsProxy(url)) return url;
-    final base = AppConfig.apiBaseUrl.replaceFirst(RegExp(r'/$'), '');
-    final anon = AppConfig.apiBaseUrl;
-    return Uri.parse('$base/functions/v1/music-proxy')
-        .replace(
-          queryParameters: {
-            'url': url,
-            'apikey': anon,
-          },
-        )
-        .toString();
-  }
+  static String resolve(String url) => url.trim();
 
   static Map<String, String> fetchHeaders() {
-    final headers = <String, String>{
-      'apikey': AppConfig.apiBaseUrl,
-    };
+    final headers = <String, String>{};
     try {
       final token = GymBackend.instance.client.auth.currentSession?.accessToken;
       if (token != null && token.isNotEmpty) {
@@ -50,5 +23,5 @@ abstract final class WebProxyUrl {
     return headers;
   }
 
-  static Uri proxyUri(Uri original) => Uri.parse(resolve(original.toString()));
+  static Uri proxyUri(Uri original) => original;
 }

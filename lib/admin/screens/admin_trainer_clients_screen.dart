@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
+import 'package:gymaipro/admin/console/admin_safety_dialogs.dart';
+import 'package:gymaipro/admin/services/admin_console_service.dart';
 import 'package:gymaipro/admin/services/admin_service.dart';
 import 'package:gymaipro/theme/app_theme.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -50,10 +52,29 @@ class _AdminTrainerClientsScreenState extends State<AdminTrainerClientsScreen> {
   }
 
   Future<void> _updateStatus(String relationshipId, String newStatus) async {
+    final reason = await showAdminReasonDialog(
+      context,
+      title: 'تغییر وضعیت رابطه مربی و شاگرد',
+      description: 'وضعیت این رابطه به «$newStatus» تغییر خواهد کرد.',
+      confirmLabel: 'ثبت تغییر',
+      destructive: newStatus == 'rejected' || newStatus == 'ended',
+    );
+    if (reason == null || !mounted) return;
     final success = await _adminService.updateTrainerClientStatus(
       relationshipId,
       newStatus,
     );
+    if (success) {
+      await AdminConsoleService.instance.recordAudit(
+        module: 'users',
+        action: 'TRAINER_RELATION_UPDATED',
+        severity: 'warning',
+        targetType: 'trainer_relation',
+        targetId: relationshipId,
+        summary: 'تغییر وضعیت رابطه مربی-شاگرد به $newStatus',
+        reason: reason,
+      );
+    }
     if (mounted) {
       if (success) {
         ScaffoldMessenger.of(context).showSnackBar(

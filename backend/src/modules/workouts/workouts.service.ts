@@ -2,6 +2,7 @@ import { dailyWorkoutItems } from '../../common/daily-log-stats';
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service';
 import { assertCanAssignProgram } from '../../common/program-access';
+import { identitySelect } from '../../common/social-access';
 import { CreateWorkoutLogDto, CreateWorkoutProgramDto, CustomExerciseDto } from './dto/workouts.dto';
 
 @Injectable()
@@ -23,7 +24,7 @@ export class WorkoutsService {
     const limit = Math.min(100, Math.max(1, Number(filters.limit) || 50));
     const skip = (page - 1) * limit;
 
-    const where: any = {};
+    const where: any = { isCustom: false };
 
     if (filters.mainMuscle) {
       where.mainMuscle = { contains: filters.mainMuscle, mode: 'insensitive' };
@@ -41,7 +42,7 @@ export class WorkoutsService {
       ];
     }
 
-    const [total, items] = await Promise.all([
+    const [total, rawItems] = await Promise.all([
       this.prisma.exercise.count({ where }),
       this.prisma.exercise.findMany({
         where,
@@ -50,6 +51,7 @@ export class WorkoutsService {
         orderBy: { id: 'asc' },
       }),
     ]);
+    const items = rawItems.filter((r) => (r.catalogData as Record<string, any> | null)?.is_deleted !== true);
 
     return {
       total,
@@ -67,7 +69,8 @@ export class WorkoutsService {
     const exercise = await this.prisma.exercise.findUnique({
       where: { id },
     });
-    if (!exercise) {
+    const isDeleted = (exercise?.catalogData as Record<string, any> | null)?.is_deleted === true;
+    if (!exercise || exercise.isCustom || isDeleted) {
       throw new NotFoundException('حرکت تمرینی یافت نشد');
     }
     return exercise;
@@ -161,7 +164,7 @@ export class WorkoutsService {
       },
       include: {
         trainer: {
-          include: { profile: true },
+          select: identitySelect,
         },
         days: {
           orderBy: { dayNumber: 'asc' },

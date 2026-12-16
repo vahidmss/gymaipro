@@ -135,69 +135,6 @@ class WalletService {
 
   Future<Wallet?> createUserWallet() => getUserWallet();
 
-  /// شارژ کیف پول
-  Future<bool> chargeWallet({
-    required int amount,
-    required String transactionId,
-    String? description,
-    Map<String, dynamic>? metadata,
-  }) async {
-    final id = transactionId;
-    if (id.isEmpty) return false;
-    final row = await FinanceApi.get('orders/$id');
-    final valid =
-        row['status'] == 'completed' &&
-        row['amount'] == amount &&
-        row['kind'] == 'WALLET_TOPUP';
-    if (valid) await refreshUserWallet();
-    return valid;
-  }
-
-  /// پرداخت از کیف پول
-  /// منطق پرداخت:
-  /// - مبلغ فقط از [available_balance] (موجودی قابل برداشت) کسر می‌شود.
-  /// - همزمان [balance] (کل موجودی) هم به‌همان مقدار کم می‌شود؛
-  ///   رابطه: balance = available_balance + blocked_balance
-  /// - اگر بعد از کسر، هر کدام از available_balance یا balance منفی شود،
-  ///   خطا پرتاب می‌شود (موجودی کافی نیست یا ناسازگاری در دیتا).
-  Future<bool> payFromWallet({
-    required int amount,
-    required String description,
-    String? referenceId,
-    Map<String, dynamic>? metadata,
-  }) async {
-    final id = referenceId;
-    if (id == null || id.isEmpty) return false;
-    final row = await FinanceApi.get('orders/$id');
-    final valid =
-        row['status'] == 'completed' &&
-        row['amount'] == amount &&
-        row['payment_method'] == 'wallet';
-    if (valid) await refreshUserWallet();
-    return valid;
-  }
-
-  /// بازگشت وجه به کیف پول
-  Future<bool> refundToWallet({
-    required int amount,
-    required String transactionId,
-    String? description,
-    Map<String, dynamic>? metadata,
-  }) async {
-    final id = transactionId;
-    if (id.isEmpty) return false;
-    final row = await FinanceApi.get('orders/$id');
-    final valid = row['status'] == 'refunded' && row['amount'] == amount;
-    if (valid) await refreshUserWallet();
-    return valid;
-  }
-
-  /// اضافه کردن پاداش به کیف پول
-
-  /// مسدود کردن مبلغی از کیف پول
-
-  /// آزاد کردن مبلغ مسدود شده
-
   /// بارگذاری یک‌جا: کیف پول + تراکنش‌های اخیر (بدون fetch تکراری wallet)
   Future<
     ({

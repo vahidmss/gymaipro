@@ -9,9 +9,11 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiQuery, ApiTags } from '@nestjs/swagger';
+import { Role } from '@prisma/client';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
-import { Public } from '../../common/decorators/roles.decorator';
+import { Public, Roles } from '../../common/decorators/roles.decorator';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
+import { RolesGuard } from '../../common/guards/roles.guard';
 import { CreateFoodDto, CreateMealPlanDto, LogMealDto } from './dto/nutrition.dto';
 import { NutritionService } from './nutrition.service';
 
@@ -46,7 +48,9 @@ export class NutritionController {
   }
 
   @Post('foods')
-  @ApiOperation({ summary: 'افزودن غذای جدید به بانک غذاها' })
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(Role.ADMIN)
+  @ApiOperation({ summary: 'افزودن غذای جدید به بانک غذاها (فقط مدیر)' })
   async createFood(@Body() dto: CreateFoodDto) {
     return this.nutritionService.createFood(dto);
   }

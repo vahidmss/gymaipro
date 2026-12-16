@@ -1,13 +1,8 @@
-﻿import 'dart:convert';
-
 import 'package:gymaipro/academy/models/article.dart';
-import 'package:gymaipro/config/app_config.dart';
-import 'package:gymaipro/network/wordpress_http.dart';
+import 'package:gymaipro/core/api_client.dart';
 import 'package:gymaipro/utils/cache_service.dart';
 
 class ArticleService {
-  static String get _baseUrl =>
-      '${AppConfig.wordpressApiOrigin}/wp-json/wp/v2/coaches-article?_embed=true';
   static const String _cacheKey = 'academy_articles';
   static const Duration _cacheExpiry = Duration(minutes: 15);
 
@@ -31,16 +26,13 @@ class ArticleService {
       }
     }
 
-    final uri = Uri.parse('$_baseUrl&per_page=$perPage&page=$page');
-    final response = await wordpressGet(
-      uri,
-      headers: {'Accept': 'application/json'},
+    final response = await ApiClient.instance.get<List<dynamic>>(
+      '/content/articles',
+      queryParameters: {'page': page, 'per_page': perPage},
     );
 
-    if (response.statusCode == 200) {
-      final List<dynamic> decoded =
-          json.decode(utf8.decode(response.bodyBytes)) as List<dynamic>;
-      final articles = Article.listFromWordPress(decoded);
+    if (response.statusCode == 200 && response.data != null) {
+      final articles = Article.listFromWordPress(response.data!);
 
       // Cache first page
       if (page == 1) {
@@ -54,18 +46,12 @@ class ArticleService {
   }
 
   static Future<Article> fetchArticleById(int id) async {
-    final uri = Uri.parse(
-      '${AppConfig.wordpressApiOrigin}/wp-json/wp/v2/coaches-article/$id?_embed=true',
-    );
-    final response = await wordpressGet(
-      uri,
-      headers: {'Accept': 'application/json'},
+    final response = await ApiClient.instance.get<Map<String, dynamic>>(
+      '/content/articles/$id',
     );
 
-    if (response.statusCode == 200) {
-      final Map<String, dynamic> decoded =
-          json.decode(utf8.decode(response.bodyBytes)) as Map<String, dynamic>;
-      return Article.fromWordPressJson(decoded);
+    if (response.statusCode == 200 && response.data != null) {
+      return Article.fromWordPressJson(response.data!);
     }
     throw Exception('Failed to load article $id: ${response.statusCode}');
   }

@@ -83,7 +83,7 @@ export class ReferralDataService {
         { referrer_id: referrer.id },
       );
       return { success: true };
-    });
+    }, "referrals");
   }
   async summary(actor: string, q: any) {
     const db = this.finance.store.prisma;

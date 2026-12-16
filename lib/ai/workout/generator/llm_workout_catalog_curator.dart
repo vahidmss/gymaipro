@@ -1,3 +1,4 @@
+import 'package:gymaipro/ai/exercise/ai_exercise_muscle_normalizer.dart';
 import 'package:gymaipro/ai/exercise/models/exercise_intelligence_query.dart';
 import 'package:gymaipro/ai/exercise/models/exercise_profile_mapper.dart';
 import 'package:gymaipro/ai/exercise/safety/exercise_safety_engine.dart';
@@ -49,7 +50,11 @@ abstract final class LlmWorkoutCatalogCurator {
           )) {
         continue;
       }
-      if (_matchesEquipment(exercise.equipment, tokens)) {
+      if (_matchesEquipment(
+        exercise.equipment,
+        tokens,
+        exerciseName: exercise.name,
+      )) {
         matched.add(exercise);
       } else {
         rest.add(exercise);
@@ -112,16 +117,89 @@ abstract final class LlmWorkoutCatalogCurator {
     return false;
   }
 
-  static bool _matchesEquipment(String rawEquipment, List<String> tokens) {
+  static bool _matchesEquipment(
+    String rawEquipment,
+    List<String> tokens, {
+    String exerciseName = '',
+  }) {
     if (tokens.isEmpty) return true;
     final equipment = rawEquipment.trim().toLowerCase();
-    if (equipment.isEmpty) return true;
 
     final joined = tokens.join(' ').toLowerCase();
     final isFullGym =
         joined.contains('باشگاه کامل') ||
-        (joined.contains('هالتر') && joined.contains('دمبل'));
+        joined.contains('full gym') ||
+        joined.contains('full_gym') ||
+        joined.contains('همه تجهیزات');
     if (isFullGym) return true;
+
+    final hasMachineOrCable =
+        joined.contains('دستگاه') ||
+        joined.contains('ماشین') ||
+        joined.contains('کابل') ||
+        joined.contains('سیم') ||
+        joined.contains('باشگاه') ||
+        joined.contains('machine') ||
+        joined.contains('cable');
+    final hasFreeWeight =
+        joined.contains('دمبل') ||
+        joined.contains('هالتر') ||
+        joined.contains('کتل') ||
+        joined.contains('dumbbell') ||
+        joined.contains('barbell') ||
+        joined.contains('kettlebell');
+    final isBodyweightOnly =
+        !hasMachineOrCable &&
+        !hasFreeWeight &&
+        (joined.contains('بدون') ||
+            joined.contains('وزن بدن') ||
+            joined.contains('خانه') ||
+            joined.contains('bodyweight'));
+
+    // Reject mislabeled "بدون تجهیزات" catalog rows whose names clearly require
+    // gym machines, cables, barbells, or dumbbells.
+    if (isBodyweightOnly &&
+        exerciseName.isNotEmpty &&
+        AiExerciseMuscleNormalizer.looksLikeGymMachineOrCable(exerciseName)) {
+      return false;
+    }
+
+    // Home free-weight setups (e.g., dumbbell + barbell without gym machines/cables)
+    // must not receive commercial machine/cable exercises.
+    if (!hasMachineOrCable && exerciseName.isNotEmpty) {
+      final n = exerciseName.toLowerCase();
+      const commercialOnlyTokens = <String>[
+        'دستگاه',
+        'ماشین',
+        'پرس پا',
+        'جلو پا',
+        'پشت پا خوابیده',
+        'پشت پا نشسته',
+        'اسمیت',
+        'هاک',
+        'هک اسکوات',
+        'پک دک',
+        'کابل',
+        'سیم‌کش',
+        'سیم کش',
+        'لت پول',
+        'لت‌پول',
+        'کراس اور',
+        'کراس‌اور',
+        'machine',
+        'cable',
+        'smith',
+        'leg press',
+        'leg extension',
+        'pulldown',
+        'pec deck',
+      ];
+      if (commercialOnlyTokens.any(n.contains)) {
+        return false;
+      }
+    }
+
+    if (equipment.isEmpty) return true;
 
     for (final token in tokens) {
       final t = token.trim().toLowerCase();

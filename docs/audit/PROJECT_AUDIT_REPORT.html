@@ -1,0 +1,726 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>GymAI Pro — 360° Forensic &amp; Roundtable Audit Report</title>
+<style>
+  :root {
+    --bg: #0b0f17;
+    --panel: #121826;
+    --panel2: #182032;
+    --border: #263147;
+    --text: #e6edf7;
+    --muted: #94a3b8;
+    --crit: #ef4444;
+    --high: #f97316;
+    --med: #eab308;
+    --low: #38bdf8;
+    --ok: #22c55e;
+    --accent: #6366f1;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+    background: var(--bg); color: var(--text); line-height: 1.55;
+  }
+  .wrap { max-width: 1280px; margin: 0 auto; padding: 28px 20px 64px; }
+  header {
+    background: linear-gradient(135deg, #131b2e 0%, #1d1633 100%);
+    border: 1px solid var(--border); border-radius: 16px; padding: 26px 28px; margin-bottom: 24px;
+  }
+  .top-row { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start; gap: 16px; }
+  h1 { margin: 0 0 6px; font-size: 1.65rem; letter-spacing: -0.02em; }
+  .subtitle { color: var(--muted); font-size: 0.92rem; }
+  .verdict {
+    background: rgba(239, 68, 68, 0.16); color: #fca5a5; border: 1px solid rgba(239, 68, 68, 0.45);
+    padding: 10px 16px; border-radius: 12px; font-weight: 700; font-size: 0.92rem; text-align: center;
+  }
+  .verdict .big { display: block; font-size: 1.5rem; color: #fff; margin-top: 2px; }
+  .meta-bar { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 16px; }
+  .chip {
+    background: rgba(255,255,255,0.05); border: 1px solid var(--border);
+    border-radius: 999px; padding: 4px 12px; font-size: 0.8rem; color: var(--muted);
+  }
+  .chip strong { color: var(--text); }
+  h2 { font-size: 1.18rem; margin: 28px 0 14px; color: #f8fafc; display: flex; align-items: center; gap: 8px; }
+  .grid-4 { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px; }
+  .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 16px; }
+  .card {
+    background: var(--panel); border: 1px solid var(--border); border-radius: 14px; padding: 16px 18px;
+  }
+  .score-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 8px; }
+  .score-val { font-size: 1.35rem; font-weight: 800; }
+  .bar { height: 7px; background: #1e293b; border-radius: 999px; overflow: hidden; margin: 8px 0; }
+  .bar > span { display: block; height: 100%; border-radius: 999px; }
+  .badge {
+    display: inline-block; padding: 2px 9px; border-radius: 999px; font-size: 0.72rem; font-weight: 700; letter-spacing: 0.03em;
+  }
+  .b-CRITICAL, .b-FAIL, .b-NO-GO { background: rgba(239,68,68,.18); color: #fca5a5; border: 1px solid rgba(239,68,68,.4); }
+  .b-HIGH, .b-COUPLED, .b-REFACTOR, .b-WARN { background: rgba(249,115,22,.18); color: #fdba74; border: 1px solid rgba(249,115,22,.4); }
+  .b-MEDIUM, .b-CONDITIONAL { background: rgba(234,179,8,.16); color: #fde047; border: 1px solid rgba(234,179,8,.38); }
+  .b-LOW, .b-INFO { background: rgba(56,189,248,.16); color: #7dd3fc; border: 1px solid rgba(56,189,248,.38); }
+  .b-PASS, .b-SAFE { background: rgba(34,197,94,.16); color: #86efac; border: 1px solid rgba(34,197,94,.4); }
+  .kpi-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 18px; }
+  @media (max-width: 720px) { .kpi-row { grid-template-columns: repeat(2, 1fr); } }
+  .kpi { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 14px 16px; cursor: pointer; transition: border-color .15s; }
+  .kpi:hover { border-color: var(--accent); }
+  .kpi .num { font-size: 1.9rem; font-weight: 800; line-height: 1.1; }
+  .kpi .lbl { font-size: 0.78rem; color: var(--muted); text-transform: uppercase; letter-spacing: .05em; }
+  table { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
+  th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--border); vertical-align: top; }
+  th { color: var(--muted); font-weight: 600; font-size: 0.78rem; text-transform: uppercase; letter-spacing: .04em; background: rgba(255,255,255,0.02); }
+  code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.82em; background: rgba(255,255,255,0.06); padding: 2px 6px; border-radius: 5px; color: #cbd5e1; word-break: break-word; }
+  .controls { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 16px; align-items: center; }
+  input[type=search], select {
+    background: var(--panel); color: var(--text); border: 1px solid var(--border);
+    border-radius: 10px; padding: 9px 13px; font-size: 0.88rem; outline: none;
+  }
+  input[type=search] { flex: 1; min-width: 220px; }
+  input[type=search]:focus, select:focus { border-color: var(--accent); }
+  .finding {
+    background: var(--panel); border: 1px solid var(--border); border-left: 4px solid var(--border);
+    border-radius: 12px; padding: 16px 18px; margin-bottom: 14px;
+  }
+  .finding[data-sev="CRITICAL"] { border-left-color: var(--crit); }
+  .finding[data-sev="HIGH"] { border-left-color: var(--high); }
+  .finding[data-sev="MEDIUM"] { border-left-color: var(--med); }
+  .finding[data-sev="LOW"] { border-left-color: var(--low); }
+  .f-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 8px; }
+  .f-title { font-weight: 700; font-size: 1.02rem; }
+  .f-tags { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+  .f-loc { color: var(--muted); font-size: 0.82rem; margin-bottom: 10px; }
+  .tri { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; margin-top: 8px; }
+  .tri-box { background: var(--panel2); border: 1px solid var(--border); border-radius: 10px; padding: 11px 13px; font-size: 0.87rem; }
+  .tri-box .t-lbl { font-size: 0.72rem; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; margin-bottom: 5px; display: block; }
+  .t-fact { color: #7dd3fc; }
+  .t-inf { color: #fdba74; }
+  .t-rec { color: #86efac; }
+  ul.clean { margin: 0; padding-left: 18px; }
+  ul.clean li { margin-bottom: 7px; font-size: 0.9rem; color: #dbe5f3; }
+  .muted { color: var(--muted); font-size: 0.85rem; }
+  footer { margin-top: 36px; text-align: center; color: var(--muted); font-size: 0.82rem; border-top: 1px solid var(--border); padding-top: 18px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="top-row">
+      <div>
+        <h1>GymAI Pro — 360° Specialist Roundtable &amp; Forensic Audit</h1>
+        <div class="subtitle">Multi-Agent Principal Assessment: Security Red-Team · Backend Architecture · Finance &amp; DB · Flutter Decoupling · Edge/AI/DevOps</div>
+      </div>
+      <div class="verdict">
+        NO-GO FOR PRODUCTION (Until P0 Gate Cleared)
+        <span class="big">4.1 / 10</span>
+      </div>
+    </div>
+    <div class="meta-bar">
+      <span class="chip">Workspace: <strong>d:\gymaipro</strong></span>
+      <span class="chip">Date: <strong>2026-12-16</strong></span>
+      <span class="chip">Branch: <strong>main...origin/main [ahead 4]</strong></span>
+      <span class="chip">HEAD: <strong>2ed8c32</strong></span>
+      <span class="chip">Companion Docs: <strong>docs/audit/README.md (01–06)</strong></span>
+    </div>
+  </header>
+
+  <h2>1. 360° Specialist Scorecard (Post-Roundtable Consensus)</h2>
+  <div class="grid-4">
+    <div class="card">
+        <div class="score-head">
+          <strong>Security Red-Team Auditor</strong>
+          <span class="badge b-NO-GO">NO-GO</span>
+        </div>
+        <div class="score-val" style="color:var(--high)">4.2 <span class="muted">/ 10</span></div>
+        <div class="bar"><span style="width:42%;background:var(--high)"></span></div>
+        <div class="muted">Adjusted 5.8 -&gt; 4.2 after Secret.docx Git commit, Zibal sandbox &amp; AI/Escrow findings</div>
+      </div><div class="card">
+        <div class="score-head">
+          <strong>Backend Cleanliness</strong>
+          <span class="badge b-REFACTOR">REFACTOR</span>
+        </div>
+        <div class="score-val" style="color:var(--high)">4.0 <span class="muted">/ 10</span></div>
+        <div class="bar"><span style="width:40%;background:var(--high)"></span></div>
+        <div class="muted">Two-era hybrid monolith, 70/92 untyped @Body, TS strict off, 4 god files</div>
+      </div><div class="card">
+        <div class="score-head">
+          <strong>Backend-Flutter Decoupling</strong>
+          <span class="badge b-COUPLED">COUPLED</span>
+        </div>
+        <div class="score-val" style="color:var(--high)">4.0 <span class="muted">/ 10</span></div>
+        <div class="bar"><span style="width:40%;background:var(--high)"></span></div>
+        <div class="muted">Backend 3.5 / Flutter 4.5 — test reads ../lib/, 748MB NDK, 36 shim files, 27 WP files</div>
+      </div><div class="card">
+        <div class="score-head">
+          <strong>Backend Prod Readiness</strong>
+          <span class="badge b-NO-GO">NO-GO</span>
+        </div>
+        <div class="score-val" style="color:var(--crit)">3.0 <span class="muted">/ 10</span></div>
+        <div class="bar"><span style="width:30%;background:var(--crit)"></span></div>
+        <div class="muted">Global advisory lock, 7,001-query DoS, in-memory WS/AI, local disk uploads</div>
+      </div><div class="card">
+        <div class="score-head">
+          <strong>Finance &amp; Data Integrity</strong>
+          <span class="badge b-NO-GO">NO-GO</span>
+        </div>
+        <div class="score-val" style="color:var(--med)">5.5 <span class="muted">/ 10</span></div>
+        <div class="bar"><span style="width:55%;background:var(--med)"></span></div>
+        <div class="muted">Strong new finance base, blocked by C1 double-spend, C2 Zibal stranding, C3 10x admin bug, C4 1B Rial deadlock</div>
+      </div><div class="card">
+        <div class="score-head">
+          <strong>Flutter Code Quality</strong>
+          <span class="badge b-CONDITIONAL">CONDITIONAL</span>
+        </div>
+        <div class="score-val" style="color:var(--med)">5.5 <span class="muted">/ 10</span></div>
+        <div class="bar"><span style="width:55%;background:var(--med)"></span></div>
+        <div class="muted">571/571 tests pass, 0 analyze errors; 215 files &gt;400L, 5x Provider dispose bugs, Web NO-GO</div>
+      </div><div class="card">
+        <div class="score-head">
+          <strong>Edge / AI / Realtime</strong>
+          <span class="badge b-NO-GO">NO-GO</span>
+        </div>
+        <div class="score-val" style="color:var(--crit)">3.5 <span class="muted">/ 10</span></div>
+        <div class="bar"><span style="width:35%;background:var(--crit)"></span></div>
+        <div class="muted">CF relay 401 disconnect, 0 FCM backend, Payamito RetStatus bug, dto.injuries dropped</div>
+      </div><div class="card">
+        <div class="score-head">
+          <strong>DevOps &amp; Release Maturity</strong>
+          <span class="badge b-NO-GO">NO-GO</span>
+        </div>
+        <div class="score-val" style="color:var(--crit)">3.5 <span class="muted">/ 10</span></div>
+        <div class="bar"><span style="width:35%;background:var(--crit)"></span></div>
+        <div class="muted">Zero CI/Docker, Secret.docx in git, broken release/CDN scripts, severe doc drift</div>
+      </div>
+  </div>
+
+  <h2>2. Executed Ground-Truth Baselines</h2>
+  <div class="card" style="overflow-x:auto">
+    <table>
+      <thead><tr><th>Check</th><th>Command</th><th>Status</th><th>Verified Result</th></tr></thead>
+      <tbody>
+        <tr>
+          <td><strong>Backend Build</strong></td>
+          <td><code>npm --prefix backend run build</code></td>
+          <td><span class="badge b-PASS">PASS</span></td>
+          <td>nest build exit 0</td>
+        </tr><tr>
+          <td><strong>Backend Typecheck</strong></td>
+          <td><code>npx tsc -p backend/tsconfig.json --noEmit</code></td>
+          <td><span class="badge b-PASS">PASS</span></td>
+          <td>0 errors (caveat: strictNullChecks &amp; noImplicitAny are false)</td>
+        </tr><tr>
+          <td><strong>Backend Tests</strong></td>
+          <td><code>npm --prefix backend test</code></td>
+          <td><span class="badge b-PASS">PASS</span></td>
+          <td>22/22 passed (0 fail, 0 skip, 11.2s; reads ../lib/debug/debug_test_accounts.dart)</td>
+        </tr><tr>
+          <td><strong>Flutter Unit Tests</strong></td>
+          <td><code>flutter test --no-pub</code></td>
+          <td><span class="badge b-PASS">PASS</span></td>
+          <td>571/571 passed (0 fail, 0 skip, 3m32s)</td>
+        </tr><tr>
+          <td><strong>Flutter Analyze</strong></td>
+          <td><code>flutter analyze --no-pub</code></td>
+          <td><span class="badge b-WARN">WARN</span></td>
+          <td>0 errors, 0 warnings, 5,460 info (1,392 bare catch, 572 unawaited/discarded futures)</td>
+        </tr><tr>
+          <td><strong>Integration Audit</strong></td>
+          <td><code>node tool/audit_backend_integration.cjs</code></td>
+          <td><span class="badge b-WARN">WARN</span></td>
+          <td>210 backend ops, 62 tables, 454 .from() sites (3 unmatched), 13 RPCs, 5 functions (DB offline: P1008)</td>
+        </tr><tr>
+          <td><strong>Git Secret History</strong></td>
+          <td><code>git log --all --name-only</code></td>
+          <td><span class="badge b-FAIL">FAIL</span></td>
+          <td>Secret.docx committed in b0b3c5055 (origin/main); .env*, key.properties, firebase SA clean</td>
+        </tr><tr>
+          <td><strong>Repo Scale Metrics</strong></td>
+          <td><code>static AST/regex scan</code></td>
+          <td><span class="badge b-INFO">INFO</span></td>
+          <td>Flutter: 1,169 files (294,168 LOC, 46 &gt;1,000L); Backend: 96 TS files (11,313 LOC, 17 modules)</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h2>3. Deduplicated Findings Register (25 Root-Cause Clusters)</h2>
+  <div class="kpi-row">
+    <div class="kpi" onclick="setSev('CRITICAL')"><div class="num" style="color:var(--crit)">11</div><div class="lbl">Critical (P0)</div></div>
+    <div class="kpi" onclick="setSev('HIGH')"><div class="num" style="color:var(--high)">11</div><div class="lbl">High (P1)</div></div>
+    <div class="kpi" onclick="setSev('MEDIUM')"><div class="num" style="color:var(--med)">2</div><div class="lbl">Medium (P2)</div></div>
+    <div class="kpi" onclick="setSev('LOW')"><div class="num" style="color:var(--low)">1</div><div class="lbl">Low / Debt (P3)</div></div>
+  </div>
+
+  <div class="controls">
+    <input type="search" id="q" placeholder="Filter findings by ID, file path, symbol, domain, or keyword..." oninput="applyFilters()" />
+    <select id="sev" onchange="applyFilters()">
+      <option value="">All Severities</option>
+      <option value="CRITICAL">CRITICAL</option>
+      <option value="HIGH">HIGH</option>
+      <option value="MEDIUM">MEDIUM</option>
+      <option value="LOW">LOW</option>
+    </select>
+    <select id="prio" onchange="applyFilters()">
+      <option value="">All Priorities</option>
+      <option value="P0">P0</option>
+      <option value="P1">P1</option>
+      <option value="P2">P2</option>
+      <option value="P3">P3</option>
+    </select>
+    <span class="muted" id="countLabel"></span>
+  </div>
+
+  <div id="findingsList">
+    <article class="finding" data-sev="CRITICAL" data-prio="P0" data-text="sec-00 unencrypted secret.docx committed to git history (origin/main) security / devops secret.docx (commit b0b3c50551773e0fdbfdca9ab6409083fbdf380f), .gitignore unencrypted 19,584-byte, 8-page word document secret.docx is tracked in git on main and origin/main and omitted from .gitignore. redacted category scanning confirms passwords/passphrases, api keys/tokens, database/supabase urls, jwt-like tokens, and server ips/ssh. anyone with repository/clone/backup access can compromise production infrastructure, databases, and third-party apis. assume 100% compromise: rotate every secret/ssh/db/api credential referenced inside, move to a vault, add secret.docx and *.docx to .gitignore, and purge history via git filter-repo --invert-paths --path secret.docx + force-push.">
+      <div class="f-head">
+        <div class="f-title"><span style="color:var(--muted)">[SEC-00]</span> Unencrypted Secret.docx Committed to Git History (origin/main)</div>
+        <div class="f-tags">
+          <span class="badge b-CRITICAL">CRITICAL</span>
+          <span class="badge b-INFO">P0</span>
+          <span class="badge b-PASS">CONFIRMED</span>
+          <span class="chip">Security / DevOps</span>
+        </div>
+      </div>
+      <div class="f-loc">Location: <code>Secret.docx (commit b0b3c50551773e0fdbfdca9ab6409083fbdf380f), .gitignore</code></div>
+      <div class="tri">
+        <div class="tri-box"><span class="t-lbl t-fact">FACT (Verified Evidence)</span>Unencrypted 19,584-byte, 8-page Word document Secret.docx is tracked in Git on main and origin/main and omitted from .gitignore. Redacted category scanning confirms passwords/passphrases, API keys/tokens, database/Supabase URLs, JWT-like tokens, and server IPs/SSH.</div>
+        <div class="tri-box"><span class="t-lbl t-inf">INFERENCE (Impact / Exploit)</span>Anyone with repository/clone/backup access can compromise production infrastructure, databases, and third-party APIs.</div>
+        <div class="tri-box"><span class="t-lbl t-rec">RECOMMENDATION (Root Fix)</span>Assume 100% compromise: rotate every secret/SSH/DB/API credential referenced inside, move to a vault, add Secret.docx and *.docx to .gitignore, and purge history via git filter-repo --invert-paths --path Secret.docx + force-push.</div>
+      </div>
+    </article><article class="finding" data-sev="CRITICAL" data-prio="P0" data-text="sec-01 hardcoded jwt_refresh_secret fallback (no startup guard) + concrete .env.example secrets security / auth backend/src/modules/auth/auth.service.ts:275,310; auth.module.ts:16; jwt.strategy.ts:23; backend/.env.example:9-10,21 auth.service.ts falls back to a hardcoded jwt_refresh_secret string matching backend/.env.example:10 and is never validated via getorthrow at startup (unlike jwt_secret via storage.service.ts:17). backend/.env.example also ships realistic non-placeholder jwt secrets and zibal_merchant_id. if jwt_refresh_secret is omitted in production (or copied from .env.example), any attacker can forge an hs256 refresh token for any admin uuid and exchange it at @public() post /api/auth/refresh for full admin takeover. delete all hardcoded jwt fallbacks, add fail-fast zod/joi validation in configmodule.forroot (distinct &gt;=32-byte secrets, reject example values), and blank out secrets in backend/.env.example.">
+      <div class="f-head">
+        <div class="f-title"><span style="color:var(--muted)">[SEC-01]</span> Hardcoded JWT_REFRESH_SECRET Fallback (No Startup Guard) + Concrete .env.example Secrets</div>
+        <div class="f-tags">
+          <span class="badge b-CRITICAL">CRITICAL</span>
+          <span class="badge b-INFO">P0</span>
+          <span class="badge b-PASS">CONFIRMED</span>
+          <span class="chip">Security / Auth</span>
+        </div>
+      </div>
+      <div class="f-loc">Location: <code>backend/src/modules/auth/auth.service.ts:275,310; auth.module.ts:16; jwt.strategy.ts:23; backend/.env.example:9-10,21</code></div>
+      <div class="tri">
+        <div class="tri-box"><span class="t-lbl t-fact">FACT (Verified Evidence)</span>auth.service.ts falls back to a hardcoded JWT_REFRESH_SECRET string matching backend/.env.example:10 and is NEVER validated via getOrThrow at startup (unlike JWT_SECRET via storage.service.ts:17). backend/.env.example also ships realistic non-placeholder JWT secrets and ZIBAL_MERCHANT_ID.</div>
+        <div class="tri-box"><span class="t-lbl t-inf">INFERENCE (Impact / Exploit)</span>If JWT_REFRESH_SECRET is omitted in production (or copied from .env.example), any attacker can forge an HS256 refresh token for any admin UUID and exchange it at @Public() POST /api/auth/refresh for full admin takeover.</div>
+        <div class="tri-box"><span class="t-lbl t-rec">RECOMMENDATION (Root Fix)</span>Delete all hardcoded JWT fallbacks, add fail-fast Zod/Joi validation in ConfigModule.forRoot (distinct &gt;=32-byte secrets, reject example values), and blank out secrets in backend/.env.example.</div>
+      </div>
+    </article><article class="finding" data-sev="CRITICAL" data-prio="P0" data-text="sec-02 fail-open otp disclosure (devcode whenever node_env !== 'production') &amp; debug-account vps edge case security / auth backend/src/modules/auth/auth.service.ts:98-104; sms.service.ts:56-65; debug-accounts.ts:15-24 sendotp returns devcode in json whenever node_env !== 'production' for any phone number (including real admins). additionally, debug-accounts.ts checks (loopback host + loopback postgres /gymai) all pass on a vps behind nginx with local postgres if node_env=development and sms_transport=console ever leak. any unset/misspelled/staging node_env lets unauthenticated attackers obtain valid 6-digit otps for any account, achieving zero-interaction account takeover. gate devcode fail-closed on localdebugaccountsenabled &amp;&amp; islocaldebugaccount; require explicit enable_local_debug_accounts=true and abort if any prod env vars (cors_origins, payments_enabled, sms_api_username) exist.">
+      <div class="f-head">
+        <div class="f-title"><span style="color:var(--muted)">[SEC-02]</span> Fail-Open OTP Disclosure (devCode Whenever NODE_ENV !== 'production') &amp; Debug-Account VPS Edge Case</div>
+        <div class="f-tags">
+          <span class="badge b-CRITICAL">CRITICAL</span>
+          <span class="badge b-INFO">P0</span>
+          <span class="badge b-PASS">CONFIRMED</span>
+          <span class="chip">Security / Auth</span>
+        </div>
+      </div>
+      <div class="f-loc">Location: <code>backend/src/modules/auth/auth.service.ts:98-104; sms.service.ts:56-65; debug-accounts.ts:15-24</code></div>
+      <div class="tri">
+        <div class="tri-box"><span class="t-lbl t-fact">FACT (Verified Evidence)</span>sendOtp returns devCode in JSON whenever NODE_ENV !== 'production' for ANY phone number (including real admins). Additionally, debug-accounts.ts checks (loopback HOST + loopback Postgres /GymAI) all pass on a VPS behind Nginx with local Postgres if NODE_ENV=development and SMS_TRANSPORT=console ever leak.</div>
+        <div class="tri-box"><span class="t-lbl t-inf">INFERENCE (Impact / Exploit)</span>Any unset/misspelled/staging NODE_ENV lets unauthenticated attackers obtain valid 6-digit OTPs for any account, achieving zero-interaction account takeover.</div>
+        <div class="tri-box"><span class="t-lbl t-rec">RECOMMENDATION (Root Fix)</span>Gate devCode fail-closed on localDebugAccountsEnabled &amp;&amp; isLocalDebugAccount; require explicit ENABLE_LOCAL_DEBUG_ACCOUNTS=true and abort if any prod env vars (CORS_ORIGINS, PAYMENTS_ENABLED, SMS_API_USERNAME) exist.</div>
+      </div>
+    </article><article class="finding" data-sev="CRITICAL" data-prio="P0" data-text="sec-03 zero global rate limiting, no otp attempt lockout &amp; unrevocable 30-day refresh tokens security / auth backend/src/app.module.ts; auth.service.ts:67-135,272-318; auth.controller.ts:1-60 @nestjs/throttler is not installed; verifyotp has no failed-attempt limit or lockout and resend does not invalidate prior unexpired otps; access tokens live 7d and refresh tokens live 30d statelessly without db storage, rotation, typ/jti claims, or post /auth/logout. enables high-speed otp brute-forcing, sms credit bombing, and permanent post-logout account takeover (including wallet drain/payouts) from any stolen refresh token. install redis-backed @nestjs/throttler, cap otp at 5 failed tries and invalidate prior otps on resend, shrink access ttl to 15m, persist hashed refresh token families in postgresql with rotation/reuse detection, add /auth/logout, and add otp step-up on payouts/transfers.">
+      <div class="f-head">
+        <div class="f-title"><span style="color:var(--muted)">[SEC-03]</span> Zero Global Rate Limiting, No OTP Attempt Lockout &amp; Unrevocable 30-Day Refresh Tokens</div>
+        <div class="f-tags">
+          <span class="badge b-CRITICAL">CRITICAL</span>
+          <span class="badge b-INFO">P0</span>
+          <span class="badge b-PASS">CONFIRMED</span>
+          <span class="chip">Security / Auth</span>
+        </div>
+      </div>
+      <div class="f-loc">Location: <code>backend/src/app.module.ts; auth.service.ts:67-135,272-318; auth.controller.ts:1-60</code></div>
+      <div class="tri">
+        <div class="tri-box"><span class="t-lbl t-fact">FACT (Verified Evidence)</span>@nestjs/throttler is not installed; verifyOtp has no failed-attempt limit or lockout and resend does not invalidate prior unexpired OTPs; access tokens live 7d and refresh tokens live 30d statelessly without DB storage, rotation, typ/jti claims, or POST /auth/logout.</div>
+        <div class="tri-box"><span class="t-lbl t-inf">INFERENCE (Impact / Exploit)</span>Enables high-speed OTP brute-forcing, SMS credit bombing, and permanent post-logout account takeover (including wallet drain/payouts) from any stolen refresh token.</div>
+        <div class="tri-box"><span class="t-lbl t-rec">RECOMMENDATION (Root Fix)</span>Install Redis-backed @nestjs/throttler, cap OTP at 5 failed tries and invalidate prior OTPs on resend, shrink access TTL to 15m, persist hashed refresh token families in PostgreSQL with rotation/reuse detection, add /auth/logout, and add OTP step-up on payouts/transfers.</div>
+      </div>
+    </article><article class="finding" data-sev="CRITICAL" data-prio="P0" data-text="fin-c1 money creation (double-spend), partial-delivery freebie &amp; admin freeze bypass in cancelpurchase() finance &amp; data backend/src/modules/finance/finance.service.ts:807-870,1084-1101,658-669; trainer-data.service.ts:46-68 admin escrowaction('release') credits trainerfinanceaccount.balancerial and sets releasedat without requiring/setting programsentat. cancelpurchase() never checks releasedat, escrowstatus === 'frozen', or partial metadata.deliveries, and never debits trainerfinanceaccount.balancerial. both trainer and athlete can keep/withdraw 100% of the same payment (literal money creation); athletes can extract a free workout program from a partially delivered package + 100% refund; trainers can bypass an admin fraud freeze. block cancelpurchase whenever releasedat != null, escrowstatus in ('frozen','withdrawable'), metadata.deliveries is non-empty, or relation.startdate != null; require or atomically set programsentat on admin early release.">
+      <div class="f-head">
+        <div class="f-title"><span style="color:var(--muted)">[FIN-C1]</span> Money Creation (Double-Spend), Partial-Delivery Freebie &amp; Admin Freeze Bypass in cancelPurchase()</div>
+        <div class="f-tags">
+          <span class="badge b-CRITICAL">CRITICAL</span>
+          <span class="badge b-INFO">P0</span>
+          <span class="badge b-PASS">CONFIRMED</span>
+          <span class="chip">Finance &amp; Data</span>
+        </div>
+      </div>
+      <div class="f-loc">Location: <code>backend/src/modules/finance/finance.service.ts:807-870,1084-1101,658-669; trainer-data.service.ts:46-68</code></div>
+      <div class="tri">
+        <div class="tri-box"><span class="t-lbl t-fact">FACT (Verified Evidence)</span>Admin escrowAction('release') credits trainerFinanceAccount.balanceRial and sets releasedAt without requiring/setting programSentAt. cancelPurchase() never checks releasedAt, escrowStatus === 'frozen', or partial metadata.deliveries, and never debits trainerFinanceAccount.balanceRial.</div>
+        <div class="tri-box"><span class="t-lbl t-inf">INFERENCE (Impact / Exploit)</span>Both trainer and athlete can keep/withdraw 100% of the same payment (literal money creation); athletes can extract a free workout program from a partially delivered package + 100% refund; trainers can bypass an admin fraud freeze.</div>
+        <div class="tri-box"><span class="t-lbl t-rec">RECOMMENDATION (Root Fix)</span>Block cancelPurchase whenever releasedAt != null, escrowStatus IN ('frozen','withdrawable'), metadata.deliveries is non-empty, or relation.startDate != null; require or atomically set programSentAt on admin early release.</div>
+      </div>
+    </article><article class="finding" data-sev="CRITICAL" data-prio="P0" data-text="fin-c2 permanent stranding of settled zibal payments + post-delivery hard-delete fraud finance &amp; data backend/src/modules/finance/finance.service.ts:212-261,398-406; zibal.gateway.ts:41-57; client.service.ts:470-478 verifytrack() calls zibal verify outside db tx, then fulfill() throws and rolls back if a program_renewal target was deleted; zibal result 201 (already verified) has no /v1/inquiry fallback when amount is absent; client.service.ts:deleteprogram hard-deletes paid workoutprograms/mealplans with no check against trainerpurchase/financeorder. customer bank funds debited by zibal are permanently stranded on renewal-delete or crash-after-100; trainers can deliver a program, immediately delete it, and still collect 100% escrow. route unfulfillable settled zibal payments to late_payment_refund wallet credit inside tx; implement zibal /v1/inquiry fallback on result 201; convert deleteprogram to soft-archive and block trainer deletion of purchased/pending-order programs.">
+      <div class="f-head">
+        <div class="f-title"><span style="color:var(--muted)">[FIN-C2]</span> Permanent Stranding of Settled Zibal Payments + Post-Delivery Hard-Delete Fraud</div>
+        <div class="f-tags">
+          <span class="badge b-CRITICAL">CRITICAL</span>
+          <span class="badge b-INFO">P0</span>
+          <span class="badge b-PASS">CONFIRMED</span>
+          <span class="chip">Finance &amp; Data</span>
+        </div>
+      </div>
+      <div class="f-loc">Location: <code>backend/src/modules/finance/finance.service.ts:212-261,398-406; zibal.gateway.ts:41-57; client.service.ts:470-478</code></div>
+      <div class="tri">
+        <div class="tri-box"><span class="t-lbl t-fact">FACT (Verified Evidence)</span>verifyTrack() calls Zibal verify outside DB tx, then fulfill() throws and rolls back if a PROGRAM_RENEWAL target was deleted; Zibal result 201 (already verified) has no /v1/inquiry fallback when amount is absent; client.service.ts:deleteProgram hard-deletes paid WorkoutPrograms/MealPlans with no check against TrainerPurchase/FinanceOrder.</div>
+        <div class="tri-box"><span class="t-lbl t-inf">INFERENCE (Impact / Exploit)</span>Customer bank funds debited by Zibal are permanently stranded on renewal-delete or crash-after-100; trainers can deliver a program, immediately delete it, and still collect 100% escrow.</div>
+        <div class="tri-box"><span class="t-lbl t-rec">RECOMMENDATION (Root Fix)</span>Route unfulfillable settled Zibal payments to late_payment_refund wallet credit inside tx; implement Zibal /v1/inquiry fallback on result 201; convert deleteProgram to soft-archive and block trainer deletion of purchased/pending-order programs.</div>
+      </div>
+    </article><article class="finding" data-sev="CRITICAL" data-prio="P0" data-text="fin-c3 10x toman/rial unit mismatch in admin wallet adjustments &amp; 400 failure on admin wallet list finance / flutter lib/admin/screens/admin_wallets_screen.dart:64-228; lib/admin/services/admin_service.dart:475,497-508; finance.resources.ts:295,895-937 adminwalletsscreen labels inputs in tomans (while pre-filling rials) and sends raw numbers to /finance/wallet/:owner/adjust which treats body.amount as rials. adminservice.getallwallets sends orderby=balance, which finance.resources.ts:295 rejects with http 400. admin wallet list returns [] on every load; once unblocked, manual admin credits under-credit by 10x and manual balance overrides wipe 90% of a user's wallet. rename contract field to amountrial, explicitly convert tomans * 10 / ~/ 10 in adminwalletsscreen, and whitelist balance &amp; available_balance in finance.resources.ts:295.">
+      <div class="f-head">
+        <div class="f-title"><span style="color:var(--muted)">[FIN-C3]</span> 10x Toman/Rial Unit Mismatch in Admin Wallet Adjustments &amp; 400 Failure on Admin Wallet List</div>
+        <div class="f-tags">
+          <span class="badge b-CRITICAL">CRITICAL</span>
+          <span class="badge b-INFO">P0</span>
+          <span class="badge b-PASS">CONFIRMED</span>
+          <span class="chip">Finance / Flutter</span>
+        </div>
+      </div>
+      <div class="f-loc">Location: <code>lib/admin/screens/admin_wallets_screen.dart:64-228; lib/admin/services/admin_service.dart:475,497-508; finance.resources.ts:295,895-937</code></div>
+      <div class="tri">
+        <div class="tri-box"><span class="t-lbl t-fact">FACT (Verified Evidence)</span>AdminWalletsScreen labels inputs in Tomans (while pre-filling Rials) and sends raw numbers to /finance/wallet/:owner/adjust which treats body.amount as Rials. AdminService.getAllWallets sends orderBy=balance, which finance.resources.ts:295 rejects with HTTP 400.</div>
+        <div class="tri-box"><span class="t-lbl t-inf">INFERENCE (Impact / Exploit)</span>Admin wallet list returns [] on every load; once unblocked, manual admin credits under-credit by 10x and manual balance overrides wipe 90% of a user's wallet.</div>
+        <div class="tri-box"><span class="t-lbl t-rec">RECOMMENDATION (Root Fix)</span>Rename contract field to amountRial, explicitly convert Tomans * 10 / ~/ 10 in AdminWalletsScreen, and whitelist balance &amp; available_balance in finance.resources.ts:295.</div>
+      </div>
+    </article><article class="finding" data-sev="CRITICAL" data-prio="P0" data-text="fin-c4 permanent trainer account deadlock &amp; admin escrow dos at 1b rials + 32-bit integer money overflow finance &amp; data backend/prisma/schema.prisma:762-855; finance.rules.ts:4; finance.service.ts:899,936-947,1157,1333; client.service.ts:178 rial columns use int4 (max 2.14b) and max_rial=1,000,000,000 (100m tomans), yet trainers can price sales up to 500m rials. releasematured() enforces max_rial on cumulative balancerial before payout/transfer checks and across all trainers in one tx inside refreshescrow. after ~3 top-priced sales, a trainer is permanently deadlocked from withdrawing money and breaks admin escrow overview platform-wide; at 2.147b rials postgresql int4 overflows. migrate all money columns to bigint rials, remove max_rial cap on cumulative trainer balancerial (keep per-tx caps), and isolate refreshescrow per trainer.">
+      <div class="f-head">
+        <div class="f-title"><span style="color:var(--muted)">[FIN-C4]</span> Permanent Trainer Account Deadlock &amp; Admin Escrow DoS at 1B Rials + 32-Bit INTEGER Money Overflow</div>
+        <div class="f-tags">
+          <span class="badge b-CRITICAL">CRITICAL</span>
+          <span class="badge b-INFO">P0</span>
+          <span class="badge b-PASS">CONFIRMED</span>
+          <span class="chip">Finance &amp; Data</span>
+        </div>
+      </div>
+      <div class="f-loc">Location: <code>backend/prisma/schema.prisma:762-855; finance.rules.ts:4; finance.service.ts:899,936-947,1157,1333; client.service.ts:178</code></div>
+      <div class="tri">
+        <div class="tri-box"><span class="t-lbl t-fact">FACT (Verified Evidence)</span>Rial columns use INT4 (max 2.14B) and MAX_RIAL=1,000,000,000 (100M Tomans), yet trainers can price sales up to 500M Rials. releaseMatured() enforces MAX_RIAL on cumulative balanceRial before payout/transfer checks and across all trainers in one tx inside refreshEscrow.</div>
+        <div class="tri-box"><span class="t-lbl t-inf">INFERENCE (Impact / Exploit)</span>After ~3 top-priced sales, a trainer is permanently deadlocked from withdrawing money AND breaks admin escrow overview platform-wide; at 2.147B Rials PostgreSQL INT4 overflows.</div>
+        <div class="tri-box"><span class="t-lbl t-rec">RECOMMENDATION (Root Fix)</span>Migrate all money columns to BIGINT Rials, remove MAX_RIAL cap on cumulative trainer balanceRial (keep per-tx caps), and isolate refreshEscrow per trainer.</div>
+      </div>
+    </article><article class="finding" data-sev="CRITICAL" data-prio="P0" data-text="fin-h1 zibal sandbox merchant ('zibal') accepted in production &amp; unguarded legacy /api/payments/request security / finance backend/src/modules/finance/zibal.gateway.ts:8-15; payments.service.ts:12-85; payments.controller.ts:17-24 neither zibalgateway nor paymentsservice rejects zibal_merchant_id='zibal' in node_env=production. legacy post /api/payments/request (0 flutter callers) lacks requestkey, max_rial, orderid verification, and financeaudit. misconfigured merchant='zibal' allows free unlimited wallet minting/payouts in production; legacy /payments/request bypasses audit logs and can push wallets past 1b rials. fail-fast at startup if zibal_merchant_id==='zibal' or non-https callback in production; delete post /api/payments/request and unused walletservice write methods.">
+      <div class="f-head">
+        <div class="f-title"><span style="color:var(--muted)">[FIN-H1]</span> Zibal Sandbox Merchant ('zibal') Accepted in Production &amp; Unguarded Legacy /api/payments/request</div>
+        <div class="f-tags">
+          <span class="badge b-CRITICAL">CRITICAL</span>
+          <span class="badge b-INFO">P0</span>
+          <span class="badge b-PASS">CONFIRMED</span>
+          <span class="chip">Security / Finance</span>
+        </div>
+      </div>
+      <div class="f-loc">Location: <code>backend/src/modules/finance/zibal.gateway.ts:8-15; payments.service.ts:12-85; payments.controller.ts:17-24</code></div>
+      <div class="tri">
+        <div class="tri-box"><span class="t-lbl t-fact">FACT (Verified Evidence)</span>Neither ZibalGateway nor PaymentsService rejects ZIBAL_MERCHANT_ID='zibal' in NODE_ENV=production. Legacy POST /api/payments/request (0 Flutter callers) lacks requestKey, MAX_RIAL, orderId verification, and FinanceAudit.</div>
+        <div class="tri-box"><span class="t-lbl t-inf">INFERENCE (Impact / Exploit)</span>Misconfigured merchant='zibal' allows free unlimited wallet minting/payouts in production; legacy /payments/request bypasses audit logs and can push wallets past 1B Rials.</div>
+        <div class="tri-box"><span class="t-lbl t-rec">RECOMMENDATION (Root Fix)</span>Fail-fast at startup if ZIBAL_MERCHANT_ID==='zibal' or non-HTTPS callback in production; delete POST /api/payments/request and unused WalletService write methods.</div>
+      </div>
+    </article><article class="finding" data-sev="CRITICAL" data-prio="P0" data-text="be-01 unauthenticated dos amplification: @public() get /api/gamification/leaderboard executes up to 7,001 sql queries backend / security backend/src/modules/gamification/gamification.controller.ts:16-22; ranking.service.ts:30-40,93-104 public unthrottled endpoint loads up to 1,000 athletes and executes snapshot() (7 sql queries including unbounded full-history log scans) per user = up to 7,001 sql queries per http request with zero caching. a handful of concurrent unauthenticated requests completely exhausts postgresql connections and takes down the entire platform. serve /leaderboard from indexed profile.points or a materialized/redis-cached snapshot refreshed asynchronously, cap limit, and apply rate limiting.">
+      <div class="f-head">
+        <div class="f-title"><span style="color:var(--muted)">[BE-01]</span> Unauthenticated DoS Amplification: @Public() GET /api/gamification/leaderboard Executes up to 7,001 SQL Queries</div>
+        <div class="f-tags">
+          <span class="badge b-CRITICAL">CRITICAL</span>
+          <span class="badge b-INFO">P0</span>
+          <span class="badge b-PASS">CONFIRMED</span>
+          <span class="chip">Backend / Security</span>
+        </div>
+      </div>
+      <div class="f-loc">Location: <code>backend/src/modules/gamification/gamification.controller.ts:16-22; ranking.service.ts:30-40,93-104</code></div>
+      <div class="tri">
+        <div class="tri-box"><span class="t-lbl t-fact">FACT (Verified Evidence)</span>Public unthrottled endpoint loads up to 1,000 athletes and executes snapshot() (7 SQL queries including unbounded full-history log scans) per user = up to 7,001 SQL queries per HTTP request with zero caching.</div>
+        <div class="tri-box"><span class="t-lbl t-inf">INFERENCE (Impact / Exploit)</span>A handful of concurrent unauthenticated requests completely exhausts PostgreSQL connections and takes down the entire platform.</div>
+        <div class="tri-box"><span class="t-lbl t-rec">RECOMMENDATION (Root Fix)</span>Serve /leaderboard from indexed Profile.points or a materialized/Redis-cached snapshot refreshed asynchronously, cap limit, and apply rate limiting.</div>
+      </div>
+    </article><article class="finding" data-sev="CRITICAL" data-prio="P0" data-text="be-02 single global postgresql advisory lock serializes all platform writes (even get /finance/earnings) backend / finance backend/src/modules/finance/finance.store.ts:19-29; finance.service.ts:946; finance.resources.ts:227-294 financestore.transaction acquires a single global pg_advisory_xact_lock(725310491) for all checkouts, zibal callbacks, ai quota checks, catalog writes, referrals, admin actions, and read endpoint get /finance/earnings/:trainer. admin get /finance/resources/wallets loops up to 1,000 serialized transactions. platform write throughput collapses to 1 transaction at a time; opening admin wallets or escrow overview stalls all live checkouts until 10-15s lock timeouts (p2024/p2028) trigger. replace global lock with deterministic row-level select ... for update in canonical order (users/wallets -&gt; trainer_finance_accounts -&gt; finance_discounts -&gt; orders/purchases/payouts); remove writes from get endpoints; batch admin wallet queries with sql group by.">
+      <div class="f-head">
+        <div class="f-title"><span style="color:var(--muted)">[BE-02]</span> Single Global PostgreSQL Advisory Lock Serializes All Platform Writes (Even GET /finance/earnings)</div>
+        <div class="f-tags">
+          <span class="badge b-CRITICAL">CRITICAL</span>
+          <span class="badge b-INFO">P0</span>
+          <span class="badge b-PASS">CONFIRMED</span>
+          <span class="chip">Backend / Finance</span>
+        </div>
+      </div>
+      <div class="f-loc">Location: <code>backend/src/modules/finance/finance.store.ts:19-29; finance.service.ts:946; finance.resources.ts:227-294</code></div>
+      <div class="tri">
+        <div class="tri-box"><span class="t-lbl t-fact">FACT (Verified Evidence)</span>FinanceStore.transaction acquires a single global pg_advisory_xact_lock(725310491) for all checkouts, Zibal callbacks, AI quota checks, catalog writes, referrals, admin actions, and read endpoint GET /finance/earnings/:trainer. Admin GET /finance/resources/wallets loops up to 1,000 serialized transactions.</div>
+        <div class="tri-box"><span class="t-lbl t-inf">INFERENCE (Impact / Exploit)</span>Platform write throughput collapses to 1 transaction at a time; opening Admin Wallets or Escrow Overview stalls all live checkouts until 10-15s lock timeouts (P2024/P2028) trigger.</div>
+        <div class="tri-box"><span class="t-lbl t-rec">RECOMMENDATION (Root Fix)</span>Replace global lock with deterministic row-level SELECT ... FOR UPDATE in canonical order (users/wallets -&gt; trainer_finance_accounts -&gt; finance_discounts -&gt; orders/purchases/payouts); remove writes from GET endpoints; batch admin wallet queries with SQL GROUP BY.</div>
+      </div>
+    </article><article class="finding" data-sev="HIGH" data-prio="P1" data-text="sec-06 unverified sideloaded apk updater + global usescleartexttraffic='true' + missing allowbackup='false' security / flutter android/app/src/main/androidmanifest.xml:14,21; lib/services/apk_install_service.dart:40-116 androidmanifest declares request_install_packages and global usescleartexttraffic='true' (without allowbackup='false'). apkinstallservice downloads and installs config.updateurl with no https check, no domain allowlist, and no sha-256 signature verification. admin compromise or http mitm enables forced distribution of arbitrary malicious apks to all android users. remove usescleartexttraffic from release (debug-only network_security_config), set allowbackup='false', require https + pinned host + signed sha-256 verification (or drop request_install_packages).">
+      <div class="f-head">
+        <div class="f-title"><span style="color:var(--muted)">[SEC-06]</span> Unverified Sideloaded APK Updater + Global usesCleartextTraffic='true' + Missing allowBackup='false'</div>
+        <div class="f-tags">
+          <span class="badge b-HIGH">HIGH</span>
+          <span class="badge b-INFO">P1</span>
+          <span class="badge b-PASS">CONFIRMED</span>
+          <span class="chip">Security / Flutter</span>
+        </div>
+      </div>
+      <div class="f-loc">Location: <code>android/app/src/main/AndroidManifest.xml:14,21; lib/services/apk_install_service.dart:40-116</code></div>
+      <div class="tri">
+        <div class="tri-box"><span class="t-lbl t-fact">FACT (Verified Evidence)</span>AndroidManifest declares REQUEST_INSTALL_PACKAGES and global usesCleartextTraffic='true' (without allowBackup='false'). ApkInstallService downloads and installs config.updateUrl with no HTTPS check, no domain allowlist, and no SHA-256 signature verification.</div>
+        <div class="tri-box"><span class="t-lbl t-inf">INFERENCE (Impact / Exploit)</span>Admin compromise or HTTP MITM enables forced distribution of arbitrary malicious APKs to all Android users.</div>
+        <div class="tri-box"><span class="t-lbl t-rec">RECOMMENDATION (Root Fix)</span>Remove usesCleartextTraffic from release (debug-only network_security_config), set allowBackup='false', require HTTPS + pinned host + signed SHA-256 verification (or drop REQUEST_INSTALL_PACKAGES).</div>
+      </div>
+    </article><article class="finding" data-sev="HIGH" data-prio="P1" data-text="sec-07 global catalog rbac gaps &amp; trainer moderation bypass (is_public ignores approved===true) security / backend nutrition.controller.ts:48-52; workouts.service.ts:26; catalog-write.ts:55; community-data.service.ts:83,102; client.service.ts:215; auth.service.ts:214 post /nutrition/foods and post /workouts/exercises/custom lack admin guards; get /workouts/exercises leaks private/deleted exercises. furthermore, any self-registered trainer can pass is_public:true via ...body spread in community-data.service.ts:83, bypassing approved===true in catalog-write.ts:55 and client.service.ts:215. any attacker can self-register as trainer and inject arbitrary unmoderated foods/exercises into the global catalog seen by all users. delete zero-caller legacy write routes, filter get /workouts/exercises, enforce approved===true in catalog-write.ts &amp; client.service.ts, and strip is_public for unverified trainers.">
+      <div class="f-head">
+        <div class="f-title"><span style="color:var(--muted)">[SEC-07]</span> Global Catalog RBAC Gaps &amp; Trainer Moderation Bypass (is_public Ignores approved===true)</div>
+        <div class="f-tags">
+          <span class="badge b-HIGH">HIGH</span>
+          <span class="badge b-INFO">P1</span>
+          <span class="badge b-PASS">CONFIRMED</span>
+          <span class="chip">Security / Backend</span>
+        </div>
+      </div>
+      <div class="f-loc">Location: <code>nutrition.controller.ts:48-52; workouts.service.ts:26; catalog-write.ts:55; community-data.service.ts:83,102; client.service.ts:215; auth.service.ts:214</code></div>
+      <div class="tri">
+        <div class="tri-box"><span class="t-lbl t-fact">FACT (Verified Evidence)</span>POST /nutrition/foods and POST /workouts/exercises/custom lack admin guards; GET /workouts/exercises leaks private/deleted exercises. Furthermore, any self-registered TRAINER can pass is_public:true via ...body spread in community-data.service.ts:83, bypassing approved===true in catalog-write.ts:55 and client.service.ts:215.</div>
+        <div class="tri-box"><span class="t-lbl t-inf">INFERENCE (Impact / Exploit)</span>Any attacker can self-register as TRAINER and inject arbitrary unmoderated foods/exercises into the global catalog seen by all users.</div>
+        <div class="tri-box"><span class="t-lbl t-rec">RECOMMENDATION (Root Fix)</span>Delete zero-caller legacy write routes, filter GET /workouts/exercises, enforce approved===true in catalog-write.ts &amp; client.service.ts, and strip is_public for unverified trainers.</div>
+      </div>
+    </article><article class="finding" data-sev="HIGH" data-prio="P1" data-text="ai-01 client-side openai/sms secret architecture + cloudflare relay 401 disconnect + 120-day unlimited ai bypass edge / ai / finance lib/config/app_config.dart:175-295; pattern_sms_service.dart:17-69; cloudflare/openai-relay/src/index.ts:37; ai-proxy.ts:18,54-62; finance.service.ts:1563-1637 appconfig.openaiuseproxy defaults to false (allowing client openai_api_key) and native patternsmsservice sends payamak credentials directly. nestjs aiproxyservice never sends x-relay-secret required by cloudflare worker (100% 401). omitting body.feature hits requireaiaccess ignoring entitlement_started (turning 33d coach_pro into 120d unlimited openai), client system/developer roles are accepted, and aiservice.generateworkoutplan drops dto.injuries. direct api key theft, broken relay integration, unbounded openai billing abuse, and unsafe ai workout plans ignoring athlete injuries. force openai_use_proxy=true, strip client openai/sms/zibal secrets, wire x-relay-secret to locked-down cf worker (/v1/chat/completions + timingsafeequal + ip allowlist), enforce strict feature allowlist + token pre-reservation/reconciliation, forbid client system/developer roles, and fix dto.injuries.">
+      <div class="f-head">
+        <div class="f-title"><span style="color:var(--muted)">[AI-01]</span> Client-Side OpenAI/SMS Secret Architecture + Cloudflare Relay 401 Disconnect + 120-Day Unlimited AI Bypass</div>
+        <div class="f-tags">
+          <span class="badge b-HIGH">HIGH</span>
+          <span class="badge b-INFO">P1</span>
+          <span class="badge b-PASS">CONFIRMED</span>
+          <span class="chip">Edge / AI / Finance</span>
+        </div>
+      </div>
+      <div class="f-loc">Location: <code>lib/config/app_config.dart:175-295; pattern_sms_service.dart:17-69; cloudflare/openai-relay/src/index.ts:37; ai-proxy.ts:18,54-62; finance.service.ts:1563-1637</code></div>
+      <div class="tri">
+        <div class="tri-box"><span class="t-lbl t-fact">FACT (Verified Evidence)</span>AppConfig.openaiUseProxy defaults to false (allowing client OPENAI_API_KEY) and native PatternSmsService sends Payamak credentials directly. NestJS AiProxyService never sends X-Relay-Secret required by Cloudflare Worker (100% 401). Omitting body.feature hits requireAiAccess ignoring entitlement_started (turning 33d coach_pro into 120d unlimited OpenAI), client system/developer roles are accepted, and AiService.generateWorkoutPlan drops dto.injuries.</div>
+        <div class="tri-box"><span class="t-lbl t-inf">INFERENCE (Impact / Exploit)</span>Direct API key theft, broken relay integration, unbounded OpenAI billing abuse, and unsafe AI workout plans ignoring athlete injuries.</div>
+        <div class="tri-box"><span class="t-lbl t-rec">RECOMMENDATION (Root Fix)</span>Force OPENAI_USE_PROXY=true, strip client OpenAI/SMS/Zibal secrets, wire X-Relay-Secret to locked-down CF Worker (/v1/chat/completions + timingSafeEqual + IP allowlist), enforce strict feature allowlist + token pre-reservation/reconciliation, forbid client system/developer roles, and fix dto.injuries.</div>
+      </div>
+    </article><article class="finding" data-sev="HIGH" data-prio="P1" data-text="ops-01 push notifications (fcm) 100% unimplemented on backend (404 reported as true) + payamito sms silent failure edge / ai / realtime backend/package.json; notifications.service.ts; sms.service.ts:68-87; notification_push_invoker.dart:17-21; app_api_bridge.dart:1257 firebase-admin is absent from backend/package.json and 0 fcm code exists in backend/src. flutter post /api/functions/send-notifications returns 404, yet notificationpushinvoker ignores status and returns true. smsservice.sendpattern returns true on any http 200 without checking payamito retstatus/value. background push notifications never deliver while telemetry reports 100% success; exhausted sms credit or invalid templates silently report 'otp sent'. implement server-side fcm dispatcher (firebase-admin + bullmq) triggered by domain events, fix notificationpushinvoker status checking, and validate payamito retstatus===1 &amp; numeric value &gt; 0.">
+      <div class="f-head">
+        <div class="f-title"><span style="color:var(--muted)">[OPS-01]</span> Push Notifications (FCM) 100% Unimplemented on Backend (404 Reported as true) + Payamito SMS Silent Failure</div>
+        <div class="f-tags">
+          <span class="badge b-HIGH">HIGH</span>
+          <span class="badge b-INFO">P1</span>
+          <span class="badge b-PASS">CONFIRMED</span>
+          <span class="chip">Edge / AI / Realtime</span>
+        </div>
+      </div>
+      <div class="f-loc">Location: <code>backend/package.json; notifications.service.ts; sms.service.ts:68-87; notification_push_invoker.dart:17-21; app_api_bridge.dart:1257</code></div>
+      <div class="tri">
+        <div class="tri-box"><span class="t-lbl t-fact">FACT (Verified Evidence)</span>firebase-admin is absent from backend/package.json and 0 FCM code exists in backend/src. Flutter POST /api/functions/send-notifications returns 404, yet NotificationPushInvoker ignores status and returns true. SmsService.sendPattern returns true on any HTTP 200 without checking Payamito RetStatus/Value.</div>
+        <div class="tri-box"><span class="t-lbl t-inf">INFERENCE (Impact / Exploit)</span>Background push notifications never deliver while telemetry reports 100% success; exhausted SMS credit or invalid templates silently report 'OTP sent'.</div>
+        <div class="tri-box"><span class="t-lbl t-rec">RECOMMENDATION (Root Fix)</span>Implement server-side FCM dispatcher (firebase-admin + BullMQ) triggered by domain events, fix NotificationPushInvoker status checking, and validate Payamito RetStatus===1 &amp; numeric Value &gt; 0.</div>
+      </div>
+    </article><article class="finding" data-sev="HIGH" data-prio="P1" data-text="dec-01 backend hard-coupled to flutter repo, two-era postgrest/wp shim &amp; 748mb android ndk in backend/.local/ backend / flutter decoupling backend/test/debug-accounts.test.cjs:20; prisma/seed.ts:136,192; client.service.ts:236-245; app_api_bridge.dart; 27 wordpress dart files backend npm test reads ../lib/debug/debug_test_accounts.dart (crashes standalone); seed.ts reads ../../v36_data.json &amp; ../lib/services/*.json; backend/.local/ holds 748mb+ android ndk zips; backend serves postgrest/wp-json shims across 36 flutter files; 27 flutter files call wordpress directly (including html scraping &amp; mobile admin etl). backend cannot be independently containerized, tested, or reused by web/ios/third-party clients without dragging flutter repo artifacts and legacy wordpress/supabase idioms. phase 1: decouple tests/seeds, clean backend/.local/, add dockerfile/ci; phase 2: delete 6 zero-caller legacy routes &amp; split financeservice; phase 3: migrate 36 flutter files to typed /api/v2, move wordpress/ai etl to nestjs, retire app_api_bridge.dart.">
+      <div class="f-head">
+        <div class="f-title"><span style="color:var(--muted)">[DEC-01]</span> Backend Hard-Coupled to Flutter Repo, Two-Era PostgREST/WP Shim &amp; 748MB Android NDK in backend/.local/</div>
+        <div class="f-tags">
+          <span class="badge b-HIGH">HIGH</span>
+          <span class="badge b-INFO">P1</span>
+          <span class="badge b-PASS">CONFIRMED</span>
+          <span class="chip">Backend / Flutter Decoupling</span>
+        </div>
+      </div>
+      <div class="f-loc">Location: <code>backend/test/debug-accounts.test.cjs:20; prisma/seed.ts:136,192; client.service.ts:236-245; app_api_bridge.dart; 27 WordPress Dart files</code></div>
+      <div class="tri">
+        <div class="tri-box"><span class="t-lbl t-fact">FACT (Verified Evidence)</span>backend npm test reads ../lib/debug/debug_test_accounts.dart (crashes standalone); seed.ts reads ../../v36_data.json &amp; ../lib/services/*.json; backend/.local/ holds 748MB+ Android NDK zips; backend serves PostgREST/WP-JSON shims across 36 Flutter files; 27 Flutter files call WordPress directly (including HTML scraping &amp; mobile Admin ETL).</div>
+        <div class="tri-box"><span class="t-lbl t-inf">INFERENCE (Impact / Exploit)</span>Backend cannot be independently containerized, tested, or reused by Web/iOS/third-party clients without dragging Flutter repo artifacts and legacy WordPress/Supabase idioms.</div>
+        <div class="tri-box"><span class="t-lbl t-rec">RECOMMENDATION (Root Fix)</span>Phase 1: decouple tests/seeds, clean backend/.local/, add Dockerfile/CI; Phase 2: delete 6 zero-caller legacy routes &amp; split FinanceService; Phase 3: migrate 36 Flutter files to typed /api/v2, move WordPress/AI ETL to NestJS, retire app_api_bridge.dart.</div>
+      </div>
+    </article><article class="finding" data-sev="HIGH" data-prio="P1" data-text="be-03 non-scalable stateful backend: 1,001-query chat n+1, 5,000-row ram truncation, in-memory ws/ai &amp; local disk uploads backend architecture chat.service.ts:41-88; chat.gateway.ts:19-28; community-data.service.ts:33-65; admin-data.service.ts:713-845; storage.service.ts:13; main.ts getmyconversations runs up to 1,001 queries/req; communitydataservice/personaldataservice pull 5,000 rows into ram with o(n*m) js joins (silent truncation past 5,000); admindataservice.broadcast loops 10,000 users synchronously in http; socket.io &amp; ai limiter live in local ram; storageservice hardcodes .local/uploads (ignoring upload_dest) and buffers 25mb in heap; app.enableshutdownhooks() missing. multi-replica deployment breaks websockets, rate limits, and uploaded files; high load causes oom crashes, db pool exhaustion, and dropped transactions on restart. batch chat queries (&lt;=4 sql queries), add redis (@socket.io/redis-adapter, throttler, bullmq), migrate uploads to s3/minio presigned urls, promote high-volume client_documents to relational tables, enable graceful shutdown.">
+      <div class="f-head">
+        <div class="f-title"><span style="color:var(--muted)">[BE-03]</span> Non-Scalable Stateful Backend: 1,001-Query Chat N+1, 5,000-Row RAM Truncation, In-Memory WS/AI &amp; Local Disk Uploads</div>
+        <div class="f-tags">
+          <span class="badge b-HIGH">HIGH</span>
+          <span class="badge b-INFO">P1</span>
+          <span class="badge b-PASS">CONFIRMED</span>
+          <span class="chip">Backend Architecture</span>
+        </div>
+      </div>
+      <div class="f-loc">Location: <code>chat.service.ts:41-88; chat.gateway.ts:19-28; community-data.service.ts:33-65; admin-data.service.ts:713-845; storage.service.ts:13; main.ts</code></div>
+      <div class="tri">
+        <div class="tri-box"><span class="t-lbl t-fact">FACT (Verified Evidence)</span>getMyConversations runs up to 1,001 queries/req; CommunityDataService/PersonalDataService pull 5,000 rows into RAM with O(N*M) JS joins (silent truncation past 5,000); AdminDataService.broadcast loops 10,000 users synchronously in HTTP; Socket.IO &amp; AI limiter live in local RAM; StorageService hardcodes .local/uploads (ignoring UPLOAD_DEST) and buffers 25MB in heap; app.enableShutdownHooks() missing.</div>
+        <div class="tri-box"><span class="t-lbl t-inf">INFERENCE (Impact / Exploit)</span>Multi-replica deployment breaks WebSockets, rate limits, and uploaded files; high load causes OOM crashes, DB pool exhaustion, and dropped transactions on restart.</div>
+        <div class="tri-box"><span class="t-lbl t-rec">RECOMMENDATION (Root Fix)</span>Batch chat queries (&lt;=4 SQL queries), add Redis (@socket.io/redis-adapter, Throttler, BullMQ), migrate uploads to S3/MinIO presigned URLs, promote high-volume client_documents to relational tables, enable graceful shutdown.</div>
+      </div>
+    </article><article class="finding" data-sev="HIGH" data-prio="P1" data-text="sec-08 plaintext token storage in sharedpreferences/localstorage, missing web csp/sri &amp; unmasked shetab pans security / flutter / finance lib/core/api_client.dart:27-138; web/index.html:59-60; schema.prisma:858; finance.resources.ts:129 flutter_secure_storage is absent; 7d access &amp; 30d refresh tokens sit plaintext in sharedpreferences/localstorage. web/index.html loads cropperjs from cdnjs without sri integrity or csp. financepayout stores &amp; returns raw 16-digit shetab pans unmasked. xss/cdn compromise on web or backup/root on android steals unrevocable 30-day sessions; payout list exposure leaks raw payment card numbers. use flutter_secure_storage on mobile, httponly secure samesite cookies + sri + csp on web, and encrypt/mask financepayout.cardnumber.">
+      <div class="f-head">
+        <div class="f-title"><span style="color:var(--muted)">[SEC-08]</span> Plaintext Token Storage in SharedPreferences/localStorage, Missing Web CSP/SRI &amp; Unmasked Shetab PANs</div>
+        <div class="f-tags">
+          <span class="badge b-HIGH">HIGH</span>
+          <span class="badge b-INFO">P1</span>
+          <span class="badge b-PASS">CONFIRMED</span>
+          <span class="chip">Security / Flutter / Finance</span>
+        </div>
+      </div>
+      <div class="f-loc">Location: <code>lib/core/api_client.dart:27-138; web/index.html:59-60; schema.prisma:858; finance.resources.ts:129</code></div>
+      <div class="tri">
+        <div class="tri-box"><span class="t-lbl t-fact">FACT (Verified Evidence)</span>flutter_secure_storage is absent; 7d access &amp; 30d refresh tokens sit plaintext in SharedPreferences/localStorage. web/index.html loads cropperjs from cdnjs without SRI integrity or CSP. FinancePayout stores &amp; returns raw 16-digit Shetab PANs unmasked.</div>
+        <div class="tri-box"><span class="t-lbl t-inf">INFERENCE (Impact / Exploit)</span>XSS/CDN compromise on Web or backup/root on Android steals unrevocable 30-day sessions; payout list exposure leaks raw payment card numbers.</div>
+        <div class="tri-box"><span class="t-lbl t-rec">RECOMMENDATION (Root Fix)</span>Use flutter_secure_storage on mobile, HttpOnly Secure SameSite cookies + SRI + CSP on Web, and encrypt/mask FinancePayout.cardNumber.</div>
+      </div>
+    </article><article class="finding" data-sev="HIGH" data-prio="P1" data-text="sec-09 missing http/ws hardening: production swagger exposed, no helmet, wildcard socket.io cors &amp; query-string jwts security / backend backend/src/main.ts:52-63; chat.gateway.ts:19-22,51; storage.controller.ts:25-34 swagger /api/docs mounts unconditionally in production; helmet is absent; chatgateway sets cors: { origin: '*' } and accepts jwt in handshake.query.token; storagecontroller serves uploaded pdfs inline without csp: sandbox. full api schema discovery in prod, missing browser security headers, cross-site ws probing, jwt leakage in proxy access logs, and inline pdf active-content risks. disable swagger in prod (+ nginx 404), install helmet, apply cors_origins to chatgateway, drop query-string jwt auth, and set content-security-policy: sandbox + attachment on pdfs.">
+      <div class="f-head">
+        <div class="f-title"><span style="color:var(--muted)">[SEC-09]</span> Missing HTTP/WS Hardening: Production Swagger Exposed, No Helmet, Wildcard Socket.IO CORS &amp; Query-String JWTs</div>
+        <div class="f-tags">
+          <span class="badge b-HIGH">HIGH</span>
+          <span class="badge b-INFO">P1</span>
+          <span class="badge b-PASS">CONFIRMED</span>
+          <span class="chip">Security / Backend</span>
+        </div>
+      </div>
+      <div class="f-loc">Location: <code>backend/src/main.ts:52-63; chat.gateway.ts:19-22,51; storage.controller.ts:25-34</code></div>
+      <div class="tri">
+        <div class="tri-box"><span class="t-lbl t-fact">FACT (Verified Evidence)</span>Swagger /api/docs mounts unconditionally in production; helmet is absent; ChatGateway sets cors: { origin: '*' } and accepts JWT in handshake.query.token; StorageController serves uploaded PDFs inline without CSP: sandbox.</div>
+        <div class="tri-box"><span class="t-lbl t-inf">INFERENCE (Impact / Exploit)</span>Full API schema discovery in prod, missing browser security headers, cross-site WS probing, JWT leakage in proxy access logs, and inline PDF active-content risks.</div>
+        <div class="tri-box"><span class="t-lbl t-rec">RECOMMENDATION (Root Fix)</span>Disable Swagger in prod (+ Nginx 404), install helmet, apply CORS_ORIGINS to ChatGateway, drop query-string JWT auth, and set Content-Security-Policy: sandbox + attachment on PDFs.</div>
+      </div>
+    </article><article class="finding" data-sev="HIGH" data-prio="P1" data-text="fin-h2 legacy wallet/paymentsession float tomans, on delete cascade &amp; stale 15-min flutter idempotency keys finance / flutter schema.prisma:579-609; 202611030001_initial/migration.sql:395-687; lib/payment/services/finance_api.dart:66-100; payment_screen.dart:149 wallets &amp; wallet_transactions use double precision tomans without check (balance &gt;= 0), with on delete cascade and no balancebefore/after; flutter financeapi caches requestkey for 15 min without clearing on zibal completion. user deletion destroys financial history; repeating an identical direct payment within 15 min shows a ghost 'purchase successful' dialog or crashes top-up with stateerror. migrate wallets/transactions to bigint rials with check &gt;= 0, balancebefore/after &amp; on delete restrict; clear finance_intent_* on terminal payment observation.">
+      <div class="f-head">
+        <div class="f-title"><span style="color:var(--muted)">[FIN-H2]</span> Legacy Wallet/PaymentSession Float Tomans, ON DELETE CASCADE &amp; Stale 15-Min Flutter Idempotency Keys</div>
+        <div class="f-tags">
+          <span class="badge b-HIGH">HIGH</span>
+          <span class="badge b-INFO">P1</span>
+          <span class="badge b-PASS">CONFIRMED</span>
+          <span class="chip">Finance / Flutter</span>
+        </div>
+      </div>
+      <div class="f-loc">Location: <code>schema.prisma:579-609; 202611030001_initial/migration.sql:395-687; lib/payment/services/finance_api.dart:66-100; payment_screen.dart:149</code></div>
+      <div class="tri">
+        <div class="tri-box"><span class="t-lbl t-fact">FACT (Verified Evidence)</span>wallets &amp; wallet_transactions use DOUBLE PRECISION Tomans without CHECK (balance &gt;= 0), with ON DELETE CASCADE and no balanceBefore/After; Flutter FinanceApi caches requestKey for 15 min without clearing on Zibal completion.</div>
+        <div class="tri-box"><span class="t-lbl t-inf">INFERENCE (Impact / Exploit)</span>User deletion destroys financial history; repeating an identical direct payment within 15 min shows a ghost 'Purchase Successful' dialog or crashes top-up with StateError.</div>
+        <div class="tri-box"><span class="t-lbl t-rec">RECOMMENDATION (Root Fix)</span>Migrate wallets/transactions to BIGINT Rials with CHECK &gt;= 0, balanceBefore/After &amp; ON DELETE RESTRICT; clear finance_intent_* on terminal payment observation.</div>
+      </div>
+    </article><article class="finding" data-sev="HIGH" data-prio="P1" data-text="fl-01 flutter startup/lifecycle bugs: 5x multiprovider singleton dispose, broken auth lifecycle, web no-go &amp; contract drift flutter quality lib/main.dart:560-595; lib/config/app_config.dart:14-48; app_initializer.dart:118-173; socket_service.dart:57-58; my_club_service.dart:55-59; web_proxy_url.dart:26-43 main.dart double-disposes _chatunreadnotifier and wraps 4 global singletons in changenotifierprovider(create:); apibaseurl defaults to 10.0.2.2:3001 in release (making dotenv unreachable); non-const string.fromenvironment breaks in aot; backendsession.isexpired=&gt;false &amp; missing onauthstatechange; socketservice drops finance_changed; friendship_requests always 400; 35 dart:io imports + dead webproxyurl break web. runtime changenotifier disposal crashes, broken silent-fallback release builds, stale live finance/notification state, guaranteed 400 errors, and broken flutter web pwa. switch 5 providers to .value, fail-fast missing api_base_url in release, fix const fromenvironment, fix backendsession &amp; onauthstatechange, register finance_changed, migrate friendship_requests to friendshipservice, defer web ga until dart:io &amp; webproxyurl are fixed.">
+      <div class="f-head">
+        <div class="f-title"><span style="color:var(--muted)">[FL-01]</span> Flutter Startup/Lifecycle Bugs: 5x MultiProvider Singleton Dispose, Broken Auth Lifecycle, Web NO-GO &amp; Contract Drift</div>
+        <div class="f-tags">
+          <span class="badge b-HIGH">HIGH</span>
+          <span class="badge b-INFO">P1</span>
+          <span class="badge b-PASS">CONFIRMED</span>
+          <span class="chip">Flutter Quality</span>
+        </div>
+      </div>
+      <div class="f-loc">Location: <code>lib/main.dart:560-595; lib/config/app_config.dart:14-48; app_initializer.dart:118-173; socket_service.dart:57-58; my_club_service.dart:55-59; web_proxy_url.dart:26-43</code></div>
+      <div class="tri">
+        <div class="tri-box"><span class="t-lbl t-fact">FACT (Verified Evidence)</span>main.dart double-disposes _chatUnreadNotifier and wraps 4 global singletons in ChangeNotifierProvider(create:); apiBaseUrl defaults to 10.0.2.2:3001 in release (making dotenv unreachable); non-const String.fromEnvironment breaks in AOT; BackendSession.isExpired=&gt;false &amp; missing onAuthStateChange; SocketService drops finance_changed; friendship_requests always 400; 35 dart:io imports + dead WebProxyUrl break Web.</div>
+        <div class="tri-box"><span class="t-lbl t-inf">INFERENCE (Impact / Exploit)</span>Runtime ChangeNotifier disposal crashes, broken silent-fallback release builds, stale live finance/notification state, guaranteed 400 errors, and broken Flutter Web PWA.</div>
+        <div class="tri-box"><span class="t-lbl t-rec">RECOMMENDATION (Root Fix)</span>Switch 5 providers to .value, fail-fast missing API_BASE_URL in release, fix const fromEnvironment, fix BackendSession &amp; onAuthStateChange, register finance_changed, migrate friendship_requests to FriendshipService, defer Web GA until dart:io &amp; WebProxyUrl are fixed.</div>
+      </div>
+    </article><article class="finding" data-sev="HIGH" data-prio="P1" data-text="ops-02 zero ci/cd, zero containerization, broken release/nginx scripts &amp; severe docs-vs-code drift devops / docs scripts/build-web.ps1; run-web-debug.ps1; build-android-release.ps1; fix-music-cdn-cors.sh; android/app/build.gradle.kts:58-68; readme.md; docs/push_notifications_setup.md no .github/workflows, dockerfile, or docker-compose exist. build-web.ps1 &amp; run-web-debug.ps1 reference missing scripts; build.gradle.kts disables release lint and hardcodes arm64-v8a; fix-music-cdn-cors.sh writes bare location into /etc/nginx/conf.d/; readme.md is default flutter template and 6 major docs contradict actual code. no automated regression or secret-leak gate prevents shipping broken/insecure releases; operators following scripts or docs break nginx or leak openai_api_key. add github actions ci (gitleaks + build + test), multi-stage backend/dockerfile + compose, fix release scripts with secret denylist &amp; obfuscation, re-enable android lint, remove v36_data.json, and rewrite stale docs.">
+      <div class="f-head">
+        <div class="f-title"><span style="color:var(--muted)">[OPS-02]</span> Zero CI/CD, Zero Containerization, Broken Release/Nginx Scripts &amp; Severe Docs-vs-Code Drift</div>
+        <div class="f-tags">
+          <span class="badge b-HIGH">HIGH</span>
+          <span class="badge b-INFO">P1</span>
+          <span class="badge b-PASS">CONFIRMED</span>
+          <span class="chip">DevOps / Docs</span>
+        </div>
+      </div>
+      <div class="f-loc">Location: <code>scripts/build-web.ps1; run-web-debug.ps1; build-android-release.ps1; fix-music-cdn-cors.sh; android/app/build.gradle.kts:58-68; README.md; docs/PUSH_NOTIFICATIONS_SETUP.md</code></div>
+      <div class="tri">
+        <div class="tri-box"><span class="t-lbl t-fact">FACT (Verified Evidence)</span>No .github/workflows, Dockerfile, or docker-compose exist. build-web.ps1 &amp; run-web-debug.ps1 reference missing scripts; build.gradle.kts disables release lint and hardcodes arm64-v8a; fix-music-cdn-cors.sh writes bare location into /etc/nginx/conf.d/; README.md is default Flutter template and 6 major docs contradict actual code.</div>
+        <div class="tri-box"><span class="t-lbl t-inf">INFERENCE (Impact / Exploit)</span>No automated regression or secret-leak gate prevents shipping broken/insecure releases; operators following scripts or docs break Nginx or leak OPENAI_API_KEY.</div>
+        <div class="tri-box"><span class="t-lbl t-rec">RECOMMENDATION (Root Fix)</span>Add GitHub Actions CI (gitleaks + build + test), multi-stage backend/Dockerfile + compose, fix release scripts with secret denylist &amp; obfuscation, re-enable Android lint, remove v36_data.json, and rewrite stale docs.</div>
+      </div>
+    </article><article class="finding" data-sev="MEDIUM" data-prio="P2" data-text="sec-10 residual authz/privacy &amp; edge gaps: trainer phone leak, storage prefix acl, global presence, cf worker surface &amp; deep links security / backend / edge workouts.service.ts:163; nutrition.service.ts:126; storage.service.ts:31-66; chat.gateway.ts:73,90; cloudflare/openai-relay/src/index.ts:8-55; external_url_launcher.dart:13-106 legacy active-program queries expose raw user rows (trainer phone/passwordhash); storage acl uses substring contains; audio/video skip magic bytes; presence_update broadcasts globally; cf worker forwards any /v1/* with wildcard cors &amp; !==; externalurllauncher lacks https allowlist; custom gymaipro:// lacks app links verification. trainer pii disclosure, prefix-collision file exposure, o(n^2) presence leak, excessive relay surface, and scheme/deep-link hijacking risks. use identityselect, match normalized exact storage paths + media magic bytes, scope presence &amp; evict banned sockets, lock cf worker to /v1/chat/completions, restrict url launcher to https://, adopt app/universal links.">
+      <div class="f-head">
+        <div class="f-title"><span style="color:var(--muted)">[SEC-10]</span> Residual AuthZ/Privacy &amp; Edge Gaps: Trainer Phone Leak, Storage Prefix ACL, Global Presence, CF Worker Surface &amp; Deep Links</div>
+        <div class="f-tags">
+          <span class="badge b-MEDIUM">MEDIUM</span>
+          <span class="badge b-INFO">P2</span>
+          <span class="badge b-PASS">CONFIRMED</span>
+          <span class="chip">Security / Backend / Edge</span>
+        </div>
+      </div>
+      <div class="f-loc">Location: <code>workouts.service.ts:163; nutrition.service.ts:126; storage.service.ts:31-66; chat.gateway.ts:73,90; cloudflare/openai-relay/src/index.ts:8-55; external_url_launcher.dart:13-106</code></div>
+      <div class="tri">
+        <div class="tri-box"><span class="t-lbl t-fact">FACT (Verified Evidence)</span>Legacy active-program queries expose raw User rows (trainer phone/passwordHash); Storage ACL uses substring contains; audio/video skip magic bytes; presence_update broadcasts globally; CF Worker forwards any /v1/* with wildcard CORS &amp; !==; ExternalUrlLauncher lacks https allowlist; custom gymaipro:// lacks App Links verification.</div>
+        <div class="tri-box"><span class="t-lbl t-inf">INFERENCE (Impact / Exploit)</span>Trainer PII disclosure, prefix-collision file exposure, O(N^2) presence leak, excessive relay surface, and scheme/deep-link hijacking risks.</div>
+        <div class="tri-box"><span class="t-lbl t-rec">RECOMMENDATION (Root Fix)</span>Use identitySelect, match normalized exact storage paths + media magic bytes, scope presence &amp; evict banned sockets, lock CF Worker to /v1/chat/completions, restrict URL launcher to https://, adopt App/Universal Links.</div>
+      </div>
+    </article><article class="finding" data-sev="MEDIUM" data-prio="P2" data-text="fin-m1 broken admin financial contracts, dual trainer pricing &amp; incomplete profile_id vs auth_id unification finance / backend / flutter admin_discount_codes_screen.dart:136; admin_wallet_actions_screen.dart:167; discount_service.dart:168; admin_financial_screen.dart:236; trainers.dto.ts:20; auth.service.ts:217-227 admin discount creation omits title/max_total_usage/status (400); wallet audit filters mismatch backend fields; transaction_count formatted as tomans; trainerdetail allows negative fees while financecatalog reads profile.clientdetails json; auth.service.ts still generates profile.id !== user.id. broken admin financial tooling, negative-price sort hijacking, and subtle id mismatch bugs between profile.id and user.id. align admin dtos, consolidate pricing into bigint trainerdetail columns with check &gt;= 0, and enforce profile.id = user.id.">
+      <div class="f-head">
+        <div class="f-title"><span style="color:var(--muted)">[FIN-M1]</span> Broken Admin Financial Contracts, Dual Trainer Pricing &amp; Incomplete profile_id vs auth_id Unification</div>
+        <div class="f-tags">
+          <span class="badge b-MEDIUM">MEDIUM</span>
+          <span class="badge b-INFO">P2</span>
+          <span class="badge b-PASS">CONFIRMED</span>
+          <span class="chip">Finance / Backend / Flutter</span>
+        </div>
+      </div>
+      <div class="f-loc">Location: <code>admin_discount_codes_screen.dart:136; admin_wallet_actions_screen.dart:167; discount_service.dart:168; admin_financial_screen.dart:236; trainers.dto.ts:20; auth.service.ts:217-227</code></div>
+      <div class="tri">
+        <div class="tri-box"><span class="t-lbl t-fact">FACT (Verified Evidence)</span>Admin discount creation omits title/max_total_usage/status (400); wallet audit filters mismatch backend fields; transaction_count formatted as Tomans; TrainerDetail allows negative fees while FinanceCatalog reads Profile.clientDetails JSON; auth.service.ts still generates Profile.id !== User.id.</div>
+        <div class="tri-box"><span class="t-lbl t-inf">INFERENCE (Impact / Exploit)</span>Broken admin financial tooling, negative-price sort hijacking, and subtle ID mismatch bugs between profile.id and user.id.</div>
+        <div class="tri-box"><span class="t-lbl t-rec">RECOMMENDATION (Root Fix)</span>Align admin DTOs, consolidate pricing into BIGINT TrainerDetail columns with CHECK &gt;= 0, and enforce Profile.id = User.id.</div>
+      </div>
+    </article><article class="finding" data-sev="LOW" data-prio="P3" data-text="debt-01 codebase hygiene debt: 76% untyped backend @body, ts strict off, 5,460 flutter analyze infos, 46 god files (&gt;1,000l) &amp; unused deps code quality / supply chain backend/tsconfig.json:16-20; backend/package.json:46; pubspec.yaml; android/app/build.gradle.kts:97-99; lib/ (215 files &gt;400l) 70/92 backend @body handlers are any/record; ts strict flags are false; allexceptionsfilter strips error code; flutter has 5,460 analyze infos (1,392 bare catches, 572 unawaited/discarded futures) &amp; 215 files &gt;400l (46 &gt;1,000l); unused deps include bcrypt, animate_do, sign_in_with_apple, percent_indicator, json_annotation/build_runner, play:core, plus dual http/dio. slow onboarding, elevated regression risk during refactors, bloated builds, and hidden async exceptions. enable ts strict + eslint + typed dtos incrementally, prune unused deps &amp; consolidate on dio, modularize &gt;1,000l god files (/lossless-modularize), and resolve discarded_futures/bare catches.">
+      <div class="f-head">
+        <div class="f-title"><span style="color:var(--muted)">[DEBT-01]</span> Codebase Hygiene Debt: 76% Untyped Backend @Body, TS Strict Off, 5,460 Flutter Analyze Infos, 46 God Files (&gt;1,000L) &amp; Unused Deps</div>
+        <div class="f-tags">
+          <span class="badge b-LOW">LOW</span>
+          <span class="badge b-INFO">P3</span>
+          <span class="badge b-PASS">CONFIRMED</span>
+          <span class="chip">Code Quality / Supply Chain</span>
+        </div>
+      </div>
+      <div class="f-loc">Location: <code>backend/tsconfig.json:16-20; backend/package.json:46; pubspec.yaml; android/app/build.gradle.kts:97-99; lib/ (215 files &gt;400L)</code></div>
+      <div class="tri">
+        <div class="tri-box"><span class="t-lbl t-fact">FACT (Verified Evidence)</span>70/92 backend @Body handlers are any/Record; TS strict flags are false; AllExceptionsFilter strips error code; Flutter has 5,460 analyze infos (1,392 bare catches, 572 unawaited/discarded futures) &amp; 215 files &gt;400L (46 &gt;1,000L); unused deps include bcrypt, animate_do, sign_in_with_apple, percent_indicator, json_annotation/build_runner, play:core, plus dual http/dio.</div>
+        <div class="tri-box"><span class="t-lbl t-inf">INFERENCE (Impact / Exploit)</span>Slow onboarding, elevated regression risk during refactors, bloated builds, and hidden async exceptions.</div>
+        <div class="tri-box"><span class="t-lbl t-rec">RECOMMENDATION (Root Fix)</span>Enable TS strict + ESLint + typed DTOs incrementally, prune unused deps &amp; consolidate on dio, modularize &gt;1,000L god files (/lossless-modularize), and resolve discarded_futures/bare catches.</div>
+      </div>
+    </article>
+  </div>
+
+  <h2>4. Verified Strengths &amp; Zero-False-Positive Confirmations</h2>
+  <div class="grid-2">
+    <div class="card">
+      <h3 style="margin-top:0;font-size:1rem;color:#86efac">Verified Engineering Strengths</h3>
+      <ul class="clean">
+        <li>New FinanceModule enforces server-authoritative pricing, expectedAmountRial drift guard, SHA-256 requestHash idempotency, DB CHECK constraints &amp; ON DELETE RESTRICT on 6 new tables.</li><li>StorageService enforces magic-byte verification (PNG/JPEG/WEBP/PDF), UUID disk filenames, path-traversal blocking, .svg/.html exclusion, user-prefix ownership &amp; nosniff.</li><li>Strong functional test baselines: 571/571 Flutter unit tests and 22/22 Backend contract tests pass cleanly.</li><li>Disciplined deterministic dual-user row locking (ORDER BY id FOR UPDATE) in Chat, Social, and TrainerData plus client_message_id deduplication.</li><li>PaymentDeeplinkService always verifies server-side via FinanceApi.verify rather than trusting deeplink query parameters; CrashReportService redacts Bearer tokens, keys &amp; phone numbers.</li><li>Coalesced 401 token refresh in Flutter ApiClient prevents concurrent refresh storms; zero circular NestJS module imports.</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h3 style="margin-top:0;font-size:1rem;color:#7dd3fc">Roundtable Verified-Safe Checks (Eliminated False Positives)</h3>
+      <ul class="clean">
+        <li><strong>/api/finance/resources/:kind RBAC</strong> (<code>finance.resources.ts:681-683, finance.catalog.ts:275-277, finance.controller.ts:302,342,351</code>): CONFIRMED SAFE — store.admin() enforced pre-tx &amp; in-tx; wallet writes throw 403.</li><li><strong>Payment Deep-Link Trust</strong> (<code>lib/payment/services/payment_deeplink_service.dart:227</code>): CONFIRMED SAFE — always calls server-side FinanceApi.verify.</li><li><strong>Article HTML Rendering</strong> (<code>lib/academy/widgets/article_content.dart:24-122</code>): CONFIRMED SAFE — native flutter_html widget tree without JS execution or onLinkTap.</li><li><strong>.env / Keystore / Firebase SA Git History</strong> (<code>git log --all --name-only</code>): CONFIRMED CLEAN — never committed (only Secret.docx was committed).</li>
+      </ul>
+    </div>
+  </div>
+
+  <h2>5. Explicit Audit Limitations</h2>
+  <div class="card">
+    <ul class="clean">
+      <li>Static code inspection + offline build/test/analyze execution only; no live DAST penetration test or network-based npm audit / dart pub outdated CVE scan was executed.</li><li>Local PostgreSQL was offline during audit (audit_backend_integration.cjs returned P1008 on live model counts); production row volumes and EXPLAIN ANALYZE plans were inferred from schema and queries.</li><li>Raw secret values in .env, backend/.env, secrets/firebase-service-account.json, and Secret.docx were intentionally never extracted or logged.</li><li>External production infrastructure outside this repository (Nginx configs, Cloudflare WAF/dashboard rules, GCP Firebase API key restrictions, external WordPress callback bridge) could not be directly inspected.</li>
+    </ul>
+  </div>
+
+  <footer>
+    GymAI Pro 360° Forensic Audit Dashboard · Zero Source Damage · Offline Standalone HTML · Full Persian Engineering Docs in <code>docs/audit/</code>
+  </footer>
+</div>
+<script>
+  function setSev(v) {
+    const sel = document.getElementById('sev');
+    sel.value = sel.value === v ? '' : v;
+    applyFilters();
+  }
+  function applyFilters() {
+    const q = document.getElementById('q').value.trim().toLowerCase();
+    const sev = document.getElementById('sev').value;
+    const prio = document.getElementById('prio').value;
+    const items = document.querySelectorAll('.finding');
+    let shown = 0;
+    items.forEach(el => {
+      const ok = (!sev || el.dataset.sev === sev) && (!prio || el.dataset.prio === prio) && (!q || el.dataset.text.includes(q));
+      el.style.display = ok ? '' : 'none';
+      if (ok) shown++;
+    });
+    document.getElementById('countLabel').textContent = 'Showing ' + shown + ' of ' + items.length + ' findings';
+  }
+  applyFilters();
+</script>
+</body>
+</html>

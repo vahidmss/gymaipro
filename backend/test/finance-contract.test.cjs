@@ -37,10 +37,12 @@ test('AI proxy preserves tool requests/results, session quota, and rejects unkno
     const result = await service.complete('buyer', input);
     assert.equal(result.choices[0].message.tool_calls[0].id, 'call_fixture');
     await service.complete('buyer', { ...input, messages: [...input.messages, { role: 'assistant', content: null, tool_calls: [call] }, { role: 'tool', content: '{}', tool_call_id: call.id }] });
-    assert.equal(seen[1].messages[2].tool_call_id, call.id);
+    assert.equal(seen[0].messages[0].role, 'system');
+    assert.ok(seen[1].messages.some(m => m.role === 'tool' && m.tool_call_id === call.id));
     assert.equal(seen[0].stream, false);
     assert.equal(seen[0].feature, undefined);
-    assert.deepEqual(authorized[0], ['buyer', 'fixture-chat']);
+    assert.deepEqual(authorized[0], ['buyer', 'fixture-chat', false]);
+    assert.deepEqual(authorized[1], ['buyer', 'fixture-chat', true]);
     await assert.rejects(() => service.complete('buyer', { ...input, tools: [{ type: 'function', function: { name: 'delete_account' } }] }), e => e.getStatus() === 400);
   } finally { axios.default.post = original; }
 });

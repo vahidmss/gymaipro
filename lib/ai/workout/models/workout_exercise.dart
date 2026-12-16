@@ -21,6 +21,7 @@ class WorkoutExercise {
     this.equipment = '',
     this.difficulty = '',
     this.isCompound = false,
+    this.restSeconds,
     this.notes = const <WorkoutNote>[],
     this.selectionReasons = const <WorkoutGeneratorReason>[],
   });
@@ -37,6 +38,7 @@ class WorkoutExercise {
       equipment: (json['equipment'] as String?) ?? '',
       difficulty: (json['difficulty'] as String?) ?? '',
       isCompound: json['isCompound'] == true,
+      restSeconds: (json['restSeconds'] as num?)?.toInt(),
       order: (json['order'] as int?) ?? 0,
       sets: (json['sets'] as List<Object?>? ?? const <Object?>[])
           .whereType<Map<String, Object?>>()
@@ -64,6 +66,7 @@ class WorkoutExercise {
   final String equipment;
   final String difficulty;
   final bool isCompound;
+  final int? restSeconds;
   final int order;
   final List<WorkoutSet> sets;
   final List<WorkoutNote> notes;
@@ -78,6 +81,7 @@ class WorkoutExercise {
     'equipment': equipment,
     'difficulty': difficulty,
     'isCompound': isCompound,
+    if (restSeconds != null) 'restSeconds': restSeconds,
     'order': order,
     'sets': sets.map((set) => set.toJson()).toList(),
     'notes': notes.map((note) => note.toJson()).toList(),

@@ -15,10 +15,12 @@ class NotificationPushInvoker {
     }
 
     try {
-      await client.functions
+      final response = await client.functions
           .invoke('send-notifications', body: body)
           .timeout(timeout);
-      return true;
+      return response.error == null &&
+          response.status >= 200 &&
+          response.status < 300;
     } catch (_) {
       return false;
     }

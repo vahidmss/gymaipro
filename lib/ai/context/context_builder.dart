@@ -60,21 +60,28 @@ class AIContextBuilder {
     return buildForProviders(request, _providers, seed: seed);
   }
 
-  /// Builds context using only the selected providers.
+  /// Builds context using only the selected providers (in parallel for speed,
+  /// merged in deterministic registration order).
   Future<CoachContextPatch> buildForProviders(
     AIContextRequest request,
     List<AIContextProvider> providers, {
     CoachContextPatch seed = CoachContextPatch.empty,
   }) async {
+    if (providers.isEmpty) return seed;
+    final patches = await Future.wait<CoachContextPatch>(
+      providers.map((provider) async {
+        try {
+          return await provider.build(request);
+        } on Object {
+          return CoachContextPatch.empty;
+        }
+      }),
+    );
+
     var patch = seed;
-
-    for (final provider in providers) {
-      try {
-        final providerPatch = await provider.build(request);
-        patch = patch.merge(providerPatch);
-      } on Object {}
+    for (final providerPatch in patches) {
+      patch = patch.merge(providerPatch);
     }
-
     return patch;
   }
 }

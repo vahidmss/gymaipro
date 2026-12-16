@@ -16,12 +16,16 @@ export class FinanceStore {
     readonly prisma: PrismaService,
     private events: RealtimeService,
   ) {}
-  async transaction<T>(work: (tx: FinanceTx) => Promise<T>): Promise<T> {
+  async transaction<T>(work: (tx: FinanceTx) => Promise<T>, scopeKey?: string): Promise<T> {
     return this.prisma.$transaction(
       async (tx) => {
-        // Serializes short financial transitions, including coupon quotas. Never
-        // hold this lock across gateway/network calls. Suitable for the local server.
-        await tx.$queryRaw`SELECT 1 AS locked FROM pg_advisory_xact_lock(725310491::bigint)`;
+        if (scopeKey) {
+          // Scoped advisory lock prevents unrelated entities from serializing behind one global lock.
+          await tx.$queryRaw`SELECT 1 AS locked FROM pg_advisory_xact_lock(hashtext(${`finance:${scopeKey}`}))`;
+        } else {
+          // Serializes short financial transitions that span global coupon quotas. Never hold across network calls.
+          await tx.$queryRaw`SELECT 1 AS locked FROM pg_advisory_xact_lock(725310491::bigint)`;
+        }
         return work(tx);
       },
       { maxWait: 10000, timeout: 15000 },
@@ -108,6 +112,8 @@ export class FinanceStore {
       data: {
         walletId: wallet.id,
         amount: deltaRial / 10,
+        balanceBeforeRial: BigInt(before),
+        balanceAfterRial: BigInt(after),
         type,
         status: "SUCCESS",
         description,

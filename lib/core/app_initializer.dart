@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:io';
 
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/foundation.dart';
@@ -17,7 +16,6 @@ import 'package:gymaipro/core/crash_report_service.dart';
 import 'package:gymaipro/core/socket_service.dart';
 import 'package:gymaipro/notification/notification_service.dart';
 import 'package:gymaipro/notification/services/private_message_notification_service.dart';
-import 'package:gymaipro/profile/repositories/profile_repository.dart';
 import 'package:gymaipro/services/ai_exercise_read_service.dart';
 import 'package:gymaipro/services/backend_reachability_service.dart';
 import 'package:gymaipro/services/connectivity_service.dart';
@@ -115,7 +113,6 @@ class AppInitializer {
 
   static Future<AppInitResult> _doInitialize() async {
     if (!_coreInitialized) {
-      ApiClient.instance.init();
       await _loadEnvironmentVariables();
       _configureSystemUI();
       _initializeTimezone();
@@ -180,9 +177,9 @@ class AppInitializer {
 
   static Future<void> _initializeFirebase() async {
     try {
-      if (kIsWeb) {
+      if (kIsWeb || !AppConfig.firebasePushEnabled) {
         if (kDebugMode) {
-          debugPrint('Skipping Firebase initialization for web');
+          debugPrint('Skipping Firebase initialization (web or push disabled)');
         }
       } else {
         await Firebase.initializeApp();
@@ -207,6 +204,7 @@ class AppInitializer {
 
   static Future<void> _initializeBackend() async {
     ApiClient.instance.init();
+    await ApiClient.instance.ensureTokenLoaded();
     _backendInitialized = true;
 
     try {
@@ -217,12 +215,6 @@ class AppInitializer {
       debugPrint('NestJS API Client & WebSockets initialized successfully');
     }
     unawaited(CrashReportService.instance.flush());
-  }
-
-  static Future<void> _testBackendConnection() async {
-    try {
-      await ApiClient.instance.get('/auth/check-username?username=healthprobe');
-    } catch (_) {}
   }
 
   static Future<void> _initializeAppServices() async {

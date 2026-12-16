@@ -11,12 +11,6 @@ class AppConfig {
     return value;
   }
 
-  static String _envString(String key) {
-    final fromDefine = String.fromEnvironment(key);
-    if (fromDefine.isNotEmpty) return fromDefine;
-    return dotenvValue(key) ?? '';
-  }
-
   static bool _isTruthy(String value) {
     final normalized = value.toLowerCase().trim();
     return normalized == 'true' || normalized == '1';
@@ -41,6 +35,10 @@ class AppConfig {
     if (envUrl.isNotEmpty) return _backendUrl(envUrl);
     final dotenvUrl = dotenvValue('API_BASE_URL');
     if (dotenvUrl != null) return _backendUrl(dotenvUrl);
+    if (kReleaseMode) {
+      // Fail-fast in release builds when API_BASE_URL is omitted.
+      return '';
+    }
     if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
       return 'http://10.0.2.2:3001/api';
     }
@@ -133,14 +131,22 @@ class AppConfig {
   }
 
   static String get supportPhone {
-    final v = _envString('SUPPORT_PHONE');
+    const fromDefine = String.fromEnvironment('SUPPORT_PHONE');
+    if (fromDefine.isNotEmpty) return fromDefine;
+    final v = dotenvValue('SUPPORT_PHONE') ?? '';
     return v.isNotEmpty ? v : '09916390767';
   }
 
-  static String get supportWhatsApp => _envString('SUPPORT_WHATSAPP');
+  static String get supportWhatsApp {
+    const fromDefine = String.fromEnvironment('SUPPORT_WHATSAPP');
+    if (fromDefine.isNotEmpty) return fromDefine;
+    return dotenvValue('SUPPORT_WHATSAPP') ?? '';
+  }
 
   static String get supportTelegram {
-    final v = _envString('SUPPORT_TELEGRAM');
+    const fromDefine = String.fromEnvironment('SUPPORT_TELEGRAM');
+    if (fromDefine.isNotEmpty) return fromDefine;
+    final v = dotenvValue('SUPPORT_TELEGRAM') ?? '';
     return v.isNotEmpty ? v : 'vahidmss';
   }
 
@@ -169,17 +175,16 @@ class AppConfig {
     return true;
   }
 
-  /// اگر true باشد، درخواست‌های AI از Edge Function سرور (`openai-chat`) می‌روند.
-  /// پیش‌فرض false — مسیر مستقیم کلاینت (برای سرورهای فیلترشده).
-  /// با OPENAI_USE_PROXY=true می‌توان به proxy سرور برگشت.
+  /// درخواست‌های AI به‌طور پیش‌فرض از پروکسی سرور NestJS (`/api/functions/openai-chat`) می‌روند.
   static bool get openaiUseProxy {
+    if (kReleaseMode) return true;
     const env = String.fromEnvironment('OPENAI_USE_PROXY');
     if (env.isNotEmpty) {
       return _isTruthy(env);
     }
     final v = dotenvValue('OPENAI_USE_PROXY');
     if (v != null) return _isTruthy(v);
-    return false;
+    return true;
   }
 
   /// مسیر فعلی: درخواست AI از خود گوشی (بدون وابستگی به نت بین‌الملل سرور).
@@ -222,6 +227,7 @@ class AppConfig {
   /// Default is `false` حتی در debug تا ریسک MITM کاهش پیدا کند.
   /// فقط برای محیط‌های کنترل‌شده توسعه فعال شود.
   static bool get allowInsecureTlsFallback {
+    if (kReleaseMode) return false;
     const env = String.fromEnvironment('ALLOW_INSECURE_TLS_FALLBACK');
     if (env.isNotEmpty) {
       return _isTruthy(env);
@@ -231,16 +237,10 @@ class AppConfig {
     return false;
   }
 
-  // Payment gateway configuration
-  static String get zibalMerchantId {
-    if (ClientSecretGuard.blocksDirectPaymentGatewayApi) return '';
-    return _envString('ZIBAL_MERCHANT_ID');
-  }
+  // Payment gateway configuration — server-side only (never shipped in client builds)
+  static String get zibalMerchantId => '';
 
-  static String get zibalApiKey {
-    if (ClientSecretGuard.blocksDirectPaymentGatewayApi) return '';
-    return _envString('ZIBAL_API_KEY');
-  }
+  static String get zibalApiKey => '';
 
   // Zibal requires callbackUrl domain to match merchant (gymaipro.ir).
   // Must hit WordPress `/pay/callback` (not `/payment/callback`) so the bridge

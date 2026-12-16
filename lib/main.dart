@@ -518,6 +518,9 @@ class _MyAppState extends State<MyApp> {
         scoreService.init().catchError((Object e) {
           debugPrint('Error initializing ScoreService: $e');
         });
+        MusicPlayerService().init().catchError((Object error) {
+          debugPrint('Error initializing MusicPlayerService: $error');
+        });
       }
     });
   }
@@ -568,26 +571,20 @@ class _MyAppState extends State<MyApp> {
   Widget build(BuildContext context) {
     return MultiProvider(
       providers: [
-        Provider<AuthService>(create: (_) => widget.authService),
-        ChangeNotifierProvider<ChatUnreadNotifier>(
-          create: (_) => _chatUnreadNotifier,
+        Provider<AuthService>.value(value: widget.authService),
+        ChangeNotifierProvider<ChatUnreadNotifier>.value(
+          value: _chatUnreadNotifier,
         ),
-        ChangeNotifierProvider<ScoreService>(create: (_) => ScoreService()),
-        ChangeNotifierProvider<AchievementService>(
-          create: (_) => AchievementService.instance,
+        ChangeNotifierProvider<ScoreService>.value(value: ScoreService()),
+        ChangeNotifierProvider<AchievementService>.value(
+          value: AchievementService.instance,
         ),
         ChangeNotifierProvider<ThemeProvider>(create: (_) => ThemeProvider()),
-        ChangeNotifierProvider<MusicPlayerService>(
-          create: (_) {
-            final service = MusicPlayerService();
-            service.init().catchError((Object error) {
-              debugPrint('Error initializing MusicPlayerService: $error');
-            });
-            return service;
-          },
+        ChangeNotifierProvider<MusicPlayerService>.value(
+          value: MusicPlayerService(),
         ),
-        ChangeNotifierProvider<VideoDownloadManager>(
-          create: (_) => VideoDownloadManager(),
+        ChangeNotifierProvider<VideoDownloadManager>.value(
+          value: VideoDownloadManager(),
         ),
         ChangeNotifierProvider<NotificationProvider>(
           create: (_) => NotificationProvider(),

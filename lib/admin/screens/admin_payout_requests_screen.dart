@@ -1,6 +1,9 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
+import 'package:gymaipro/admin/services/admin_console_service.dart';
 import 'package:gymaipro/payment/models/payout_request.dart';
 import 'package:gymaipro/payment/services/payout_service.dart';
 import 'package:gymaipro/profile/repositories/profile_repository.dart';
@@ -27,6 +30,7 @@ class _AdminPayoutRequestsScreenState extends State<AdminPayoutRequestsScreen> {
   DateTime? _startDate;
   DateTime? _endDate;
   Map<String, Map<String, dynamic>> _trainerProfiles = {};
+  final Set<String> _processingIds = <String>{};
 
   @override
   void initState() {
@@ -130,96 +134,135 @@ class _AdminPayoutRequestsScreenState extends State<AdminPayoutRequestsScreen> {
   }
 
   Future<void> _approveRequest(PayoutRequest request) async {
+    if (_processingIds.contains(request.id)) return;
     final penaltyController = TextEditingController();
     final reasonController = TextEditingController();
     final notesController = TextEditingController();
     bool hasPenalty = false;
+    bool? result;
+    int? penaltyAmount;
+    String? penaltyReason;
+    String? adminNotes;
 
-    final result = await showDialog<bool>(
-      context: context,
-      builder: (context) => StatefulBuilder(
-        builder: (context, setDialogState) => AlertDialog(
-          title: const Text('تایید درخواست برداشت'),
-          content: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text('مبلغ درخواستی: ${request.formattedAmount}'),
-                SizedBox(height: 16.h),
-                CheckboxListTile(
-                  value: hasPenalty,
-                  onChanged: (value) {
-                    setDialogState(() => hasPenalty = value ?? false);
-                  },
-                  title: const Text('اعمال جریمه'),
-                ),
-                if (hasPenalty) ...[
-                  SizedBox(height: 8.h),
-                  TextField(
-                    controller: penaltyController,
-                    keyboardType: TextInputType.number,
-                    inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                    decoration: const InputDecoration(
-                      labelText: 'مبلغ جریمه (تومان)',
-                      border: OutlineInputBorder(),
-                    ),
+    try {
+      result = await showDialog<bool>(
+        context: context,
+        builder: (context) => StatefulBuilder(
+          builder: (context, setDialogState) => AlertDialog(
+            title: const Text('تایید درخواست برداشت'),
+            content: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('مبلغ درخواستی: ${request.formattedAmount}'),
+                  SizedBox(height: 16.h),
+                  CheckboxListTile(
+                    value: hasPenalty,
+                    onChanged: (value) {
+                      setDialogState(() => hasPenalty = value ?? false);
+                    },
+                    title: const Text('اعمال جریمه'),
                   ),
-                  SizedBox(height: 8.h),
+                  if (hasPenalty) ...[
+                    SizedBox(height: 8.h),
+                    TextField(
+                      controller: penaltyController,
+                      keyboardType: TextInputType.number,
+                      inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                      decoration: const InputDecoration(
+                        labelText: 'مبلغ جریمه (تومان)',
+                        border: OutlineInputBorder(),
+                      ),
+                    ),
+                    SizedBox(height: 8.h),
+                    TextField(
+                      controller: reasonController,
+                      decoration: const InputDecoration(
+                        labelText: 'دلیل جریمه',
+                        border: OutlineInputBorder(),
+                      ),
+                    ),
+                  ],
+                  SizedBox(height: 16.h),
                   TextField(
-                    controller: reasonController,
+                    controller: notesController,
                     decoration: const InputDecoration(
-                      labelText: 'دلیل جریمه',
+                      labelText: 'یادداشت (اختیاری)',
                       border: OutlineInputBorder(),
                     ),
+                    maxLines: 3,
                   ),
                 ],
-                SizedBox(height: 16.h),
-                TextField(
-                  controller: notesController,
-                  decoration: const InputDecoration(
-                    labelText: 'یادداشت (اختیاری)',
-                    border: OutlineInputBorder(),
-                  ),
-                  maxLines: 3,
-                ),
-              ],
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context, false),
-              child: const Text('انصراف'),
-            ),
-            ElevatedButton(
-              onPressed: () => Navigator.pop(context, true),
-              style: ElevatedButton.styleFrom(
-                backgroundColor: AppTheme.goldColor,
-                foregroundColor: Colors.white,
               ),
-              child: const Text('تایید'),
             ),
-          ],
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(context, false),
+                child: const Text('انصراف'),
+              ),
+              ElevatedButton(
+                onPressed: () => Navigator.pop(context, true),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: AppTheme.goldColor,
+                  foregroundColor: Colors.white,
+                ),
+                child: const Text('تایید'),
+              ),
+            ],
+          ),
         ),
-      ),
-    );
+      );
+      if (hasPenalty) {
+        penaltyAmount = (int.tryParse(penaltyController.text) ?? 0) * 10;
+        penaltyReason = reasonController.text.trim();
+      }
+      if (notesController.text.trim().isNotEmpty) {
+        adminNotes = notesController.text.trim();
+      }
+    } finally {
+      penaltyController.dispose();
+      reasonController.dispose();
+      notesController.dispose();
+    }
 
-    if (result ?? false) {
-      final penaltyAmount = hasPenalty
-          ? (int.tryParse(penaltyController.text) ?? 0) * 10
-          : null;
+    if (!(result ?? false) || !mounted) return;
+    if (hasPenalty && (penaltyAmount == null || penaltyAmount <= 0 || penaltyAmount >= request.amount)) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('مبلغ جریمه باید بزرگ‌تر از صفر و کمتر از مبلغ درخواستی باشد'),
+          backgroundColor: Colors.red,
+        ),
+      );
+      return;
+    }
 
+    setState(() => _processingIds.add(request.id));
+    try {
       final approveResult = await _payoutService.approvePayoutRequest(
         requestId: request.id,
         penaltyAmount: penaltyAmount,
-        penaltyReason: hasPenalty ? reasonController.text : null,
-        adminNotes: notesController.text.isNotEmpty
-            ? notesController.text
-            : null,
+        penaltyReason: penaltyReason,
+        adminNotes: adminNotes,
       );
 
       if (mounted) {
         if (approveResult['success'] == true) {
+          unawaited(
+            AdminConsoleService.instance.recordAudit(
+              module: 'finance',
+              action: 'payout_approved',
+              severity: 'warning',
+              summary: 'تأیید درخواست برداشت ${request.formattedAmount}',
+              targetType: 'payout_request',
+              targetId: request.id,
+              reason: penaltyReason ?? adminNotes,
+              afterState: {
+                'amount_rial': request.amount,
+                if (penaltyAmount != null) 'penalty_rial': penaltyAmount,
+              },
+            ),
+          );
           ScaffoldMessenger.of(context).showSnackBar(
             const SnackBar(
               content: Text('درخواست با موفقیت تایید شد'),
@@ -236,53 +279,76 @@ class _AdminPayoutRequestsScreenState extends State<AdminPayoutRequestsScreen> {
           );
         }
       }
+    } finally {
+      if (mounted) setState(() => _processingIds.remove(request.id));
     }
   }
 
   Future<void> _rejectRequest(PayoutRequest request) async {
+    if (_processingIds.contains(request.id)) return;
     final reasonController = TextEditingController();
+    bool? result;
+    String reasonText = '';
 
-    final result = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('رد درخواست برداشت'),
-        content: TextField(
-          controller: reasonController,
-          decoration: const InputDecoration(
-            labelText: 'دلیل رد',
-            border: OutlineInputBorder(),
-          ),
-          maxLines: 3,
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('انصراف'),
-          ),
-          ElevatedButton(
-            onPressed: () {
-              if (reasonController.text.isNotEmpty) {
-                Navigator.pop(context, true);
-              }
-            },
-            style: ElevatedButton.styleFrom(
-              backgroundColor: Colors.red,
-              foregroundColor: Colors.white,
+    try {
+      result = await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: const Text('رد درخواست برداشت'),
+          content: TextField(
+            controller: reasonController,
+            decoration: const InputDecoration(
+              labelText: 'دلیل رد',
+              border: OutlineInputBorder(),
             ),
-            child: const Text('رد'),
+            maxLines: 3,
           ),
-        ],
-      ),
-    );
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('انصراف'),
+            ),
+            ElevatedButton(
+              onPressed: () {
+                if (reasonController.text.trim().isNotEmpty) {
+                  Navigator.pop(context, true);
+                }
+              },
+              style: ElevatedButton.styleFrom(
+                backgroundColor: Colors.red,
+                foregroundColor: Colors.white,
+              ),
+              child: const Text('رد'),
+            ),
+          ],
+        ),
+      );
+      reasonText = reasonController.text.trim();
+    } finally {
+      reasonController.dispose();
+    }
 
-    if (result ?? false) {
+    if (!(result ?? false) || reasonText.isEmpty || !mounted) return;
+    setState(() => _processingIds.add(request.id));
+    try {
       final rejectResult = await _payoutService.rejectPayoutRequest(
         requestId: request.id,
-        reason: reasonController.text,
+        reason: reasonText,
       );
 
       if (mounted) {
         if (rejectResult['success'] == true) {
+          unawaited(
+            AdminConsoleService.instance.recordAudit(
+              module: 'finance',
+              action: 'payout_rejected',
+              severity: 'warning',
+              summary: 'رد درخواست برداشت ${request.formattedAmount}',
+              targetType: 'payout_request',
+              targetId: request.id,
+              reason: reasonText,
+            ),
+          );
           ScaffoldMessenger.of(context).showSnackBar(
             const SnackBar(
               content: Text('درخواست رد شد'),
@@ -299,10 +365,13 @@ class _AdminPayoutRequestsScreenState extends State<AdminPayoutRequestsScreen> {
           );
         }
       }
+    } finally {
+      if (mounted) setState(() => _processingIds.remove(request.id));
     }
   }
 
   Future<void> _completePayout(PayoutRequest request) async {
+    if (_processingIds.contains(request.id)) return;
     var reference = '';
     final form = GlobalKey<FormState>();
     final confirmedReference = await showDialog<String>(
@@ -338,8 +407,9 @@ class _AdminPayoutRequestsScreenState extends State<AdminPayoutRequestsScreen> {
           ),
           ElevatedButton(
             onPressed: () {
-              if (form.currentState!.validate())
+              if (form.currentState!.validate()) {
                 Navigator.pop(context, reference);
+              }
             },
             style: ElevatedButton.styleFrom(
               backgroundColor: Colors.green,
@@ -351,7 +421,9 @@ class _AdminPayoutRequestsScreenState extends State<AdminPayoutRequestsScreen> {
       ),
     );
 
-    if (confirmedReference != null) {
+    if (confirmedReference == null || !mounted) return;
+    setState(() => _processingIds.add(request.id));
+    try {
       final completeResult = await _payoutService.completePayout(
         requestId: request.id,
         reference: confirmedReference,
@@ -359,6 +431,17 @@ class _AdminPayoutRequestsScreenState extends State<AdminPayoutRequestsScreen> {
 
       if (mounted) {
         if (completeResult['success'] == true) {
+          unawaited(
+            AdminConsoleService.instance.recordAudit(
+              module: 'finance',
+              action: 'payout_completed',
+              severity: 'warning',
+              summary: 'ثبت تسویه بانکی ${request.formattedFinalAmount}',
+              targetType: 'payout_request',
+              targetId: request.id,
+              afterState: {'reference': confirmedReference},
+            ),
+          );
           ScaffoldMessenger.of(context).showSnackBar(
             const SnackBar(
               content: Text('تسویه بانکی ثبت شد'),
@@ -375,6 +458,8 @@ class _AdminPayoutRequestsScreenState extends State<AdminPayoutRequestsScreen> {
           );
         }
       }
+    } finally {
+      if (mounted) setState(() => _processingIds.remove(request.id));
     }
   }
 
@@ -670,14 +755,39 @@ class _AdminPayoutRequestsScreenState extends State<AdminPayoutRequestsScreen> {
                 : AppTheme.lightDividerColor.withValues(alpha: 0.5),
           ),
           SizedBox(height: 12.h),
-          Text(
-            'شماره کارت: ${request.maskedCardNumber}',
-            style: TextStyle(
-              color: isDark
-                  ? AppTheme.darkTextColor.withValues(alpha: 0.7)
-                  : AppTheme.lightTextSecondary,
-              fontSize: 14.sp,
-            ),
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  'شماره کارت: ${request.maskedCardNumber}',
+                  style: TextStyle(
+                    color: isDark
+                        ? AppTheme.darkTextColor.withValues(alpha: 0.7)
+                        : AppTheme.lightTextSecondary,
+                    fontSize: 14.sp,
+                  ),
+                ),
+              ),
+              IconButton(
+                tooltip: 'کپی شماره کارت کامل',
+                icon: Icon(
+                  LucideIcons.copy,
+                  size: 16.sp,
+                  color: AppTheme.goldColor,
+                ),
+                onPressed: () {
+                  unawaited(
+                    Clipboard.setData(ClipboardData(text: request.cardNumber)),
+                  );
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(
+                      content: Text('شماره کارت کامل کپی شد'),
+                      duration: Duration(seconds: 2),
+                    ),
+                  );
+                },
+              ),
+            ],
           ),
           SizedBox(height: 4.h),
           Text(
@@ -740,7 +850,9 @@ class _AdminPayoutRequestsScreenState extends State<AdminPayoutRequestsScreen> {
               children: [
                 Expanded(
                   child: OutlinedButton.icon(
-                    onPressed: () => _rejectRequest(request),
+                    onPressed: _processingIds.contains(request.id)
+                        ? null
+                        : () => _rejectRequest(request),
                     icon: const Icon(LucideIcons.x, size: 16),
                     label: const Text('رد'),
                     style: OutlinedButton.styleFrom(
@@ -751,7 +863,9 @@ class _AdminPayoutRequestsScreenState extends State<AdminPayoutRequestsScreen> {
                 SizedBox(width: 8.w),
                 Expanded(
                   child: ElevatedButton.icon(
-                    onPressed: () => _approveRequest(request),
+                    onPressed: _processingIds.contains(request.id)
+                        ? null
+                        : () => _approveRequest(request),
                     icon: const Icon(LucideIcons.check, size: 16),
                     label: const Text('تایید'),
                     style: ElevatedButton.styleFrom(
@@ -766,7 +880,9 @@ class _AdminPayoutRequestsScreenState extends State<AdminPayoutRequestsScreen> {
             SizedBox(
               width: double.infinity,
               child: ElevatedButton.icon(
-                onPressed: () => _completePayout(request),
+                onPressed: _processingIds.contains(request.id)
+                    ? null
+                    : () => _completePayout(request),
                 icon: const Icon(LucideIcons.checkCircle, size: 16),
                 label: const Text('تکمیل پرداخت'),
                 style: ElevatedButton.styleFrom(
