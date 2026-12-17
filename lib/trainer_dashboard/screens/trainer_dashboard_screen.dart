@@ -34,6 +34,9 @@ class TrainerDashboardScreen extends StatefulWidget {
 
 class _TrainerDashboardScreenState extends State<TrainerDashboardScreen> {
   late TrainerConsoleSection _section;
+  late final Set<TrainerConsoleSection> _mountedSections;
+  String? _studentsSegment;
+  int _studentsSegmentNonce = 0;
   TrainerDashboardSummary? _summary;
   bool _loadingSummary = true;
   String? _summaryError;
@@ -42,6 +45,7 @@ class _TrainerDashboardScreenState extends State<TrainerDashboardScreen> {
   void initState() {
     super.initState();
     _section = TrainerDeskTabs.sectionForIndex(widget.initialTabIndex);
+    _mountedSections = <TrainerConsoleSection>{_section};
     _loadSummary();
   }
 
@@ -50,10 +54,11 @@ class _TrainerDashboardScreenState extends State<TrainerDashboardScreen> {
     super.didUpdateWidget(oldWidget);
     if (widget.initialTabIndex != oldWidget.initialTabIndex &&
         widget.initialTabIndex != null) {
-      SafeSetState.call(
-        this,
-        () => _section = TrainerDeskTabs.sectionForIndex(widget.initialTabIndex),
-      );
+      final target = TrainerDeskTabs.sectionForIndex(widget.initialTabIndex);
+      SafeSetState.call(this, () {
+        _section = target;
+        _mountedSections.add(target);
+      });
     }
   }
 
@@ -78,7 +83,19 @@ class _TrainerDashboardScreenState extends State<TrainerDashboardScreen> {
 
   void _selectSection(TrainerConsoleSection next) {
     if (_section == next) return;
-    SafeSetState.call(this, () => _section = next);
+    SafeSetState.call(this, () {
+      _section = next;
+      _mountedSections.add(next);
+    });
+  }
+
+  void _openStudentsWithSegment(String segment) {
+    SafeSetState.call(this, () {
+      _studentsSegment = segment;
+      _studentsSegmentNonce++;
+      _section = TrainerConsoleSection.students;
+      _mountedSections.add(TrainerConsoleSection.students);
+    });
   }
 
   void _openClient360(String athleteId, String athleteName) {
@@ -118,13 +135,28 @@ class _TrainerDashboardScreenState extends State<TrainerDashboardScreen> {
   }
 
   Widget _buildSectionBody() {
-    return switch (_section) {
+    const sections = TrainerConsoleSection.values;
+    final activeIndex = sections.indexOf(_section);
+    return IndexedStack(
+      index: activeIndex < 0 ? 0 : activeIndex,
+      children: [
+        for (final sec in sections)
+          _mountedSections.contains(sec)
+              ? _buildSingleSection(sec)
+              : const SizedBox.shrink(),
+      ],
+    );
+  }
+
+  Widget _buildSingleSection(TrainerConsoleSection section) {
+    return switch (section) {
       TrainerConsoleSection.overview => TrainerExecutiveDashboard(
           summary: _summary,
           loading: _loadingSummary,
           errorMessage: _summaryError,
           onRefresh: _loadSummary,
           onNavigateSection: _selectSection,
+          onOpenStudentsWithSegment: _openStudentsWithSegment,
           onOpenClient360: _openClient360,
         ),
       TrainerConsoleSection.requests => TrainerRequestsTab(
@@ -136,6 +168,8 @@ class _TrainerDashboardScreenState extends State<TrainerDashboardScreen> {
           onDataChanged: _loadSummary,
         ),
       TrainerConsoleSection.students => ClientManagementScreen(
+          initialSegment: _studentsSegment,
+          segmentNonce: _studentsSegmentNonce,
           onDataChanged: _loadSummary,
         ),
       TrainerConsoleSection.content => const TrainerContentTab(),

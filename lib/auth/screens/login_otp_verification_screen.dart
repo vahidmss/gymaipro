@@ -6,8 +6,9 @@ import 'package:gymaipro/auth/services/auth_state_service.dart';
 import 'package:gymaipro/core/app_navigator.dart';
 import 'package:gymaipro/auth/services/auth_service.dart';
 import 'package:gymaipro/auth/widgets/auth_gradient_background.dart';
+import 'package:gymaipro/core/errors/gym_error_copy.dart';
+import 'package:gymaipro/design_system/theme/gym_tokens.dart';
 import 'package:gymaipro/services/otp_service.dart';
-import 'package:gymaipro/theme/app_theme.dart';
 import 'package:gymaipro/utils/safe_set_state.dart';
 import 'package:gymaipro/utils/text_controller_utils.dart';
 import 'package:gymaipro/utils/widget_safety_utils.dart';
@@ -146,7 +147,12 @@ class _LoginOTPVerificationScreenState extends State<LoginOTPVerificationScreen>
       WidgetSafetyUtils.safeShowSnackBar(context, 'کد جدید ارسال شد');
     } catch (e) {
       if (!_isActive || !mounted) return;
-      _showError('خطا در ارسال مجدد کد');
+      _showError(
+        GymErrorCopy.from(
+          e,
+          fallback: 'خطا در ارسال مجدد کد؛ لطفاً دوباره تلاش کنید.',
+        ),
+      );
     } finally {
       if (_isActive && mounted) {
         WidgetSafetyUtils.safeSetState(this, () {
@@ -218,7 +224,12 @@ class _LoginOTPVerificationScreenState extends State<LoginOTPVerificationScreen>
       }
     } catch (e) {
       if (!_isActive || !mounted) return;
-      _showError('خطا در فرآیند تایید یا ورود: $e');
+      _showError(
+        GymErrorCopy.from(
+          e,
+          fallback: 'خطا در تایید کد یا ورود؛ لطفاً دوباره تلاش کنید.',
+        ),
+      );
     } finally {
       if (_isActive && mounted) {
         WidgetSafetyUtils.safeSetState(this, () {
@@ -256,6 +267,8 @@ class _LoginOTPVerificationScreenState extends State<LoginOTPVerificationScreen>
       return const SizedBox.shrink();
     }
 
+    final t = context.tokens;
+
     return PopScope(
       canPop: !_isLoading,
       onPopInvokedWithResult: (didPop, result) {
@@ -266,13 +279,13 @@ class _LoginOTPVerificationScreenState extends State<LoginOTPVerificationScreen>
         }
       },
       child: Scaffold(
-        backgroundColor: context.backgroundColor,
+        backgroundColor: t.bg,
         appBar: AppBar(
-          backgroundColor: context.backgroundColor,
+          backgroundColor: t.bg,
+          surfaceTintColor: Colors.transparent,
           elevation: 0,
           scrolledUnderElevation: 0,
           leading: AuthBackButton(onPressed: _handleBack),
-          // عنوان تکراری با تیتر بدنه حذف شد — فقط برگشت
           title: const SizedBox.shrink(),
         ),
         body: SafeArea(

@@ -482,8 +482,8 @@ class _NutritionGoalSheetState extends State<NutritionGoalSheet> {
             ),
             AnimatedSwitcher(
               duration: const Duration(milliseconds: 180),
-              switchInCurve: Curves.easeOut,
-              switchOutCurve: Curves.easeIn,
+              switchInCurve: Curves.easeOutCubic,
+              switchOutCurve: Curves.easeOutCubic,
               child: padOpen
                   ? _InlineKeypad(
                       key: const ValueKey('pad'),

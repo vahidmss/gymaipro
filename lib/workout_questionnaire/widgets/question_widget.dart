@@ -1,8 +1,9 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:flutter_screenutil/flutter_screenutil.dart';
-import 'package:gymaipro/theme/app_theme.dart';
+import 'package:gymaipro/design_system/theme/gym_numbers.dart';
+import 'package:gymaipro/design_system/theme/gym_tokens.dart';
+import 'package:gymaipro/design_system/theme/gym_typography.dart';
 import 'package:gymaipro/workout_questionnaire/models/workout_questionnaire_models.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
@@ -13,6 +14,7 @@ class QuestionWidget extends StatefulWidget {
     super.key,
     this.initialAnswer,
   });
+
   final WorkoutQuestion question;
   final dynamic initialAnswer;
   final void Function(dynamic) onAnswerChanged;
@@ -22,18 +24,19 @@ class QuestionWidget extends StatefulWidget {
 }
 
 class _QuestionWidgetState extends State<QuestionWidget> {
-  // نگهداری مقدار پاسخ به صورت type-safe بر اساس نوع سوال
   String? _answerText;
   double? _answerNumber;
   List<String> _answerChoices = <String>[];
   Timer? _debounceTimer;
+  TextEditingController? _textController;
 
   @override
   void initState() {
     super.initState();
-    // مقدار اولیه را بر اساس نوع سوال ست می‌کنیم
     switch (widget.question.questionType) {
       case QuestionType.text:
+        _answerText = widget.initialAnswer?.toString();
+        _textController = TextEditingController(text: _answerText ?? '');
       case QuestionType.singleChoice:
         _answerText = widget.initialAnswer?.toString();
       case QuestionType.number:
@@ -52,164 +55,111 @@ class _QuestionWidgetState extends State<QuestionWidget> {
   @override
   void dispose() {
     _debounceTimer?.cancel();
+    _textController?.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final t = context.tokens;
 
     return Container(
-      padding: EdgeInsets.all(16.w),
+      padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
-        gradient: isDark
-            ? null
-            : LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: [
-                  AppTheme.lightGradientStart.withValues(alpha: 0.15),
-                  context.cardColor,
-                  AppTheme.lightGradientEnd.withValues(alpha: 0.1),
-                ],
-              ),
-        color: isDark ? context.cardColor : null,
-        borderRadius: BorderRadius.circular(20.r),
-        border: Border.all(
-          color: AppTheme.goldColor.withValues(alpha: isDark ? 0.3 : 0.5),
-          width: 1.5.w,
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: AppTheme.goldColor.withValues(alpha: isDark ? 0.15 : 0.35),
-            blurRadius: 16.r,
-            offset: Offset(0.w, 6.h),
-            spreadRadius: 1.r,
-          ),
-          BoxShadow(
-            color: isDark
-                ? Colors.black.withValues(alpha: 0.5)
-                : AppTheme.lightTextColor.withValues(alpha: 0.08),
-            blurRadius: 8.r,
-            offset: Offset(0.w, 2.h),
-          ),
-        ],
+        color: t.surface,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: t.border),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
         children: [
-          // عنوان سوال
           Text(
             widget.question.questionText,
-            style: TextStyle(
-              fontFamily: AppTheme.fontFamily,
-              fontSize: 17.sp,
-              fontWeight: FontWeight.w600,
-              color: context.textColor,
-              height: 1.4,
-            ),
+            style: GymTypography.heading.copyWith(color: t.textPrimary),
           ),
-          SizedBox(height: 16.h),
-
-          // محتوای سوال بر اساس نوع
-          Expanded(child: _buildQuestionContent()),
+          const SizedBox(height: 16),
+          Expanded(child: _buildQuestionContent(t)),
         ],
       ),
     );
   }
 
-  Widget _buildQuestionContent() {
+  Widget _buildQuestionContent(GymTokens t) {
     switch (widget.question.questionType) {
       case QuestionType.singleChoice:
-        return _buildSingleChoice();
+        return _buildSingleChoice(t);
       case QuestionType.multipleChoice:
-        return _buildMultipleChoice();
+        return _buildMultipleChoice(t);
       case QuestionType.text:
-        return _buildTextInput();
+        return _buildTextInput(t);
       case QuestionType.number:
-        return _buildNumberInput();
+        return _buildNumberInput(t);
       case QuestionType.slider:
-        return _buildSlider();
+        return _buildSlider(t);
     }
   }
 
-  Widget _buildSingleChoice() {
+  Widget _buildSingleChoice(GymTokens t) {
     final options = _getOptions();
-    final isDark = Theme.of(context).brightness == Brightness.dark;
 
-    return ListView.builder(
+    return ListView.separated(
       padding: EdgeInsets.zero,
       itemCount: options.length,
+      separatorBuilder: (_, __) => const SizedBox(height: 10),
       itemBuilder: (context, index) {
         final option = options[index];
         final isSelected = _answerText == option;
 
-        return GestureDetector(
-          onTap: () {
-            setState(() {
-              _answerText = option;
-            });
-            widget.onAnswerChanged(_answerText);
-          },
-          child: Container(
-            margin: EdgeInsets.only(bottom: 10.h),
-            padding: EdgeInsets.symmetric(horizontal: 14.w, vertical: 12.h),
-            decoration: BoxDecoration(
-              color: isSelected
-                  ? AppTheme.goldColor.withValues(alpha: isDark ? 0.2 : 0.12)
-                  : (isDark
-                        ? Colors.white.withValues(alpha: 0.05)
-                        : Colors.black.withValues(alpha: 0.03)),
-              borderRadius: BorderRadius.circular(14.r),
-              border: Border.all(
-                color: isSelected
-                    ? AppTheme.goldColor
-                    : AppTheme.goldColor.withValues(alpha: 0.2),
-                width: isSelected ? 1.5.w : 1.w,
+        return Material(
+          color: isSelected ? t.accentSoft : t.neutralFill,
+          borderRadius: BorderRadius.circular(12),
+          child: InkWell(
+            onTap: () {
+              setState(() {
+                _answerText = option;
+              });
+              widget.onAnswerChanged(_answerText);
+            },
+            borderRadius: BorderRadius.circular(12),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(
+                  color: isSelected ? t.accent : t.borderSubtle,
+                  width: isSelected ? 1.5 : 1,
+                ),
               ),
-            ),
-            child: Row(
-              children: [
-                Container(
-                  width: 18.w,
-                  height: 18.h,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: isSelected ? AppTheme.goldColor : Colors.transparent,
-                    border: Border.all(
-                      color: isSelected
-                          ? AppTheme.goldColor
-                          : (isDark
-                                ? Colors.white.withValues(alpha: 0.3)
-                                : Colors.black.withValues(alpha: 0.2)),
-                      width: 1.5.w,
+              child: Row(
+                children: [
+                  Container(
+                    width: 20,
+                    height: 20,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: isSelected ? t.accent : Colors.transparent,
+                      border: Border.all(
+                        color: isSelected ? t.accent : t.border,
+                        width: 1.5,
+                      ),
+                    ),
+                    child: isSelected
+                        ? Icon(LucideIcons.check, size: 12, color: t.onAccent)
+                        : null,
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Text(
+                      option,
+                      style: (isSelected
+                              ? GymTypography.bodyStrong
+                              : GymTypography.body)
+                          .copyWith(color: t.textPrimary),
                     ),
                   ),
-                  child: isSelected
-                      ? Icon(
-                          LucideIcons.check,
-                          size: 10.sp,
-                          color: Colors.white,
-                        )
-                      : null,
-                ),
-                SizedBox(width: 12.w),
-                Expanded(
-                  child: Text(
-                    option,
-                    style: TextStyle(
-                      fontFamily: AppTheme.fontFamily,
-                      fontSize: 14.sp,
-                      color: context.textColor,
-                      fontWeight: isSelected
-                          ? FontWeight.w600
-                          : FontWeight.normal,
-                      height: 1.4,
-                    ),
-                  ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         );
@@ -217,88 +167,72 @@ class _QuestionWidgetState extends State<QuestionWidget> {
     );
   }
 
-  Widget _buildMultipleChoice() {
+  Widget _buildMultipleChoice(GymTokens t) {
     final options = _getOptions();
     final selectedOptions = List<String>.from(_answerChoices);
-    final isDark = Theme.of(context).brightness == Brightness.dark;
 
-    return ListView.builder(
+    return ListView.separated(
       padding: EdgeInsets.zero,
       itemCount: options.length,
+      separatorBuilder: (_, __) => const SizedBox(height: 10),
       itemBuilder: (context, index) {
         final option = options[index];
         final isSelected = selectedOptions.contains(option);
 
-        return GestureDetector(
-          onTap: () {
-            setState(() {
-              if (isSelected) {
-                selectedOptions.remove(option);
-              } else {
-                selectedOptions.add(option);
-              }
-              _answerChoices = List<String>.from(selectedOptions);
-            });
-            widget.onAnswerChanged(_answerChoices);
-          },
-          child: Container(
-            margin: EdgeInsets.only(bottom: 10.h),
-            padding: EdgeInsets.symmetric(horizontal: 14.w, vertical: 12.h),
-            decoration: BoxDecoration(
-              color: isSelected
-                  ? AppTheme.goldColor.withValues(alpha: isDark ? 0.2 : 0.12)
-                  : (isDark
-                        ? Colors.white.withValues(alpha: 0.05)
-                        : Colors.black.withValues(alpha: 0.03)),
-              borderRadius: BorderRadius.circular(14.r),
-              border: Border.all(
-                color: isSelected
-                    ? AppTheme.goldColor
-                    : AppTheme.goldColor.withValues(alpha: 0.2),
-                width: isSelected ? 1.5.w : 1.w,
+        return Material(
+          color: isSelected ? t.accentSoft : t.neutralFill,
+          borderRadius: BorderRadius.circular(12),
+          child: InkWell(
+            onTap: () {
+              setState(() {
+                if (isSelected) {
+                  selectedOptions.remove(option);
+                } else {
+                  selectedOptions.add(option);
+                }
+                _answerChoices = List<String>.from(selectedOptions);
+              });
+              widget.onAnswerChanged(_answerChoices);
+            },
+            borderRadius: BorderRadius.circular(12),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(
+                  color: isSelected ? t.accent : t.borderSubtle,
+                  width: isSelected ? 1.5 : 1,
+                ),
               ),
-            ),
-            child: Row(
-              children: [
-                Container(
-                  width: 18.w,
-                  height: 18.h,
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(4.r),
-                    color: isSelected ? AppTheme.goldColor : Colors.transparent,
-                    border: Border.all(
-                      color: isSelected
-                          ? AppTheme.goldColor
-                          : (isDark
-                                ? Colors.white.withValues(alpha: 0.3)
-                                : Colors.black.withValues(alpha: 0.2)),
-                      width: 1.5.w,
+              child: Row(
+                children: [
+                  Container(
+                    width: 20,
+                    height: 20,
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(5),
+                      color: isSelected ? t.accent : Colors.transparent,
+                      border: Border.all(
+                        color: isSelected ? t.accent : t.border,
+                        width: 1.5,
+                      ),
+                    ),
+                    child: isSelected
+                        ? Icon(LucideIcons.check, size: 12, color: t.onAccent)
+                        : null,
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Text(
+                      option,
+                      style: (isSelected
+                              ? GymTypography.bodyStrong
+                              : GymTypography.body)
+                          .copyWith(color: t.textPrimary),
                     ),
                   ),
-                  child: isSelected
-                      ? Icon(
-                          LucideIcons.check,
-                          size: 10.sp,
-                          color: Colors.white,
-                        )
-                      : null,
-                ),
-                SizedBox(width: 12.w),
-                Expanded(
-                  child: Text(
-                    option,
-                    style: TextStyle(
-                      fontFamily: AppTheme.fontFamily,
-                      fontSize: 14.sp,
-                      color: context.textColor,
-                      fontWeight: isSelected
-                          ? FontWeight.w600
-                          : FontWeight.normal,
-                      height: 1.4,
-                    ),
-                  ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         );
@@ -306,137 +240,118 @@ class _QuestionWidgetState extends State<QuestionWidget> {
     );
   }
 
-  Widget _buildTextInput() {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+  Widget _buildTextInput(GymTokens t) {
+    _textController ??= TextEditingController(text: _answerText ?? '');
 
     return TextField(
-      controller: TextEditingController(text: _answerText ?? ''),
+      controller: _textController,
       onChanged: (value) {
         _answerText = value;
-        // debounce برای جلوگیری از ذخیره‌سازی مکرر
         _debounceTimer?.cancel();
         _debounceTimer = Timer(const Duration(milliseconds: 500), () {
           widget.onAnswerChanged(_answerText);
         });
       },
-      style: TextStyle(
-        fontFamily: AppTheme.fontFamily,
-        fontSize: 14.sp,
-        color: context.textColor,
-      ),
+      style: GymTypography.body.copyWith(color: t.textPrimary),
       textDirection: TextDirection.rtl,
       decoration: InputDecoration(
         hintText: 'پاسخ خود را وارد کنید...',
-        hintStyle: TextStyle(
-          fontFamily: AppTheme.fontFamily,
-          color: context.textSecondary,
-          fontSize: 14.sp,
-        ),
+        hintStyle: GymTypography.body.copyWith(color: t.textTertiary),
         filled: true,
-        fillColor: isDark
-            ? Colors.white.withValues(alpha: 0.05)
-            : Colors.black.withValues(alpha: 0.02),
+        fillColor: t.neutralFill,
         border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(14.r),
-          borderSide: BorderSide(
-            color: AppTheme.goldColor.withValues(alpha: 0.2),
-            width: 1.w,
-          ),
+          borderRadius: BorderRadius.circular(12),
+          borderSide: BorderSide(color: t.border),
         ),
         enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(14.r),
-          borderSide: BorderSide(
-            color: AppTheme.goldColor.withValues(alpha: 0.2),
-            width: 1.w,
-          ),
+          borderRadius: BorderRadius.circular(12),
+          borderSide: BorderSide(color: t.border),
         ),
         focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(14.r),
-          borderSide: BorderSide(color: AppTheme.goldColor, width: 1.5.w),
+          borderRadius: BorderRadius.circular(12),
+          borderSide: BorderSide(color: t.accent, width: 1.5),
         ),
-        contentPadding: EdgeInsets.symmetric(horizontal: 14.w, vertical: 12.h),
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: 14,
+          vertical: 12,
+        ),
       ),
       maxLines: 3,
       textInputAction: TextInputAction.done,
-      onSubmitted: (value) {
+      onSubmitted: (_) {
         FocusScope.of(context).unfocus();
       },
     );
   }
 
-  Widget _buildNumberInput() {
+  Widget _buildNumberInput(GymTokens t) {
     final Map<String, dynamic>? opts = widget.question.options is Map
         ? Map<String, dynamic>.from(widget.question.options as Map)
         : null;
     final int min = (opts?['min'] as num?)?.toInt() ?? 0;
     final int max = (opts?['max'] as num?)?.toInt() ?? 100;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final currentVal = (_answerNumber ?? min.toDouble()).toInt();
 
     return Column(
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
         Text(
-          '${(_answerNumber ?? min.toDouble()).toInt()}',
-          style: TextStyle(
-            fontFamily: AppTheme.fontFamily,
-            fontSize: 36.sp,
-            fontWeight: FontWeight.bold,
-            color: AppTheme.goldColor,
-            height: 1.2,
-          ),
+          GymNumbers.digits('$currentVal'),
+          style: GymTypography.kpiHero.copyWith(color: t.textPrimary),
         ),
-        SizedBox(height: 24.h),
+        const SizedBox(height: 20),
         Row(
           children: [
             Expanded(
-              child: _buildMinimalButton(
+              child: _buildStepperButton(
+                t: t,
                 icon: LucideIcons.minus,
                 onPressed: () {
-                  final current = (_answerNumber ?? min.toDouble()).toInt();
-                  if (current > min) {
+                  if (currentVal > min) {
                     setState(() {
-                      _answerNumber = (current - 1).toDouble();
+                      _answerNumber = (currentVal - 1).toDouble();
                     });
                     widget.onAnswerChanged(_answerNumber);
                   }
                 },
-                isDark: isDark,
               ),
             ),
-            SizedBox(width: 12.w),
+            const SizedBox(width: 12),
             Expanded(
-              child: _buildMinimalButton(
+              child: _buildStepperButton(
+                t: t,
                 icon: LucideIcons.plus,
+                isPrimary: true,
                 onPressed: () {
-                  final current = (_answerNumber ?? min.toDouble()).toInt();
-                  if (current < max) {
+                  if (currentVal < max) {
                     setState(() {
-                      _answerNumber = (current + 1).toDouble();
+                      _answerNumber = (currentVal + 1).toDouble();
                     });
                     widget.onAnswerChanged(_answerNumber);
                   }
                 },
-                isDark: isDark,
-                isPrimary: true,
               ),
             ),
           ],
         ),
-        SizedBox(height: 20.h),
+        const SizedBox(height: 20),
         SliderTheme(
           data: SliderTheme.of(context).copyWith(
-            activeTrackColor: AppTheme.goldColor,
-            inactiveTrackColor: AppTheme.goldColor.withValues(alpha: 0.2),
-            thumbColor: AppTheme.goldColor,
-            overlayColor: AppTheme.goldColor.withValues(alpha: 0.1),
-            trackHeight: 3.h,
-            thumbShape: RoundSliderThumbShape(enabledThumbRadius: 8.r),
+            activeTrackColor: t.accent,
+            inactiveTrackColor: t.neutralFill,
+            thumbColor: t.accent,
+            overlayColor: t.accentSoft,
+            trackHeight: 4,
+            thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 9),
           ),
           child: Slider(
-            value: _answerNumber ?? min.toDouble(),
+            value: (_answerNumber ?? min.toDouble()).clamp(
+              min.toDouble(),
+              max.toDouble(),
+            ),
             min: min.toDouble(),
             max: max.toDouble(),
-            divisions: max - min,
+            divisions: max > min ? max - min : 1,
             onChanged: (value) {
               setState(() {
                 _answerNumber = value;
@@ -449,41 +364,39 @@ class _QuestionWidgetState extends State<QuestionWidget> {
     );
   }
 
-  Widget _buildSlider() {
+  Widget _buildSlider(GymTokens t) {
     final Map<String, dynamic>? opts = widget.question.options is Map
         ? Map<String, dynamic>.from(widget.question.options as Map)
         : null;
     final int min = (opts?['min'] as num?)?.toInt() ?? 0;
     final int max = (opts?['max'] as num?)?.toInt() ?? 100;
+    final currentVal = (_answerNumber ?? min.toDouble()).toInt();
 
     return Column(
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
         Text(
-          '${(_answerNumber ?? min.toDouble()).toInt()}',
-          style: TextStyle(
-            fontFamily: AppTheme.fontFamily,
-            fontSize: 36.sp,
-            fontWeight: FontWeight.bold,
-            color: AppTheme.goldColor,
-            height: 1.2,
-          ),
+          GymNumbers.digits('$currentVal'),
+          style: GymTypography.kpiHero.copyWith(color: t.textPrimary),
         ),
-        SizedBox(height: 24.h),
+        const SizedBox(height: 20),
         SliderTheme(
           data: SliderTheme.of(context).copyWith(
-            activeTrackColor: AppTheme.goldColor,
-            inactiveTrackColor: AppTheme.goldColor.withValues(alpha: 0.2),
-            thumbColor: AppTheme.goldColor,
-            overlayColor: AppTheme.goldColor.withValues(alpha: 0.1),
-            trackHeight: 3.h,
-            thumbShape: RoundSliderThumbShape(enabledThumbRadius: 8.r),
+            activeTrackColor: t.accent,
+            inactiveTrackColor: t.neutralFill,
+            thumbColor: t.accent,
+            overlayColor: t.accentSoft,
+            trackHeight: 4,
+            thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 9),
           ),
           child: Slider(
-            value: _answerNumber ?? min.toDouble(),
+            value: (_answerNumber ?? min.toDouble()).clamp(
+              min.toDouble(),
+              max.toDouble(),
+            ),
             min: min.toDouble(),
             max: max.toDouble(),
-            divisions: max - min,
+            divisions: max > min ? max - min : 1,
             onChanged: (value) {
               setState(() {
                 _answerNumber = value;
@@ -492,25 +405,17 @@ class _QuestionWidgetState extends State<QuestionWidget> {
             },
           ),
         ),
-        SizedBox(height: 8.h),
+        const SizedBox(height: 8),
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
             Text(
-              min.toString(),
-              style: TextStyle(
-                fontFamily: AppTheme.fontFamily,
-                color: context.textSecondary,
-                fontSize: 12.sp,
-              ),
+              GymNumbers.digits('$min'),
+              style: GymTypography.meta.copyWith(color: t.textSecondary),
             ),
             Text(
-              max.toString(),
-              style: TextStyle(
-                fontFamily: AppTheme.fontFamily,
-                color: context.textSecondary,
-                fontSize: 12.sp,
-              ),
+              GymNumbers.digits('$max'),
+              style: GymTypography.meta.copyWith(color: t.textSecondary),
             ),
           ],
         ),
@@ -518,41 +423,31 @@ class _QuestionWidgetState extends State<QuestionWidget> {
     );
   }
 
-  Widget _buildMinimalButton({
+  Widget _buildStepperButton({
+    required GymTokens t,
     required IconData icon,
     required VoidCallback onPressed,
-    required bool isDark,
     bool isPrimary = false,
   }) {
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        gradient: isPrimary
-            ? const LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: [AppTheme.goldColor, AppTheme.darkGold],
-              )
-            : null,
-        color: isPrimary
-            ? null
-            : AppTheme.goldColor.withValues(alpha: isDark ? 0.15 : 0.1),
-        borderRadius: BorderRadius.circular(12.r),
-        border: Border.all(
-          color: AppTheme.goldColor.withValues(alpha: isPrimary ? 1 : 0.3),
-          width: 1.w,
-        ),
-      ),
+    return SizedBox(
+      height: 46,
       child: Material(
-        color: Colors.transparent,
+        color: isPrimary ? t.accent : t.neutralFill,
+        borderRadius: BorderRadius.circular(12),
         child: InkWell(
           onTap: onPressed,
-          borderRadius: BorderRadius.circular(12.r),
-          child: Padding(
-            padding: EdgeInsets.symmetric(vertical: 12.h),
+          borderRadius: BorderRadius.circular(12),
+          child: Container(
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(
+                color: isPrimary ? t.accent : t.border,
+              ),
+            ),
             child: Icon(
               icon,
-              color: isPrimary ? Colors.white : AppTheme.goldColor,
-              size: 18.sp,
+              color: isPrimary ? t.onAccent : t.textPrimary,
+              size: 18,
             ),
           ),
         ),
@@ -563,11 +458,9 @@ class _QuestionWidgetState extends State<QuestionWidget> {
   List<String> _getOptions() {
     final options = widget.question.options;
     if (options == null) return [];
-
     if (options is List) {
       return List<String>.from(options);
     }
-
     return [];
   }
 }

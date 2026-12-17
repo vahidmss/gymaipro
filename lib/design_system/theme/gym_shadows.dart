@@ -1,47 +1,50 @@
 import 'package:flutter/material.dart';
-import 'package:gymaipro/design_system/theme/gym_colors.dart';
 
-/// Dark-theme optimized elevation shadows.
+/// Subtle neutral elevation shadows — zero colored glow.
 abstract final class GymShadows {
-  static List<BoxShadow> small = <BoxShadow>[
+  static const List<BoxShadow> small = <BoxShadow>[
     BoxShadow(
-      color: Colors.black.withValues(alpha: 0.24),
-      blurRadius: 8,
-      offset: const Offset(0, 2),
+      color: Color(0x0D000000),
+      blurRadius: 6,
+      offset: Offset(0, 1),
     ),
   ];
 
-  static List<BoxShadow> medium = <BoxShadow>[
+  static const List<BoxShadow> medium = <BoxShadow>[
     BoxShadow(
-      color: Colors.black.withValues(alpha: 0.32),
-      blurRadius: 16,
-      offset: const Offset(0, 8),
-    ),
-    BoxShadow(
-      color: GymColors.primary.withValues(alpha: 0.04),
+      color: Color(0x14000000),
       blurRadius: 12,
-      offset: const Offset(0, 4),
+      offset: Offset(0, 4),
+    ),
+    BoxShadow(
+      color: Color(0x08000000),
+      blurRadius: 4,
+      offset: Offset(0, 1),
     ),
   ];
 
-  static List<BoxShadow> large = <BoxShadow>[
+  static const List<BoxShadow> large = <BoxShadow>[
     BoxShadow(
-      color: Colors.black.withValues(alpha: 0.4),
-      blurRadius: 28,
-      offset: const Offset(0, 14),
-    ),
-    BoxShadow(
-      color: GymColors.primary.withValues(alpha: 0.06),
+      color: Color(0x1F000000),
       blurRadius: 20,
-      offset: const Offset(0, 8),
+      offset: Offset(0, 8),
+    ),
+    BoxShadow(
+      color: Color(0x0A000000),
+      blurRadius: 6,
+      offset: Offset(0, 2),
     ),
   ];
 
-  static List<BoxShadow> glow = <BoxShadow>[
+  /// Legacy alias mapped to crisp neutral ambient shadow (zero colored glow).
+  static const List<BoxShadow> goldGlow = <BoxShadow>[
     BoxShadow(
-      color: GymColors.primary.withValues(alpha: 0.22),
-      blurRadius: 18,
-      spreadRadius: -2,
+      color: Color(0x17000000),
+      blurRadius: 14,
+      offset: Offset(0, 4),
     ),
   ];
+
+  /// Legacy alias mapped to [goldGlow] (zero colored glow).
+  static const List<BoxShadow> glow = goldGlow;
 }

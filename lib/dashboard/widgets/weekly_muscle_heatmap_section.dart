@@ -2,20 +2,26 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter_screenutil/flutter_screenutil.dart';
+import 'package:gymaipro/core/backend_client.dart';
+import 'package:gymaipro/design_system/animations/shimmer.dart';
+import 'package:gymaipro/design_system/theme/gym_theme.dart';
+import 'package:gymaipro/design_system/theme/gym_tokens.dart';
+import 'package:gymaipro/design_system/theme/gym_typography.dart';
 import 'package:gymaipro/services/weekly_muscle_heatmap_service.dart';
-import 'package:gymaipro/theme/app_theme.dart';
 import 'package:gymaipro/widgets/exercise_muscle_heatmap_widget.dart';
 import 'package:gymaipro/workout_log/screens/workout_log_screen.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
-import 'package:gymaipro/core/backend_client.dart';
 
-/// نقشهٔ تمرین ۷ روز اخیر — مینیمال، بصری، بدون توصیهٔ تخصصی.
+/// نقشهٔ آناتومی تمرین ۷ روز اخیر روی استیج تله‌متری کربن آهنی با نمایش حرارتی طلایی.
 class WeeklyMuscleHeatmapSection extends StatefulWidget {
-  const WeeklyMuscleHeatmapSection({this.refreshToken = 0, super.key});
+  const WeeklyMuscleHeatmapSection({
+    this.refreshToken = 0,
+    this.initialResult,
+    super.key,
+  });
 
-  /// با تغییر (مثلاً بعد از رفرش داشبورد) دوباره از سرور بارگذاری می‌شود.
   final int refreshToken;
+  final WeeklyMuscleHeatmapResult? initialResult;
 
   @override
   State<WeeklyMuscleHeatmapSection> createState() =>
@@ -33,8 +39,13 @@ class _WeeklyMuscleHeatmapSectionState
   @override
   void initState() {
     super.initState();
+    if (widget.initialResult != null) {
+      _result = widget.initialResult;
+      _isLoading = false;
+      return;
+    }
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      Future<void>.delayed(const Duration(milliseconds: 1800), () {
+      Future<void>.delayed(const Duration(milliseconds: 160), () {
         if (mounted) unawaited(_load());
       });
     });
@@ -43,6 +54,11 @@ class _WeeklyMuscleHeatmapSectionState
   @override
   void didUpdateWidget(WeeklyMuscleHeatmapSection oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (widget.initialResult != null) {
+      _result = widget.initialResult;
+      _isLoading = false;
+      return;
+    }
     if (oldWidget.refreshToken != widget.refreshToken) {
       unawaited(_load());
     }
@@ -96,14 +112,13 @@ class _WeeklyMuscleHeatmapSectionState
     final result = _result;
     if (result == null || !result.hasHeatmapData) return;
 
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-
     unawaited(
       showModalBottomSheet<void>(
         context: context,
         isScrollControlled: true,
         backgroundColor: Colors.transparent,
         builder: (ctx) {
+          final t = ctx.tokens;
           return DraggableScrollableSheet(
             initialChildSize: 0.78,
             minChildSize: 0.45,
@@ -111,54 +126,46 @@ class _WeeklyMuscleHeatmapSectionState
             builder: (_, scrollController) {
               return DecoratedBox(
                 decoration: BoxDecoration(
-                  color: isDark
-                      ? const Color(0xFF12141A)
-                      : const Color(0xFFFFFBF5),
-                  borderRadius: BorderRadius.vertical(
-                    top: Radius.circular(20.r),
+                  color: t.surface,
+                  borderRadius: const BorderRadius.vertical(
+                    top: Radius.circular(20),
                   ),
+                  border: Border(top: BorderSide(color: t.border)),
                 ),
                 child: ListView(
                   controller: scrollController,
-                  padding: EdgeInsets.fromLTRB(16.w, 10.h, 16.w, 20.h),
+                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
                   children: [
                     Center(
                       child: Container(
-                        width: 36.w,
-                        height: 4.h,
+                        width: 36,
+                        height: 4,
                         decoration: BoxDecoration(
-                          color: Colors.grey.withValues(alpha: 0.35),
-                          borderRadius: BorderRadius.circular(2.r),
+                          color: t.border,
+                          borderRadius: BorderRadius.circular(2),
                         ),
                       ),
                     ),
-                    SizedBox(height: 12.h),
+                    const SizedBox(height: 14),
                     Text(
-                      'نقشهٔ ۷ روز اخیر',
+                      'نقشهٔ تمرین ۷ روز اخیر',
                       textAlign: TextAlign.center,
-                      style: TextStyle(
-                        fontFamily: AppTheme.fontFamily,
-                        fontSize: 16.sp,
-                        fontWeight: FontWeight.w800,
-                        color: isDark ? Colors.white : AppTheme.lightTextColor,
+                      style: GymTypography.heading.copyWith(
+                        color: t.textPrimary,
                       ),
                     ),
-                    SizedBox(height: 4.h),
+                    const SizedBox(height: 6),
                     Text(
                       result.activityLine.isEmpty
-                          ? 'شدت نسبی به پرکارترین عضله هفته'
+                          ? 'شدت نسبی نسبت به پرکارترین عضله هفته'
                           : '${result.activityLine} · شدت نسبی هفته',
                       textAlign: TextAlign.center,
-                      style: TextStyle(
-                        fontFamily: AppTheme.fontFamily,
-                        fontSize: 12.sp,
-                        color: isDark
-                            ? Colors.white54
-                            : AppTheme.lightTextSecondary,
+                      style: GymTypography.meta.tabular.copyWith(
+                        color: t.textSecondary,
                       ),
                     ),
-                    ..._sheetInsightLines(result, isDark),
-                    SizedBox(height: 10.h),
+                    ..._sheetInsightLines(result, t),
+                    const SizedBox(height: 12),
                     ExerciseMuscleHeatmapWidget(muscleTargets: result.targets),
                   ],
                 ),
@@ -177,58 +184,132 @@ class _WeeklyMuscleHeatmapSectionState
     final result = _result;
     if (result == null) return const SizedBox.shrink();
 
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final t = context.tokens;
+    const stageTokens = GymTokens.dark;
     final copy = _HeatmapCopy.forResult(result);
+    final trendLine = result.weekTrendLine;
+    final stageBorder = t.isDark
+        ? const Color(0x3DF2B738)
+        : const Color(0x33111317);
 
     return Material(
-      color: Colors.transparent,
+      color: t.heroSurface,
+      borderRadius: BorderRadius.circular(18),
+      clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: _onCardTap,
-        borderRadius: BorderRadius.circular(14.r),
-        child: Ink(
+        child: DecoratedBox(
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(14.r),
-            color: context.cardColor,
-            border: Border.all(color: context.separatorColor),
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(color: stageBorder),
           ),
           child: Padding(
-            padding: EdgeInsets.fromLTRB(12.w, 10.h, 10.w, 10.h),
+            padding: const EdgeInsets.all(16),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                _buildTopRow(isDark, result, copy),
-                if (_primaryInsight(result) != null) ...[
-                  SizedBox(height: 6.h),
-                  _buildInsightRow(isDark, result),
+                Row(
+                  textDirection: TextDirection.rtl,
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            copy.title,
+                            style: GymTypography.heading.copyWith(
+                              fontSize: 17,
+                              color: stageTokens.textPrimary,
+                            ),
+                          ),
+                          if (copy.subtitle.isNotEmpty) ...[
+                            const SizedBox(height: 3),
+                            Text(
+                              copy.subtitle,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: GymTypography.meta.tabular.copyWith(
+                                fontSize: 12.5,
+                                color: stageTokens.textSecondary,
+                              ),
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Container(
+                      width: 32,
+                      height: 32,
+                      decoration: BoxDecoration(
+                        color: stageTokens.accentSoft,
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(color: stageTokens.accentBorder),
+                      ),
+                      child: Icon(
+                        result.hasHeatmapData
+                            ? LucideIcons.chevronLeft
+                            : LucideIcons.plus,
+                        size: 16,
+                        color: stageTokens.inkAccent,
+                      ),
+                    ),
+                  ],
+                ),
+                if (trendLine != null && trendLine.isNotEmpty) ...[
+                  const SizedBox(height: 8),
+                  Row(
+                    textDirection: TextDirection.rtl,
+                    children: [
+                      Icon(
+                        trendLine.contains('فعال‌تر') ||
+                                trendLine.contains('اولین')
+                            ? LucideIcons.trendingUp
+                            : LucideIcons.activity,
+                        size: 15,
+                        color: stageTokens.inkAccent,
+                      ),
+                      const SizedBox(width: 6),
+                      Expanded(
+                        child: Text(
+                          trendLine,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: GymTypography.meta.copyWith(
+                            color: stageTokens.inkAccent,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
                 ],
-                SizedBox(height: 8.h),
-                ExerciseMuscleHeatmapWidget(
-                  muscleTargets: result.targets,
-                  compact: true,
-                  embedded: true,
-                  mapHeight: 150.h,
+                const SizedBox(height: 12),
+                // نقشه عضلانی همیشه روی استیج تاریک کربن آهنی برای حداکثر کنتراست درخشش حرارتی
+                Theme(
+                  data: GymTheme.dark,
+                  child: ExerciseMuscleHeatmapWidget(
+                    muscleTargets: result.targets,
+                    compact: true,
+                    embedded: true,
+                    mapHeight: 184,
+                  ),
                 ),
                 if (!result.hasHeatmapData) ...[
-                  SizedBox(height: 6.h),
+                  const SizedBox(height: 10),
                   Text(
                     copy.emptyHeadline.isNotEmpty
                         ? copy.emptyHeadline
-                        : 'هنوز عضله‌ای روشن نشده',
-                    style: TextStyle(
-                      fontFamily: AppTheme.fontFamily,
-                      fontSize: 11.sp,
-                      fontWeight: FontWeight.w700,
-                      color: context.textColor,
+                        : 'هنوز تمرینی در این هفته ثبت نشده است',
+                    style: GymTypography.bodyStrong.copyWith(
+                      color: stageTokens.textPrimary,
                     ),
                   ),
                   if (copy.emptySub.isNotEmpty) ...[
-                    SizedBox(height: 2.h),
+                    const SizedBox(height: 3),
                     Text(
                       copy.emptySub,
-                      style: TextStyle(
-                        fontFamily: AppTheme.fontFamily,
-                        fontSize: 10.sp,
-                        color: context.textSecondary,
+                      style: GymTypography.meta.copyWith(
+                        color: stageTokens.textSecondary,
                       ),
                     ),
                   ],
@@ -241,90 +322,9 @@ class _WeeklyMuscleHeatmapSectionState
     );
   }
 
-  Widget _buildTopRow(
-    bool isDark,
-    WeeklyMuscleHeatmapResult result,
-    _HeatmapDisplayCopy copy,
-  ) {
-    return Row(
-      children: [
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                copy.title,
-                style: TextStyle(
-                  fontFamily: AppTheme.fontFamily,
-                  fontSize: 15.sp,
-                  fontWeight: FontWeight.w800,
-                  color: context.textColor,
-                ),
-              ),
-              if (copy.subtitle.isNotEmpty) ...[
-                SizedBox(height: 2.h),
-                Text(
-                  copy.subtitle,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontFamily: AppTheme.fontFamily,
-                    fontSize: 11.sp,
-                    height: 1.35,
-                    color: context.textSecondary,
-                  ),
-                ),
-              ],
-            ],
-          ),
-        ),
-        if (result.hasAnyWorkout && result.activityLine.isNotEmpty)
-          Container(
-            margin: EdgeInsets.only(left: 8.w),
-            padding: EdgeInsets.symmetric(horizontal: 8.w, vertical: 4.h),
-            decoration: BoxDecoration(
-              color: context.separatorColor.withValues(alpha: 0.45),
-              borderRadius: BorderRadius.circular(20.r),
-            ),
-            child: Text(
-              result.activityLine,
-              style: TextStyle(
-                fontFamily: AppTheme.fontFamily,
-                fontSize: 10.sp,
-                fontWeight: FontWeight.w700,
-                color: context.textColor,
-              ),
-            ),
-          ),
-        Icon(
-          result.hasHeatmapData ? LucideIcons.chevronLeft : LucideIcons.plus,
-          size: 18.sp,
-          color: context.textSecondary,
-        ),
-      ],
-    );
-  }
-
-  /// روی Home فقط روند هفته — نه «بیشترین عضله» که با نمای جلو/پشت گیج می‌کند.
-  ({IconData icon, String label, bool accent})? _primaryInsight(
-    WeeklyMuscleHeatmapResult result,
-  ) {
-    if (result.weekTrendLine != null && result.weekTrendLine!.isNotEmpty) {
-      final up =
-          result.weekTrendLine!.contains('فعال‌تر') ||
-          result.weekTrendLine!.contains('اولین');
-      return (
-        icon: up ? LucideIcons.trendingUp : LucideIcons.minus,
-        label: result.weekTrendLine!,
-        accent: true,
-      );
-    }
-    return null;
-  }
-
   List<Widget> _sheetInsightLines(
     WeeklyMuscleHeatmapResult result,
-    bool isDark,
+    GymTokens t,
   ) {
     final lines = <String>[
       if (result.balanceLine != null) result.balanceLine!,
@@ -334,61 +334,22 @@ class _WeeklyMuscleHeatmapSectionState
     if (lines.isEmpty) return const [];
 
     return [
-      SizedBox(height: 8.h),
+      const SizedBox(height: 10),
       ...lines.map(
         (line) => Padding(
-          padding: EdgeInsets.only(bottom: 4.h),
+          padding: const EdgeInsets.only(bottom: 4),
           child: Text(
             line,
             textAlign: TextAlign.center,
-            style: TextStyle(
-              fontFamily: AppTheme.fontFamily,
-              fontSize: 11.sp,
-              height: 1.4,
-              color: isDark ? Colors.white60 : AppTheme.lightTextSecondary,
-            ),
+            style: GymTypography.meta.copyWith(color: t.textSecondary),
           ),
         ),
       ),
     ];
   }
 
-  Widget _buildInsightRow(bool isDark, WeeklyMuscleHeatmapResult result) {
-    final insight = _primaryInsight(result);
-    if (insight == null) return const SizedBox.shrink();
-
-    return Align(
-      alignment: Alignment.centerRight,
-      child: _InsightChip(
-        icon: insight.icon,
-        label: insight.label,
-        isDark: isDark,
-        accent: insight.accent,
-      ),
-    );
-  }
-
   Widget _buildSkeleton(BuildContext context) {
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(14.r),
-        color: context.cardColor,
-        border: Border.all(color: context.separatorColor),
-      ),
-      child: SizedBox(
-        height: 88.h,
-        child: Center(
-          child: SizedBox(
-            width: 22.w,
-            height: 22.w,
-            child: CircularProgressIndicator(
-              strokeWidth: 2,
-              color: context.textSecondary,
-            ),
-          ),
-        ),
-      ),
-    );
+    return const GymShimmerBlock(height: 180, radius: 18);
   }
 }
 
@@ -406,18 +367,13 @@ class _HeatmapDisplayCopy {
   final String emptySub;
 }
 
-/// متن‌های کوتاه — روزانه یکی از چند گزینه (ثابت در همان روز).
 abstract final class _HeatmapCopy {
-  static final int _seed = DateTime.now().day + DateTime.now().month * 31;
-
-  static String _pick(List<String> lines) => lines[_seed % lines.length];
-
   static _HeatmapDisplayCopy forResult(WeeklyMuscleHeatmapResult result) {
     if (result.hasHeatmapData) {
       final activity = result.activityLine;
-      final relative = 'نسبت به پرکارترین عضله هفته';
+      const relative = 'شدت نسبی عضلات هفته';
       return _HeatmapDisplayCopy(
-        title: 'نقشهٔ تمرین',
+        title: 'نقشهٔ تمرین هفته',
         subtitle: activity.isEmpty ? relative : '$activity · $relative',
         emptyHeadline: '',
         emptySub: '',
@@ -426,102 +382,20 @@ abstract final class _HeatmapCopy {
 
     if (result.hasAnyWorkout) {
       return _HeatmapDisplayCopy(
-        title: 'نقشهٔ تمرین',
+        title: 'نقشهٔ تمرین هفته',
         subtitle: result.activityLine,
-        emptyHeadline: _pick(const [
-          'تمرینت ثبت شد',
-          'خوب پیش رفتی',
-          'لاگ داری، نقشه نزدیکه',
-        ]),
-        emptySub: _pick(const [
-          'حرکات با نقشه عضلانی، اینجا روشن می‌شن',
-          'چند حرکت با نقشه داشته باش، بدنت رنگی می‌شه',
-          'همین مسیر — نقشه به‌زودی پر می‌شه',
-        ]),
+        emptyHeadline: 'تمرین شما ثبت شده است',
+        emptySub:
+            'با ثبت حرکات دارای نقشه عضلانی، پوشش تمرینی هفته اینجا نمایش داده می‌شود.',
       );
     }
 
-    return _HeatmapDisplayCopy(
-      title: 'نقشهٔ تمرین',
+    return const _HeatmapDisplayCopy(
+      title: 'نقشهٔ تمرین هفته',
       subtitle: '۷ روز اخیر',
-      emptyHeadline: _pick(const [
-        'بدنت خاموشه',
-        'هنوز جرقه‌ای نزدی',
-        'نقشه منتظرته',
-        'این هفته خالیه',
-        'وقت اولین رنگه',
-      ]),
-      emptySub: _pick(const [
-        'یک تمرین ثبت کن — نقشه زنده می‌شه',
-        'بزن بریم لاگ تمرین؛ بدنت روشن می‌شه',
-        'همین‌جا بزن، هفته‌ات رنگ می‌گیره',
-        'تمرین اول = اولین نقشه روی بدن',
-        'ثبت کن؛ بقیه‌اش با ماست',
-      ]),
-    );
-  }
-}
-
-class _InsightChip extends StatelessWidget {
-  const _InsightChip({
-    required this.icon,
-    required this.label,
-    required this.isDark,
-    this.accent = false,
-  });
-
-  final IconData icon;
-  final String label;
-  final bool isDark;
-  final bool accent;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      constraints: BoxConstraints(maxWidth: 280.w),
-      padding: EdgeInsets.symmetric(horizontal: 8.w, vertical: 4.h),
-      decoration: BoxDecoration(
-        color: accent
-            ? (isDark
-                ? AppTheme.goldColor.withValues(alpha: 0.14)
-                : AppTheme.lightTextColor.withValues(alpha: 0.06))
-            : (isDark ? Colors.white : Colors.black).withValues(alpha: 0.05),
-        borderRadius: BorderRadius.circular(20.r),
-        border: Border.all(
-          color: accent
-              ? (isDark
-                  ? AppTheme.goldColor.withValues(alpha: 0.35)
-                  : AppTheme.lightTextColor.withValues(alpha: 0.18))
-              : (isDark ? Colors.white : Colors.black).withValues(alpha: 0.08),
-        ),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(
-            icon,
-            size: 12.sp,
-            color: accent
-                ? (isDark ? AppTheme.goldColor : AppTheme.lightTextColor)
-                : (isDark ? Colors.white54 : AppTheme.lightTextSecondary),
-          ),
-          SizedBox(width: 4.w),
-          Flexible(
-            child: Text(
-              label,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontFamily: AppTheme.fontFamily,
-                fontSize: 9.5.sp,
-                fontWeight: accent ? FontWeight.w700 : FontWeight.w500,
-                height: 1.25,
-                color: isDark ? Colors.white70 : AppTheme.lightTextColor,
-              ),
-            ),
-          ),
-        ],
-      ),
+      emptyHeadline: 'این هفته هنوز تمرینی ثبت نشده است',
+      emptySub:
+          'اولین جلسه تمرینی خود را ثبت کنید تا توزیع عضلانی هفته نمایش داده شود.',
     );
   }
 }

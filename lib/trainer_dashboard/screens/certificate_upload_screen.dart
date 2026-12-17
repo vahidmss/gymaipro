@@ -20,6 +20,8 @@ class CertificateUploadScreen extends StatefulWidget {
 class _CertificateUploadScreenState extends State<CertificateUploadScreen> {
   final _formKey = GlobalKey<FormState>();
   final _titleController = TextEditingController();
+  final _orgController = TextEditingController();
+  final _yearController = TextEditingController();
 
   CertificateType _selectedType = CertificateType.coaching;
   XFile? _selectedImage;
@@ -37,7 +39,42 @@ class _CertificateUploadScreenState extends State<CertificateUploadScreen> {
   @override
   void dispose() {
     _titleController.dispose();
+    _orgController.dispose();
+    _yearController.dispose();
     super.dispose();
+  }
+
+  String _normalizeDigits(String raw) {
+    const fa = '۰۱۲۳۴۵۶۷۸۹';
+    const ar = '٠١٢٣٤٥٦٧٨٩';
+    final buf = StringBuffer();
+    for (final code in raw.runes) {
+      final ch = String.fromCharCode(code);
+      final faIdx = fa.indexOf(ch);
+      if (faIdx >= 0) {
+        buf.write(faIdx);
+        continue;
+      }
+      final arIdx = ar.indexOf(ch);
+      if (arIdx >= 0) {
+        buf.write(arIdx);
+        continue;
+      }
+      if (code >= 48 && code <= 57) buf.write(ch);
+    }
+    return buf.toString();
+  }
+
+  DateTime? _parseIssueYear() {
+    final yr = int.tryParse(_normalizeDigits(_yearController.text));
+    if (yr == null) return null;
+    if (yr >= 1300 && yr <= 1500) {
+      return DateTime(yr + 621);
+    }
+    if (yr >= 1950 && yr <= 2100) {
+      return DateTime(yr);
+    }
+    return null;
   }
 
   Future<void> _pickImage() async {
@@ -144,14 +181,24 @@ class _CertificateUploadScreenState extends State<CertificateUploadScreen> {
       final user = GymBackend.instance.client.auth.currentUser;
       if (user == null) throw Exception('کاربر وارد نشده است');
 
+      final rawName = (_selectedImage!.name.isNotEmpty
+              ? _selectedImage!.name
+              : _selectedImage!.path)
+          .toLowerCase();
+      final (String ext, String contentType) = rawName.endsWith('.png')
+          ? ('png', 'image/png')
+          : (rawName.endsWith('.webp')
+              ? ('webp', 'image/webp')
+              : ('jpg', 'image/jpeg'));
+
       final fileName =
-          '${user.id}/certificate_${DateTime.now().millisecondsSinceEpoch}.jpg';
+          '${user.id}/certificate_${DateTime.now().millisecondsSinceEpoch}.$ext';
       final fileBytes = await _selectedImage!.readAsBytes();
 
       await GymBackend.instance.client.storage.from('coach_certificates').uploadBinary(
             fileName,
             fileBytes,
-            fileOptions: const FileOptions(contentType: 'image/jpeg'),
+            fileOptions: FileOptions(contentType: contentType),
           );
 
       final imageUrl = GymBackend.instance.client.storage
@@ -162,6 +209,10 @@ class _CertificateUploadScreenState extends State<CertificateUploadScreen> {
         title: _titleController.text.trim(),
         type: _selectedType,
         imageUrl: imageUrl,
+        issuingOrganization: _orgController.text.trim().isEmpty
+            ? null
+            : _orgController.text.trim(),
+        issueDate: _parseIssueYear(),
       );
 
       if (!mounted) return;
@@ -228,6 +279,10 @@ class _CertificateUploadScreenState extends State<CertificateUploadScreen> {
                 _buildSectionTitle('عنوان مدرک'),
                 SizedBox(height: 10.h),
                 _buildTitleField(isDark),
+                SizedBox(height: 16.h),
+                _buildSectionTitle('سازمان صادرکننده و سال صدور (اختیاری)'),
+                SizedBox(height: 10.h),
+                _buildOrgAndYearFields(isDark),
                 SizedBox(height: 20.h),
                 _buildSectionTitle('تصویر مدرک'),
                 SizedBox(height: 10.h),
@@ -349,6 +404,77 @@ class _CertificateUploadScreenState extends State<CertificateUploadScreen> {
           ),
         );
       }).toList(),
+    );
+  }
+
+  Widget _buildOrgAndYearFields(bool isDark) {
+    final borderColor = isDark
+        ? context.separatorColor
+        : AppTheme.goldColor.withValues(alpha: 0.2);
+    return Row(
+      children: [
+        Expanded(
+          flex: 2,
+          child: TextFormField(
+            controller: _orgController,
+            style: TextStyle(
+              color: context.textColor,
+              fontSize: 13.5.sp,
+              fontFamily: AppTheme.fontFamily,
+            ),
+            decoration: InputDecoration(
+              hintText: 'مثلاً: فدراسیون بدنسازی',
+              hintStyle: TextStyle(
+                color: context.textSecondary.withValues(alpha: 0.8),
+                fontSize: 12.5.sp,
+                fontFamily: AppTheme.fontFamily,
+              ),
+              filled: true,
+              fillColor: context.cardColor,
+              enabledBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(14.r),
+                borderSide: BorderSide(color: borderColor, width: 1.5),
+              ),
+              focusedBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(14.r),
+                borderSide:
+                    const BorderSide(color: AppTheme.goldColor, width: 1.5),
+              ),
+            ),
+          ),
+        ),
+        SizedBox(width: 10.w),
+        Expanded(
+          child: TextFormField(
+            controller: _yearController,
+            keyboardType: TextInputType.number,
+            style: TextStyle(
+              color: context.textColor,
+              fontSize: 13.5.sp,
+              fontFamily: AppTheme.fontFamily,
+            ),
+            decoration: InputDecoration(
+              hintText: 'سال (۱۴۰۳)',
+              hintStyle: TextStyle(
+                color: context.textSecondary.withValues(alpha: 0.8),
+                fontSize: 12.5.sp,
+                fontFamily: AppTheme.fontFamily,
+              ),
+              filled: true,
+              fillColor: context.cardColor,
+              enabledBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(14.r),
+                borderSide: BorderSide(color: borderColor, width: 1.5),
+              ),
+              focusedBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(14.r),
+                borderSide:
+                    const BorderSide(color: AppTheme.goldColor, width: 1.5),
+              ),
+            ),
+          ),
+        ),
+      ],
     );
   }
 

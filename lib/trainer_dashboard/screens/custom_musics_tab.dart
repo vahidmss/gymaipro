@@ -18,15 +18,23 @@ class CustomMusicsTab extends StatefulWidget {
 
 class _CustomMusicsTabState extends State<CustomMusicsTab> {
   final CustomMusicService _service = CustomMusicService();
+  final TextEditingController _searchCtrl = TextEditingController();
   List<CustomMusic> _musics = [];
   bool _isLoading = true;
   String _filter = 'all'; // all, private, public
+  String _query = '';
   bool _isLoadingMusics = false;
 
   @override
   void initState() {
     super.initState();
     _loadMusics();
+  }
+
+  @override
+  void dispose() {
+    _searchCtrl.dispose();
+    super.dispose();
   }
 
   Future<void> _loadMusics() async {
@@ -57,11 +65,21 @@ class _CustomMusicsTabState extends State<CustomMusicsTab> {
   }
 
   List<CustomMusic> get _filteredMusics {
-    if (_filter == 'all') return _musics;
+    Iterable<CustomMusic> list = _musics;
     if (_filter == 'private') {
-      return _musics.where((m) => m.visibility == 'private').toList();
+      list = list.where((m) => m.visibility == 'private');
+    } else if (_filter == 'public') {
+      list = list.where((m) => m.visibility == 'public');
     }
-    return _musics.where((m) => m.visibility == 'public').toList();
+    final q = _query.trim().toLowerCase();
+    if (q.isNotEmpty) {
+      list = list.where(
+        (m) =>
+            m.title.toLowerCase().contains(q) ||
+            m.artist.toLowerCase().contains(q),
+      );
+    }
+    return list.toList();
   }
 
   Future<void> _openEditor({CustomMusic? music}) async {
@@ -166,13 +184,44 @@ class _CustomMusicsTabState extends State<CustomMusicsTab> {
   Widget _buildFilterBar(bool isDark) {
     return Padding(
       padding: EdgeInsets.fromLTRB(16.w, 8.h, 16.w, 4.h),
-      child: Row(
+      child: Column(
         children: [
-          _buildFilterChip(isDark, 'all', 'همه'),
-          SizedBox(width: 8.w),
-          _buildFilterChip(isDark, 'private', 'خصوصی'),
-          SizedBox(width: 8.w),
-          _buildFilterChip(isDark, 'public', 'عمومی'),
+          TextField(
+            controller: _searchCtrl,
+            onChanged: (v) =>
+                WidgetSafetyUtils.safeSetState(this, () => _query = v),
+            decoration: InputDecoration(
+              hintText: 'جستجو در نام موزیک یا هنرمند...',
+              prefixIcon: Icon(LucideIcons.search, size: 17.sp),
+              suffixIcon: _query.isEmpty
+                  ? null
+                  : IconButton(
+                      onPressed: () {
+                        _searchCtrl.clear();
+                        WidgetSafetyUtils.safeSetState(this, () => _query = '');
+                      },
+                      icon: Icon(LucideIcons.x, size: 16.sp),
+                    ),
+              isDense: true,
+              contentPadding: EdgeInsets.symmetric(
+                horizontal: 12.w,
+                vertical: 10.h,
+              ),
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(12.r),
+              ),
+            ),
+          ),
+          SizedBox(height: 8.h),
+          Row(
+            children: [
+              _buildFilterChip(isDark, 'all', 'همه'),
+              SizedBox(width: 8.w),
+              _buildFilterChip(isDark, 'private', 'خصوصی'),
+              SizedBox(width: 8.w),
+              _buildFilterChip(isDark, 'public', 'عمومی'),
+            ],
+          ),
         ],
       ),
     );
@@ -410,10 +459,20 @@ class _CustomMusicsTabState extends State<CustomMusicsTab> {
                     ],
                   ),
                 ),
+                IconButton(
+                  tooltip: 'حذف موزیک',
+                  onPressed: () => _showDeleteDialog(music),
+                  visualDensity: VisualDensity.compact,
+                  icon: Icon(
+                    LucideIcons.trash2,
+                    color: AppTheme.errorColor.withValues(alpha: 0.85),
+                    size: 18.sp,
+                  ),
+                ),
                 Icon(
                   LucideIcons.chevronLeft,
                   color: muted,
-                  size: 20.sp,
+                  size: 18.sp,
                 ),
               ],
             ),

@@ -53,7 +53,7 @@ Future<ExerciseMuscleAiResult> runExerciseMuscleAiFlow({
   FocusManager.instance.primaryFocus?.unfocus();
 
   final progress = ValueNotifier<String>('در حال شناسایی تمرین...');
-  _showProgressDialog(context, progress);
+  final closeProgress1 = _showProgressDialog(context, progress);
 
   List<ExerciseIdentityOption> options;
   try {
@@ -63,23 +63,21 @@ Future<ExerciseMuscleAiResult> runExerciseMuscleAiFlow({
       hint: hint,
     );
   } on OpenAIException catch (e) {
-    progress.dispose();
+    closeProgress1();
     if (context.mounted) {
-      Navigator.of(context, rootNavigator: true).pop();
       _showSnack(context, e.message, isError: true);
     }
     return null;
   } catch (e) {
-    progress.dispose();
+    closeProgress1();
     if (context.mounted) {
-      Navigator.of(context, rootNavigator: true).pop();
       _showSnack(context, 'خطا: $e', isError: true);
     }
     return null;
   }
 
   if (!context.mounted) {
-    progress.dispose();
+    closeProgress1();
     return null;
   }
 
@@ -89,8 +87,7 @@ Future<ExerciseMuscleAiResult> runExerciseMuscleAiFlow({
     selected = options.first;
     progress.value = 'در حال تطبیق با کاتالوگ علمی...';
   } else {
-    Navigator.of(context, rootNavigator: true).pop();
-    progress.dispose();
+    closeProgress1();
 
     selected = await showModalBottomSheet<ExerciseIdentityOption>(
       context: context,
@@ -106,7 +103,7 @@ Future<ExerciseMuscleAiResult> runExerciseMuscleAiFlow({
     FocusManager.instance.primaryFocus?.unfocus();
     final progress2 =
         ValueNotifier<String>('در حال تطبیق با کاتالوگ علمی...');
-    _showProgressDialog(context, progress2);
+    final closeProgress2 = _showProgressDialog(context, progress2);
 
     return _finishResolveAndPreview(
       context: context,
@@ -116,7 +113,7 @@ Future<ExerciseMuscleAiResult> runExerciseMuscleAiFlow({
       name: name,
       selected: selected,
       hint: hint,
-      progress: progress2,
+      closeProgress: closeProgress2,
     );
   }
 
@@ -128,7 +125,7 @@ Future<ExerciseMuscleAiResult> runExerciseMuscleAiFlow({
     name: name,
     selected: selected,
     hint: hint,
-    progress: progress,
+    closeProgress: closeProgress1,
   );
 }
 
@@ -140,7 +137,7 @@ Future<ExerciseMuscleAiResult> _finishResolveAndPreview({
   required String name,
   required ExerciseIdentityOption selected,
   required String? hint,
-  required ValueNotifier<String> progress,
+  required VoidCallback closeProgress,
 }) async {
   GeneratedMuscleProfile profile;
   try {
@@ -153,27 +150,23 @@ Future<ExerciseMuscleAiResult> _finishResolveAndPreview({
       hint: hint,
     );
   } on OpenAIException catch (e) {
-    progress.dispose();
+    closeProgress();
     if (context.mounted) {
-      Navigator.of(context, rootNavigator: true).pop();
       _showSnack(context, e.message, isError: true);
     }
     return null;
   } catch (e) {
-    progress.dispose();
+    closeProgress();
     if (context.mounted) {
-      Navigator.of(context, rootNavigator: true).pop();
       _showSnack(context, 'خطا: $e', isError: true);
     }
     return null;
   }
 
+  closeProgress();
   if (!context.mounted) {
-    progress.dispose();
     return null;
   }
-  Navigator.of(context, rootNavigator: true).pop();
-  progress.dispose();
 
   return showModalBottomSheet<ExerciseMuscleAiOutcome>(
     context: context,
@@ -183,39 +176,62 @@ Future<ExerciseMuscleAiResult> _finishResolveAndPreview({
   );
 }
 
-void _showProgressDialog(BuildContext context, ValueNotifier<String> message) {
+VoidCallback _showProgressDialog(
+  BuildContext context,
+  ValueNotifier<String> message,
+) {
+  var closed = false;
+  BuildContext? dialogContext;
   showDialog<void>(
     context: context,
     barrierDismissible: false,
-    builder: (_) => PopScope(
-      canPop: false,
-      child: AlertDialog(
-        backgroundColor: Theme.of(context).brightness == Brightness.dark
-            ? AppTheme.darkCardColor
-            : Colors.white,
-        content: ValueListenableBuilder<String>(
-          valueListenable: message,
-          builder: (context, text, _) {
-            return Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const CircularProgressIndicator(color: AppTheme.goldColor),
-                SizedBox(height: 16.h),
-                Text(
-                  text,
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    fontFamily: AppTheme.fontFamily,
-                    fontSize: 14.sp,
+    builder: (dCtx) {
+      dialogContext = dCtx;
+      return PopScope(
+        canPop: false,
+        child: AlertDialog(
+          backgroundColor: Theme.of(context).brightness == Brightness.dark
+              ? AppTheme.darkCardColor
+              : Colors.white,
+          content: ValueListenableBuilder<String>(
+            valueListenable: message,
+            builder: (context, text, _) {
+              return Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const CircularProgressIndicator(color: AppTheme.goldColor),
+                  SizedBox(height: 16.h),
+                  Text(
+                    text,
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      fontFamily: AppTheme.fontFamily,
+                      fontSize: 14.sp,
+                    ),
                   ),
-                ),
-              ],
-            );
-          },
+                ],
+              );
+            },
+          ),
         ),
-      ),
-    ),
-  );
+      );
+    },
+  ).whenComplete(() {
+    closed = true;
+    dialogContext = null;
+    message.dispose();
+  });
+
+  return () {
+    if (closed) return;
+    closed = true;
+    final dCtx = dialogContext;
+    if (dCtx != null && dCtx.mounted) {
+      Navigator.of(dCtx).pop();
+    } else if (context.mounted) {
+      Navigator.of(context, rootNavigator: true).maybePop();
+    }
+  };
 }
 
 /// اول کاتالوگ seeded؛ فقط اگر match علمی نبود → تخمین AI.
@@ -656,7 +672,7 @@ class _MusclePreviewSheet extends StatelessWidget {
                                     profile.catalogExerciseName!.isNotEmpty
                                 ? 'مقادیر استاندارد «${profile.catalogExerciseName}»'
                                 : 'مقادیر استاندارد کاتالوگ GymAI')
-                            : 'match علمی پیدا نشد — در صورت نیاز ویرایش کنید.',
+                            : 'تطابق علمی یافت نشد؛ در صورت نیاز ویرایش کنید.',
                         style: TextStyle(
                           fontFamily: AppTheme.fontFamily,
                           fontSize: 12.5.sp,

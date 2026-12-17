@@ -1,15 +1,18 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:gymaipro/chat/services/chat_unread_notifier.dart';
+import 'package:gymaipro/design_system/theme/gym_motion.dart';
+import 'package:gymaipro/design_system/theme/gym_numbers.dart';
+import 'package:gymaipro/design_system/theme/gym_radius.dart';
+import 'package:gymaipro/design_system/theme/gym_tokens.dart';
+import 'package:gymaipro/design_system/theme/gym_typography.dart';
 import 'package:gymaipro/navigation/constants/navigation_constants.dart';
 import 'package:gymaipro/navigation/utils/app_role.dart';
-import 'package:gymaipro/theme/app_theme.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:provider/provider.dart';
 
-/// Bottom bar: home | my club/desk | [+] | messages | more
+/// Flat 60px bottom navigation bar: home | my club/desk | (+) | messages | more.
 ///
-/// Hit targets fill each slot (opaque). Unread badge sits on Messages.
+/// Full-slot hit targets with flush integrated center action button and unread badge.
 class CustomBottomNavigation extends StatelessWidget {
   const CustomBottomNavigation({
     required this.currentIndex,
@@ -29,97 +32,75 @@ class CustomBottomNavigation extends StatelessWidget {
   bool get _isTrainer => AppRole.isTrainer(userRole);
   bool get _isAdmin => AppRole.isAdmin(userRole);
 
-  static double get _barHeight => 76.h.clamp(68.0, 82.0);
-
-  static double get _plusSize => 54.w.clamp(48.0, 56.0);
-
   @override
   Widget build(BuildContext context) {
-    return Material(
-      color: context.backgroundColor,
-      elevation: 0,
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          color: context.backgroundColor,
-          border: Border(top: BorderSide(color: context.separatorColor)),
-        ),
-        child: SafeArea(
-          top: false,
-          child: SizedBox(
-            height: _barHeight,
-            child: LayoutBuilder(
-              builder: (context, constraints) {
-                final gap = (_plusSize * 0.9).clamp(46.0, 58.0);
-                final plusLeft = (constraints.maxWidth - _plusSize) / 2;
+    final t = context.tokens;
 
-                return Stack(
-                  clipBehavior: Clip.none,
-                  children: [
-                    Row(
-                      children: [
-                        Expanded(
-                          child: _NavSlot(
-                            key: navKeys?[NavigationConstants.homeIndex],
-                            icon: NavigationConstants.homeIcon,
-                            label: NavigationConstants.homeLabel,
-                            selected:
-                                currentIndex == NavigationConstants.homeIndex,
-                            onTap: () => onTap(NavigationConstants.homeIndex),
-                          ),
-                        ),
-                        Expanded(
-                          child: _NavSlot(
-                            key: navKeys?[NavigationConstants.hubIndex],
-                            icon: _isAdmin
-                                ? LucideIcons.shield
-                                : _isTrainer
-                                ? NavigationConstants.deskIcon
-                                : NavigationConstants.myClubIcon,
-                            label: _isAdmin
-                                ? 'پنل ادمین'
-                                : _isTrainer
-                                ? NavigationConstants.deskLabel
-                                : NavigationConstants.myClubLabel,
-                            selected:
-                                currentIndex == NavigationConstants.hubIndex,
-                            onTap: () => onTap(NavigationConstants.hubIndex),
-                          ),
-                        ),
-                        SizedBox(width: gap),
-                        Expanded(
-                          child: _NavSlot(
-                            key: navKeys?[NavigationConstants.roleTabIndex],
-                            icon: NavigationConstants.messagesIcon,
-                            label: NavigationConstants.messagesLabel,
-                            selected:
-                                currentIndex ==
-                                NavigationConstants.roleTabIndex,
-                            onTap: () =>
-                                onTap(NavigationConstants.roleTabIndex),
-                            showUnreadBadge: true,
-                          ),
-                        ),
-                        Expanded(
-                          child: _NavSlot(
-                            key: navKeys?[NavigationConstants.moreIndex],
-                            icon: NavigationConstants.moreIcon,
-                            label: NavigationConstants.moreLabel,
-                            selected:
-                                currentIndex == NavigationConstants.moreIndex,
-                            onTap: () => onTap(NavigationConstants.moreIndex),
-                          ),
-                        ),
-                      ],
+    return MediaQuery.withClampedTextScaling(
+      minScaleFactor: 1,
+      maxScaleFactor: 1.15,
+      child: Material(
+        color: t.chrome,
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            color: t.chrome,
+            border: Border(top: BorderSide(color: t.borderSubtle)),
+          ),
+          child: SafeArea(
+            top: false,
+            child: SizedBox(
+              height: NavigationConstants.bottomNavHeight,
+              child: Row(
+                children: [
+                  Expanded(
+                    child: _NavSlot(
+                      key: navKeys?[NavigationConstants.homeIndex],
+                      icon: NavigationConstants.homeIcon,
+                      label: NavigationConstants.homeLabel,
+                      selected: currentIndex == NavigationConstants.homeIndex,
+                      onTap: () => onTap(NavigationConstants.homeIndex),
                     ),
-                    Positioned(
-                      top: -9.h,
-                      left: plusLeft,
-                      width: _plusSize,
-                      child: _PlusButton(onTap: onPlusTap, size: _plusSize),
+                  ),
+                  Expanded(
+                    child: _NavSlot(
+                      key: navKeys?[NavigationConstants.hubIndex],
+                      icon: _isAdmin
+                          ? LucideIcons.shield
+                          : _isTrainer
+                          ? NavigationConstants.deskIcon
+                          : NavigationConstants.myClubIcon,
+                      label: _isAdmin
+                          ? 'پنل ادمین'
+                          : _isTrainer
+                          ? NavigationConstants.deskLabel
+                          : NavigationConstants.myClubLabel,
+                      selected: currentIndex == NavigationConstants.hubIndex,
+                      onTap: () => onTap(NavigationConstants.hubIndex),
                     ),
-                  ],
-                );
-              },
+                  ),
+                  _PlusButton(onTap: onPlusTap),
+                  Expanded(
+                    child: _NavSlot(
+                      key: navKeys?[NavigationConstants.roleTabIndex],
+                      icon: NavigationConstants.messagesIcon,
+                      label: NavigationConstants.messagesLabel,
+                      selected:
+                          currentIndex == NavigationConstants.roleTabIndex,
+                      onTap: () => onTap(NavigationConstants.roleTabIndex),
+                      showUnreadBadge: true,
+                    ),
+                  ),
+                  Expanded(
+                    child: _NavSlot(
+                      key: navKeys?[NavigationConstants.moreIndex],
+                      icon: NavigationConstants.moreIcon,
+                      label: NavigationConstants.moreLabel,
+                      selected: currentIndex == NavigationConstants.moreIndex,
+                      onTap: () => onTap(NavigationConstants.moreIndex),
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
         ),
@@ -129,51 +110,46 @@ class CustomBottomNavigation extends StatelessWidget {
 }
 
 class _PlusButton extends StatelessWidget {
-  const _PlusButton({required this.onTap, required this.size});
+  const _PlusButton({required this.onTap});
 
   final VoidCallback onTap;
-  final double size;
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onTap: onTap,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Container(
-            width: size,
-            height: size,
-            decoration: BoxDecoration(
-              color: context.actionFill,
-              shape: BoxShape.circle,
-              border: Border.all(color: context.backgroundColor, width: 3.w),
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.32),
-                  blurRadius: 14.r,
-                  offset: Offset(0, 5.h),
+    final t = context.tokens;
+
+    return Semantics(
+      button: true,
+      label: NavigationConstants.plusLabel,
+      child: Tooltip(
+        message: NavigationConstants.plusLabel,
+        child: SizedBox(
+          width: 56,
+          height: NavigationConstants.bottomNavHeight,
+          child: Material(
+            color: Colors.transparent,
+            child: InkWell(
+              onTap: onTap,
+              borderRadius: GymRadius.radiusSm,
+              child: Center(
+                child: Container(
+                  width: NavigationConstants.centralButtonSize,
+                  height: NavigationConstants.centralButtonSize,
+                  decoration: BoxDecoration(
+                    color: t.accent,
+                    borderRadius: GymRadius.radiusSm,
+                  ),
+                  alignment: Alignment.center,
+                  child: Icon(
+                    NavigationConstants.plusIcon,
+                    size: 20,
+                    color: t.onAccent,
+                  ),
                 ),
-              ],
-            ),
-            child: Icon(
-              LucideIcons.plus,
-              size: 26.sp,
-              color: context.actionOnFill,
+              ),
             ),
           ),
-          SizedBox(height: 3.h),
-          Text(
-            NavigationConstants.plusLabel,
-            style: TextStyle(
-              color: context.textColor,
-              fontSize: NavigationConstants.navItemFontSize.sp,
-              fontWeight: FontWeight.w700,
-              fontFamily: AppTheme.fontFamily,
-            ),
-          ),
-        ],
+        ),
       ),
     );
   }
@@ -197,62 +173,77 @@ class _NavSlot extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = selected ? context.inkAccent : context.textSecondary;
+    final t = context.tokens;
+    final color = selected ? t.inkAccent : t.textSecondary;
+    final duration = GymMotion.durationOf(context, GymMotion.interactive);
+    final curve = GymMotion.curveOf(context);
 
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: onTap,
-        // Full slot is tappable — not just the icon pixels.
-        child: SizedBox.expand(
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Container(
-                width: 38.w,
-                height: 30.h,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  color: selected
-                      ? context.inkAccent.withValues(alpha: 0.13)
-                      : Colors.transparent,
-                  borderRadius: BorderRadius.circular(16.r),
-                ),
-                child: Stack(
-                  clipBehavior: Clip.none,
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: label,
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: onTap,
+          child: SizedBox.expand(
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                AnimatedContainer(
+                  duration: duration,
+                  curve: curve,
+                  width: 44,
+                  height: 28,
                   alignment: Alignment.center,
-                  children: [
-                    Icon(
-                      icon,
+                  decoration: BoxDecoration(
+                    color: selected ? t.accentSoft : Colors.transparent,
+                    borderRadius: GymRadius.pill,
+                  ),
+                  child: Stack(
+                    clipBehavior: Clip.none,
+                    alignment: Alignment.center,
+                    children: [
+                      Icon(
+                        icon,
+                        color: color,
+                        size: NavigationConstants.navItemIconSize,
+                      ),
+                      if (showUnreadBadge)
+                        const PositionedDirectional(
+                          end: -8,
+                          top: -5,
+                          child: _UnreadBadge(),
+                        ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: NavigationConstants.navItemSpacing),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 2),
+                  child: AnimatedDefaultTextStyle(
+                    duration: duration,
+                    curve: curve,
+                    style: TextStyle(
+                      fontFamily: GymTypography.fontFamily,
+                      fontSize: NavigationConstants.navItemFontSize,
+                      fontWeight: selected
+                          ? GymWeights.bold
+                          : GymWeights.regular,
+                      height: 1.2,
+                      letterSpacing: 0,
                       color: color,
-                      size: NavigationConstants.navItemIconSize.sp.clamp(
-                        20.0,
-                        24.0,
-                      ),
                     ),
-                    if (showUnreadBadge)
-                      const Positioned(
-                        right: -10,
-                        top: -8,
-                        child: _UnreadBadge(),
-                      ),
-                  ],
+                    child: Text(
+                      label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      textAlign: TextAlign.center,
+                    ),
+                  ),
                 ),
-              ),
-              SizedBox(height: 3.h),
-              Text(
-                label,
-                style: TextStyle(
-                  color: color,
-                  fontSize: NavigationConstants.navItemFontSize.sp,
-                  fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-                  fontFamily: AppTheme.fontFamily,
-                ),
-                overflow: TextOverflow.ellipsis,
-                maxLines: 1,
-                textAlign: TextAlign.center,
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
@@ -265,29 +256,31 @@ class _UnreadBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final t = context.tokens;
+
     return Consumer<ChatUnreadNotifier>(
       builder: (context, notifier, _) {
         final count = notifier.unreadCount;
         if (count <= 0) return const SizedBox.shrink();
 
-        final label = count > 99 ? '99+' : count.toString();
+        final label = count > 99
+            ? '${GymNumbers.integer(99)}+'
+            : GymNumbers.integer(count);
         return Container(
-          constraints: BoxConstraints(minWidth: 18.w, minHeight: 18.w),
-          padding: EdgeInsets.symmetric(horizontal: count > 9 ? 5.w : 0),
+          constraints: const BoxConstraints(minWidth: 18, minHeight: 18),
+          padding: EdgeInsets.symmetric(horizontal: count > 9 ? 5 : 4),
           decoration: BoxDecoration(
-            color: const Color(0xFFE53E3E),
-            borderRadius: BorderRadius.circular(10.r),
-            border: Border.all(color: context.backgroundColor, width: 1.5.w),
+            color: t.danger.fg,
+            borderRadius: GymRadius.pill,
+            border: Border.all(color: t.chrome, width: 1.5),
           ),
           alignment: Alignment.center,
           child: Text(
             label,
-            style: TextStyle(
-              fontFamily: AppTheme.fontFamily,
-              color: Colors.white,
-              fontSize: 10.sp,
-              fontWeight: FontWeight.w800,
+            style: GymTypography.consoleDenseStrong.tabular.copyWith(
+              fontSize: 10.5,
               height: 1,
+              color: Colors.white,
             ),
             textAlign: TextAlign.center,
           ),

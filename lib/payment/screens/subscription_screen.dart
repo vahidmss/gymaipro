@@ -242,11 +242,11 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
                     ),
                     SizedBox(height: 4.h),
                     Text(
-                      'یک بسته کامل برای ${CoachPlanCatalog.defaultValidityDays} روز — '
-                      'بدون تمدید خودکار، شروع اعتبار از لحظه تحویل برنامه.',
+                      'یک بسته کامل برای ${CoachPlanCatalog.defaultValidityDays} روز؛ '
+                      'بدون تمدید خودکار و با شروع اعتبار از لحظه تحویل برنامه.',
                       style: TextStyle(
                         fontFamily: AppTheme.fontFamily,
-                        fontSize: 12.sp,
+                        fontSize: 13,
                         height: 1.5,
                         color: context.textSecondary,
                       ),

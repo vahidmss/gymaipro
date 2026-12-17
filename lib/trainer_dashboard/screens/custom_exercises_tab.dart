@@ -19,14 +19,22 @@ class CustomExercisesTab extends StatefulWidget {
 
 class _CustomExercisesTabState extends State<CustomExercisesTab> {
   final CustomExerciseService _service = CustomExerciseService();
+  final TextEditingController _searchCtrl = TextEditingController();
   List<CustomExercise> _exercises = [];
   bool _isLoading = true;
   String _filter = 'all'; // all, private, public
+  String _query = '';
 
   @override
   void initState() {
     super.initState();
     _loadExercises();
+  }
+
+  @override
+  void dispose() {
+    _searchCtrl.dispose();
+    super.dispose();
   }
 
   Future<void> _loadExercises() async {
@@ -50,11 +58,72 @@ class _CustomExercisesTabState extends State<CustomExercisesTab> {
   }
 
   List<CustomExercise> get _filteredExercises {
-    if (_filter == 'all') return _exercises;
+    Iterable<CustomExercise> list = _exercises;
     if (_filter == 'private') {
-      return _exercises.where((e) => e.visibility == 'private').toList();
+      list = list.where((e) => e.visibility == 'private');
+    } else if (_filter == 'public') {
+      list = list.where((e) => e.visibility == 'public');
     }
-    return _exercises.where((e) => e.visibility == 'public').toList();
+    final q = _query.trim().toLowerCase();
+    if (q.isNotEmpty) {
+      list = list.where(
+        (e) =>
+            e.title.toLowerCase().contains(q) ||
+            e.mainMuscle.toLowerCase().contains(q),
+      );
+    }
+    return list.toList();
+  }
+
+  Future<void> _confirmDeleteExercise(CustomExercise exercise) async {
+    final confirm = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('حذف تمرین اختصاصی'),
+        content: Text('آیا از حذف «${exercise.title}» مطمئن هستید؟'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('انصراف'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            style: TextButton.styleFrom(foregroundColor: AppTheme.errorColor),
+            child: const Text('حذف'),
+          ),
+        ],
+      ),
+    );
+    if (confirm != true || !mounted) return;
+    WidgetSafetyUtils.safeSetState(this, () => _isLoading = true);
+    try {
+      final ok = await _service.deleteExercise(exercise.id);
+      if (!mounted) return;
+      if (ok) {
+        WidgetSafetyUtils.safeShowSnackBar(
+          context,
+          'تمرین حذف شد',
+          backgroundColor: AppTheme.successColor,
+        );
+        await _loadExercises();
+      } else {
+        WidgetSafetyUtils.safeSetState(this, () => _isLoading = false);
+        WidgetSafetyUtils.safeShowSnackBar(
+          context,
+          'خطا در حذف تمرین',
+          backgroundColor: AppTheme.errorColor,
+        );
+      }
+    } catch (e) {
+      WidgetSafetyUtils.safeSetState(this, () => _isLoading = false);
+      if (mounted) {
+        WidgetSafetyUtils.safeShowSnackBar(
+          context,
+          'خطا در حذف تمرین: $e',
+          backgroundColor: AppTheme.errorColor,
+        );
+      }
+    }
   }
 
   Future<void> _openEditor({CustomExercise? exercise}) async {
@@ -152,13 +221,44 @@ class _CustomExercisesTabState extends State<CustomExercisesTab> {
   Widget _buildFilterBar(bool isDark) {
     return Padding(
       padding: EdgeInsets.fromLTRB(16.w, 8.h, 16.w, 4.h),
-      child: Row(
+      child: Column(
         children: [
-          _buildFilterChip(isDark, 'all', 'همه'),
-          SizedBox(width: 8.w),
-          _buildFilterChip(isDark, 'private', 'خصوصی'),
-          SizedBox(width: 8.w),
-          _buildFilterChip(isDark, 'public', 'عمومی'),
+          TextField(
+            controller: _searchCtrl,
+            onChanged: (v) =>
+                WidgetSafetyUtils.safeSetState(this, () => _query = v),
+            decoration: InputDecoration(
+              hintText: 'جستجو در نام تمرین یا عضله...',
+              prefixIcon: Icon(LucideIcons.search, size: 17.sp),
+              suffixIcon: _query.isEmpty
+                  ? null
+                  : IconButton(
+                      onPressed: () {
+                        _searchCtrl.clear();
+                        WidgetSafetyUtils.safeSetState(this, () => _query = '');
+                      },
+                      icon: Icon(LucideIcons.x, size: 16.sp),
+                    ),
+              isDense: true,
+              contentPadding: EdgeInsets.symmetric(
+                horizontal: 12.w,
+                vertical: 10.h,
+              ),
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(12.r),
+              ),
+            ),
+          ),
+          SizedBox(height: 8.h),
+          Row(
+            children: [
+              _buildFilterChip(isDark, 'all', 'همه'),
+              SizedBox(width: 8.w),
+              _buildFilterChip(isDark, 'private', 'خصوصی'),
+              SizedBox(width: 8.w),
+              _buildFilterChip(isDark, 'public', 'عمومی'),
+            ],
+          ),
         ],
       ),
     );
@@ -405,10 +505,20 @@ class _CustomExercisesTabState extends State<CustomExercisesTab> {
                     ],
                   ),
                 ),
+                IconButton(
+                  tooltip: 'حذف تمرین',
+                  onPressed: () => _confirmDeleteExercise(exercise),
+                  visualDensity: VisualDensity.compact,
+                  icon: Icon(
+                    LucideIcons.trash2,
+                    color: AppTheme.errorColor.withValues(alpha: 0.85),
+                    size: 18.sp,
+                  ),
+                ),
                 Icon(
                   LucideIcons.chevronLeft,
                   color: muted,
-                  size: 20.sp,
+                  size: 18.sp,
                 ),
               ],
             ),

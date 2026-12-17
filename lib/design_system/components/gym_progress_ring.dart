@@ -2,17 +2,19 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:gymaipro/design_system/theme/gym_motion.dart';
-import 'package:gymaipro/design_system/theme/gym_theme_context.dart';
+import 'package:gymaipro/design_system/theme/gym_tokens.dart';
 import 'package:gymaipro/design_system/theme/gym_typography.dart';
 
-/// Animated circular progress ring.
+/// Animated circular progress ring honoring reduced motion and tabular figures.
 class GymProgressRing extends StatelessWidget {
-  const GymProgressRing({
+  const new({
     required this.value,
     this.size = 72,
     this.strokeWidth = 8,
     this.animated = true,
     this.color,
+    this.trackColor,
+    this.labelColor,
     this.label,
     super.key,
   });
@@ -22,12 +24,22 @@ class GymProgressRing extends StatelessWidget {
   final double strokeWidth;
   final bool animated;
   final Color? color;
+  final Color? trackColor;
+  final Color? labelColor;
   final String? label;
 
   @override
   Widget build(BuildContext context) {
+    final t = context.tokens;
     final clamped = value.clamp(0.0, 1.0);
-    final ringColor = color ?? context.gymGold;
+    final ringColor = color ?? t.accent;
+    final ringTrackColor = trackColor ?? t.neutralFill;
+    final ringLabelColor = labelColor ?? t.textPrimary;
+    final duration = GymMotion.durationOf(
+      context,
+      GymMotion.emphasizedDuration,
+    );
+    final shouldAnimate = animated && duration != Duration.zero;
 
     Widget ring(double progress) {
       return CustomPaint(
@@ -36,7 +48,7 @@ class GymProgressRing extends StatelessWidget {
           progress: progress,
           strokeWidth: strokeWidth,
           color: ringColor,
-          trackColor: context.gymNeutralFill,
+          trackColor: ringTrackColor,
         ),
       );
     }
@@ -47,11 +59,11 @@ class GymProgressRing extends StatelessWidget {
       child: Stack(
         alignment: Alignment.center,
         children: <Widget>[
-          if (animated)
+          if (shouldAnimate)
             TweenAnimationBuilder<double>(
               tween: Tween<double>(begin: 0, end: clamped),
-              duration: GymMotion.slow,
-              curve: GymMotion.standard,
+              duration: duration,
+              curve: GymMotion.curveOf(context),
               builder: (context, animatedValue, _) => ring(animatedValue),
             )
           else
@@ -59,8 +71,8 @@ class GymProgressRing extends StatelessWidget {
           if (label != null)
             Text(
               label!,
-              style: GymTypography.caption.copyWith(
-                color: context.gymTextPrimary,
+              style: GymTypography.metaStrong.tabular.copyWith(
+                color: ringLabelColor,
               ),
             ),
         ],
@@ -70,7 +82,7 @@ class GymProgressRing extends StatelessWidget {
 }
 
 class _RingPainter extends CustomPainter {
-  _RingPainter({
+  new({
     required this.progress,
     required this.strokeWidth,
     required this.color,

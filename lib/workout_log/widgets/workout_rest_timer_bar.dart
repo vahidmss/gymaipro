@@ -1,6 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
+import 'package:gymaipro/design_system/theme/gym_motion.dart';
+import 'package:gymaipro/design_system/theme/gym_numbers.dart';
+import 'package:gymaipro/design_system/theme/gym_radius.dart';
+import 'package:gymaipro/design_system/theme/gym_tokens.dart';
+import 'package:gymaipro/design_system/theme/gym_typography.dart';
 import 'package:gymaipro/theme/app_theme.dart';
 import 'package:gymaipro/workout_log/widgets/workout_log_colors.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -58,7 +63,7 @@ class _WorkoutRestTimerBarState extends State<WorkoutRestTimerBar>
     super.initState();
     _pulse = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 520),
+      duration: const Duration(milliseconds: 200),
     );
   }
 
@@ -67,7 +72,9 @@ class _WorkoutRestTimerBarState extends State<WorkoutRestTimerBar>
     super.didUpdateWidget(oldWidget);
     if (widget.attentionToken != oldWidget.attentionToken &&
         widget.attentionToken > 0) {
-      _pulse.forward(from: 0);
+      if (!GymMotion.reduceMotion(context)) {
+        _pulse.forward(from: 0);
+      }
     }
   }
 
@@ -79,36 +86,33 @@ class _WorkoutRestTimerBarState extends State<WorkoutRestTimerBar>
 
   @override
   Widget build(BuildContext context) {
+    final t = context.tokens;
     final progress = widget.totalSeconds <= 0
         ? 0.0
         : (widget.remainingSeconds / widget.totalSeconds).clamp(0.0, 1.0);
-    final accent = WorkoutLogColors.successSolid(context);
-    final bg = WorkoutLogColors.sectionBackground(context);
+    final accent = t.success.fg;
+    final bg = t.surface;
 
     return AnimatedBuilder(
       animation: _pulse,
       builder: (context, child) {
-        final t = Curves.easeOut.transform(_pulse.value);
-        final glow = accent.withValues(alpha: 0.14 * (1 - t));
+        final animVal = GymMotion.reduceMotion(context)
+            ? 0.0
+            : GymMotion.curve.transform(_pulse.value);
+        final pulseStrength = 1.0 - animVal;
+        final isPulsing = _pulse.isAnimating;
         return DecoratedBox(
           decoration: BoxDecoration(
-            color: Color.lerp(bg, accent.withValues(alpha: 0.12), t * 0.55),
+            color: isPulsing
+                ? Color.lerp(bg, t.success.bg, pulseStrength * 0.6)
+                : bg,
             border: Border(
               top: BorderSide(
-                color: Color.lerp(
-                  WorkoutLogColors.inputBorder(context),
-                  accent,
-                  t,
-                )!,
+                color: isPulsing
+                    ? Color.lerp(t.borderSubtle, accent, pulseStrength)!
+                    : t.borderSubtle,
               ),
             ),
-            boxShadow: [
-              BoxShadow(
-                color: glow,
-                blurRadius: 18.r,
-                offset: Offset(0, -4.h),
-              ),
-            ],
           ),
           child: child,
         );
@@ -119,62 +123,52 @@ class _WorkoutRestTimerBarState extends State<WorkoutRestTimerBar>
           ClipRect(
             child: LinearProgressIndicator(
               value: progress,
-              minHeight: 3.h,
-              backgroundColor: WorkoutLogColors.inputBorder(context)
-                  .withValues(alpha: 0.55),
+              minHeight: 3,
+              backgroundColor: t.neutralFill,
               color: accent,
             ),
           ),
           Padding(
-            padding: EdgeInsets.fromLTRB(12.w, 8.h, 6.w, 8.h),
+            padding: EdgeInsets.fromLTRB(12.w, 6.h, 6.w, 6.h),
             child: Row(
               children: [
                 Container(
-                  width: 28.w,
-                  height: 28.w,
+                  width: 30,
+                  height: 30,
                   decoration: BoxDecoration(
-                    color: accent.withValues(alpha: 0.14),
-                    borderRadius: BorderRadius.circular(8.r),
+                    color: t.success.bg,
+                    borderRadius: GymRadius.radiusSm,
+                    border: Border.all(color: t.success.border),
                   ),
                   alignment: Alignment.center,
-                  child: Icon(
-                    LucideIcons.timer,
-                    size: 14.sp,
-                    color: WorkoutLogColors.successText(context),
-                  ),
+                  child: Icon(LucideIcons.timer, size: 15, color: accent),
                 ),
                 SizedBox(width: 8.w),
                 Text(
                   'استراحت',
-                  style: WorkoutLogTypography.caption(
-                    context,
-                    color: WorkoutLogColors.successText(context),
-                    fontWeight: FontWeight.w800,
-                  ),
+                  style: GymTypography.metaStrong.copyWith(color: accent),
                 ),
                 const Spacer(),
                 _ChipButton(label: '−۱۵', onTap: widget.onMinus15),
                 SizedBox(width: 8.w),
                 Text(
-                  WorkoutRestTimerBar.format(widget.remainingSeconds),
-                  textDirection: TextDirection.ltr,
-                  style: TextStyle(
-                    fontFamily: AppTheme.fontFamily,
-                    fontSize: 18.sp,
-                    fontWeight: FontWeight.w900,
-                    color: WorkoutLogColors.primaryText(context),
-                    letterSpacing: 0.6,
-                    height: 1,
+                  GymNumbers.digits(
+                    WorkoutRestTimerBar.format(widget.remainingSeconds),
                   ),
+                  textDirection: TextDirection.ltr,
+                  style: GymTypography.heading
+                      .copyWith(color: t.textPrimary, height: 1)
+                      .tabular,
                 ),
                 SizedBox(width: 8.w),
                 _ChipButton(label: '+۱۵', onTap: widget.onPlus15),
-                SizedBox(width: 2.w),
+                SizedBox(width: 4.w),
                 IconButton(
-                  visualDensity: VisualDensity.compact,
                   padding: EdgeInsets.zero,
-                  constraints:
-                      BoxConstraints.tightFor(width: 34.w, height: 34.w),
+                  constraints: const BoxConstraints.tightFor(
+                    width: 44,
+                    height: 44,
+                  ),
                   tooltip: widget.isRunning ? 'توقف' : 'ادامه',
                   onPressed: () {
                     HapticFeedback.selectionClick();
@@ -182,15 +176,16 @@ class _WorkoutRestTimerBarState extends State<WorkoutRestTimerBar>
                   },
                   icon: Icon(
                     widget.isRunning ? LucideIcons.pause : LucideIcons.play,
-                    size: 16.sp,
-                    color: WorkoutLogColors.secondaryText(context),
+                    size: 18,
+                    color: t.textSecondary,
                   ),
                 ),
                 IconButton(
-                  visualDensity: VisualDensity.compact,
                   padding: EdgeInsets.zero,
-                  constraints:
-                      BoxConstraints.tightFor(width: 34.w, height: 34.w),
+                  constraints: const BoxConstraints.tightFor(
+                    width: 44,
+                    height: 44,
+                  ),
                   tooltip: 'رد کردن',
                   onPressed: () {
                     HapticFeedback.selectionClick();
@@ -198,8 +193,8 @@ class _WorkoutRestTimerBarState extends State<WorkoutRestTimerBar>
                   },
                   icon: Icon(
                     LucideIcons.x,
-                    size: 16.sp,
-                    color: WorkoutLogColors.mutedText(context),
+                    size: 18,
+                    color: t.textTertiary,
                   ),
                 ),
               ],
@@ -219,26 +214,29 @@ class _ChipButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final t = context.tokens;
     return Material(
-      color: WorkoutLogColors.chipFill(context, selected: false),
-      borderRadius: BorderRadius.circular(8.r),
+      color: t.neutralFill,
+      shape: RoundedRectangleBorder(
+        borderRadius: GymRadius.radiusSm,
+        side: BorderSide(color: t.borderSubtle),
+      ),
+      clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: () {
           HapticFeedback.selectionClick();
           onTap();
         },
-        borderRadius: BorderRadius.circular(8.r),
-        child: Padding(
-          padding: EdgeInsets.symmetric(horizontal: 9.w, vertical: 5.h),
+        child: Container(
+          constraints: const BoxConstraints(minWidth: 42, minHeight: 38),
+          padding: EdgeInsets.symmetric(horizontal: 10.w, vertical: 6.h),
+          alignment: Alignment.center,
           child: Text(
             label,
             textDirection: TextDirection.ltr,
-            style: TextStyle(
-              fontFamily: AppTheme.fontFamily,
-              fontSize: 11.sp,
-              fontWeight: FontWeight.w800,
-              color: WorkoutLogColors.secondaryText(context),
-            ),
+            style: GymTypography.metaStrong
+                .copyWith(color: t.textSecondary)
+                .tabular,
           ),
         ),
       ),
@@ -468,26 +466,23 @@ class _DurationChoice extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final t = context.tokens;
     return Material(
-      color: selected
-          ? AppTheme.goldColor.withValues(alpha: 0.18)
-          : WorkoutLogColors.chipFill(context, selected: false),
-      borderRadius: BorderRadius.circular(10.r),
+      color: selected ? t.accentSoft : t.neutralFill,
+      shape: RoundedRectangleBorder(
+        borderRadius: GymRadius.radiusSm,
+        side: BorderSide(color: selected ? t.accentBorder : t.borderSubtle),
+      ),
+      clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(10.r),
         child: Padding(
           padding: EdgeInsets.symmetric(horizontal: 14.w, vertical: 10.h),
           child: Text(
             label,
-            style: TextStyle(
-              fontFamily: AppTheme.fontFamily,
-              fontSize: 13.sp,
-              fontWeight: FontWeight.w800,
-              color: selected
-                  ? AppTheme.goldColor
-                  : WorkoutLogColors.primaryText(context),
-            ),
+            style: GymTypography.metaStrong
+                .copyWith(color: selected ? t.inkAccent : t.textPrimary)
+                .tabular,
           ),
         ),
       ),

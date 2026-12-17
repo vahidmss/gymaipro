@@ -429,74 +429,30 @@ class _AIProgramsScreenState extends State<AIProgramsScreen> {
                 ),
                 SizedBox(height: 12.h),
 
-                // دکمه‌های عملیات (کوچک‌تر)
-                Row(
-                  children: [
-                    Expanded(
-                      child: OutlinedButton.icon(
-                        onPressed: () => _viewProgram(program),
-                        style: OutlinedButton.styleFrom(
-                          foregroundColor: AppTheme.goldColor,
-                          side: BorderSide(
-                            color: AppTheme.goldColor.withValues(alpha: 0.5),
-                          ),
-                          padding: EdgeInsets.symmetric(
-                            horizontal: 12.w,
-                            vertical: 8.h,
-                          ),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(8.r),
-                          ),
-                        ),
-                        icon: Icon(LucideIcons.eye, size: 14.sp),
-                        label: Text(
-                          'مشاهده',
-                          style: TextStyle(
-                            fontFamily: AppTheme.fontFamily,
-                            fontSize: 12.sp,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
+                // یک اکشن اصلی شفاف (لمس کارت جزئیات را باز می‌کند)
+                SizedBox(
+                  width: double.infinity,
+                  height: 44,
+                  child: FilledButton.icon(
+                    onPressed: () => _startWorkout(program),
+                    style: FilledButton.styleFrom(
+                      backgroundColor: context.actionFill,
+                      foregroundColor: context.actionOnFill,
+                      elevation: 0,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(10),
                       ),
                     ),
-                    SizedBox(width: 8.w),
-                    Expanded(
-                      child: DecoratedBox(
-                        decoration: BoxDecoration(
-                          gradient: const LinearGradient(
-                            begin: Alignment.topLeft,
-                            end: Alignment.bottomRight,
-                            colors: [AppTheme.goldColor, AppTheme.darkGold],
-                          ),
-                          borderRadius: BorderRadius.circular(8.r),
-                        ),
-                        child: ElevatedButton.icon(
-                          onPressed: () => _startWorkout(program),
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: Colors.transparent,
-                            foregroundColor: Colors.white,
-                            elevation: 0,
-                            padding: EdgeInsets.symmetric(
-                              horizontal: 12.w,
-                              vertical: 8.h,
-                            ),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(8.r),
-                            ),
-                          ),
-                          icon: Icon(LucideIcons.play, size: 14.sp),
-                          label: Text(
-                            'شروع',
-                            style: TextStyle(
-                              fontFamily: AppTheme.fontFamily,
-                              fontSize: 12.sp,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                        ),
+                    icon: const Icon(LucideIcons.play, size: 16),
+                    label: const Text(
+                      'شروع تمرین',
+                      style: TextStyle(
+                        fontFamily: AppTheme.fontFamily,
+                        fontSize: 14,
+                        fontWeight: FontWeight.w700,
                       ),
                     ),
-                  ],
+                  ),
                 ),
               ],
             ),

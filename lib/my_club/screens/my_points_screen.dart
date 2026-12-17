@@ -4,6 +4,10 @@ import 'package:gymaipro/achievements/models/achievement.dart';
 import 'package:gymaipro/achievements/screens/achievements_screen.dart';
 import 'package:gymaipro/achievements/services/achievement_service.dart';
 import 'package:gymaipro/core/gamification_labels.dart';
+import 'package:gymaipro/design_system/theme/gym_numbers.dart';
+import 'package:gymaipro/design_system/theme/gym_radius.dart';
+import 'package:gymaipro/design_system/theme/gym_tokens.dart';
+import 'package:gymaipro/design_system/theme/gym_typography.dart';
 import 'package:gymaipro/ranking/models/league.dart';
 import 'package:gymaipro/ranking/models/user_ranking.dart';
 import 'package:gymaipro/ranking/screens/leaderboard_screen.dart';
@@ -11,7 +15,6 @@ import 'package:gymaipro/ranking/services/ranking_service.dart';
 import 'package:gymaipro/services/models/point_history.dart';
 import 'package:gymaipro/services/score_service.dart';
 import 'package:gymaipro/theme/app_theme.dart';
-import 'package:gymaipro/trainer_ranking/utils/format_utils.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:provider/provider.dart';
 
@@ -136,10 +139,8 @@ class _MyPointsScreenState extends State<MyPointsScreen>
                         },
                         child: Text(
                           'همه',
-                          style: TextStyle(
-                            fontFamily: AppTheme.fontFamily,
-                            color: AppTheme.goldColor,
-                            fontSize: 13.sp,
+                          style: GymTypography.metaStrong.copyWith(
+                            color: context.tokens.inkAccent,
                           ),
                         ),
                       ),
@@ -172,73 +173,158 @@ class _MyPointsScreenState extends State<MyPointsScreen>
     required int unlockedCount,
     required int totalCount,
   }) {
+    final t = context.tokens;
     final rank = _ranking?.globalRank;
+    const goldInk = Color(0xFFF5C249);
+    const heroWhite = Color(0xFFF5F4EF);
+    const heroMuted = Color(0xFFC9C7BE);
+
     return Container(
-      padding: EdgeInsets.all(18.w),
+      height: 176,
       decoration: BoxDecoration(
-        color: context.cardColor,
-        borderRadius: BorderRadius.circular(18.r),
-        border: Border.all(color: context.separatorColor),
+        color: const Color(0xFF0A0B0E),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(
+          color: t.isDark ? const Color(0x4DF2B738) : const Color(0x59C79221),
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: t.isDark ? 0.36 : 0.14),
+            blurRadius: 18,
+            offset: const Offset(0, 8),
+          ),
+        ],
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
+      clipBehavior: Clip.antiAlias,
+      child: Stack(
+        fit: StackFit.expand,
         children: [
-          Row(
-            textDirection: TextDirection.rtl,
-            children: [
-              Icon(GamificationLabels.pointsIcon, color: AppTheme.goldColor, size: 22.sp),
-              SizedBox(width: 8.w),
-              Text(
-                'امتیاز شما',
-                style: TextStyle(
-                  fontFamily: AppTheme.fontFamily,
-                  fontWeight: FontWeight.w700,
-                  fontSize: 16.sp,
-                  color: context.textColor,
-                ),
-              ),
-              const Spacer(),
-              TextButton.icon(
-                onPressed: () {
-                  Navigator.push<void>(
-                    context,
-                    MaterialPageRoute<void>(
-                      builder: (_) => const LeaderboardScreen(),
-                    ),
-                  );
-                },
-                icon: Icon(GamificationLabels.rankingIcon, size: 16.sp),
-                label: Text(
-                  GamificationLabels.ranking,
-                  style: TextStyle(fontFamily: AppTheme.fontFamily, fontSize: 12.sp),
-                ),
-              ),
-            ],
+          Image.asset(
+            'images/trophy_hero_v2.jpg',
+            fit: BoxFit.cover,
+            alignment: Alignment.centerLeft,
+            errorBuilder: (_, _, _) =>
+                const ColoredBox(color: Color(0xFF0A0B0E)),
           ),
-          SizedBox(height: 12.h),
-          Text(
-            FormatUtils.toPersianDigits('$score'),
-            style: TextStyle(
-              fontFamily: AppTheme.fontFamily,
-              fontWeight: FontWeight.w800,
-              fontSize: 36.sp,
-              color: AppTheme.goldColor,
+          const IgnorePointer(
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.centerRight,
+                  end: Alignment.centerLeft,
+                  colors: [
+                    Color(0xFA0A0B0E),
+                    Color(0xE80A0B0E),
+                    Color(0x4D0A0B0E),
+                    Color(0x000A0B0E),
+                  ],
+                  stops: [0.0, 0.44, 0.68, 0.85],
+                ),
+              ),
             ),
-            textAlign: TextAlign.center,
           ),
-          SizedBox(height: 8.h),
-          Text(
-            [
-              'لیگ ${_league.nameFa}',
-              if (rank != null && rank > 0)
-                'رتبه ${FormatUtils.toPersianDigits('$rank')}',
-              '$unlockedCount از $totalCount دستاورد',
-            ].join(' · '),
-            textAlign: TextAlign.center,
-            style: TextStyle(
-              fontFamily: AppTheme.fontFamily,
-              fontSize: 13.sp,
-              color: context.textSecondary,
+          Padding(
+            padding: const EdgeInsets.all(18),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  textDirection: TextDirection.rtl,
+                  children: [
+                    Icon(
+                      GamificationLabels.pointsIcon,
+                      color: goldInk,
+                      size: 17,
+                    ),
+                    const SizedBox(width: 6),
+                    Text(
+                      'امتیاز شما',
+                      style: GymTypography.metaStrong.copyWith(color: goldInk),
+                    ),
+                    const Spacer(),
+                    Material(
+                      color: const Color(0x24F2B738),
+                      borderRadius: BorderRadius.circular(10),
+                      clipBehavior: Clip.antiAlias,
+                      child: InkWell(
+                        onTap: () {
+                          Navigator.push<void>(
+                            context,
+                            MaterialPageRoute<void>(
+                              builder: (_) => const LeaderboardScreen(),
+                            ),
+                          );
+                        },
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 6,
+                          ),
+                          decoration: BoxDecoration(
+                            borderRadius: BorderRadius.circular(10),
+                            border: Border.all(
+                              color: const Color(0x52F2B738),
+                            ),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            textDirection: TextDirection.rtl,
+                            children: [
+                              Icon(
+                                GamificationLabels.rankingIcon,
+                                size: 14,
+                                color: goldInk,
+                              ),
+                              const SizedBox(width: 5),
+                              Text(
+                                GamificationLabels.ranking,
+                                style: GymTypography.metaStrong.copyWith(
+                                  fontSize: 12,
+                                  color: goldInk,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const Spacer(),
+                Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: FractionallySizedBox(
+                    widthFactor: 0.64,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          GymNumbers.integer(score),
+                          style: GymTypography.kpiHero.copyWith(
+                            fontSize: 34,
+                            height: 1.05,
+                            color: heroWhite,
+                          ),
+                        ),
+                        const SizedBox(height: 6),
+                        Text(
+                          [
+                            'لیگ ${_league.nameFa}',
+                            if (rank != null && rank > 0)
+                              'رتبه ${GymNumbers.integer(rank)}',
+                            '${GymNumbers.integer(unlockedCount)} از ${GymNumbers.integer(totalCount)} دستاورد',
+                          ].join(' · '),
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: GymTypography.meta
+                              .copyWith(color: heroMuted)
+                              .tabular,
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
             ),
           ),
         ],
@@ -247,44 +333,47 @@ class _MyPointsScreenState extends State<MyPointsScreen>
   }
 
   Widget _sectionTitle(BuildContext context, String title) {
+    final t = context.tokens;
     return Text(
       title,
-      style: TextStyle(
-        fontFamily: AppTheme.fontFamily,
-        fontWeight: FontWeight.w700,
-        fontSize: 15.sp,
-        color: context.textColor,
-      ),
+      style: GymTypography.bodyStrong.copyWith(color: t.textPrimary),
     );
   }
 
   Widget _emptyHint(BuildContext context, String text) {
+    final t = context.tokens;
     return Padding(
       padding: EdgeInsets.symmetric(vertical: 12.h),
       child: Text(
         text,
-        style: TextStyle(
-          fontFamily: AppTheme.fontFamily,
-          fontSize: 13.sp,
-          color: context.textSecondary,
-        ),
+        style: GymTypography.meta.copyWith(color: t.textSecondary),
       ),
     );
   }
 
   Widget _activityTile(BuildContext context, bool isDark, PointHistory entry) {
+    final t = context.tokens;
     return Container(
       margin: EdgeInsets.only(bottom: 8.h),
       padding: EdgeInsets.symmetric(horizontal: 14.w, vertical: 12.h),
       decoration: BoxDecoration(
-        color: context.cardColor,
-        borderRadius: BorderRadius.circular(12.r),
-        border: Border.all(color: context.separatorColor),
+        color: t.surface,
+        borderRadius: GymRadius.radiusSm,
+        border: Border.all(color: t.borderSubtle),
       ),
       child: Row(
         textDirection: TextDirection.rtl,
         children: [
-          Text(entry.sourceIcon, style: TextStyle(fontSize: 20.sp)),
+          Container(
+            width: 34,
+            height: 34,
+            decoration: BoxDecoration(
+              color: t.accentSoft,
+              borderRadius: GymRadius.radiusSm,
+              border: Border.all(color: t.accentBorder),
+            ),
+            child: Icon(LucideIcons.sparkles, size: 16, color: t.inkAccent),
+          ),
           SizedBox(width: 10.w),
           Expanded(
             child: Column(
@@ -292,33 +381,23 @@ class _MyPointsScreenState extends State<MyPointsScreen>
               children: [
                 Text(
                   entry.sourceTitle,
-                  style: TextStyle(
-                    fontFamily: AppTheme.fontFamily,
-                    fontWeight: FontWeight.w600,
-                    fontSize: 14.sp,
-                    color: context.textColor,
+                  style: GymTypography.metaStrong.copyWith(
+                    color: t.textPrimary,
                   ),
                 ),
                 if (entry.description != null)
                   Text(
                     entry.description!,
-                    style: TextStyle(
-                      fontFamily: AppTheme.fontFamily,
-                      fontSize: 12.sp,
-                      color: context.textSecondary,
-                    ),
+                    style: GymTypography.meta.copyWith(color: t.textSecondary),
                   ),
               ],
             ),
           ),
           Text(
-            '+${FormatUtils.toPersianDigits('${entry.points}')}',
-            style: TextStyle(
-              fontFamily: AppTheme.fontFamily,
-              fontWeight: FontWeight.w700,
-              fontSize: 14.sp,
-              color: AppTheme.goldColor,
-            ),
+            '+${GymNumbers.integer(entry.points)}',
+            style: GymTypography.metaStrong
+                .copyWith(color: t.inkAccent)
+                .tabular,
           ),
         ],
       ),
@@ -330,38 +409,40 @@ class _MyPointsScreenState extends State<MyPointsScreen>
     bool isDark,
     Achievement achievement,
   ) {
+    final t = context.tokens;
     return Container(
       margin: EdgeInsets.only(bottom: 8.h),
       padding: EdgeInsets.symmetric(horizontal: 14.w, vertical: 12.h),
       decoration: BoxDecoration(
-        color: context.cardColor,
-        borderRadius: BorderRadius.circular(12.r),
-        border: Border.all(color: context.separatorColor),
+        color: t.surface,
+        borderRadius: GymRadius.radiusSm,
+        border: Border.all(color: t.borderSubtle),
       ),
       child: Row(
         textDirection: TextDirection.rtl,
         children: [
-          Text(achievement.icon, style: TextStyle(fontSize: 20.sp)),
+          Container(
+            width: 34,
+            height: 34,
+            decoration: BoxDecoration(
+              color: t.accentSoft,
+              borderRadius: GymRadius.radiusSm,
+              border: Border.all(color: t.accentBorder),
+            ),
+            child: Icon(LucideIcons.award, size: 16, color: t.inkAccent),
+          ),
           SizedBox(width: 10.w),
           Expanded(
             child: Text(
               achievement.title,
-              style: TextStyle(
-                fontFamily: AppTheme.fontFamily,
-                fontWeight: FontWeight.w600,
-                fontSize: 14.sp,
-                color: context.textColor,
-              ),
+              style: GymTypography.metaStrong.copyWith(color: t.textPrimary),
             ),
           ),
           Text(
-            '+${FormatUtils.toPersianDigits('${achievement.points}')} ${GamificationLabels.points}',
-            style: TextStyle(
-              fontFamily: AppTheme.fontFamily,
-              fontWeight: FontWeight.w600,
-              fontSize: 12.sp,
-              color: AppTheme.goldColor,
-            ),
+            '+${GymNumbers.integer(achievement.points)} ${GamificationLabels.points}',
+            style: GymTypography.metaStrong
+                .copyWith(color: t.inkAccent)
+                .tabular,
           ),
         ],
       ),
@@ -369,26 +450,26 @@ class _MyPointsScreenState extends State<MyPointsScreen>
   }
 
   Widget _errorState(BuildContext context, ScoreService scoreService) {
+    final t = context.tokens;
     return ListView(
       padding: EdgeInsets.all(24.w),
       children: [
         SizedBox(height: 80.h),
-        Icon(LucideIcons.wifiOff, size: 40.sp, color: context.textSecondary),
+        Icon(LucideIcons.wifiOff, size: 36, color: t.textSecondary),
         SizedBox(height: 12.h),
         Text(
           scoreService.lastLoadError ?? 'خطا در بارگذاری',
           textAlign: TextAlign.center,
-          style: TextStyle(
-            fontFamily: AppTheme.fontFamily,
-            fontSize: 14.sp,
-            color: context.textSecondary,
-          ),
+          style: GymTypography.body.copyWith(color: t.textSecondary),
         ),
         SizedBox(height: 16.h),
         Center(
           child: TextButton(
             onPressed: () => _refreshData(force: true),
-            child: const Text('تلاش مجدد'),
+            child: Text(
+              'تلاش مجدد',
+              style: GymTypography.metaStrong.copyWith(color: t.inkAccent),
+            ),
           ),
         ),
       ],

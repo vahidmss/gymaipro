@@ -1,20 +1,39 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_screenutil/flutter_screenutil.dart';
-import 'package:gymaipro/theme/app_theme.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:gymaipro/auth/widgets/auth_otp_field.dart';
+import 'package:gymaipro/design_system/icons/gym_icons.dart';
+import 'package:gymaipro/design_system/layout/reading_column.dart';
+import 'package:gymaipro/design_system/theme/gym_motion.dart';
+import 'package:gymaipro/design_system/theme/gym_numbers.dart';
+import 'package:gymaipro/design_system/theme/gym_radius.dart';
+import 'package:gymaipro/design_system/theme/gym_spacing.dart';
+import 'package:gymaipro/design_system/theme/gym_tokens.dart';
+import 'package:gymaipro/design_system/theme/gym_typography.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 
-/// پس‌زمینهٔ تخت و سبک برای صفحات احراز هویت — بدون گرادیان چندلایه و radial.
+/// پس‌زمینهٔ تخت و تمیز برای صفحات احراز هویت بر پایهٔ توکن‌های طراحی.
 class AuthGradientBackground extends StatelessWidget {
-  const AuthGradientBackground({super.key});
+  const AuthGradientBackground({super.key, this.child});
+
+  final Widget? child;
 
   @override
   Widget build(BuildContext context) {
-    return ColoredBox(color: context.backgroundColor);
+    final t = context.tokens;
+    if (child == null) {
+      return ColoredBox(color: t.bg);
+    }
+    return ColoredBox(
+      color: t.bg,
+      child: ReadingColumn(
+        maxWidth: 440,
+        alignment: AlignmentDirectional.center,
+        child: child!,
+      ),
+    );
   }
 }
 
-/// لوگو بدون glow (blur بزرگ = لگ روی دستگاه‌های ضعیف).
+/// لوگوی سبک بدون گلو و سایهٔ سنگین.
 class AuthLogo extends StatelessWidget {
   const AuthLogo({super.key, this.size});
 
@@ -22,19 +41,20 @@ class AuthLogo extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final s = size ?? 120.h;
+    final s = size ?? 76;
+    final dpr = MediaQuery.devicePixelRatioOf(context);
     return Image.asset(
       'images/GYMAI_logo_transparent.png',
       height: s,
       width: s,
       fit: BoxFit.contain,
-      cacheWidth: (s * MediaQuery.devicePixelRatioOf(context)).round(),
-      cacheHeight: (s * MediaQuery.devicePixelRatioOf(context)).round(),
+      cacheWidth: (s * dpr).round(),
+      cacheHeight: (s * dpr).round(),
     );
   }
 }
 
-/// کارت فرم تمیز — بوردر نرم، بدون گلو طلایی.
+/// ظرف تخت و بدون قاب اضافی برای فرم‌های احراز هویت.
 class AuthCard extends StatelessWidget {
   const AuthCard({required this.child, super.key, this.padding});
 
@@ -43,18 +63,12 @@ class AuthCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: context.cardColor,
-        borderRadius: BorderRadius.circular(20.r),
-        border: Border.all(color: context.separatorColor),
-      ),
-      child: Padding(padding: padding ?? EdgeInsets.all(22.w), child: child),
-    );
+    if (padding == null) return child;
+    return Padding(padding: padding!, child: child);
   }
 }
 
-/// دکمهٔ طلایی تخت — بدون گرادیان و بدون BoxShadow سنگین.
+/// دکمهٔ اصلی تخت با کنتراست استاندارد توکن‌ها.
 class AuthPrimaryButton extends StatelessWidget {
   const AuthPrimaryButton({
     required this.label,
@@ -69,40 +83,35 @@ class AuthPrimaryButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final t = context.tokens;
     return SizedBox(
       width: double.infinity,
-      height: 50.h,
+      height: 50,
       child: FilledButton(
         onPressed: loading ? null : onPressed,
         style: FilledButton.styleFrom(
-          backgroundColor: AppTheme.goldColor,
-          disabledBackgroundColor: AppTheme.goldColor.withValues(alpha: 0.45),
-          foregroundColor: AppTheme.onGoldColor,
-          disabledForegroundColor: AppTheme.onGoldColor.withValues(alpha: 0.7),
+          backgroundColor: t.accent,
+          disabledBackgroundColor: t.accent.withValues(alpha: 0.45),
+          foregroundColor: t.onAccent,
+          disabledForegroundColor: t.onAccent.withValues(alpha: 0.7),
           elevation: 0,
           shadowColor: Colors.transparent,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(14.r),
+          shape: const RoundedRectangleBorder(
+            borderRadius: GymRadius.radiusSm,
           ),
         ),
         child: loading
             ? SizedBox(
-                width: 22.w,
-                height: 22.w,
-                child: const CircularProgressIndicator(
+                width: 20,
+                height: 20,
+                child: CircularProgressIndicator(
                   strokeWidth: 2.2,
-                  valueColor: AlwaysStoppedAnimation<Color>(
-                    AppTheme.onGoldColor,
-                  ),
+                  valueColor: AlwaysStoppedAnimation<Color>(t.onAccent),
                 ),
               )
             : Text(
                 label,
-                style: TextStyle(
-                  fontFamily: AppTheme.fontFamily,
-                  fontSize: 14.sp,
-                  fontWeight: FontWeight.w800,
-                ),
+                style: GymTypography.control.copyWith(color: t.onAccent),
               ),
       ),
     );
@@ -115,43 +124,35 @@ InputDecoration authFieldDecoration(
   String? hint,
   IconData? icon,
 }) {
-  final radius = BorderRadius.circular(14.r);
+  final t = context.tokens;
   return InputDecoration(
     labelText: label,
     hintText: hint,
-    labelStyle: TextStyle(
-      color: context.textSecondary,
-      fontSize: 13.sp,
-      fontFamily: AppTheme.fontFamily,
-    ),
-    hintStyle: TextStyle(
-      color: context.textSecondary.withValues(alpha: 0.65),
-      fontSize: 13.sp,
-      fontFamily: AppTheme.fontFamily,
-    ),
+    labelStyle: GymTypography.meta.copyWith(color: t.textSecondary),
+    floatingLabelStyle: GymTypography.metaStrong.copyWith(color: t.inkAccent),
+    hintStyle: GymTypography.body.copyWith(color: t.textTertiary),
+    errorStyle: GymTypography.meta.copyWith(color: t.danger.fg),
     prefixIcon: icon == null
         ? null
-        : Icon(icon, color: AppTheme.goldColor, size: 20.sp),
+        : Icon(icon, color: t.textSecondary, size: 20),
     filled: true,
-    fillColor: Theme.of(context).brightness == Brightness.dark
-        ? context.surfaceElevated
-        : context.backgroundColor.withValues(alpha: 0.7),
-    contentPadding: EdgeInsets.symmetric(horizontal: 14.w, vertical: 14.h),
+    fillColor: t.surface,
+    contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 15),
     enabledBorder: OutlineInputBorder(
-      borderRadius: radius,
-      borderSide: BorderSide(color: context.separatorColor),
+      borderRadius: GymRadius.radiusSm,
+      borderSide: BorderSide(color: t.border),
     ),
     focusedBorder: OutlineInputBorder(
-      borderRadius: radius,
-      borderSide: const BorderSide(color: AppTheme.goldColor, width: 1.5),
+      borderRadius: GymRadius.radiusSm,
+      borderSide: BorderSide(color: t.accent, width: 1.5),
     ),
     errorBorder: OutlineInputBorder(
-      borderRadius: radius,
-      borderSide: const BorderSide(color: AppTheme.errorColor),
+      borderRadius: GymRadius.radiusSm,
+      borderSide: BorderSide(color: t.danger.fg),
     ),
     focusedErrorBorder: OutlineInputBorder(
-      borderRadius: radius,
-      borderSide: const BorderSide(color: AppTheme.errorColor, width: 1.5),
+      borderRadius: GymRadius.radiusSm,
+      borderSide: BorderSide(color: t.danger.fg, width: 1.5),
     ),
   );
 }
@@ -164,10 +165,11 @@ class AuthBackButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final t = context.tokens;
     return IconButton(
       tooltip: 'بازگشت',
       onPressed: onPressed,
-      icon: Icon(LucideIcons.arrowRight, color: context.textColor, size: 22.sp),
+      icon: Icon(GymIcons.back, color: t.textPrimary, size: 22),
     );
   }
 }
@@ -180,20 +182,13 @@ String formatAuthPhoneDisplay(String raw) {
   } else if (normalized.length == 10) {
     normalized = '0$normalized';
   }
-  if (normalized.length != 11) return raw;
+  if (normalized.length != 11) return GymNumbers.digits(raw);
   final spaced =
       '${normalized.substring(0, 4)} ${normalized.substring(4, 7)} ${normalized.substring(7)}';
-  const en = '0123456789';
-  const fa = '۰۱۲۳۴۵۶۷۸۹';
-  final buf = StringBuffer();
-  for (final c in spaced.split('')) {
-    final i = en.indexOf(c);
-    buf.write(i >= 0 ? fa[i] : c);
-  }
-  return buf.toString();
+  return GymNumbers.digits(spaced);
 }
 
-/// بدنهٔ مشترک صفحهٔ OTP — تمیز، سبک، بدون نوار سفید و بدون دکمهٔ برگشت تکراری.
+/// بدنهٔ مشترک صفحهٔ OTP — تخت، خوانا، بدون تزئینات اضافی.
 class AuthOtpBody extends StatelessWidget {
   const AuthOtpBody({
     required this.phoneNumber,
@@ -224,80 +219,55 @@ class AuthOtpBody extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final t = context.tokens;
     final keyboardOpen = MediaQuery.viewInsetsOf(context).bottom > 0;
+    final countdown = GymNumbers.timer(Duration(seconds: remainingTime));
 
     return LayoutBuilder(
       builder: (context, constraints) {
         return SingleChildScrollView(
           keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-          padding: EdgeInsets.fromLTRB(24.w, 8.h, 24.w, 24.h),
-          child: ConstrainedBox(
-            constraints: BoxConstraints(
-              minHeight: constraints.maxHeight - 16.h,
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                if (!keyboardOpen) ...[
-                  SizedBox(height: 12.h),
-                  Center(
-                    child: Container(
-                      width: 64.w,
-                      height: 64.w,
-                      decoration: BoxDecoration(
-                        color: AppTheme.goldColor.withValues(alpha: 0.12),
-                        shape: BoxShape.circle,
-                      ),
-                      child: Icon(
-                        LucideIcons.shieldCheck,
-                        size: 28.sp,
-                        color: AppTheme.goldColor,
-                      ),
+          padding: EdgeInsets.fromLTRB(
+            GymSpacing.xxl,
+            keyboardOpen ? GymSpacing.sm : GymSpacing.xl,
+            GymSpacing.xxl,
+            GymSpacing.xxl,
+          ),
+          child: ReadingColumn(
+            maxWidth: 440,
+            child: ConstrainedBox(
+              constraints: BoxConstraints(
+                minHeight: (constraints.maxHeight - 48).clamp(0.0, double.infinity),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(
+                    'کد تایید را وارد کنید',
+                    style: GymTypography.heroDisplay.copyWith(
+                      color: t.textPrimary,
                     ),
                   ),
-                  SizedBox(height: 22.h),
-                ],
-                Text(
-                  'کد تایید را وارد کنید',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    fontFamily: AppTheme.fontFamily,
-                    fontSize: 22.sp,
-                    fontWeight: FontWeight.w900,
-                    color: context.textColor,
-                    height: 1.3,
-                  ),
-                ),
-                SizedBox(height: 10.h),
-                Text.rich(
-                  TextSpan(
-                    style: TextStyle(
-                      fontFamily: AppTheme.fontFamily,
-                      fontSize: 13.5.sp,
-                      color: context.textSecondary,
-                      height: 1.5,
-                    ),
-                    children: [
-                      const TextSpan(text: 'کد ۶ رقمی به '),
-                      TextSpan(
-                        text: formatAuthPhoneDisplay(phoneNumber),
-                        style: TextStyle(
-                          color: context.textColor,
-                          fontWeight: FontWeight.w700,
+                  const SizedBox(height: GymSpacing.sm),
+                  Text.rich(
+                    TextSpan(
+                      style: GymTypography.body.copyWith(
+                        color: t.textSecondary,
+                      ),
+                      children: [
+                        const TextSpan(text: 'کد ۶ رقمی ارسال‌شده به '),
+                        TextSpan(
+                          text: '\u2066${formatAuthPhoneDisplay(phoneNumber)}\u2069',
+                          style: GymTypography.bodyStrong.tabular.copyWith(
+                            color: t.textPrimary,
+                          ),
                         ),
-                      ),
-                      const TextSpan(text: ' ارسال شد'),
-                    ],
+                        const TextSpan(text: ' را وارد کنید.'),
+                      ],
+                    ),
                   ),
-                  textAlign: TextAlign.center,
-                ),
-                SizedBox(height: keyboardOpen ? 22.h : 32.h),
-                AuthCard(
-                  padding: EdgeInsets.symmetric(
-                    horizontal: 14.w,
-                    vertical: 18.h,
-                  ),
-                  child: AutofillGroup(
+                  SizedBox(height: keyboardOpen ? GymSpacing.xl : GymSpacing.xxxl),
+                  AutofillGroup(
                     child: Directionality(
                       textDirection: TextDirection.ltr,
                       child: AuthOtpField(
@@ -307,95 +277,80 @@ class AuthOtpBody extends StatelessWidget {
                       ),
                     ),
                   ),
-                ),
-                AnimatedSize(
-                  duration: const Duration(milliseconds: 180),
-                  child: errorMessage == null
-                      ? SizedBox(height: 18.h)
-                      : Padding(
-                          padding: EdgeInsets.fromLTRB(4.w, 14.h, 4.w, 4.h),
-                          child: Row(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              Icon(
-                                LucideIcons.circleAlert,
-                                size: 16.sp,
-                                color: AppTheme.errorColor,
-                              ),
-                              SizedBox(width: 6.w),
-                              Flexible(
-                                child: Text(
-                                  errorMessage!,
-                                  textAlign: TextAlign.center,
-                                  style: TextStyle(
-                                    fontFamily: AppTheme.fontFamily,
-                                    color: AppTheme.errorColor,
-                                    fontSize: 12.5.sp,
-                                    fontWeight: FontWeight.w600,
+                  AnimatedSize(
+                    duration: GymMotion.durationOf(
+                      context,
+                      GymMotion.standardDuration,
+                    ),
+                    curve: GymMotion.curveOf(context),
+                    child: errorMessage == null
+                        ? const SizedBox(height: GymSpacing.xl)
+                        : Padding(
+                            padding: const EdgeInsets.only(
+                              top: GymSpacing.md,
+                              bottom: GymSpacing.sm,
+                            ),
+                            child: Row(
+                              children: [
+                                Icon(
+                                  LucideIcons.circleAlert,
+                                  size: 16,
+                                  color: t.danger.fg,
+                                ),
+                                const SizedBox(width: GymSpacing.xs + 2),
+                                Expanded(
+                                  child: Text(
+                                    errorMessage!,
+                                    style: GymTypography.meta.copyWith(
+                                      color: t.danger.fg,
+                                    ),
                                   ),
                                 ),
+                              ],
+                            ),
+                          ),
+                  ),
+                  const SizedBox(height: GymSpacing.sm),
+                  AuthPrimaryButton(
+                    label: verifyLabel,
+                    loading: loading,
+                    onPressed: onVerify,
+                  ),
+                  const SizedBox(height: GymSpacing.lg),
+                  Center(
+                    child: canResend
+                        ? TextButton(
+                            onPressed: loading ? null : onResend,
+                            style: TextButton.styleFrom(
+                              foregroundColor: t.inkAccent,
+                              minimumSize: const Size(0, 44),
+                            ),
+                            child: Text(
+                              'ارسال مجدد کد',
+                              style: GymTypography.metaStrong.copyWith(
+                                color: t.inkAccent,
                               ),
-                            ],
-                          ),
-                        ),
-                ),
-                SizedBox(height: 10.h),
-                AuthPrimaryButton(
-                  label: verifyLabel,
-                  loading: loading,
-                  onPressed: onVerify,
-                ),
-                SizedBox(height: 14.h),
-                Center(
-                  child: canResend
-                      ? TextButton(
-                          onPressed: loading ? null : onResend,
-                          child: Text(
-                            'ارسال مجدد کد',
-                            style: TextStyle(
-                              fontFamily: AppTheme.fontFamily,
-                              color: AppTheme.goldColor,
-                              fontSize: 13.5.sp,
-                              fontWeight: FontWeight.w700,
+                            ),
+                          )
+                        : Padding(
+                            padding: const EdgeInsets.symmetric(
+                              vertical: GymSpacing.sm,
+                            ),
+                            child: Text(
+                              'ارسال مجدد تا $countdown',
+                              style: GymTypography.meta.tabular.copyWith(
+                                color: t.textSecondary,
+                              ),
                             ),
                           ),
-                        )
-                      : Container(
-                          padding: EdgeInsets.symmetric(
-                            horizontal: 14.w,
-                            vertical: 8.h,
-                          ),
-                          decoration: BoxDecoration(
-                            color: context.cardColor,
-                            borderRadius: BorderRadius.circular(999),
-                            border: Border.all(color: context.separatorColor),
-                          ),
-                          child: Text(
-                            'ارسال مجدد تا $_remainingFa ثانیه',
-                            style: TextStyle(
-                              fontFamily: AppTheme.fontFamily,
-                              color: context.textSecondary,
-                              fontSize: 12.5.sp,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                        ),
-                ),
-                SizedBox(height: keyboardOpen ? 8.h : 24.h),
-              ],
+                  ),
+                  SizedBox(height: keyboardOpen ? GymSpacing.sm : GymSpacing.xxl),
+                ],
+              ),
             ),
           ),
         );
       },
     );
-  }
-
-  String get _remainingFa {
-    const en = '0123456789';
-    const fa = '۰۱۲۳۴۵۶۷۸۹';
-    return remainingTime.toString().split('').map((c) {
-      final i = en.indexOf(c);
-      return i >= 0 ? fa[i] : c;
-    }).join();
   }
 }

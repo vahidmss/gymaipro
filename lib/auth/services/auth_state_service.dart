@@ -1,7 +1,6 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
-import 'package:gymaipro/debug/debug_saved_sessions_service.dart';
 import 'package:gymaipro/notification/notification_service.dart';
 import 'package:gymaipro/services/logout_cache_clear_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -33,14 +32,6 @@ class AuthStateService {
         } catch (e) {
           debugPrint('Error saving phone number: $e');
         }
-      }
-
-      if (kDebugMode) {
-        unawaited(
-          DebugSavedSessionsService(
-            authStateService: this,
-          ).captureCurrentSession(),
-        );
       }
 
       unawaited(_syncNotificationsInBackground());

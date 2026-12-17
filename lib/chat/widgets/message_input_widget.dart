@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:gymaipro/services/app_feedback_service.dart';
+import 'package:gymaipro/design_system/theme/gym_motion.dart';
 import 'package:gymaipro/theme/app_theme.dart';
 import 'package:gymaipro/utils/text_controller_utils.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -195,7 +196,9 @@ class _MessageInputWidgetState extends State<MessageInputWidget>
     }
 
     setState(() => _isRecording = true);
-    unawaited(_pulse.repeat(reverse: true));
+    if (!GymMotion.reduceMotion(context)) {
+      unawaited(_pulse.repeat(reverse: true));
+    }
   }
 
   Future<void> _stopRecording({required bool send}) async {

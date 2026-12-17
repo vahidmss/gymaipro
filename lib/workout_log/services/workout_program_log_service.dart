@@ -1,4 +1,5 @@
-﻿import 'dart:convert';
+import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:gymaipro/workout_log/models/workout_program_log.dart';
@@ -66,8 +67,9 @@ class WorkoutDailyLogService {
               .update(dbUpdatedLog.toJson())
               .eq('id', dbUpdatedLog.id);
 
-          // Update cache with database response
+          // Update cache with database response & clear dirty flag
           await saveLogLocal(dbUpdatedLog);
+          await _setDirty(log.userId, log.logDate, false);
           return dbUpdatedLog;
         } else {
           // Create new log
@@ -79,12 +81,14 @@ class WorkoutDailyLogService {
               .single();
 
           final dbLog = WorkoutDailyLog.fromJson(response);
-          // Update cache with database response
+          // Update cache with database response & clear dirty flag
           await saveLogLocal(dbLog);
+          await _setDirty(log.userId, log.logDate, false);
           return dbLog;
         }
       } catch (e) {
-        debugPrint('Error saving to database (cache is still saved): $e');
+        debugPrint('Error saving to database (marked dirty for offline sync): $e');
+        await _setDirty(log.userId, log.logDate, true);
         // Cache is already saved, return cached version
         return updatedLog;
       }
@@ -94,8 +98,55 @@ class WorkoutDailyLogService {
     }
   }
 
-  /// Get daily log for a specific date - Cache-first strategy
-  /// First loads from cache (instant), then updates from database in background
+  String _dirtyKey(String userId, DateTime date) {
+    final dateString = date.toIso8601String().substring(0, 10);
+    return 'workout_log_dirty_${userId}_$dateString';
+  }
+
+  Future<bool> _isDirty(String userId, DateTime date) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      return prefs.getBool(_dirtyKey(userId, date)) ?? false;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  Future<void> _setDirty(String userId, DateTime date, bool dirty) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final key = _dirtyKey(userId, date);
+      if (dirty) {
+        await prefs.setBool(key, true);
+      } else {
+        await prefs.remove(key);
+      }
+    } catch (_) {}
+  }
+
+  /// همگام‌سازی خودکار تمام لاگ‌های آفلاین ذخیره‌شده با دیتابیس سرور
+  Future<void> syncDirtyLogs(String userId) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final prefix = 'workout_log_dirty_${userId}_';
+      final keys = prefs.getKeys().where((k) => k.startsWith(prefix)).toList();
+      for (final key in keys) {
+        final datePart = key.substring(prefix.length);
+        final parsed = DateTime.tryParse(datePart);
+        if (parsed == null) continue;
+        final cached = await loadLogLocal(userId, parsed);
+        if (cached != null && cached.hasMeaningfulLoggedSets) {
+          await saveDailyLog(cached);
+        } else {
+          await prefs.remove(key);
+        }
+      }
+    } catch (e) {
+      debugPrint('Error syncing dirty workout logs: $e');
+    }
+  }
+
+  /// Get daily log for a specific date - Cache-first & dirty-safe strategy
   Future<WorkoutDailyLog?> getDailyLogByDate(
     String userId,
     DateTime date, {
@@ -103,18 +154,21 @@ class WorkoutDailyLogService {
   }) async {
     try {
       final dateString = date.toIso8601String().substring(0, 10);
+      final cachedLog = await loadLogLocal(userId, date);
+      final localDirty = await _isDirty(userId, date);
 
-      if (!preferRemote) {
-        // First, try to load from cache (instant)
-        final cachedLog = await loadLogLocal(userId, date);
-        if (cachedLog != null) {
-          // Update from database in background (non-blocking)
-          _updateFromDatabaseInBackground(userId, date, cachedLog);
-          return cachedLog;
-        }
+      // هرگز ویرایش آفلاینِ هنوز سینک‌نشده را با ردیف قدیمی سرور بازنویسی نکن
+      if (localDirty && cachedLog != null && cachedLog.hasMeaningfulLoggedSets) {
+        unawaited(saveDailyLog(cachedLog));
+        return cachedLog;
       }
 
-      // If not in cache, load from database
+      if (!preferRemote && cachedLog != null) {
+        _updateFromDatabaseInBackground(userId, date, cachedLog);
+        return cachedLog;
+      }
+
+      // Load from database
       final response = await GymBackend.instance.client
           .from(_tableName)
           .select()
@@ -123,23 +177,26 @@ class WorkoutDailyLogService {
           .maybeSingle();
 
       if (response != null) {
-        final log = WorkoutDailyLog.fromJson(response);
-        // Save to cache for next time
-        await saveLogLocal(log);
-        return log;
+        final remoteLog = WorkoutDailyLog.fromJson(response);
+        if (cachedLog != null &&
+            cachedLog.hasMeaningfulLoggedSets &&
+            cachedLog.updatedAt.isAfter(remoteLog.updatedAt) &&
+            localDirty) {
+          return cachedLog;
+        }
+        await saveLogLocal(remoteLog);
+        await _setDirty(userId, date, false);
+        return remoteLog;
       }
 
       // Remote empty: only wipe local *ghost shells*. Never delete a log that
       // has real sets — save may still be pending / offline.
-      final cached = await loadLogLocal(userId, date);
-      if (cached == null) return null;
-      if (cached.hasMeaningfulLoggedSets) return cached;
+      if (cachedLog == null) return null;
+      if (cachedLog.hasMeaningfulLoggedSets) return cachedLog;
       await deleteLogLocal(userId, date);
       return null;
     } catch (e) {
       debugPrint('Error fetching daily log by date: $e');
-      // Offline fallback: only keep local cache if it has real sets.
-      // Empty shells must not trigger "session already logged" warnings.
       final cached = await loadLogLocal(userId, date);
       if (cached == null) return null;
       if (cached.hasMeaningfulLoggedSets) return cached;
@@ -230,9 +287,11 @@ class WorkoutDailyLogService {
             .from(_tableName)
             .update(updatedLog.toJson())
             .eq('id', log.id);
+        await _setDirty(log.userId, log.logDate, false);
         return true;
       } catch (e) {
-        debugPrint('Error updating database (cache is still updated): $e');
+        debugPrint('Error updating database (marked dirty for offline sync): $e');
+        await _setDirty(log.userId, log.logDate, true);
         // Cache is already updated, return true
         return true;
       }

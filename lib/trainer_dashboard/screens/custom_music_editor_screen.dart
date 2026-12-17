@@ -117,7 +117,7 @@ class _CustomMusicEditorScreenState extends State<CustomMusicEditorScreen> {
     try {
       final result = await FilePicker.pickFile(type: FileType.audio);
 
-      if (result != null && result.path != null) {
+      if (result != null && result.path != null && mounted) {
         setState(() {
           _selectedAudio = File(result.path!);
           _uploadedAudioUrl = null; // Reset uploaded URL when new file selected
@@ -141,7 +141,7 @@ class _CustomMusicEditorScreenState extends State<CustomMusicEditorScreen> {
         imageQuality: 85,
       );
 
-      if (image != null) {
+      if (image != null && mounted) {
         setState(() {
           _selectedImage = image;
         });
@@ -230,7 +230,7 @@ class _CustomMusicEditorScreenState extends State<CustomMusicEditorScreen> {
       String? finalAudioUrl = _uploadedAudioUrl;
       if (_selectedAudio != null) {
         // آپلود فایل جدید
-        final fileName = _selectedAudio!.path.split('/').last;
+        final fileName = _selectedAudio!.path.split(RegExp(r'[/\\]')).last;
         final fileSize = await _selectedAudio!.length();
         final fileSizeMB = (fileSize / (1024 * 1024)).toStringAsFixed(2);
 
@@ -356,9 +356,11 @@ class _CustomMusicEditorScreenState extends State<CustomMusicEditorScreen> {
         );
       }
     } finally {
-      setState(() {
-        _isLoading = false;
-      });
+      if (mounted) {
+        setState(() {
+          _isLoading = false;
+        });
+      }
     }
   }
 
@@ -376,7 +378,7 @@ class _CustomMusicEditorScreenState extends State<CustomMusicEditorScreen> {
         : (_titleController.text.trim().isEmpty ? 'عنوان را بنویس' : null);
 
     return Scaffold(
-      backgroundColor: isDark ? AppTheme.darkBackgroundColor : Colors.grey[50],
+      backgroundColor: isDark ? AppTheme.darkBackgroundColor : AppTheme.lightBackgroundColor,
       appBar: AppBar(
         title: Text(
           widget.music == null ? 'موزیک جدید' : 'ویرایش موزیک',
@@ -387,7 +389,7 @@ class _CustomMusicEditorScreenState extends State<CustomMusicEditorScreen> {
         ),
         backgroundColor: isDark
             ? AppTheme.darkCardColor
-            : AppTheme.darkTextColor,
+            : AppTheme.lightCardColor,
         elevation: 0,
         automaticallyImplyLeading: !_isLoading,
       ),
@@ -412,7 +414,7 @@ class _CustomMusicEditorScreenState extends State<CustomMusicEditorScreen> {
                     ),
                     SizedBox(height: 8.h),
                     Text(
-                      'لطفاً صبر کن — قطع نکن',
+                      'لطفاً چند لحظه صبر کنید و صفحه را نبندید',
                       style: TextStyle(
                         fontFamily: AppTheme.fontFamily,
                         fontSize: 12.5.sp,
@@ -445,7 +447,6 @@ class _CustomMusicEditorScreenState extends State<CustomMusicEditorScreen> {
                           validator: (v) => (v == null || v.trim().isEmpty)
                               ? 'عنوان الزامی است'
                               : null,
-                          onChanged: (_) => setState(() {}),
                         ),
                         SizedBox(height: 10.h),
                         _field(
@@ -633,7 +634,7 @@ class _CustomMusicEditorScreenState extends State<CustomMusicEditorScreen> {
                             filled: true,
                             fillColor: isDark
                                 ? AppTheme.darkCardColor
-                                : AppTheme.darkTextColor,
+                                : AppTheme.lightCardColor,
                             border: OutlineInputBorder(
                               borderRadius: BorderRadius.circular(12.r),
                             ),
@@ -1084,89 +1085,6 @@ class _CustomMusicEditorScreenState extends State<CustomMusicEditorScreen> {
           ),
         ],
       ),
-    );
-  }
-}
-
-/// Dialog برای وارد کردن URL موزیک
-class _AudioUrlDialog extends StatefulWidget {
-  const _AudioUrlDialog({required this.onUrlEntered});
-  final void Function(String) onUrlEntered;
-
-  @override
-  State<_AudioUrlDialog> createState() => _AudioUrlDialogState();
-}
-
-class _AudioUrlDialogState extends State<_AudioUrlDialog> {
-  final _urlController = TextEditingController();
-  final _formKey = GlobalKey<FormState>();
-
-  @override
-  void initState() {
-    super.initState();
-  }
-
-  @override
-  void dispose() {
-    _urlController.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-
-    return AlertDialog(
-      backgroundColor: isDark ? const Color(0xFF2A2A2A) : Colors.white,
-      title: const Text(
-        'وارد کردن URL موزیک',
-        style: TextStyle(
-          fontFamily: AppTheme.fontFamily,
-          fontWeight: FontWeight.bold,
-        ),
-      ),
-      content: Form(
-        key: _formKey,
-        child: TextFormField(
-          controller: _urlController,
-          decoration: InputDecoration(
-            labelText: 'آدرس فایل موزیک',
-            hintText: 'https://dl.gymaipro.ir/music/example.mp3',
-            border: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(12.r),
-            ),
-            prefixIcon: const Icon(LucideIcons.link),
-          ),
-          validator: (value) {
-            if (value == null || value.trim().isEmpty) {
-              return 'لطفاً آدرس را وارد کنید';
-            }
-            if (!value.startsWith('http://') && !value.startsWith('https://')) {
-              return 'آدرس باید با http:// یا https:// شروع شود';
-            }
-            return null;
-          },
-        ),
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context),
-          child: const Text('انصراف'),
-        ),
-        ElevatedButton(
-          onPressed: () {
-            if (_formKey.currentState!.validate()) {
-              widget.onUrlEntered(_urlController.text.trim());
-              Navigator.pop(context);
-            }
-          },
-          style: ElevatedButton.styleFrom(
-            backgroundColor: AppTheme.goldColor,
-            foregroundColor: Colors.black,
-          ),
-          child: const Text('تایید'),
-        ),
-      ],
     );
   }
 }

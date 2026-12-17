@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:gymaipro/core/gamification_labels.dart';
 import 'package:gymaipro/ranking/models/user_ranking.dart';
+import 'package:gymaipro/design_system/theme/gym_tokens.dart';
+import 'package:gymaipro/design_system/theme/gym_typography.dart';
 import 'package:gymaipro/theme/app_theme.dart';
 import 'package:gymaipro/trainer_ranking/utils/format_utils.dart';
 import 'package:gymaipro/widgets/gymai_network_image.dart';
@@ -124,7 +126,7 @@ class LeaderboardItem extends StatelessWidget {
                             fontFamily: AppTheme.fontFamily,
                             fontSize: 11.sp,
                             fontWeight: FontWeight.w600,
-                            color: AppTheme.goldColor,
+                            color: context.tokens.inkAccent,
                           ),
                           textDirection: TextDirection.rtl,
                           maxLines: 1,
@@ -187,61 +189,56 @@ class _RankBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final Color bg;
-    final Color fg;
-    final String? medal;
-    if (rank == 1) {
-      bg = const Color(0xFFFFD700);
-      fg = const Color(0xFF1A1A1A);
-      medal = '🥇';
-    } else if (rank == 2) {
-      bg = const Color(0xFFC0C0C0);
-      fg = const Color(0xFF1A1A1A);
-      medal = '🥈';
-    } else if (rank == 3) {
-      bg = const Color(0xFFCD7F32);
-      fg = Colors.white;
-      medal = '🥉';
-    } else {
-      bg = context.separatorColor;
-      fg = context.textColor;
-      medal = null;
-    }
+    final t = context.tokens;
+    final bool isTop = rank >= 1 && rank <= 3;
+    final Color bg = rank == 1
+        ? t.accentSoft
+        : rank == 2
+        ? t.info.bg
+        : rank == 3
+        ? t.warning.bg
+        : t.neutralFill;
+    final Color border = rank == 1
+        ? t.accentBorder
+        : rank == 2
+        ? t.info.border
+        : rank == 3
+        ? t.warning.border
+        : t.borderSubtle;
+    final Color fg = rank == 1
+        ? t.inkAccent
+        : rank == 2
+        ? t.info.fg
+        : rank == 3
+        ? t.warning.fg
+        : t.textPrimary;
 
     return Container(
-      width: 40.w,
-      height: 40.w,
+      width: 40,
+      height: 40,
       alignment: Alignment.center,
       decoration: BoxDecoration(
         color: bg,
-        borderRadius: BorderRadius.circular(11.r),
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: border),
       ),
-      child: medal != null
-          ? Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Text(medal, style: TextStyle(fontSize: 11.sp, height: 1)),
-                Text(
-                  FormatUtils.toPersianDigits('$rank'),
-                  style: TextStyle(
-                    fontFamily: AppTheme.fontFamily,
-                    fontSize: 11.sp,
-                    fontWeight: FontWeight.w900,
-                    color: fg,
-                    height: 1,
-                  ),
-                ),
-              ],
-            )
-          : Text(
-              FormatUtils.toPersianDigits('$rank'),
-              style: TextStyle(
-                fontFamily: AppTheme.fontFamily,
-                fontSize: 14.sp,
-                fontWeight: FontWeight.w900,
-                color: fg,
-              ),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (isTop) ...[
+            Icon(LucideIcons.award, size: 13, color: fg),
+            const SizedBox(width: 2),
+          ],
+          Text(
+            FormatUtils.toPersianDigits('$rank'),
+            style: GymTypography.bodyStrong.copyWith(
+              color: fg,
+              fontFeatures: GymTypography.tabularFeatures,
             ),
+          ),
+        ],
+      ),
     );
   }
 }

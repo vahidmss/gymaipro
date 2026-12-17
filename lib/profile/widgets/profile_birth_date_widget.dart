@@ -1,11 +1,31 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_screenutil/flutter_screenutil.dart';
-import 'package:gymaipro/theme/app_theme.dart';
+import 'package:gymaipro/design_system/components/gym_dialog.dart';
+import 'package:gymaipro/design_system/theme/gym_numbers.dart';
+import 'package:gymaipro/design_system/theme/gym_radius.dart';
+import 'package:gymaipro/design_system/theme/gym_spacing.dart';
+import 'package:gymaipro/design_system/theme/gym_tokens.dart';
+import 'package:gymaipro/design_system/theme/gym_typography.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:shamsi_date/shamsi_date.dart';
 
 /// ویجت انتخاب تاریخ تولد شمسی
 class ProfileBirthDateWidget {
+  static const List<String> _monthNames = [
+    '',
+    'فروردین',
+    'اردیبهشت',
+    'خرداد',
+    'تیر',
+    'مرداد',
+    'شهریور',
+    'مهر',
+    'آبان',
+    'آذر',
+    'دی',
+    'بهمن',
+    'اسفند',
+  ];
+
   /// نمایش دیالوگ انتخاب تاریخ تولد
   static Future<void> showPersianBirthDatePicker(
     BuildContext context,
@@ -18,7 +38,6 @@ class ProfileBirthDateWidget {
     int? selectedMonth;
     int? selectedDay;
 
-    // تبدیل تاریخ میلادی به شمسی اگر وجود دارد
     if (birthDate != null) {
       final jalali = Jalali.fromDateTime(birthDate);
       selectedYear = jalali.year;
@@ -26,7 +45,6 @@ class ProfileBirthDateWidget {
       selectedDay = jalali.day;
     }
 
-    // لیست سال‌ها
     final now = Jalali.now();
     final years = <int>[];
     for (int year = now.year - 100; year <= now.year; year++) {
@@ -34,7 +52,6 @@ class ProfileBirthDateWidget {
     }
     years.sort((a, b) => b.compareTo(a));
 
-    // لیست روزها
     final days = <int>[];
 
     void updateDays() {
@@ -52,195 +69,144 @@ class ProfileBirthDateWidget {
 
     updateDays();
 
-    final monthNames = [
-      '',
-      'فروردین',
-      'اردیبهشت',
-      'خرداد',
-      'تیر',
-      'مرداد',
-      'شهریور',
-      'مهر',
-      'آبان',
-      'آذر',
-      'دی',
-      'بهمن',
-      'اسفند',
-    ];
-
-    await showDialog<void>(
+    await GymDialog.show<void>(
       context: context,
-      builder: (context) => StatefulBuilder(
-        builder: (context, setDialogState) {
-          final isDark = Theme.of(context).brightness == Brightness.dark;
-          return Dialog(
-            backgroundColor: context.cardColor,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(20.r),
-              side: BorderSide(
-                color: AppTheme.goldColor.withValues(alpha: isDark ? 0.3 : 0.5),
-                width: 1.5,
+      title: 'انتخاب تاریخ تولد',
+      content: StatefulBuilder(
+        builder: (dialogContext, setDialogState) {
+          final t = dialogContext.tokens;
+          final canConfirm =
+              selectedYear != null &&
+              selectedMonth != null &&
+              selectedDay != null;
+
+          return Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _buildDateDropdown<int>(
+                dialogContext,
+                'سال',
+                selectedYear,
+                years,
+                (value) {
+                  setDialogState(() {
+                    selectedYear = value;
+                    selectedDay = null;
+                    updateDays();
+                  });
+                },
               ),
-            ),
-            insetPadding: EdgeInsets.symmetric(
-              horizontal: 20.w,
-              vertical: 24.h,
-            ),
-            child: Container(
-              constraints: BoxConstraints(
-                minWidth: MediaQuery.of(context).size.width * 0.9,
-                maxWidth: 500.w,
-              ),
-              padding: EdgeInsets.all(24.w),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
+              const SizedBox(height: GymSpacing.md),
+              Row(
                 children: [
-                  Text(
-                    'انتخاب تاریخ تولد',
-                    style: TextStyle(
-                      fontFamily: AppTheme.fontFamily,
-                      color: context.textColor,
-                      fontSize: 20.sp,
-                      fontWeight: FontWeight.bold,
-                    ),
-                    textAlign: TextAlign.center,
-                  ),
-                  SizedBox(height: 24.h),
-                  // سال در یک خط جداگانه برای نمایش کامل
-                  _buildDateDropdown<int>(
-                    context,
-                    'سال',
-                    selectedYear,
-                    years,
-                    (value) {
-                      setDialogState(() {
-                        selectedYear = value;
-                        selectedDay = null;
-                        updateDays();
-                      });
-                    },
-                  ),
-                  SizedBox(height: 16.h),
-                  // ماه و روز در یک خط
-                  Row(
-                    children: [
-                      Expanded(
-                        flex: 2,
-                        child: Container(
-                          padding: EdgeInsets.symmetric(
-                            horizontal: 16.w,
-                            vertical: 4.h,
-                          ),
-                          decoration: BoxDecoration(
-                            border: Border.all(
-                              color: selectedMonth != null
-                                  ? AppTheme.goldColor.withValues(alpha: 0.5)
-                                  : context.separatorColor,
-                              width: 1.5,
-                            ),
-                            borderRadius: BorderRadius.circular(12.r),
-                            color: context.veryDarkBackground,
-                          ),
-                          child: DropdownButtonHideUnderline(
-                            child: DropdownButton<int>(
-                              value: selectedMonth,
-                              isExpanded: true,
-                              dropdownColor: context.cardColor,
-                              style: TextStyle(
-                                fontFamily: AppTheme.fontFamily,
-                                color: context.textColor,
-                                fontSize: 17.sp,
-                                fontWeight: FontWeight.w500,
-                              ),
-                              icon: Icon(
-                                LucideIcons.chevronDown,
-                                color: selectedMonth != null
-                                    ? AppTheme.goldColor
-                                    : context.textSecondary,
-                                size: 24.sp,
-                              ),
-                              hint: Text(
-                                'ماه',
-                                style: TextStyle(
-                                  fontFamily: AppTheme.fontFamily,
-                                  color: context.textSecondary,
-                                  fontSize: 17.sp,
-                                ),
-                              ),
-                              items: List.generate(12, (i) => i + 1).map((
-                                int month,
-                              ) {
-                                return DropdownMenuItem<int>(
-                                  value: month,
-                                  child: Padding(
-                                    padding: EdgeInsets.symmetric(
-                                      vertical: 8.h,
-                                    ),
-                                    child: Text(
-                                      monthNames[month],
-                                      style: TextStyle(
-                                        fontFamily: AppTheme.fontFamily,
-                                        color: context.textColor,
-                                        fontSize: 17.sp,
-                                      ),
-                                    ),
-                                  ),
-                                );
-                              }).toList(),
-                              onChanged: (value) {
-                                setDialogState(() {
-                                  selectedMonth = value;
-                                  selectedDay = null;
-                                  updateDays();
-                                });
-                              },
-                            ),
-                          ),
+                  Expanded(
+                    flex: 2,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 2,
+                      ),
+                      decoration: BoxDecoration(
+                        color: t.bg,
+                        borderRadius: GymRadius.radiusSm,
+                        border: Border.all(
+                          color: selectedMonth != null
+                              ? t.accentBorder
+                              : t.border,
                         ),
                       ),
-                      SizedBox(width: 16.w),
-                      Expanded(
-                        child: _buildDateDropdown<int>(
-                          context,
-                          'روز',
-                          selectedDay,
-                          days,
-                          (value) {
+                      child: DropdownButtonHideUnderline(
+                        child: DropdownButton<int>(
+                          value: selectedMonth,
+                          isExpanded: true,
+                          dropdownColor: t.surfaceElevated,
+                          style: GymTypography.body.copyWith(
+                            color: t.textPrimary,
+                          ),
+                          icon: Icon(
+                            LucideIcons.chevronDown,
+                            color: selectedMonth != null
+                                ? t.inkAccent
+                                : t.textSecondary,
+                            size: 18,
+                          ),
+                          hint: Text(
+                            'ماه',
+                            style: GymTypography.body.copyWith(
+                              color: t.textTertiary,
+                            ),
+                          ),
+                          items: List.generate(12, (i) => i + 1).map((
+                            int month,
+                          ) {
+                            return DropdownMenuItem<int>(
+                              value: month,
+                              child: Text(
+                                _monthNames[month],
+                                style: GymTypography.body.copyWith(
+                                  color: t.textPrimary,
+                                ),
+                              ),
+                            );
+                          }).toList(),
+                          onChanged: (value) {
                             setDialogState(() {
-                              selectedDay = value;
+                              selectedMonth = value;
+                              selectedDay = null;
+                              updateDays();
                             });
                           },
                         ),
                       ),
-                    ],
+                    ),
                   ),
-                  SizedBox(height: 32.h),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.end,
-                    children: [
-                      TextButton(
-                        onPressed: () => Navigator.of(context).pop(),
-                        style: TextButton.styleFrom(
-                          padding: EdgeInsets.symmetric(
-                            horizontal: 24.w,
-                            vertical: 12.h,
+                  const SizedBox(width: GymSpacing.md),
+                  Expanded(
+                    child: _buildDateDropdown<int>(
+                      dialogContext,
+                      'روز',
+                      selectedDay,
+                      days,
+                      (value) {
+                        setDialogState(() {
+                          selectedDay = value;
+                        });
+                      },
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: GymSpacing.xl),
+              Row(
+                children: [
+                  Expanded(
+                    child: SizedBox(
+                      height: 44,
+                      child: OutlinedButton(
+                        onPressed: () => Navigator.of(dialogContext).pop(),
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: t.textSecondary,
+                          side: BorderSide(color: t.border),
+                          shape: const RoundedRectangleBorder(
+                            borderRadius: GymRadius.radiusSm,
                           ),
                         ),
                         child: Text(
                           'انصراف',
-                          style: TextStyle(
-                            fontFamily: AppTheme.fontFamily,
-                            color: context.textSecondary,
-                            fontSize: 16.sp,
+                          style: GymTypography.control.copyWith(
+                            color: t.textSecondary,
                           ),
                         ),
                       ),
-                      SizedBox(width: 12.w),
-                      ElevatedButton(
-                        onPressed:
-                            (selectedYear != null &&
-                                selectedMonth != null &&
-                                selectedDay != null)
+                    ),
+                  ),
+                  const SizedBox(width: GymSpacing.md),
+                  Expanded(
+                    child: SizedBox(
+                      height: 44,
+                      child: FilledButton(
+                        onPressed: canConfirm
                             ? () {
                                 final jalali = Jalali(
                                   selectedYear!,
@@ -252,34 +218,29 @@ class ProfileBirthDateWidget {
                                 onDateSelected(
                                   dateTime.toIso8601String().split('T')[0],
                                 );
-                                Navigator.of(context).pop();
+                                Navigator.of(dialogContext).pop();
                               }
                             : null,
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: AppTheme.goldColor,
-                          foregroundColor: AppTheme.onGoldColor,
-                          padding: EdgeInsets.symmetric(
-                            horizontal: 32.w,
-                            vertical: 14.h,
-                          ),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(12.r),
+                        style: FilledButton.styleFrom(
+                          backgroundColor: t.accent,
+                          foregroundColor: t.onAccent,
+                          elevation: 0,
+                          shape: const RoundedRectangleBorder(
+                            borderRadius: GymRadius.radiusSm,
                           ),
                         ),
                         child: Text(
-                          'تأیید',
-                          style: TextStyle(
-                            fontFamily: AppTheme.fontFamily,
-                            fontSize: 16.sp,
-                            fontWeight: FontWeight.bold,
+                          'تایید',
+                          style: GymTypography.control.copyWith(
+                            color: t.onAccent,
                           ),
                         ),
                       ),
-                    ],
+                    ),
                   ),
                 ],
               ),
-            ),
+            ],
           );
         },
       ),
@@ -293,54 +254,39 @@ class ProfileBirthDateWidget {
     List<T> items,
     void Function(T?) onChanged,
   ) {
+    final t = context.tokens;
+
     return Container(
-      padding: EdgeInsets.symmetric(horizontal: 16.w, vertical: 4.h),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 2),
       decoration: BoxDecoration(
+        color: t.bg,
+        borderRadius: GymRadius.radiusSm,
         border: Border.all(
-          color: value != null
-              ? AppTheme.goldColor.withValues(alpha: 0.5)
-              : context.separatorColor,
-          width: 1.5,
+          color: value != null ? t.accentBorder : t.border,
         ),
-        borderRadius: BorderRadius.circular(12.r),
-        color: context.veryDarkBackground,
       ),
       child: DropdownButtonHideUnderline(
         child: DropdownButton<T>(
           value: value,
           isExpanded: true,
-          dropdownColor: context.cardColor,
-          style: TextStyle(
-            fontFamily: AppTheme.fontFamily,
-            color: context.textColor,
-            fontSize: 17.sp,
-            fontWeight: FontWeight.w500,
-          ),
+          dropdownColor: t.surfaceElevated,
+          style: GymTypography.body.tabular.copyWith(color: t.textPrimary),
           icon: Icon(
             LucideIcons.chevronDown,
-            color: value != null ? AppTheme.goldColor : context.textSecondary,
-            size: 24.sp,
+            color: value != null ? t.inkAccent : t.textSecondary,
+            size: 18,
           ),
           hint: Text(
             label,
-            style: TextStyle(
-              fontFamily: AppTheme.fontFamily,
-              color: context.textSecondary,
-              fontSize: 17.sp,
-            ),
+            style: GymTypography.body.copyWith(color: t.textTertiary),
           ),
           items: items.map((T item) {
             return DropdownMenuItem<T>(
               value: item,
-              child: Padding(
-                padding: EdgeInsets.symmetric(vertical: 8.h),
-                child: Text(
-                  item.toString(),
-                  style: TextStyle(
-                    fontFamily: AppTheme.fontFamily,
-                    color: context.textColor,
-                    fontSize: 17.sp,
-                  ),
+              child: Text(
+                GymNumbers.digits(item.toString()),
+                style: GymTypography.body.tabular.copyWith(
+                  color: t.textPrimary,
                 ),
               ),
             );
@@ -363,6 +309,7 @@ class ProfileBirthDateWidget {
     Map<String, dynamic> profileData,
     VoidCallback onTap,
   ) {
+    final t = context.tokens;
     String displayValue = 'تاریخ تولد انتخاب نشده';
     DateTime? birthDate;
 
@@ -372,80 +319,61 @@ class ProfileBirthDateWidget {
         if (dateStr.isNotEmpty && dateStr != 'null') {
           birthDate = DateTime.parse(dateStr);
           final jalali = Jalali.fromDateTime(birthDate);
-          final monthNames = [
-            '',
-            'فروردین',
-            'اردیبهشت',
-            'خرداد',
-            'تیر',
-            'مرداد',
-            'شهریور',
-            'مهر',
-            'آبان',
-            'آذر',
-            'دی',
-            'بهمن',
-            'اسفند',
-          ];
           displayValue =
-              '${jalali.day} ${monthNames[jalali.month]} ${jalali.year}';
+              '${GymNumbers.digits(jalali.day)} ${_monthNames[jalali.month]} ${GymNumbers.digits(jalali.year)}';
         }
       } catch (_) {}
     }
 
     return Padding(
-      padding: const EdgeInsets.only(bottom: 16),
-      child: InkWell(
-        onTap: onTap,
-        child: Container(
-          padding: EdgeInsets.all(16.w),
-          decoration: BoxDecoration(
-            color: context.cardColor,
-            borderRadius: BorderRadius.circular(12.r),
-            border: Border.all(
-              color: AppTheme.goldColor.withValues(alpha: 0.3),
+      padding: const EdgeInsets.only(bottom: GymSpacing.md + 2),
+      child: Material(
+        color: t.bg,
+        borderRadius: GymRadius.radiusSm,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: GymRadius.radiusSm,
+          child: Container(
+            padding: const EdgeInsets.all(GymSpacing.md + 2),
+            decoration: BoxDecoration(
+              borderRadius: GymRadius.radiusSm,
+              border: Border.all(color: t.border),
             ),
-          ),
-          child: Row(
-            textDirection: TextDirection.rtl,
-            children: [
-              const Icon(LucideIcons.calendar, color: AppTheme.goldColor),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'تاریخ تولد',
-                      style: TextStyle(
-                        fontFamily: AppTheme.fontFamily,
-                        color: context.textSecondary,
-                        fontSize: 12.sp,
+            child: Row(
+              children: [
+                Icon(LucideIcons.calendar, color: t.textSecondary, size: 20),
+                const SizedBox(width: GymSpacing.md),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'تاریخ تولد',
+                        style: GymTypography.meta.copyWith(
+                          color: t.textSecondary,
+                        ),
                       ),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      displayValue,
-                      style: TextStyle(
-                        fontFamily: AppTheme.fontFamily,
-                        color: birthDate != null
-                            ? context.textColor
-                            : context.textSecondary,
-                        fontSize: 16.sp,
-                        fontWeight: birthDate != null
-                            ? FontWeight.bold
-                            : FontWeight.normal,
+                      const SizedBox(height: 2),
+                      Text(
+                        displayValue,
+                        style: GymTypography.body.tabular.copyWith(
+                          fontWeight: birthDate != null
+                              ? GymWeights.bold
+                              : GymWeights.regular,
+                          color: birthDate != null
+                              ? t.textPrimary
+                              : t.textTertiary,
+                        ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
-              ),
-              Icon(LucideIcons.edit3, color: AppTheme.goldColor, size: 20.sp),
-            ],
+                Icon(LucideIcons.pencil, color: t.inkAccent, size: 18),
+              ],
+            ),
           ),
         ),
       ),
     );
   }
 }
-

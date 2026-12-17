@@ -2,6 +2,10 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
+import 'package:gymaipro/design_system/theme/gym_numbers.dart';
+import 'package:gymaipro/design_system/theme/gym_radius.dart';
+import 'package:gymaipro/design_system/theme/gym_tokens.dart';
+import 'package:gymaipro/design_system/theme/gym_typography.dart';
 import 'package:gymaipro/my_club/models/program_activity_filter.dart';
 import 'package:gymaipro/my_club/widgets/program_meal_activity_sheet.dart';
 import 'package:gymaipro/my_club/widgets/program_workout_activity_sheet.dart';
@@ -604,6 +608,7 @@ class _MyProgramsScreenState extends State<MyProgramsScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final t = context.tokens;
     final hasPending = _pendingRequests.isNotEmpty;
     final hasItems = _items.isNotEmpty;
     final hasContent = hasPending || hasItems;
@@ -613,17 +618,15 @@ class _MyProgramsScreenState extends State<MyProgramsScreen> {
       child: Scaffold(
         backgroundColor: Colors.transparent,
         body: _isLoading
-            ? const Center(
-                child: CircularProgressIndicator(color: AppTheme.goldColor),
-              )
+            ? Center(child: CircularProgressIndicator(color: t.accent))
             : !hasContent
             ? RefreshIndicator(
                 onRefresh: _loadData,
-                color: AppTheme.goldColor,
+                color: t.accent,
                 child: ListView(
                   physics: const AlwaysScrollableScrollPhysics(),
                   children: [
-                    SizedBox(height: MediaQuery.of(context).size.height * 0.1),
+                    SizedBox(height: MediaQuery.sizeOf(context).height * 0.1),
                     UnifiedEmptyState(
                       icon: LucideIcons.folderSearch,
                       title: 'هنوز برنامه‌ای ندارید',
@@ -638,18 +641,31 @@ class _MyProgramsScreenState extends State<MyProgramsScreen> {
                       child: TextButton.icon(
                         onPressed: () =>
                             Navigator.pushNamed(context, '/trainer-ranking'),
+                        style: TextButton.styleFrom(
+                          foregroundColor: t.inkAccent,
+                        ),
                         icon: const Icon(LucideIcons.search, size: 16),
-                        label: const Text('جستجوی مربی واقعی'),
+                        label: Text(
+                          'جستجوی مربی واقعی',
+                          style: GymTypography.metaStrong.copyWith(
+                            color: t.inkAccent,
+                          ),
+                        ),
                       ),
                     ),
                   ],
                 ),
               )
-            : ListView.builder(
-                padding: EdgeInsets.fromLTRB(16.w, 14.h, 16.w, 28.h),
-                itemCount: _programsListItemCount(hasPending, hasItems),
-                itemBuilder: (context, index) =>
-                    _buildProgramsListItem(index, hasPending, hasItems),
+            : RefreshIndicator(
+                onRefresh: _loadData,
+                color: t.accent,
+                child: ListView.builder(
+                  physics: const AlwaysScrollableScrollPhysics(),
+                  padding: EdgeInsets.fromLTRB(16.w, 14.h, 16.w, 28.h),
+                  itemCount: _programsListItemCount(hasPending, hasItems),
+                  itemBuilder: (context, index) =>
+                      _buildProgramsListItem(index, hasPending, hasItems),
+                ),
               ),
       ),
     );
@@ -726,50 +742,25 @@ class _MyProgramsScreenState extends State<MyProgramsScreen> {
   }
 
   Widget _buildPendingSection() {
+    final t = context.tokens;
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Row(
           children: [
-            Container(
-              padding: EdgeInsets.all(6.w),
-              decoration: BoxDecoration(
-                color: AppTheme.fatColor.withValues(alpha: 0.15),
-                borderRadius: BorderRadius.circular(8.r),
-              ),
-              child: Icon(
-                LucideIcons.clock,
-                color: AppTheme.fatColor,
-                size: 16.sp,
-              ),
-            ),
+            Icon(LucideIcons.clock, color: t.warning.fg, size: 18),
             SizedBox(width: 8.w),
             Text(
               'درخواست‌های در انتظار',
-              style: TextStyle(
-                fontFamily: AppTheme.fontFamily,
-                fontSize: 15.sp,
-                fontWeight: FontWeight.w700,
-                color: context.textColor,
-              ),
+              style: GymTypography.bodyStrong.copyWith(color: t.textPrimary),
             ),
             const Spacer(),
-            Container(
-              padding: EdgeInsets.symmetric(horizontal: 8.w, vertical: 3.h),
-              decoration: BoxDecoration(
-                color: AppTheme.fatColor.withValues(alpha: 0.15),
-                borderRadius: BorderRadius.circular(10.r),
-              ),
-              child: Text(
-                '${_pendingRequests.length}',
-                style: TextStyle(
-                  fontFamily: AppTheme.fontFamily,
-                  fontSize: 12.sp,
-                  fontWeight: FontWeight.bold,
-                  color: AppTheme.fatColor,
-                ),
-              ),
+            Text(
+              '${GymNumbers.integer(_pendingRequests.length)} مورد',
+              style: GymTypography.metaStrong
+                  .copyWith(color: t.warning.fg)
+                  .tabular,
             ),
           ],
         ),
@@ -805,228 +796,143 @@ class _PendingRequestCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final t = context.tokens;
     final daysSincePurchase = DateTime.now()
         .difference(request.purchaseDate)
         .inDays;
 
-    IconData serviceIcon;
-    Color serviceColor;
-    switch (request.serviceType) {
-      case TrainerServiceType.training:
-        serviceIcon = LucideIcons.dumbbell;
-        serviceColor = AppTheme.fatColor;
-      case TrainerServiceType.diet:
-        serviceIcon = LucideIcons.salad;
-        serviceColor = Colors.purple;
-      case TrainerServiceType.consulting:
-        serviceIcon = LucideIcons.headphones;
-        serviceColor = AppTheme.carbsColor;
-      case TrainerServiceType.package:
-        serviceIcon = LucideIcons.package2;
-        serviceColor = AppTheme.goldColor;
-    }
+    final serviceIcon = switch (request.serviceType) {
+      TrainerServiceType.training => LucideIcons.dumbbell,
+      TrainerServiceType.diet => LucideIcons.salad,
+      TrainerServiceType.consulting => LucideIcons.headphones,
+      TrainerServiceType.package => LucideIcons.package2,
+    };
 
-    String statusText;
-    Color statusColor;
-    IconData statusIcon;
-    if (request.programStatus == ProgramStatus.notStarted) {
-      statusText = 'در انتظار آماده‌سازی توسط مربی';
-      statusColor = AppTheme.fatColor;
-      statusIcon = LucideIcons.clock;
-    } else if (request.programStatus == ProgramStatus.inProgress) {
-      statusText = 'مربی در حال آماده‌سازی';
-      statusColor = AppTheme.carbsColor;
-      statusIcon = LucideIcons.loader;
-    } else {
-      statusText = 'در حال پردازش';
-      statusColor = AppTheme.darkGreySeparator;
-      statusIcon = LucideIcons.clock;
-    }
+    final (statusText, statusTone, statusIcon) = switch (request.programStatus) {
+      ProgramStatus.notStarted => (
+        'در انتظار آماده‌سازی توسط مربی',
+        t.warning,
+        LucideIcons.clock,
+      ),
+      ProgramStatus.inProgress => (
+        'مربی در حال آماده‌سازی',
+        t.info,
+        LucideIcons.loader,
+      ),
+      _ => ('در حال پردازش', t.neutral, LucideIcons.clock),
+    };
+
+    final daysText = switch (daysSincePurchase) {
+      0 => 'امروز',
+      1 => 'دیروز',
+      _ => '${GymNumbers.integer(daysSincePurchase)} روز پیش',
+    };
 
     return Container(
       margin: EdgeInsets.only(bottom: 12.h),
+      padding: EdgeInsets.all(16.w),
       decoration: BoxDecoration(
-        color: isDark ? context.cardColor : AppTheme.darkTextColor,
-        borderRadius: BorderRadius.circular(16.r),
-        border: Border.all(
-          color: statusColor.withValues(alpha: 0.3),
-          width: 1.5,
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: statusColor.withValues(alpha: 0.08),
-            blurRadius: 12.r,
-            offset: Offset(0, 4.h),
-          ),
-        ],
+        color: t.surface,
+        borderRadius: GymRadius.radiusMd,
+        border: Border.all(color: statusTone.border),
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Padding(
-            padding: EdgeInsets.all(16.w),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
+          Row(
+            children: [
+              Container(
+                width: 40,
+                height: 40,
+                decoration: BoxDecoration(
+                  color: t.accentSoft,
+                  borderRadius: GymRadius.radiusSm,
+                  border: Border.all(color: t.accentBorder),
+                ),
+                child: Icon(serviceIcon, color: t.inkAccent, size: 18),
+              ),
+              SizedBox(width: 12.w),
+              Expanded(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Container(
-                      padding: EdgeInsets.all(8.w),
-                      decoration: BoxDecoration(
-                        color: serviceColor.withValues(alpha: 0.12),
-                        borderRadius: BorderRadius.circular(10.r),
-                      ),
-                      child: Icon(
-                        serviceIcon,
-                        color: serviceColor,
-                        size: 20.sp,
+                    Text(
+                      request.serviceTypeText,
+                      style: GymTypography.bodyStrong.copyWith(
+                        color: t.textPrimary,
                       ),
                     ),
-                    SizedBox(width: 12.w),
-                    Expanded(
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            request.serviceTypeText,
-                            style: TextStyle(
-                              fontFamily: AppTheme.fontFamily,
-                              fontSize: 15.sp,
-                              fontWeight: FontWeight.w700,
-                              color: context.textColor,
-                            ),
-                          ),
-                          SizedBox(height: 2.h),
-                          Text(
-                            'مربی: ${request.trainerName}',
-                            style: TextStyle(
-                              fontFamily: AppTheme.fontFamily,
-                              fontSize: 12.sp,
-                              color: context.textSecondary,
-                            ),
-                          ),
-                        ],
+                    SizedBox(height: 2.h),
+                    Text(
+                      'مربی: ${request.trainerName}',
+                      style: GymTypography.meta.copyWith(
+                        color: t.textSecondary,
                       ),
                     ),
-                    _buildDaysBadge(daysSincePurchase, isDark),
                   ],
                 ),
-                SizedBox(height: 14.h),
-                _buildProgressBar(statusColor, isDark, context),
-                SizedBox(height: 12.h),
-                Container(
-                  width: double.infinity,
-                  padding: EdgeInsets.symmetric(
-                    horizontal: 12.w,
-                    vertical: 10.h,
-                  ),
-                  decoration: BoxDecoration(
-                    color: statusColor.withValues(alpha: 0.08),
-                    borderRadius: BorderRadius.circular(10.r),
-                    border: Border.all(
-                      color: statusColor.withValues(alpha: 0.15),
-                    ),
-                  ),
-                  child: Row(
-                    children: [
-                      Icon(statusIcon, color: statusColor, size: 16.sp),
-                      SizedBox(width: 8.w),
-                      Expanded(
-                        child: Text(
-                          statusText,
-                          style: TextStyle(
-                            fontFamily: AppTheme.fontFamily,
-                            fontSize: 12.sp,
-                            fontWeight: FontWeight.w600,
-                            color: statusColor,
-                          ),
-                        ),
-                      ),
-                    ],
+              ),
+              Text(
+                daysText,
+                style: GymTypography.meta
+                    .copyWith(color: t.textTertiary)
+                    .tabular,
+              ),
+            ],
+          ),
+          SizedBox(height: 14.h),
+          _buildProgressBar(t),
+          SizedBox(height: 12.h),
+          Divider(height: 1, thickness: 1, color: t.borderSubtle),
+          SizedBox(height: 10.h),
+          Row(
+            children: [
+              Icon(statusIcon, color: statusTone.fg, size: 16),
+              SizedBox(width: 8.w),
+              Expanded(
+                child: Text(
+                  statusText,
+                  style: GymTypography.metaStrong.copyWith(
+                    color: statusTone.fg,
                   ),
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
         ],
       ),
     );
   }
 
-  Widget _buildDaysBadge(int days, bool isDark) {
-    String text;
-    if (days == 0) {
-      text = 'امروز';
-    } else if (days == 1) {
-      text = 'دیروز';
-    } else {
-      text = '$days روز پیش';
-    }
-
-    return Container(
-      padding: EdgeInsets.symmetric(horizontal: 8.w, vertical: 4.h),
-      decoration: BoxDecoration(
-        color: isDark
-            ? AppTheme.darkTextColor.withValues(alpha: 0.08)
-            : AppTheme.darkGreySeparator.withValues(alpha: 0.1),
-        borderRadius: BorderRadius.circular(8.r),
-      ),
-      child: Text(
-        text,
-        style: TextStyle(
-          fontFamily: AppTheme.fontFamily,
-          fontSize: 10.sp,
-          fontWeight: FontWeight.w600,
-          color: isDark ? Colors.grey[400] : Colors.grey[600],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildProgressBar(Color color, bool isDark, BuildContext context) {
-    return Column(
-      mainAxisSize: MainAxisSize.min,
+  Widget _buildProgressBar(GymTokens t) {
+    return Row(
       children: [
-        Row(
-          children: [
-            _buildProgressStep(
-              label: 'پرداخت',
-              isCompleted: true,
-              color: const Color(0xFF4CAF50),
-              isDark: isDark,
-              context: context,
-            ),
-            Expanded(
-              child: Container(
-                height: 2,
-                color: const Color(0xFF4CAF50).withValues(alpha: 0.5),
-              ),
-            ),
-            _buildProgressStep(
-              label: 'آماده‌سازی',
-              isCompleted: false,
-              isActive: true,
-              color: AppTheme.fatColor,
-              isDark: isDark,
-              context: context,
-            ),
-            Expanded(
-              child: Container(
-                height: 2,
-                color: isDark ? Colors.grey[700]! : Colors.grey[300]!,
-              ),
-            ),
-            _buildProgressStep(
-              label: 'ارسال',
-              isCompleted: false,
-              color: AppTheme.darkGreySeparator,
-              isDark: isDark,
-              context: context,
-            ),
-          ],
+        _buildProgressStep(
+          label: 'پرداخت',
+          isCompleted: true,
+          color: t.success.fg,
+          tokens: t,
+        ),
+        Expanded(
+          child: Container(height: 2, color: t.success.border),
+        ),
+        _buildProgressStep(
+          label: 'آماده‌سازی',
+          isCompleted: false,
+          isActive: true,
+          color: t.warning.fg,
+          tokens: t,
+        ),
+        Expanded(
+          child: Container(height: 2, color: t.borderSubtle),
+        ),
+        _buildProgressStep(
+          label: 'ارسال',
+          isCompleted: false,
+          color: t.textTertiary,
+          tokens: t,
         ),
       ],
     );
@@ -1036,46 +942,41 @@ class _PendingRequestCard extends StatelessWidget {
     required String label,
     required bool isCompleted,
     required Color color,
-    required bool isDark,
-    required BuildContext context,
+    required GymTokens tokens,
     bool isActive = false,
   }) {
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
         Container(
-          width: 20.w,
-          height: 20.w,
+          width: 22,
+          height: 22,
           decoration: BoxDecoration(
             shape: BoxShape.circle,
             color: isCompleted
                 ? color
                 : isActive
-                ? color.withValues(alpha: 0.2)
-                : (isDark ? Colors.grey[700] : Colors.grey[300]),
-            border: isActive ? Border.all(color: color, width: 2) : null,
+                ? color.withValues(alpha: 0.16)
+                : tokens.neutralFill,
+            border: isActive
+                ? Border.all(color: color, width: 2)
+                : (!isCompleted
+                      ? Border.all(color: tokens.borderSubtle)
+                      : null),
           ),
           child: isCompleted
-              ? Icon(
-                  LucideIcons.check,
-                  color: AppTheme.darkTextColor,
-                  size: 12.sp,
-                )
+              ? const Icon(LucideIcons.check, color: Colors.white, size: 13)
               : null,
         ),
         SizedBox(height: 4.h),
         Text(
           label,
-          style: TextStyle(
-            fontFamily: AppTheme.fontFamily,
-            fontSize: 9.sp,
-            fontWeight: isActive || isCompleted
-                ? FontWeight.w700
-                : FontWeight.w500,
-            color: isCompleted || isActive
-                ? color
-                : (isDark ? Colors.grey[500] : Colors.grey[500]),
-          ),
+          style: (isActive || isCompleted
+                  ? GymTypography.metaStrong
+                  : GymTypography.meta)
+              .copyWith(
+                color: isCompleted || isActive ? color : tokens.textTertiary,
+              ),
         ),
       ],
     );
@@ -1196,406 +1097,276 @@ class _ProgramCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Stack(
-      children: [
-        Container(
-          margin: const EdgeInsets.only(bottom: 12),
-          decoration: BoxDecoration(
-            color: context.cardColor,
-            borderRadius: BorderRadius.circular(18.r),
-            border: Border.all(
-              color: isExpired
-                  ? AppTheme.errorColor.withValues(alpha: 0.38)
-                  : context.separatorColor,
-            ),
-          ),
-          child: Opacity(
-            opacity: 1,
-            child: Padding(
-              padding: EdgeInsets.all(18.w),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Material(
-                    color: Colors.transparent,
-                    child: InkWell(
-                      onTap: onPreview,
-                      borderRadius: BorderRadius.circular(12.r),
-                      child: Padding(
-                        padding: EdgeInsets.only(bottom: 4.h),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Row(
-                              children: [
-                                Expanded(
-                                  child: Text(
-                                    programName,
-                                    style: TextStyle(
-                                      color: context.textColor,
-                                      fontSize: 16.sp,
-                                      fontWeight: FontWeight.w900,
-                                      fontFamily: AppTheme.fontFamily,
-                                    ),
-                                  ),
-                                ),
-                                const SizedBox(width: 8),
-                                const _TypeChip(
-                                  icon: LucideIcons.dumbbell,
-                                  label: 'تمرینی',
-                                  color: Color(0xFF7EC8FF),
-                                ),
-                                const SizedBox(width: 8),
-                                _buildStatusBadge(),
-                              ],
+    final t = context.tokens;
+    final expiryText = _formatExpiryText(expiryDate);
+
+    return Container(
+      margin: const EdgeInsets.only(bottom: 12),
+      decoration: BoxDecoration(
+        color: t.surface,
+        borderRadius: GymRadius.radiusMd,
+        border: Border.all(
+          color: isExpired
+              ? t.danger.border
+              : (isActive ? t.accentBorder : t.borderSubtle),
+        ),
+      ),
+      child: Padding(
+        padding: EdgeInsets.all(16.w),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Material(
+              color: Colors.transparent,
+              child: InkWell(
+                onTap: onPreview,
+                borderRadius: GymRadius.radiusSm,
+                child: Padding(
+                  padding: EdgeInsets.only(bottom: 4.h),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              programName,
+                              style: GymTypography.bodyStrong.copyWith(
+                                color: t.textPrimary,
+                              ),
                             ),
-                            if (trainerLine != null) ...[
-                              SizedBox(height: 8.h),
-                              Row(
-                                children: [
-                                  Icon(
-                                    LucideIcons.user,
-                                    size: 15.sp,
-                                    color: context.textSecondary,
-                                  ),
-                                  SizedBox(width: 6.w),
-                                  Expanded(
-                                    child: Text(
-                                      trainerLine!,
-                                      style: TextStyle(
-                                        color: context.textSecondary,
-                                        fontSize: 12.sp,
-                                        fontFamily: AppTheme.fontFamily,
-                                      ),
-                                      overflow: TextOverflow.ellipsis,
-                                    ),
-                                  ),
-                                ],
+                          ),
+                          SizedBox(width: 8.w),
+                          Text(
+                            isExpired
+                                ? 'منقضی'
+                                : (isActive ? 'فعال' : 'غیرفعال'),
+                            style: GymTypography.metaStrong.copyWith(
+                              color: isExpired
+                                  ? t.danger.fg
+                                  : (isActive ? t.success.fg : t.textTertiary),
+                            ),
+                          ),
+                        ],
+                      ),
+                      SizedBox(height: 4.h),
+                      Text(
+                        [
+                          'برنامه تمرینی',
+                          if (trainerLine != null) trainerLine!,
+                        ].join(' · '),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: GymTypography.meta.copyWith(
+                          color: t.textSecondary,
+                        ),
+                      ),
+                      if (expiryText != null) ...[
+                        SizedBox(height: 4.h),
+                        Row(
+                          children: [
+                            Icon(
+                              LucideIcons.calendar,
+                              size: 14,
+                              color: isExpired ? t.danger.fg : t.textTertiary,
+                            ),
+                            SizedBox(width: 6.w),
+                            Expanded(
+                              child: Text(
+                                expiryText,
+                                style:
+                                    (isExpired
+                                            ? GymTypography.metaStrong
+                                            : GymTypography.meta)
+                                        .copyWith(
+                                          color: isExpired
+                                              ? t.danger.fg
+                                              : t.textSecondary,
+                                        )
+                                        .tabular,
                               ),
-                            ],
-                            if (expiryDate != null) ...[
-                              SizedBox(height: 8.h),
-                              Builder(
-                                builder: (context) {
-                                  final now = DateTime.now();
-                                  final difference = expiryDate!.difference(
-                                    now,
-                                  );
-                                  final daysRemaining = difference.inDays;
-
-                                  String text;
-                                  if (daysRemaining < 0) {
-                                    text = 'اعتبار منقضی شده';
-                                  } else if (daysRemaining == 0) {
-                                    text = 'در دسترس تا امروز';
-                                  } else {
-                                    text =
-                                        'در دسترس تا $daysRemaining روز دیگر';
-                                  }
-
-                                  return Row(
-                                    children: [
-                                      Icon(
-                                        LucideIcons.calendar,
-                                        size: 14.sp,
-                                        color: isExpired
-                                            ? AppTheme.errorColor
-                                            : context.textSecondary,
-                                      ),
-                                      SizedBox(width: 6.w),
-                                      Expanded(
-                                        child: Text(
-                                          text,
-                                          style: TextStyle(
-                                            color: isExpired
-                                                ? AppTheme.errorColor
-                                                : context.textSecondary,
-                                            fontSize: 11.sp,
-                                            fontFamily: AppTheme.fontFamily,
-                                            fontWeight: isExpired
-                                                ? FontWeight.w600
-                                                : FontWeight.normal,
-                                          ),
-                                        ),
-                                      ),
-                                    ],
-                                  );
-                                },
-                              ),
-                            ],
-                            SizedBox(height: 10.h),
-                            _PreviewHistoryChip(
-                              label: isExpired
-                                  ? 'مشاهده لاگ‌های این برنامه'
-                                  : 'مشاهده اجرا و تاریخچه',
                             ),
                           ],
                         ),
+                      ],
+                      SizedBox(height: 10.h),
+                      _PreviewHistoryRow(
+                        label: isExpired
+                            ? 'مشاهده لاگ‌های این برنامه'
+                            : 'مشاهده اجرا و تاریخچه',
                       ),
-                    ),
+                    ],
                   ),
-                  SizedBox(height: 14.h),
-                  if (isExpired)
-                    Container(
-                      padding: EdgeInsets.all(12.w),
-                      decoration: BoxDecoration(
-                        color: AppTheme.errorColor.withValues(alpha: 0.1),
-                        borderRadius: BorderRadius.circular(12.r),
-                        border: Border.all(
-                          color: AppTheme.errorColor.withValues(alpha: 0.3),
-                        ),
-                      ),
-                      child: Row(
-                        children: [
-                          const Icon(
-                            LucideIcons.info,
-                            color: AppTheme.errorColor,
-                            size: 18,
-                          ),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: Text(
-                              'تمدید برنامه‌ای که قبلاً صادر شده نصف قیمت است.',
-                              style: TextStyle(
-                                color: AppTheme.errorColor,
-                                fontSize: 12.sp,
-                                fontFamily: AppTheme.fontFamily,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  if (!isExpired) ...[
-                    SizedBox(height: 14.h),
-                    // کلید خاموش/روشن
-                    Container(
-                      padding: EdgeInsets.symmetric(
-                        horizontal: 12.w,
-                        vertical: 9.h,
-                      ),
-                      decoration: BoxDecoration(
-                        color: isActive
-                            ? AppTheme.goldColor.withValues(alpha: 0.08)
-                            : context.surfaceElevated,
-                        borderRadius: BorderRadius.circular(13.r),
-                      ),
-                      child: Row(
-                        children: [
-                          Container(
-                            width: 34.w,
-                            height: 34.w,
-                            decoration: BoxDecoration(
-                              color: isActive
-                                  ? AppTheme.goldColor.withValues(alpha: 0.16)
-                                  : context.cardColor,
-                              borderRadius: BorderRadius.circular(10.r),
-                            ),
-                            child: Icon(
-                              isActive
-                                  ? LucideIcons.circleCheck
-                                  : LucideIcons.pause,
-                              size: 18.sp,
-                              color: isActive
-                                  ? AppTheme.goldColor
-                                  : context.textSecondary,
-                            ),
-                          ),
-                          SizedBox(width: 10.w),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  isActive
-                                      ? 'برنامه فعال است'
-                                      : 'برنامه متوقف است',
-                                  style: TextStyle(
-                                    fontFamily: AppTheme.fontFamily,
-                                    color: context.textColor,
-                                    fontSize: 13.sp,
-                                    fontWeight: FontWeight.w800,
-                                  ),
-                                ),
-                                SizedBox(height: 2.h),
-                                Text(
-                                  isActive
-                                      ? 'جلسه بعدی آماده ثبت است'
-                                      : 'برای شروع ثبت تمرین، فعالش کنید',
-                                  style: TextStyle(
-                                    fontFamily: AppTheme.fontFamily,
-                                    color: context.textSecondary,
-                                    fontSize: 10.5.sp,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                          // LTR تا در RTL ظاهر خاموش/روشن برعکس نشود
-                          Directionality(
-                            textDirection: TextDirection.ltr,
-                            child: Switch(
-                              value: isActive,
-                              onChanged: (value) =>
-                                  value ? onActivate() : onDeactivate(),
-                              activeThumbColor: AppTheme.onGoldColor,
-                              activeTrackColor: AppTheme.goldColor,
-                              inactiveThumbColor: context.textSecondary,
-                              inactiveTrackColor: context.separatorColor,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    SizedBox(height: 12.h),
-                    // دکمه ثبت تمرین
-                    SizedBox(
-                      width: double.infinity,
-                      child: ElevatedButton.icon(
-                        onPressed: isActive ? onOpen : onActivate,
-                        icon: Icon(
-                          isActive ? LucideIcons.play : LucideIcons.power,
-                        ),
-                        label: Text(
-                          isActive ? 'شروع ثبت تمرین' : 'فعال‌سازی برنامه',
-                          style: const TextStyle(
-                            fontFamily: AppTheme.fontFamily,
-                          ),
-                        ),
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: AppTheme.goldColor,
-                          foregroundColor: AppTheme.onGoldColor,
-                          minimumSize: Size.fromHeight(48.h),
-                          padding: EdgeInsets.symmetric(vertical: 13.h),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(12.r),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
-                  if (isExpired) ...[
-                    const SizedBox(height: 12),
-                    SizedBox(
-                      width: double.infinity,
-                      child: OutlinedButton.icon(
-                        onPressed: onPreview,
-                        icon: const Icon(LucideIcons.calendarDays, size: 18),
-                        label: const Text(
-                          'مشاهده لاگ‌های قبلی',
-                          style: TextStyle(fontFamily: AppTheme.fontFamily),
-                        ),
-                        style: OutlinedButton.styleFrom(
-                          foregroundColor: AppTheme.goldColor,
-                          side: BorderSide(
-                            color: AppTheme.goldColor.withValues(alpha: 0.55),
-                          ),
-                          minimumSize: Size.fromHeight(46.h),
-                          padding: EdgeInsets.symmetric(vertical: 12.h),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(12.r),
-                          ),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 10),
-                    SizedBox(
-                      width: double.infinity,
-                      child: ElevatedButton.icon(
-                        onPressed: onRenew,
-                        icon: const Icon(LucideIcons.refreshCw),
-                        label: const Text(
-                          'تمدید با ۵۰٪',
-                          style: TextStyle(fontFamily: AppTheme.fontFamily),
-                        ),
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: Colors.red[700],
-                          foregroundColor: AppTheme.darkTextColor,
-                          padding: const EdgeInsets.symmetric(vertical: 12),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(12.r),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
-                ],
+                ),
               ),
             ),
-          ),
+            if (isExpired) ...[
+              SizedBox(height: 12.h),
+              Container(
+                padding: EdgeInsets.all(12.w),
+                decoration: BoxDecoration(
+                  color: t.danger.bg,
+                  borderRadius: GymRadius.radiusSm,
+                  border: Border.all(color: t.danger.border),
+                ),
+                child: Row(
+                  children: [
+                    Icon(LucideIcons.info, color: t.danger.fg, size: 18),
+                    SizedBox(width: 8.w),
+                    Expanded(
+                      child: Text(
+                        'تمدید برنامه‌ای که قبلاً صادر شده نصف قیمت است.',
+                        style: GymTypography.meta.copyWith(color: t.danger.fg),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              SizedBox(height: 12.h),
+              SizedBox(
+                width: double.infinity,
+                child: OutlinedButton.icon(
+                  onPressed: onPreview,
+                  icon: const Icon(LucideIcons.calendarDays, size: 18),
+                  label: Text(
+                    'مشاهده لاگ‌های قبلی',
+                    style: GymTypography.metaStrong.copyWith(
+                      color: t.inkAccent,
+                    ),
+                  ),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: t.inkAccent,
+                    side: BorderSide(color: t.accentBorder),
+                    minimumSize: const Size.fromHeight(46),
+                    shape: const RoundedRectangleBorder(
+                      borderRadius: GymRadius.radiusSm,
+                    ),
+                  ),
+                ),
+              ),
+              SizedBox(height: 10.h),
+              SizedBox(
+                width: double.infinity,
+                child: FilledButton.icon(
+                  onPressed: onRenew,
+                  icon: const Icon(LucideIcons.refreshCw, size: 18),
+                  label: Text(
+                    'تمدید با ۵۰٪',
+                    style: GymTypography.control.copyWith(color: Colors.white),
+                  ),
+                  style: FilledButton.styleFrom(
+                    backgroundColor: t.danger.fg,
+                    foregroundColor: Colors.white,
+                    elevation: 0,
+                    minimumSize: const Size.fromHeight(46),
+                    shape: const RoundedRectangleBorder(
+                      borderRadius: GymRadius.radiusSm,
+                    ),
+                  ),
+                ),
+              ),
+            ] else ...[
+              SizedBox(height: 12.h),
+              Divider(height: 1, thickness: 1, color: t.borderSubtle),
+              SizedBox(height: 8.h),
+              Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          isActive ? 'برنامه فعال است' : 'برنامه متوقف است',
+                          style: GymTypography.metaStrong.copyWith(
+                            color: t.textPrimary,
+                          ),
+                        ),
+                        SizedBox(height: 2.h),
+                        Text(
+                          isActive
+                              ? 'جلسه بعدی آماده ثبت است'
+                              : 'برای شروع ثبت تمرین، فعالش کنید',
+                          style: GymTypography.meta.copyWith(
+                            color: t.textSecondary,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  Directionality(
+                    textDirection: TextDirection.ltr,
+                    child: Switch(
+                      value: isActive,
+                      onChanged: (value) =>
+                          value ? onActivate() : onDeactivate(),
+                      activeThumbColor: t.onAccent,
+                      activeTrackColor: t.accent,
+                      inactiveThumbColor: t.textSecondary,
+                      inactiveTrackColor: t.border,
+                    ),
+                  ),
+                ],
+              ),
+              SizedBox(height: 10.h),
+              SizedBox(
+                width: double.infinity,
+                child: FilledButton.icon(
+                  onPressed: isActive ? onOpen : onActivate,
+                  icon: Icon(
+                    isActive ? LucideIcons.play : LucideIcons.power,
+                    size: 18,
+                  ),
+                  label: Text(
+                    isActive ? 'شروع ثبت تمرین' : 'فعال‌سازی برنامه',
+                    style: GymTypography.control.copyWith(color: t.onAccent),
+                  ),
+                  style: FilledButton.styleFrom(
+                    backgroundColor: t.accent,
+                    foregroundColor: t.onAccent,
+                    elevation: 0,
+                    minimumSize: const Size.fromHeight(48),
+                    shape: const RoundedRectangleBorder(
+                      borderRadius: GymRadius.radiusSm,
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ],
         ),
-      ],
+      ),
     );
   }
 
-  Widget _buildStatusBadge() {
-    final String label = isActive ? 'فعال' : 'غیرفعال';
-    final Color color = isActive
-        ? AppTheme.successColor
-        : AppTheme.darkTextSecondary;
-    return Container(
-      padding: EdgeInsets.symmetric(horizontal: 9.w, vertical: 5.h),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.15),
-        borderRadius: BorderRadius.circular(12.r),
-        border: Border.all(color: color.withValues(alpha: 0.28)),
-      ),
-      child: Text(
-        label,
-        style: TextStyle(
-          color: color,
-          fontSize: 10.5.sp,
-          fontWeight: FontWeight.bold,
-          fontFamily: AppTheme.fontFamily,
-        ),
-      ),
-    );
+  static String? _formatExpiryText(DateTime? expiryDate) {
+    if (expiryDate == null) return null;
+    final daysRemaining = expiryDate.difference(DateTime.now()).inDays;
+    if (daysRemaining < 0) return 'اعتبار منقضی شده';
+    if (daysRemaining == 0) return 'در دسترس تا امروز';
+    return 'در دسترس تا ${GymNumbers.integer(daysRemaining)} روز دیگر';
   }
 }
 
-class _PreviewHistoryChip extends StatelessWidget {
-  const _PreviewHistoryChip({required this.label});
+class _PreviewHistoryRow extends StatelessWidget {
+  const _PreviewHistoryRow({required this.label});
 
   final String label;
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      width: double.infinity,
-      padding: EdgeInsets.symmetric(horizontal: 12.w, vertical: 9.h),
-      decoration: BoxDecoration(
-        color: AppTheme.goldColor.withValues(alpha: 0.08),
-        borderRadius: BorderRadius.circular(10.r),
-        border: Border.all(
-          color: AppTheme.goldColor.withValues(alpha: 0.22),
+    final t = context.tokens;
+    return Row(
+      children: [
+        Icon(LucideIcons.calendarDays, size: 16, color: t.inkAccent),
+        SizedBox(width: 8.w),
+        Expanded(
+          child: Text(
+            label,
+            style: GymTypography.metaStrong.copyWith(color: t.inkAccent),
+          ),
         ),
-      ),
-      child: Row(
-        children: [
-          Icon(
-            LucideIcons.calendarDays,
-            size: 16.sp,
-            color: AppTheme.goldColor,
-          ),
-          SizedBox(width: 8.w),
-          Expanded(
-            child: Text(
-              label,
-              style: TextStyle(
-                fontFamily: AppTheme.fontFamily,
-                fontSize: 12.sp,
-                fontWeight: FontWeight.w700,
-                color: AppTheme.darkGold,
-              ),
-            ),
-          ),
-          Icon(
-            LucideIcons.chevronLeft,
-            size: 16.sp,
-            color: AppTheme.goldColor.withValues(alpha: 0.8),
-          ),
-        ],
-      ),
+        Icon(LucideIcons.chevronLeft, size: 16, color: t.inkAccent),
+      ],
     );
   }
 }
@@ -1624,305 +1395,190 @@ class _DietPlanCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final t = context.tokens;
     final isExpired = expiryDate != null && DateTime.now().isAfter(expiryDate!);
+    final expiryText = _ProgramCard._formatExpiryText(expiryDate);
 
-    return Stack(
-      children: [
-        Container(
-          margin: const EdgeInsets.only(bottom: 12),
-          decoration: BoxDecoration(
-            color: context.cardColor,
-            borderRadius: BorderRadius.circular(16.r),
-            border: Border.all(
-              color: isExpired
-                  ? AppTheme.errorColor.withValues(alpha: 0.5)
-                  : isDark
-                  ? Colors.grey[700]!
-                  : AppTheme.lightDividerColor.withValues(alpha: 0.5),
-            ),
-            boxShadow: [
-              BoxShadow(
-                color: isDark
-                    ? AppTheme.veryDarkBackground.withValues(alpha: 0.25)
-                    : AppTheme.goldColor.withValues(alpha: 0.08),
-                blurRadius: 8.r,
-                offset: Offset(0.w, 4.h),
-              ),
-            ],
-          ),
-          child: Opacity(
-            opacity: isExpired ? 0.5 : 1.0,
-            child: Padding(
-              padding: EdgeInsets.all(16.w),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Material(
-                    color: Colors.transparent,
-                    child: InkWell(
-                      onTap: onPreview,
-                      borderRadius: BorderRadius.circular(12.r),
-                      child: Padding(
-                        padding: EdgeInsets.only(bottom: 4.h),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Row(
-                              children: [
-                                Expanded(
-                                  child: Text(
-                                    planName,
-                                    style: TextStyle(
-                                      color: context.textColor,
-                                      fontSize: 14.sp,
-                                      fontWeight: FontWeight.bold,
-                                      fontFamily: AppTheme.fontFamily,
-                                    ),
-                                  ),
-                                ),
-                                const SizedBox(width: 8),
-                                const _TypeChip(
-                                  icon: LucideIcons.salad,
-                                  label: 'رژیمی',
-                                  color: Color(0xFFFFC069),
-                                ),
-                                const SizedBox(width: 8),
-                                _buildStatusBadge(),
-                              ],
-                            ),
-                            if (trainerLine != null) ...[
-                              const SizedBox(height: 8),
-                              Row(
-                                children: [
-                                  Icon(
-                                    LucideIcons.user,
-                                    size: 16.sp,
-                                    color: isDark
-                                        ? Colors.grey[400]
-                                        : AppTheme.lightTextSecondary
-                                              .withValues(alpha: 0.6),
-                                  ),
-                                  const SizedBox(width: 6),
-                                  Expanded(
-                                    child: Text(
-                                      trainerLine!,
-                                      style: TextStyle(
-                                        color: context.textSecondary,
-                                        fontSize: 12.sp,
-                                        fontFamily: AppTheme.fontFamily,
-                                      ),
-                                      overflow: TextOverflow.ellipsis,
-                                    ),
-                                  ),
-                                ],
+    return Container(
+      margin: const EdgeInsets.only(bottom: 12),
+      decoration: BoxDecoration(
+        color: t.surface,
+        borderRadius: GymRadius.radiusMd,
+        border: Border.all(
+          color: isExpired
+              ? t.danger.border
+              : (isActive ? t.accentBorder : t.borderSubtle),
+        ),
+      ),
+      child: Padding(
+        padding: EdgeInsets.all(16.w),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Material(
+              color: Colors.transparent,
+              child: InkWell(
+                onTap: onPreview,
+                borderRadius: GymRadius.radiusSm,
+                child: Padding(
+                  padding: EdgeInsets.only(bottom: 4.h),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              planName,
+                              style: GymTypography.bodyStrong.copyWith(
+                                color: t.textPrimary,
                               ),
-                            ],
-                          ],
+                            ),
+                          ),
+                          SizedBox(width: 8.w),
+                          Text(
+                            isExpired
+                                ? 'منقضی شده'
+                                : (isActive ? 'فعال' : 'غیرفعال'),
+                            style: GymTypography.metaStrong.copyWith(
+                              color: isExpired
+                                  ? t.danger.fg
+                                  : (isActive ? t.success.fg : t.textTertiary),
+                            ),
+                          ),
+                        ],
+                      ),
+                      SizedBox(height: 4.h),
+                      Text(
+                        [
+                          'برنامه تغذیه',
+                          if (trainerLine != null) trainerLine!,
+                        ].join(' · '),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: GymTypography.meta.copyWith(
+                          color: t.textSecondary,
                         ),
                       ),
-                    ),
-                  ),
-                  if (expiryDate != null) ...[
-                    const SizedBox(height: 8),
-                    Builder(
-                      builder: (context) {
-                        final now = DateTime.now();
-                        final difference = expiryDate!.difference(now);
-                        final daysRemaining = difference.inDays;
-
-                        String text;
-                        if (daysRemaining < 0) {
-                          text = 'اعتبار منقضی شده';
-                        } else if (daysRemaining == 0) {
-                          text = 'در دسترس تا امروز';
-                        } else {
-                          text = 'در دسترس تا $daysRemaining روز دیگر';
-                        }
-
-                        return Row(
+                      if (expiryText != null) ...[
+                        SizedBox(height: 4.h),
+                        Row(
                           children: [
                             Icon(
                               LucideIcons.calendar,
-                              size: 14.sp,
-                              color: isExpired
-                                  ? AppTheme.errorColor
-                                  : isDark
-                                  ? Colors.grey[400]
-                                  : AppTheme.lightTextSecondary.withValues(
-                                      alpha: 0.6,
-                                    ),
+                              size: 14,
+                              color: isExpired ? t.danger.fg : t.textTertiary,
                             ),
-                            const SizedBox(width: 6),
-                            Text(
-                              text,
-                              style: TextStyle(
-                                color: isExpired
-                                    ? AppTheme.errorColor
-                                    : context.textSecondary,
-                                fontSize: 11.sp,
-                                fontFamily: AppTheme.fontFamily,
-                                fontWeight: isExpired
-                                    ? FontWeight.w600
-                                    : FontWeight.normal,
+                            SizedBox(width: 6.w),
+                            Expanded(
+                              child: Text(
+                                expiryText,
+                                style:
+                                    (isExpired
+                                            ? GymTypography.metaStrong
+                                            : GymTypography.meta)
+                                        .copyWith(
+                                          color: isExpired
+                                              ? t.danger.fg
+                                              : t.textSecondary,
+                                        )
+                                        .tabular,
                               ),
                             ),
                           ],
-                        );
-                      },
-                    ),
-                  ],
-                  const SizedBox(height: 12),
-                  // کلید خاموش/روشن
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          'وضعیت برنامه',
-                          style: TextStyle(
-                            fontFamily: AppTheme.fontFamily,
-                            color: context.textColor,
-                            fontSize: 14.sp,
-                            fontWeight: FontWeight.w600,
-                          ),
                         ),
-                      ),
-                      Directionality(
-                        textDirection: TextDirection.ltr,
-                        child: Switch(
-                          value: isActive,
-                          onChanged: (value) {
-                            if (value) {
-                              onActivate();
-                            } else {
-                              onDeactivate();
-                            }
-                          },
-                          activeThumbColor: AppTheme.onGoldColor,
-                          activeTrackColor: AppTheme.goldColor,
-                          inactiveThumbColor: AppTheme.darkGreySeparator,
-                          inactiveTrackColor: AppTheme.darkGreySeparator
-                              .withValues(alpha: 0.3),
-                        ),
-                      ),
+                      ],
                     ],
                   ),
-                  const SizedBox(height: 12),
-                  // دکمه ثبت تغذیه
-                  SizedBox(
-                    width: double.infinity,
-                    child: ElevatedButton.icon(
-                      onPressed: isActive ? onOpen : null,
-                      icon: Icon(
-                        isActive ? LucideIcons.utensils : LucideIcons.lock,
-                      ),
-                      label: Text(
-                        isActive ? 'ثبت تغذیه' : 'برنامه غیرفعال است',
-                        style: const TextStyle(fontFamily: AppTheme.fontFamily),
-                      ),
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: isActive
-                            ? AppTheme.goldColor
-                            : AppTheme.darkGreySeparator.withValues(alpha: 0.5),
-                        foregroundColor: isActive
-                            ? AppTheme.onGoldColor
-                            : Colors.grey[700],
-                        padding: const EdgeInsets.symmetric(vertical: 12),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12.r),
-                        ),
-                        disabledBackgroundColor: AppTheme.darkGreySeparator
-                            .withValues(alpha: 0.3),
-                        disabledForegroundColor: Colors.grey[600],
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-        // نمایش قفل بزرگ وقتی اعتبار تموم شد
-        if (isExpired)
-          Positioned.fill(
-            child: Container(
-              margin: const EdgeInsets.only(bottom: 12),
-              decoration: BoxDecoration(
-                color: AppTheme.veryDarkBackground.withValues(alpha: 0.4),
-                borderRadius: BorderRadius.circular(16.r),
-              ),
-              child: Center(
-                child: Icon(
-                  LucideIcons.lock,
-                  size: 64.sp,
-                  color: AppTheme.darkTextColor.withValues(alpha: 0.9),
                 ),
               ),
             ),
-          ),
-      ],
-    );
-  }
-
-  Widget _buildStatusBadge() {
-    final String label = isActive ? 'فعال' : 'غیرفعال';
-    final Color color = isActive
-        ? AppTheme.goldColor
-        : AppTheme.darkGreySeparator;
-    return Container(
-      padding: EdgeInsets.symmetric(horizontal: 10.w, vertical: 6),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.15),
-        borderRadius: BorderRadius.circular(12.r),
-        border: Border.all(color: color.withValues(alpha: 0.5)),
-      ),
-      child: Text(
-        label,
-        style: TextStyle(
-          color: color,
-          fontSize: 12.sp,
-          fontWeight: FontWeight.bold,
-          fontFamily: AppTheme.fontFamily,
-        ),
-      ),
-    );
-  }
-}
-
-class _TypeChip extends StatelessWidget {
-  const _TypeChip({
-    required this.icon,
-    required this.label,
-    required this.color,
-  });
-  final IconData icon;
-  final String label;
-  final Color color;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: EdgeInsets.symmetric(horizontal: 10.w, vertical: 6),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.12),
-        borderRadius: BorderRadius.circular(12.r),
-        border: Border.all(color: color.withValues(alpha: 0.5)),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon, color: color, size: 14),
-          const SizedBox(width: 6),
-          Text(
-            label,
-            style: TextStyle(
-              color: color,
-              fontSize: 12.sp,
-              fontWeight: FontWeight.w600,
-              fontFamily: AppTheme.fontFamily,
+            SizedBox(height: 12.h),
+            Divider(height: 1, thickness: 1, color: t.borderSubtle),
+            SizedBox(height: 8.h),
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    'وضعیت برنامه',
+                    style: GymTypography.metaStrong.copyWith(
+                      color: t.textPrimary,
+                    ),
+                  ),
+                ),
+                Directionality(
+                  textDirection: TextDirection.ltr,
+                  child: Switch(
+                    value: isActive,
+                    onChanged: isExpired
+                        ? null
+                        : (value) => value ? onActivate() : onDeactivate(),
+                    activeThumbColor: t.onAccent,
+                    activeTrackColor: t.accent,
+                    inactiveThumbColor: t.textSecondary,
+                    inactiveTrackColor: t.border,
+                  ),
+                ),
+              ],
             ),
-          ),
-        ],
+            SizedBox(height: 10.h),
+            SizedBox(
+              width: double.infinity,
+              child: isExpired || !isActive
+                  ? OutlinedButton.icon(
+                      onPressed: isExpired
+                          ? onPreview
+                          : () {
+                              onActivate();
+                              onOpen();
+                            },
+                      icon: Icon(
+                        isExpired ? LucideIcons.history : LucideIcons.play,
+                        size: 18,
+                      ),
+                      label: Text(
+                        isExpired
+                            ? 'مشاهده سابقه تغذیه'
+                            : 'فعال‌سازی و ثبت تغذیه',
+                        style: GymTypography.control.copyWith(
+                          color: isExpired ? t.textPrimary : t.inkAccent,
+                        ),
+                      ),
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: isExpired
+                            ? t.textPrimary
+                            : t.inkAccent,
+                        side: BorderSide(
+                          color: isExpired ? t.border : t.accentBorder,
+                        ),
+                        minimumSize: const Size.fromHeight(46),
+                        shape: const RoundedRectangleBorder(
+                          borderRadius: GymRadius.radiusSm,
+                        ),
+                      ),
+                    )
+                  : FilledButton.icon(
+                      onPressed: onOpen,
+                      icon: const Icon(LucideIcons.utensils, size: 18),
+                      label: Text(
+                        'ثبت تغذیه',
+                        style: GymTypography.control.copyWith(
+                          color: t.onAccent,
+                        ),
+                      ),
+                      style: FilledButton.styleFrom(
+                        backgroundColor: t.accent,
+                        foregroundColor: t.onAccent,
+                        elevation: 0,
+                        minimumSize: const Size.fromHeight(46),
+                        shape: const RoundedRectangleBorder(
+                          borderRadius: GymRadius.radiusSm,
+                        ),
+                      ),
+                    ),
+            ),
+          ],
+        ),
       ),
     );
   }

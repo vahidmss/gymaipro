@@ -19,21 +19,20 @@ node scripts/serve-local-web.cjs
 
 ### Run مستقیم از VS Code یا Cursor و Hot Reload
 
-الگوی اجرای Niventa برای این پروژه تنظیم شده است. در Run and Debug، پروفایل
-`GymAI - Emulator (local + hot reload)` را انتخاب کنید و `F5` بزنید.
-این پروفایل روی امولاتور فعلی `emulator-5554` اجرا می‌شود؛ اگر شناسه
-امولاتورتان عوض شد، `deviceId` در `.vscode/launch.json` را تغییر دهید.
+الگوی ۶ پروفایل اجرای Niventa عیناً برای GymAI Pro پیاده‌سازی شده است (با پورت جداگانهٔ بک‌اند `3001` و پورت وب `7358` برای عدم تداخل با نیونتا).
 
-قبل از اجرای Flutter، Task مربوط به `scripts/ensure-local-backend.ps1`
-سلامت API و PostgreSQL را بررسی می‌کند و اگر سرور اجرا نباشد، بک‌اند را
-build و در پس‌زمینه اجرا می‌کند. اپ در حالت Debug به
-`http://10.0.2.2:3001/api` وصل می‌شود. ذخیره فایل Dart در نشست Debug،
-Hot Reload را فعال می‌کند؛ برای تغییر `dart-define` یا تنظیمات راه‌اندازی
-باید نشست را متوقف کرده و دوباره Run کنید.
+سه پروفایل «بک‌اند محلی، دیتابیس سرور» پیش از اجرا، تونل SSH پورت `5433` را باز یا بررسی می‌کنند و NestJS را روی `127.0.0.1:3001` با اولویت `backend/.env.local.dev-prod` بالا می‌آورند (ابتدا از `backend/.env.local.dev-prod.example` کپی بگیرید و رمز `gymaipro_app` را قرار دهید). این حالت مستقیم روی دیتابیس سرور `gymaipro` می‌نویسد. سه پروفایل «بک‌اند و دیتابیس سرور» بدون نیاز به بک‌اند محلی به `https://api.gymaipro.ir` متصل می‌شوند (در حالت وب از پراکسی توسعهٔ `web_dev_config.yaml` استفاده می‌شود).
 
-پروفایل `GymAI - Android / USB (local via adb reverse)` برای دستگاه انتخاب‌شده
-در IDE است و قبل از اجرا، پورت ۳۰۰۱ دستگاه‌های Android متصل را forward
-می‌کند. پروفایل `GymAI - Chrome (local + hot reload)` هم برای وب آماده است.
+| لانچ در Run and Debug | دستگاه | آدرس API |
+|---|---|---|
+| وب — بک‌اند محلی، دیتابیس سرور | Chrome (`127.0.0.1:7358`) | `http://127.0.0.1:3001/api` |
+| وب — بک‌اند و دیتابیس سرور | Chrome (`127.0.0.1:7358`) | `http://127.0.0.1:7358/api` (پراکسی به `api.gymaipro.ir`) |
+| امولاتور — بک‌اند محلی، دیتابیس سرور | `emulator-5554` | `http://10.0.2.2:3001/api` |
+| امولاتور — بک‌اند و دیتابیس سرور | `emulator-5554` | `https://api.gymaipro.ir/api` |
+| گوشی USB — بک‌اند محلی، دیتابیس سرور | تنها گوشی USB متصل (انتخاب خودکار) | `http://127.0.0.1:3001/api` پس از `adb reverse tcp:3001` |
+| گوشی — بک‌اند و دیتابیس سرور | تنها گوشی USB متصل (انتخاب خودکار) | `https://api.gymaipro.ir/api` |
+
+برای دو لانچ گوشی، کافی است گوشی را با USB متصل کنید و USB Debugging روشن باشد؛ پیش‌اجرا (`flutter select usb phone device`) شناسهٔ تنها گوشی فیزیکی را از `flutter devices` می‌خواند و خودکار در `.vscode/launch.json` می‌نویسد (امولاتورها نادیده گرفته می‌شوند). اسکریپت‌های CLI معادل نیز در `scripts/phone-dev.ps1` و `scripts/tunnel-db.ps1` آماده‌اند. ذخیرهٔ فایل Dart در نشست Debug باعث Hot Reload می‌شود؛ پس از تغییر پروفایل Run، نشست فعلی را Stop کرده و دوباره Launch کنید.
 
 ابزار Android با Flutter نصب‌شده هماهنگ شده:
 Gradle `9.3.1`، AGP `9.1.1`، Kotlin `2.4.0` و JVM target `17`.

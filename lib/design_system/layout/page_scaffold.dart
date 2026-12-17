@@ -2,12 +2,13 @@ import 'package:flutter/material.dart';
 import 'package:gymaipro/design_system/components/gym_back_button.dart';
 import 'package:gymaipro/design_system/layout/page_padding.dart';
 import 'package:gymaipro/design_system/layout/responsive_breakpoints.dart';
-import 'package:gymaipro/design_system/theme/gym_theme_context.dart';
+import 'package:gymaipro/design_system/theme/gym_tokens.dart';
 import 'package:gymaipro/design_system/theme/gym_typography.dart';
+import 'package:gymaipro/theme/app_theme.dart';
 
-/// Standard page scaffold — uses main app theme solid page background.
+/// Standard page scaffold — uses [GymTokens] flat surface & hairline chrome.
 class GymPageScaffold extends StatelessWidget {
-  const GymPageScaffold({
+  const new({
     required this.body,
     this.title,
     this.actions,
@@ -42,6 +43,9 @@ class GymPageScaffold extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final t = context.tokens;
+    final brightness = Theme.of(context).brightness;
+
     Widget content = body;
     if (padding != null) {
       content = GymPagePadding(padding: padding, child: content);
@@ -70,30 +74,34 @@ class GymPageScaffold extends StatelessWidget {
     return Directionality(
       textDirection: GymTypography.direction,
       child: Scaffold(
-        backgroundColor: context.gymBackground,
+        backgroundColor: t.bg,
         resizeToAvoidBottomInset: resizeToAvoidBottomInset,
         appBar: title == null
             ? null
             : AppBar(
-                backgroundColor: Colors.transparent,
-                foregroundColor: context.gymTextPrimary,
+                systemOverlayStyle: AppTheme.systemOverlayStyleFor(brightness),
+                backgroundColor: t.chrome,
+                foregroundColor: t.textPrimary,
                 elevation: 0,
+                scrolledUnderElevation: 0,
+                surfaceTintColor: Colors.transparent,
                 // Explicit leading — Safari system-back is unreliable on web.
                 automaticallyImplyLeading: false,
                 leading: wantsBack
-                    ? GymBackButton(
-                        onPressed: onBack,
-                        color: context.gymTextPrimary,
-                      )
+                    ? GymBackButton(onPressed: onBack, color: t.textPrimary)
                     : null,
                 title: Text(
                   title!,
-                  style: context.gymTextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.w700,
-                  ),
+                  style: GymTypography.heading.copyWith(color: t.textPrimary),
                 ),
                 actions: actions,
+                bottom: PreferredSize(
+                  preferredSize: const Size.fromHeight(1),
+                  child: ColoredBox(
+                    color: t.borderSubtle,
+                    child: const SizedBox(height: 1, width: double.infinity),
+                  ),
+                ),
               ),
         body: content,
         floatingActionButton: floatingActionButton,

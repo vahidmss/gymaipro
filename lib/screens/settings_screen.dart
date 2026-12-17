@@ -1,12 +1,19 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_screenutil/flutter_screenutil.dart';
+import 'package:gymaipro/design_system/components/gym_segmented_control.dart';
+import 'package:gymaipro/design_system/layout/reading_column.dart';
+import 'package:gymaipro/design_system/theme/gym_numbers.dart';
+import 'package:gymaipro/design_system/theme/gym_tokens.dart';
+import 'package:gymaipro/design_system/theme/gym_typography.dart';
 import 'package:gymaipro/services/app_feedback_service.dart';
 import 'package:gymaipro/theme/app_theme.dart';
 import 'package:gymaipro/theme/theme_provider.dart';
 import 'package:gymaipro/utils/support_launcher.dart';
 import 'package:gymaipro/widgets/comprehensive_cache_info_widget.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:package_info_plus/package_info_plus.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -17,52 +24,35 @@ class SettingsScreen extends StatefulWidget {
   State<SettingsScreen> createState() => _SettingsScreenState();
 }
 
-class _SettingsScreenState extends State<SettingsScreen>
-    with TickerProviderStateMixin {
-  late AnimationController _animationController;
-  late Animation<double> _fadeAnimation;
-  late Animation<Offset> _slideAnimation;
-
+class _SettingsScreenState extends State<SettingsScreen> {
   bool _isLoading = true;
   bool _notificationsEnabled = true;
   bool _soundEnabled = true;
   bool _chatInAppSoundsEnabled = true;
   bool _vibrationEnabled = true;
-  String _language = 'فارسی';
+  String _appVersion = '۱٫۰٫۰';
 
   @override
   void initState() {
     super.initState();
-
-    _animationController = AnimationController(
-      duration: const Duration(milliseconds: 600),
-      vsync: this,
-    );
-
-    _fadeAnimation = Tween<double>(begin: 0, end: 1).animate(
-      CurvedAnimation(parent: _animationController, curve: Curves.easeOutCubic),
-    );
-
-    _slideAnimation =
-        Tween<Offset>(begin: const Offset(0, 0.05), end: Offset.zero).animate(
-          CurvedAnimation(
-            parent: _animationController,
-            curve: Curves.easeOutCubic,
-          ),
-        );
-
-    _loadSettings();
+    unawaited(_loadSettings());
+    unawaited(_loadVersion());
   }
 
-  @override
-  void dispose() {
-    _animationController.dispose();
-    super.dispose();
+  Future<void> _loadVersion() async {
+    try {
+      final info = await PackageInfo.fromPlatform();
+      if (!mounted) return;
+      if (info.version.isNotEmpty) {
+        setState(() => _appVersion = GymNumbers.digits(info.version));
+      }
+    } catch (_) {}
   }
 
   Future<void> _loadSettings() async {
     try {
       final prefs = await SharedPreferences.getInstance();
+      if (!mounted) return;
       setState(() {
         _notificationsEnabled = prefs.getBool('notifications_enabled') ?? true;
         _soundEnabled =
@@ -71,18 +61,11 @@ class _SettingsScreenState extends State<SettingsScreen>
             prefs.getBool(AppFeedbackService.chatInAppSoundsKey) ?? true;
         _vibrationEnabled =
             prefs.getBool(AppFeedbackService.vibrationEnabledKey) ?? true;
-        _language = prefs.getString('language') ?? 'فارسی';
         _isLoading = false;
       });
     } catch (e) {
       debugPrint('Error loading settings: $e');
-      setState(() {
-        _isLoading = false;
-      });
-    }
-
-    if (mounted) {
-      _animationController.forward();
+      if (mounted) setState(() => _isLoading = false);
     }
   }
 
@@ -99,757 +82,394 @@ class _SettingsScreenState extends State<SettingsScreen>
         AppFeedbackService.vibrationEnabledKey,
         _vibrationEnabled,
       );
-      await prefs.setString('language', _language);
-
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Row(
-              textDirection: TextDirection.rtl,
-              children: [
-                Icon(LucideIcons.checkCircle, color: Colors.white, size: 20.sp),
-                SizedBox(width: 8.w),
-                const Text('تنظیمات با موفقیت ذخیره شد'),
-              ],
-            ),
-            backgroundColor: AppTheme.successColor,
-            behavior: SnackBarBehavior.floating,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(12.r),
-            ),
-            margin: EdgeInsets.all(16.w),
-            duration: const Duration(seconds: 2),
-          ),
-        );
-      }
     } catch (e) {
       debugPrint('Error saving settings: $e');
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Row(
-              textDirection: TextDirection.rtl,
-              children: [
-                Icon(LucideIcons.alertCircle, color: Colors.white, size: 20.sp),
-                SizedBox(width: 8.w),
-                const Text('خطا در ذخیره تنظیمات'),
-              ],
-            ),
-            backgroundColor: AppTheme.errorColor,
-            behavior: SnackBarBehavior.floating,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(12.r),
-            ),
-            margin: EdgeInsets.all(16.w),
+      if (!mounted) return;
+      final t = context.tokens;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            'ذخیره تنظیمات با خطا روبه‌رو شد. لطفاً دوباره تلاش کنید.',
+            style: GymTypography.meta.copyWith(color: t.textPrimary),
           ),
-        );
-      }
+          backgroundColor: t.surface,
+          behavior: SnackBarBehavior.floating,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(12),
+            side: BorderSide(color: t.danger.border),
+          ),
+        ),
+      );
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final t = context.tokens;
 
-    return Scaffold(
-      backgroundColor: context.backgroundColor,
-      appBar: _buildAppBar(context, isDark),
-      body: _isLoading
-          ? const Center(
-              child: CircularProgressIndicator(
-                color: AppTheme.goldColor,
-                strokeWidth: 3,
+    return Directionality(
+      textDirection: TextDirection.rtl,
+      child: Scaffold(
+        backgroundColor: t.bg,
+        appBar: AppBar(
+          systemOverlayStyle: context.systemOverlayStyle,
+          backgroundColor: t.bg,
+          foregroundColor: t.textPrimary,
+          elevation: 0,
+          scrolledUnderElevation: 0,
+          surfaceTintColor: Colors.transparent,
+          centerTitle: true,
+          leading: IconButton(
+            icon: Icon(LucideIcons.arrowRight, color: t.textPrimary, size: 22),
+            onPressed: () => Navigator.pop(context),
+            tooltip: 'بازگشت',
+          ),
+          title: Text(
+            'تنظیمات',
+            style: GymTypography.heading.copyWith(color: t.textPrimary),
+          ),
+          bottom: PreferredSize(
+            preferredSize: const Size.fromHeight(1),
+            child: Divider(height: 1, thickness: 1, color: t.borderSubtle),
+          ),
+        ),
+        body: _isLoading
+            ? Center(child: CircularProgressIndicator(color: t.accent))
+            : SingleChildScrollView(
+                padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
+                child: ReadingColumn(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      // ظاهر برنامه — کنترل سه‌حالته متصل
+                      _SectionLabel('ظاهر برنامه'),
+                      const SizedBox(height: 8),
+                      Consumer<ThemeProvider>(
+                        builder: (context, themeProvider, _) {
+                          return GymSegmentedControl<ThemeMode>(
+                            selected: themeProvider.themeMode,
+                            onChanged: (mode) {
+                              unawaited(themeProvider.setThemeMode(mode));
+                            },
+                            options: const [
+                              GymSegmentOption<ThemeMode>(
+                                value: ThemeMode.system,
+                                label: 'سیستم',
+                                icon: LucideIcons.smartphone,
+                              ),
+                              GymSegmentOption<ThemeMode>(
+                                value: ThemeMode.light,
+                                label: 'روشن',
+                                icon: LucideIcons.sun,
+                              ),
+                              GymSegmentOption<ThemeMode>(
+                                value: ThemeMode.dark,
+                                label: 'تیره',
+                                icon: LucideIcons.moon,
+                              ),
+                            ],
+                          );
+                        },
+                      ),
+
+                      const SizedBox(height: 24),
+                      _SectionLabel('اعلان‌ها و بازخورد'),
+                      const SizedBox(height: 8),
+                      _SettingsGroup(
+                        children: [
+                          _SwitchRow(
+                            icon: LucideIcons.bell,
+                            title: 'اعلان‌ها',
+                            subtitle: kIsWeb
+                                ? 'نمایش اعلان‌های داخل برنامه'
+                                : 'دریافت اعلان‌های برنامه',
+                            value: _notificationsEnabled,
+                            onChanged: (v) {
+                              setState(() => _notificationsEnabled = v);
+                              unawaited(_saveSettings());
+                            },
+                          ),
+                          _SwitchRow(
+                            icon: LucideIcons.volume2,
+                            title: 'صدای اعلان',
+                            subtitle: 'پخش صدا هنگام دریافت اعلان',
+                            value: _soundEnabled,
+                            onChanged: (v) {
+                              setState(() => _soundEnabled = v);
+                              unawaited(_saveSettings());
+                            },
+                          ),
+                          _SwitchRow(
+                            icon: LucideIcons.messageCircle,
+                            title: 'صداهای گفتگو',
+                            subtitle: 'صدای ملایم ارسال و دریافت در گفتگو',
+                            value: _chatInAppSoundsEnabled,
+                            onChanged: (v) {
+                              setState(() => _chatInAppSoundsEnabled = v);
+                              unawaited(_saveSettings());
+                            },
+                          ),
+                          if (!kIsWeb)
+                            _SwitchRow(
+                              icon: LucideIcons.vibrate,
+                              title: 'لرزش لمسی',
+                              subtitle: 'بازخورد لمسی و لرزش اعلان‌ها',
+                              value: _vibrationEnabled,
+                              onChanged: (v) {
+                                setState(() => _vibrationEnabled = v);
+                                unawaited(_saveSettings());
+                              },
+                            ),
+                        ],
+                      ),
+                      if (kIsWeb) ...[
+                        const SizedBox(height: 8),
+                        Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 4),
+                          child: Text(
+                            'در وب‌اپ iOS اعلان سیستمی فعال نیست، اما اعلان‌ها و پیام‌های داخل برنامه به‌طور کامل کار می‌کنند.',
+                            style: GymTypography.meta.copyWith(
+                              color: t.textSecondary,
+                            ),
+                          ),
+                        ),
+                      ],
+
+                      const SizedBox(height: 24),
+                      _SectionLabel('ذخیره‌سازی'),
+                      const SizedBox(height: 8),
+                      if (kIsWeb)
+                        Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 4),
+                          child: Text(
+                            'در نسخه وب، اطلاعات سبک نشست در مرورگر ذخیره می‌شود و فایل‌های دانلودشده مستقیم در پوشه دانلود مرورگر ذخیره می‌گردند.',
+                            style: GymTypography.meta.copyWith(
+                              color: t.textSecondary,
+                            ),
+                          ),
+                        )
+                      else
+                        const ComprehensiveCacheInfoWidget(),
+
+                      const SizedBox(height: 24),
+                      _SectionLabel('درباره و قوانین'),
+                      const SizedBox(height: 8),
+                      _SettingsGroup(
+                        children: [
+                          _NavRow(
+                            icon: LucideIcons.package,
+                            title: 'نسخه اپلیکیشن',
+                            subtitle: _appVersion,
+                          ),
+                          _NavRow(
+                            icon: LucideIcons.shield,
+                            title: 'حریم خصوصی',
+                            subtitle: 'نحوه حفاظت و استفاده از داده‌های شما',
+                            onTap: () => Navigator.pushNamed(
+                              context,
+                              '/privacy-policy',
+                            ),
+                          ),
+                          _NavRow(
+                            icon: LucideIcons.fileText,
+                            title: 'قوانین استفاده',
+                            subtitle: 'شرایط و مسئولیت‌های استفاده از سامانه',
+                            onTap: () => Navigator.pushNamed(
+                              context,
+                              '/terms-of-service',
+                            ),
+                          ),
+                          _NavRow(
+                            icon: LucideIcons.bookOpen,
+                            title: 'مجوزهای متن‌باز',
+                            subtitle: 'بسته‌های نرم‌افزاری استفاده‌شده',
+                            onTap: () => Navigator.pushNamed(
+                              context,
+                              '/open-source-licenses',
+                            ),
+                          ),
+                          _NavRow(
+                            icon: LucideIcons.sparkles,
+                            title: 'درباره جیم‌ای‌آی',
+                            subtitle: 'معرفی برنامه، بازخورد و تماس',
+                            onTap: () =>
+                                Navigator.pushNamed(context, '/about-app'),
+                          ),
+                          _NavRow(
+                            icon: LucideIcons.phone,
+                            title: 'پشتیبانی و ارتباط با ما',
+                            subtitle: SupportLauncher.supportPhone.isNotEmpty
+                                ? GymNumbers.digits(
+                                    SupportLauncher.supportPhone,
+                                  )
+                                : '۰۹۹۱۶۳۹۰۷۶۷',
+                            onTap: () => SupportLauncher.openBestContact(
+                              context,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
               ),
-            )
-          : FadeTransition(
-              opacity: _fadeAnimation,
-              child: SlideTransition(
-                position: _slideAnimation,
-                child: _buildBody(context, isDark),
-              ),
-            ),
+      ),
     );
   }
+}
 
-  PreferredSizeWidget _buildAppBar(BuildContext context, bool isDark) {
-    return AppBar(
-      backgroundColor: context.backgroundColor,
-      elevation: 0,
-      surfaceTintColor: Colors.transparent,
-      leading: IconButton(
-        icon: Icon(
-          LucideIcons.arrowRight,
-          color: context.textColor,
-          size: 24.sp,
-        ),
-        onPressed: () => Navigator.pop(context),
-        tooltip: 'بازگشت',
+class _SectionLabel extends StatelessWidget {
+  const _SectionLabel(this.title);
+  final String title;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 4),
+      child: Text(
+        title,
+        style: GymTypography.metaStrong.copyWith(color: t.textSecondary),
       ),
-      title: Text(
-        'تنظیمات',
-        style: TextStyle(
-          color: context.textColor,
-          fontWeight: FontWeight.w700,
-          fontSize: 22.sp,
-          fontFamily: AppTheme.fontFamily,
-        ),
-      ),
-      centerTitle: true,
     );
   }
+}
 
-  Widget _buildBody(BuildContext context, bool isDark) {
-    return SingleChildScrollView(
-      physics: const BouncingScrollPhysics(),
-      padding: EdgeInsets.symmetric(horizontal: 20.w, vertical: 8.h),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+class _SettingsGroup extends StatelessWidget {
+  const _SettingsGroup({required this.children});
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: t.surface,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: t.border),
+      ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(14),
+        child: Column(
+          children: [
+            for (var i = 0; i < children.length; i++) ...[
+              if (i > 0)
+                Divider(
+                  height: 1,
+                  thickness: 1,
+                  indent: 14,
+                  endIndent: 14,
+                  color: t.borderSubtle,
+                ),
+              children[i],
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _SwitchRow extends StatelessWidget {
+  const _SwitchRow({
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    required this.value,
+    required this.onChanged,
+  });
+
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final bool value;
+  final ValueChanged<bool> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+      child: Row(
+        textDirection: TextDirection.rtl,
         children: [
-          SizedBox(height: 8.h),
-
-          // تنظیمات عمومی
-          _buildSection(
-            context: context,
-            isDark: isDark,
-            title: 'تنظیمات عمومی',
-            icon: LucideIcons.settings,
-            children: [
-              // حالت تاریک/روشن
-              Consumer<ThemeProvider>(
-                builder: (context, themeProvider, _) {
-                  return _buildModernSwitchTile(
-                    context: context,
-                    isDark: isDark,
-                    icon: themeProvider.isDarkMode
-                        ? LucideIcons.moon
-                        : LucideIcons.sun,
-                    title: 'حالت تاریک',
-                    subtitle: themeProvider.isDarkMode
-                        ? 'تم تاریک فعال است'
-                        : 'تم روشن فعال است',
-                    value: themeProvider.isDarkMode,
-                    onChanged: (value) {
-                      themeProvider.setTheme(value);
-                      _saveSettings();
-                    },
-                  );
-                },
-              ),
-              SizedBox(height: 12.h),
-
-              // زبان
-              _buildModernListTile(
-                context: context,
-                isDark: isDark,
-                icon: LucideIcons.languages,
-                title: 'زبان',
-                subtitle: _language,
-                onTap: _showLanguageDialog,
-              ),
-            ],
-          ),
-
-          SizedBox(height: 24.h),
-
-          // تنظیمات نوتیفیکیشن
-          _buildSection(
-            context: context,
-            isDark: isDark,
-            title: 'اعلان‌ها',
-            icon: LucideIcons.bell,
-            children: [
-              if (kIsWeb) ...[
-                Container(
-                  width: double.infinity,
-                  padding: EdgeInsets.all(12.w),
-                  decoration: BoxDecoration(
-                    color: AppTheme.goldColor.withValues(alpha: 0.1),
-                    borderRadius: BorderRadius.circular(12.r),
-                    border: Border.all(
-                      color: AppTheme.goldColor.withValues(alpha: 0.25),
-                    ),
-                  ),
-                  child: Text(
-                    'روی وب‌اپ iOS، اعلان سیستمی (Push) فعلاً فعال نیست. اعلان‌های داخل برنامه و پیام‌های داخل اپ همچنان کار می‌کنند. برای پوش سیستمی از اپ اندروید استفاده کنید.',
-                    style: TextStyle(
-                      fontFamily: AppTheme.fontFamily,
-                      fontSize: 11.sp,
-                      height: 1.45,
-                      color: isDark
-                          ? Colors.white.withValues(alpha: 0.85)
-                          : AppTheme.backgroundColor.withValues(alpha: 0.85),
-                    ),
+          Icon(icon, size: 20, color: t.textSecondary),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  style: GymTypography.bodyStrong.copyWith(
+                    color: t.textPrimary,
                   ),
                 ),
-                SizedBox(height: 12.h),
-              ],
-              // فعال‌سازی نوتیفیکیشن
-              _buildModernSwitchTile(
-                context: context,
-                isDark: isDark,
-                icon: LucideIcons.bell,
-                title: 'نوتیفیکیشن‌ها',
-                subtitle: kIsWeb
-                    ? 'ترجیح نمایش اعلان داخل برنامه'
-                    : 'دریافت اعلان‌های برنامه',
-                value: _notificationsEnabled,
-                onChanged: (value) {
-                  setState(() {
-                    _notificationsEnabled = value;
-                  });
-                  _saveSettings();
-                },
-              ),
-              SizedBox(height: 12.h),
-
-              // صدا
-              _buildModernSwitchTile(
-                context: context,
-                isDark: isDark,
-                icon: LucideIcons.volume2,
-                title: 'صدای اعلان',
-                subtitle: 'پخش صدا هنگام دریافت اعلان',
-                value: _soundEnabled,
-                onChanged: (value) {
-                  setState(() {
-                    _soundEnabled = value;
-                  });
-                  _saveSettings();
-                },
-              ),
-              SizedBox(height: 12.h),
-
-              _buildModernSwitchTile(
-                context: context,
-                isDark: isDark,
-                icon: LucideIcons.messageCircle,
-                title: 'صداهای گفتگو',
-                subtitle: 'صدای نرم ارسال و دریافت داخل چت',
-                value: _chatInAppSoundsEnabled,
-                onChanged: (value) {
-                  setState(() {
-                    _chatInAppSoundsEnabled = value;
-                  });
-                  _saveSettings();
-                },
-              ),
-              if (!kIsWeb) ...[
-                SizedBox(height: 12.h),
-
-                // لرزش
-                _buildModernSwitchTile(
-                  context: context,
-                  isDark: isDark,
-                  icon: LucideIcons.vibrate,
-                  title: 'لرزش',
-                  subtitle: 'فیدبک لمسی و لرزش اعلان',
-                  value: _vibrationEnabled,
-                  onChanged: (value) {
-                    setState(() {
-                      _vibrationEnabled = value;
-                    });
-                    _saveSettings();
-                  },
+                const SizedBox(height: 2),
+                Text(
+                  subtitle,
+                  style: GymTypography.meta.copyWith(color: t.textSecondary),
                 ),
               ],
-            ],
+            ),
           ),
-
-          SizedBox(height: 24.h),
-
-          // تنظیمات کش
-          _buildSection(
-            context: context,
-            isDark: isDark,
-            title: 'ذخیره‌سازی',
-            icon: LucideIcons.hardDrive,
-            children: [
-              if (kIsWeb)
-                Container(
-                  width: double.infinity,
-                  padding: EdgeInsets.all(12.w),
-                  margin: EdgeInsets.only(bottom: 12.h),
-                  decoration: BoxDecoration(
-                    color: AppTheme.goldColor.withValues(alpha: 0.1),
-                    borderRadius: BorderRadius.circular(12.r),
-                    border: Border.all(
-                      color: AppTheme.goldColor.withValues(alpha: 0.25),
-                    ),
-                  ),
-                  child: Text(
-                    'روی وب‌اپ، کش سنگین ویدیو/موزیک مثل اپ اندروید نیست. لاگین و داده‌های سبک در مرورگر می‌مانند؛ دانلود موزیک فایل را به Downloads مرورگر می‌فرستد.',
-                    style: TextStyle(
-                      fontFamily: AppTheme.fontFamily,
-                      fontSize: 11.sp,
-                      height: 1.45,
-                      color: isDark
-                          ? Colors.white.withValues(alpha: 0.85)
-                          : AppTheme.backgroundColor.withValues(alpha: 0.85),
-                    ),
-                  ),
-                )
-              else
-                Padding(
-                  padding: EdgeInsets.symmetric(horizontal: 0.w),
-                  child: const ComprehensiveCacheInfoWidget(),
-                ),
-            ],
-          ),
-
-          SizedBox(height: 24.h),
-
-          // درباره اپلیکیشن
-          _buildSection(
-            context: context,
-            isDark: isDark,
-            title: 'درباره',
-            icon: LucideIcons.info,
-            children: [
-              _buildModernListTile(
-                context: context,
-                isDark: isDark,
-                icon: LucideIcons.package,
-                title: 'نسخه اپلیکیشن',
-                subtitle: '1.0.0',
-                showChevron: false,
-              ),
-              SizedBox(height: 12.h),
-
-              _buildModernListTile(
-                context: context,
-                isDark: isDark,
-                icon: LucideIcons.shield,
-                title: 'حریم خصوصی',
-                subtitle: 'نحوه استفاده از داده‌هایت',
-                onTap: () => Navigator.pushNamed(context, '/privacy-policy'),
-              ),
-              SizedBox(height: 12.h),
-
-              _buildModernListTile(
-                context: context,
-                isDark: isDark,
-                icon: LucideIcons.fileText,
-                title: 'قوانین استفاده',
-                subtitle: 'شرایط و مسئولیت‌ها',
-                onTap: () => Navigator.pushNamed(context, '/terms-of-service'),
-              ),
-              SizedBox(height: 12.h),
-
-              _buildModernListTile(
-                context: context,
-                isDark: isDark,
-                icon: LucideIcons.bookOpen,
-                title: 'مجوزهای متن‌باز',
-                subtitle: 'پکیج‌های استفاده‌شده',
-                onTap: () =>
-                    Navigator.pushNamed(context, '/open-source-licenses'),
-              ),
-              SizedBox(height: 12.h),
-
-              _buildModernListTile(
-                context: context,
-                isDark: isDark,
-                icon: LucideIcons.sparkles,
-                title: 'درباره GymAI',
-                subtitle: 'درباره اپ · بازخورد و تماس',
-                onTap: () => Navigator.pushNamed(context, '/about-app'),
-              ),
-              SizedBox(height: 12.h),
-
-              _buildModernListTile(
-                context: context,
-                isDark: isDark,
-                icon: LucideIcons.phone,
-                title: 'ارتباط با ما',
-                subtitle: SupportLauncher.supportPhone.isNotEmpty
-                    ? SupportLauncher.supportPhone
-                    : '۰۹۹۱۶۳۹۰۷۶۷',
-                onTap: () => SupportLauncher.openBestContact(context),
-              ),
-            ],
-          ),
-
-          SizedBox(height: 32.h),
+          Switch(value: value, onChanged: onChanged),
         ],
       ),
     );
   }
+}
 
-  Widget _buildSection({
-    required BuildContext context,
-    required bool isDark,
-    required String title,
-    required IconData icon,
-    required List<Widget> children,
-  }) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        // هدر بخش
-        Padding(
-          padding: EdgeInsets.only(bottom: 16.h, right: 4.w),
-          child: Row(
-            textDirection: TextDirection.rtl,
-            children: [
-              Container(
-                padding: EdgeInsets.all(8.w),
-                decoration: BoxDecoration(
-                  color: AppTheme.goldColor.withValues(alpha: 0.15),
-                  borderRadius: BorderRadius.circular(10.r),
-                ),
-                child: Icon(icon, color: AppTheme.goldColor, size: 20.sp),
-              ),
-              SizedBox(width: 12.w),
-              Text(
-                title,
-                style: TextStyle(
-                  color: context.textColor,
-                  fontSize: 18.sp,
-                  fontWeight: FontWeight.w700,
-                  fontFamily: AppTheme.fontFamily,
-                ),
-              ),
-            ],
-          ),
-        ),
+class _NavRow extends StatelessWidget {
+  const _NavRow({
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    this.onTap,
+  });
 
-        // محتوای بخش
-        DecoratedBox(
-          decoration: BoxDecoration(
-            color: context.cardColor,
-            borderRadius: BorderRadius.circular(16.r),
-            border: Border.all(
-              color: isDark
-                  ? context.separatorColor
-                  : context.separatorColor.withValues(alpha: 0.5),
-            ),
-            boxShadow: isDark
-                ? [
-                    BoxShadow(
-                      color: Colors.black.withValues(alpha: 0.3),
-                      blurRadius: 8,
-                      offset: const Offset(0, 2),
-                    ),
-                  ]
-                : [
-                    BoxShadow(
-                      color: AppTheme.goldColor.withValues(alpha: 0.05),
-                      blurRadius: 12,
-                      offset: const Offset(0, 4),
-                    ),
-                  ],
-          ),
-          child: Column(
-            children: [
-              ...children.map(
-                (child) => Padding(
-                  padding: EdgeInsets.symmetric(horizontal: 16.w),
-                  child: child,
-                ),
-              ),
-              SizedBox(height: 16.h),
-            ],
-          ),
-        ),
-      ],
-    );
-  }
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final VoidCallback? onTap;
 
-  Widget _buildModernSwitchTile({
-    required BuildContext context,
-    required bool isDark,
-    required IconData icon,
-    required String title,
-    required String subtitle,
-    required bool value,
-    required ValueChanged<bool> onChanged,
-  }) {
-    return InkWell(
-      onTap: () => onChanged(!value),
-      borderRadius: BorderRadius.circular(12.r),
-      child: Padding(
-        padding: EdgeInsets.symmetric(vertical: 12.h),
-        child: Row(
-          textDirection: TextDirection.rtl,
-          children: [
-            // آیکون
-            Container(
-              width: 40.w,
-              height: 40.w,
-              decoration: BoxDecoration(
-                color: AppTheme.goldColor.withValues(alpha: 0.15),
-                borderRadius: BorderRadius.circular(10.r),
-              ),
-              child: Icon(icon, color: AppTheme.goldColor, size: 20.sp),
-            ),
-            SizedBox(width: 16.w),
-
-            // متن
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                textDirection: TextDirection.rtl,
-                children: [
-                  Text(
-                    title,
-                    style: TextStyle(
-                      color: context.textColor,
-                      fontSize: 15.sp,
-                      fontWeight: FontWeight.w600,
-                      fontFamily: AppTheme.fontFamily,
-                    ),
-                  ),
-                  SizedBox(height: 4.h),
-                  Text(
-                    subtitle,
-                    style: TextStyle(
-                      color: context.textSecondary,
-                      fontSize: 13.sp,
-                      fontFamily: AppTheme.fontFamily,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-
-            SizedBox(width: 12.w),
-
-            // سوییچ
-            Transform.scale(
-              scale: 0.9,
-              child: Switch(
-                value: value,
-                onChanged: onChanged,
-                activeThumbColor: AppTheme.goldColor,
-                activeTrackColor: AppTheme.goldColor.withValues(alpha: 0.3),
-                inactiveThumbColor: isDark
-                    ? Colors.grey[600]
-                    : Colors.grey[400],
-                inactiveTrackColor: isDark
-                    ? Colors.grey[800]
-                    : Colors.grey[300],
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildModernListTile({
-    required BuildContext context,
-    required bool isDark,
-    required IconData icon,
-    required String title,
-    required String subtitle,
-    VoidCallback? onTap,
-    bool showChevron = true,
-  }) {
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
     return InkWell(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(12.r),
       child: Padding(
-        padding: EdgeInsets.symmetric(vertical: 12.h),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
         child: Row(
           textDirection: TextDirection.rtl,
           children: [
-            // آیکون
-            Container(
-              width: 40.w,
-              height: 40.w,
-              decoration: BoxDecoration(
-                color: AppTheme.goldColor.withValues(alpha: 0.15),
-                borderRadius: BorderRadius.circular(10.r),
-              ),
-              child: Icon(icon, color: AppTheme.goldColor, size: 20.sp),
-            ),
-            SizedBox(width: 16.w),
-
-            // متن
+            Icon(icon, size: 20, color: t.textSecondary),
+            const SizedBox(width: 12),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
-                textDirection: TextDirection.rtl,
                 children: [
                   Text(
                     title,
-                    style: TextStyle(
-                      color: context.textColor,
-                      fontSize: 15.sp,
-                      fontWeight: FontWeight.w600,
-                      fontFamily: AppTheme.fontFamily,
+                    style: GymTypography.bodyStrong.copyWith(
+                      color: t.textPrimary,
                     ),
                   ),
-                  SizedBox(height: 4.h),
+                  const SizedBox(height: 2),
                   Text(
                     subtitle,
-                    style: TextStyle(
-                      color: context.textSecondary,
-                      fontSize: 13.sp,
-                      fontFamily: AppTheme.fontFamily,
+                    style: GymTypography.meta.tabular.copyWith(
+                      color: t.textSecondary,
                     ),
                   ),
                 ],
               ),
             ),
-
-            SizedBox(width: 12.w),
-
-            // فلش
-            if (showChevron)
-              Icon(
-                LucideIcons.chevronLeft,
-                color: context.textSecondary,
-                size: 20.sp,
-              ),
+            if (onTap != null)
+              Icon(LucideIcons.chevronLeft, size: 18, color: t.textTertiary),
           ],
         ),
       ),
-    );
-  }
-
-  void _showLanguageDialog() {
-    showDialog<void>(
-      context: context,
-      builder: (context) {
-        return Dialog(
-          backgroundColor: context.cardColor,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(20.r),
-            side: BorderSide(
-              color: AppTheme.goldColor.withValues(alpha: 0.3),
-              width: 1.5,
-            ),
-          ),
-          child: Container(
-            padding: EdgeInsets.all(24.w),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              textDirection: TextDirection.rtl,
-              children: [
-                // هدر
-                Row(
-                  textDirection: TextDirection.rtl,
-                  children: [
-                    Container(
-                      padding: EdgeInsets.all(8.w),
-                      decoration: BoxDecoration(
-                        color: AppTheme.goldColor.withValues(alpha: 0.15),
-                        borderRadius: BorderRadius.circular(10.r),
-                      ),
-                      child: Icon(
-                        LucideIcons.languages,
-                        color: AppTheme.goldColor,
-                        size: 20.sp,
-                      ),
-                    ),
-                    SizedBox(width: 12.w),
-                    Text(
-                      'انتخاب زبان',
-                      style: TextStyle(
-                        color: context.textColor,
-                        fontSize: 20.sp,
-                        fontWeight: FontWeight.w700,
-                        fontFamily: AppTheme.fontFamily,
-                      ),
-                    ),
-                  ],
-                ),
-                SizedBox(height: 24.h),
-
-                // گزینه‌های زبان
-                ...['فارسی', 'English', 'العربية'].map((lang) {
-                  final displayName = {
-                    'فارسی': 'فارسی',
-                    'English': 'انگلیسی',
-                    'العربية': 'عربی',
-                  }[lang]!;
-                  final isSelected = _language == lang;
-
-                  return InkWell(
-                    onTap: () {
-                      setState(() {
-                        _language = lang;
-                      });
-                      Navigator.pop(context);
-                      _saveSettings();
-                    },
-                    borderRadius: BorderRadius.circular(12.r),
-                    child: Container(
-                      margin: EdgeInsets.only(bottom: 8.h),
-                      padding: EdgeInsets.all(16.w),
-                      decoration: BoxDecoration(
-                        color: isSelected
-                            ? AppTheme.goldColor.withValues(alpha: 0.15)
-                            : Colors.transparent,
-                        borderRadius: BorderRadius.circular(12.r),
-                        border: Border.all(
-                          color: isSelected
-                              ? AppTheme.goldColor
-                              : context.separatorColor.withValues(alpha: 0.3),
-                          width: isSelected ? 1.5 : 1,
-                        ),
-                      ),
-                      child: Row(
-                        textDirection: TextDirection.rtl,
-                        children: [
-                          Expanded(
-                            child: Text(
-                              displayName,
-                              style: TextStyle(
-                                color: isSelected
-                                    ? AppTheme.goldColor
-                                    : context.textColor,
-                                fontSize: 16.sp,
-                                fontWeight: isSelected
-                                    ? FontWeight.w700
-                                    : FontWeight.w500,
-                                fontFamily: AppTheme.fontFamily,
-                              ),
-                            ),
-                          ),
-                          if (isSelected)
-                            Icon(
-                              LucideIcons.check,
-                              color: AppTheme.goldColor,
-                              size: 20.sp,
-                            ),
-                        ],
-                      ),
-                    ),
-                  );
-                }),
-
-                SizedBox(height: 16.h),
-
-                // دکمه انصراف
-                SizedBox(
-                  width: double.infinity,
-                  child: TextButton(
-                    onPressed: () => Navigator.pop(context),
-                    style: TextButton.styleFrom(
-                      padding: EdgeInsets.symmetric(vertical: 12.h),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12.r),
-                      ),
-                    ),
-                    child: Text(
-                      'انصراف',
-                      style: TextStyle(
-                        color: context.textSecondary,
-                        fontSize: 15.sp,
-                        fontWeight: FontWeight.w600,
-                        fontFamily: AppTheme.fontFamily,
-                      ),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        );
-      },
     );
   }
 }

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:gymaipro/design_system/theme/gym_motion.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 /// Navigation constants and configurations for the GymAI app
@@ -65,24 +66,24 @@ class NavigationConstants {
   static const String favoriteFoodsRoute = '/favorite-foods';
 
   // Animation durations
-  static const Duration pageTransitionDuration = Duration(milliseconds: 300);
-  static const Duration navItemAnimationDuration = Duration(milliseconds: 200);
-  static const Duration logoAnimationDuration = Duration(milliseconds: 500);
+  static const Duration pageTransitionDuration = GymMotion.standardDuration;
+  static const Duration navItemAnimationDuration = GymMotion.interactive;
+  static const Duration logoAnimationDuration = GymMotion.emphasizedDuration;
 
   // Animation curves
-  static const Curve pageTransitionCurve = Curves.easeInOut;
-  static const Curve navItemAnimationCurve = Curves.easeInOut;
+  static const Curve pageTransitionCurve = GymMotion.curve;
+  static const Curve navItemAnimationCurve = GymMotion.curve;
 
   // Bottom navigation dimensions
-  static const double bottomNavHeight = 96;
-  static const double centralButtonSize = 56;
+  static const double bottomNavHeight = 60;
+  static const double centralButtonSize = 40;
   static const double navItemIconSize = 20;
-  static const double navItemFontSize = 10;
+  static const double navItemFontSize = 12.5;
 
   // Spacing and padding
   static const double navItemPadding = 8;
-  static const double navItemSpacing = 4;
-  static const double centralButtonPadding = 15;
+  static const double navItemSpacing = 3;
+  static const double centralButtonPadding = 10;
 
   // Action card configurations
   static const double actionCardPadding = 20;
@@ -95,19 +96,19 @@ class NavigationConstants {
     'program_builder': {
       'title': 'ساخت برنامه',
       'subtitle': 'برنامه تمرین جدید بسازید',
-      'icon': Icons.fitness_center,
+      'icon': LucideIcons.dumbbell,
       'route': workoutProgramBuilderRoute,
     },
     'workout_log': {
       'title': 'ثبت برنامه تمرینی',
       'subtitle': 'تمرینات خود را ثبت کنید',
-      'icon': Icons.edit_note,
+      'icon': LucideIcons.clipboardCheck,
       'route': workoutLogRoute,
     },
     'exercise_list': {
       'title': 'لیست تمرینات',
       'subtitle': 'مشاهده تمام تمرینات',
-      'icon': Icons.list_alt,
+      'icon': LucideIcons.list,
       'route': exerciseListRoute,
     },
   };
@@ -117,25 +118,25 @@ class NavigationConstants {
     'meal_plan_builder': {
       'title': 'ساخت برنامه غذایی',
       'subtitle': 'برنامه غذایی جدید بسازید',
-      'icon': Icons.restaurant_menu,
+      'icon': LucideIcons.utensils,
       'route': mealPlanBuilderRoute,
     },
     'meal_log': {
       'title': 'ثبت برنامه غذایی',
       'subtitle': 'غذاهای خود را ثبت کنید',
-      'icon': Icons.edit_note,
+      'icon': LucideIcons.clipboardCheck,
       'route': mealLogRoute,
     },
     'food_list': {
       'title': 'لیست غذاها',
       'subtitle': 'مشاهده تمام غذاها',
-      'icon': Icons.list_alt,
+      'icon': LucideIcons.list,
       'route': foodListRoute,
     },
     'favorite_foods': {
       'title': 'غذاهای مورد علاقه',
       'subtitle': 'غذاهای مورد علاقه شما',
-      'icon': Icons.favorite,
+      'icon': LucideIcons.heart,
       'route': favoriteFoodsRoute,
     },
   };

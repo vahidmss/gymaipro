@@ -12,6 +12,13 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:shamsi_date/shamsi_date.dart';
 import 'package:gymaipro/core/backend_client.dart';
+import 'package:gymaipro/core/errors/gym_error_copy.dart';
+import 'package:gymaipro/design_system/components/gym_segmented_control.dart';
+import 'package:gymaipro/design_system/theme/gym_motion.dart';
+import 'package:gymaipro/design_system/theme/gym_numbers.dart';
+import 'package:gymaipro/design_system/theme/gym_radius.dart';
+import 'package:gymaipro/design_system/theme/gym_tokens.dart';
+import 'package:gymaipro/design_system/theme/gym_typography.dart';
 
 import 'package:gymaipro/my_club/services/confidential_user_info_service.dart';
 import 'package:gymaipro/meal_log/widgets/nutrition_goal_sheet.dart';
@@ -222,6 +229,7 @@ class _ConfidentialUserInfoScreenState
 
     if (ok) {
       // نمایش feedback موفق با SnackBar
+      final t = context.tokens;
       unawaited(HapticFeedback.lightImpact());
       ScaffoldMessenger.of(context).hideCurrentSnackBar();
       ScaffoldMessenger.of(context).showSnackBar(
@@ -230,35 +238,23 @@ class _ConfidentialUserInfoScreenState
             textDirection: TextDirection.rtl,
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(
-                LucideIcons.checkCircle,
-                color: Colors.green.shade700,
-                size: 20.sp,
-              ),
-              SizedBox(width: 12.w),
+              Icon(LucideIcons.circleCheck, color: t.success.fg, size: 18),
+              SizedBox(width: 10.w),
               Text(
                 'ذخیره شد',
-                style: TextStyle(
-                  fontFamily: AppTheme.fontFamily,
-                  color: Colors.green.shade900,
-                  fontSize: 14.sp,
-                  fontWeight: FontWeight.w600,
-                ),
+                style: GymTypography.metaStrong.copyWith(color: t.success.fg),
               ),
             ],
           ),
-          backgroundColor: Colors.green.shade50,
+          backgroundColor: t.success.bg,
           behavior: SnackBarBehavior.floating,
           duration: const Duration(seconds: 2),
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(12.r),
-            side: BorderSide(
-              color: Colors.green.withValues(alpha: 0.4),
-              width: 1.5,
-            ),
+            borderRadius: GymRadius.radiusSm,
+            side: BorderSide(color: t.success.border),
           ),
           margin: EdgeInsets.all(16.w),
-          elevation: 4,
+          elevation: 0,
         ),
       );
     } else {
@@ -544,7 +540,19 @@ class _ConfidentialUserInfoScreenState
             children: [
               Expanded(
                 child: ElevatedButton(
-                  onPressed: () => Navigator.of(context).pop(),
+                  onPressed: () {
+                    if (widget.embedded) {
+                      setState(() => _agreeChecked = false);
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(
+                          content: Text('تأیید رضایت‌نامه لغو شد'),
+                          duration: Duration(seconds: 2),
+                        ),
+                      );
+                    } else if (Navigator.of(context).canPop()) {
+                      Navigator.of(context).pop();
+                    }
+                  },
                   style: ElevatedButton.styleFrom(
                     backgroundColor: context.textSecondary,
                     foregroundColor: context.backgroundColor,
@@ -641,110 +649,21 @@ class _ConfidentialUserInfoScreenState
 
   /// ساخت محتوای اصلی
   Widget _buildMainContent() {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final t = context.tokens;
     return SingleChildScrollView(
-      padding: EdgeInsets.all(12.w),
+      padding: EdgeInsets.all(16.w),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // هدر اصلی
-          Container(
-            width: double.infinity,
-            padding: EdgeInsets.all(12.w),
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                colors: isDark
-                    ? [
-                        AppTheme.goldColor.withValues(alpha: 0.15),
-                        AppTheme.goldColor.withValues(alpha: 0.1),
-                      ]
-                    : [
-                        AppTheme.lightGoldGradient.withValues(alpha: 0.3),
-                        AppTheme.lightGoldGradient.withValues(alpha: 0.2),
-                      ],
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-              ),
-              borderRadius: BorderRadius.circular(10.r),
-              border: Border.all(
-                color: AppTheme.goldColor.withValues(alpha: 0.3),
-              ),
-            ),
-            child: Column(
-              children: [
-                Icon(
-                  LucideIcons.shield,
-                  size: 32.sp,
-                  color: AppTheme.goldColor,
-                ),
-                SizedBox(height: 6.h),
-                Text(
-                  'اطلاعات محرمانه',
-                  style: TextStyle(
-                    color: context.textColor,
-                    fontSize: 18.sp,
-                    fontWeight: FontWeight.bold,
-                    fontFamily: AppTheme.fontFamily,
-                  ),
-                ),
-                SizedBox(height: 4.h),
-                Text(
-                  'مدیریت اطلاعات شخصی و حساس شما',
-                  style: TextStyle(
-                    color: context.textSecondary,
-                    fontSize: 12.sp,
-                    fontFamily: AppTheme.fontFamily,
-                  ),
-                ),
-              ],
-            ),
+          Text(
+            'اطلاعات محرمانه',
+            style: GymTypography.heading.copyWith(color: t.textPrimary),
           ),
-
-          SizedBox(height: 16.h),
-
-          // تیپس راهنما
-          Container(
-            width: double.infinity,
-            padding: EdgeInsets.all(12.w),
-            decoration: BoxDecoration(
-              color: isDark
-                  ? Colors.blue.withValues(alpha: 0.15)
-                  : Colors.blue.withValues(alpha: 0.1),
-              borderRadius: BorderRadius.circular(12.r),
-              border: Border.all(
-                color: Colors.blue.withValues(alpha: 0.3),
-                width: 1.5,
-              ),
-            ),
-            child: Row(
-              textDirection: TextDirection.rtl,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Container(
-                  padding: EdgeInsets.all(4.w),
-                  decoration: BoxDecoration(
-                    color: Colors.blue.withValues(alpha: 0.2),
-                    borderRadius: BorderRadius.circular(6.r),
-                  ),
-                  child: Icon(LucideIcons.info, color: Colors.blue, size: 16.sp),
-                ),
-                SizedBox(width: 12.w),
-                Expanded(
-                  child: Text(
-                    'هرچه دقیق‌تر و شفاف‌تر توضیح بدهید، اطلاعات دقیق‌تری '
-                    'به مربی‌تان منتقل می‌شود و تصمیم‌گیری او بهتر خواهد بود.',
-                    style: TextStyle(
-                      color: Colors.blue.shade700,
-                      fontSize: 12.sp,
-                      fontFamily: AppTheme.fontFamily,
-                      height: 1.5,
-                    ),
-                  ),
-                ),
-              ],
-            ),
+          SizedBox(height: 4.h),
+          Text(
+            'هرچه دقیق‌تر و شفاف‌تر بنویسید، مربی تصمیم دقیق‌تری برای برنامه شما می‌گیرد.',
+            style: GymTypography.meta.copyWith(color: t.textSecondary),
           ),
-
           SizedBox(height: 16.h),
 
           // اطلاعات سلامت (بازشونده)
@@ -787,75 +706,61 @@ class _ConfidentialUserInfoScreenState
     required String title,
     required Widget child,
   }) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final t = context.tokens;
     final isExpanded = _expansionStates[key] ?? false;
+    final animDuration = GymMotion.durationOf(
+      context,
+      GymMotion.standardDuration,
+    );
+    final animCurve = GymMotion.curveOf(context);
+
     return AnimatedContainer(
-      duration: const Duration(milliseconds: 300),
-      curve: Curves.easeInOut,
+      duration: animDuration,
+      curve: animCurve,
       margin: EdgeInsets.only(bottom: 12.h),
       decoration: BoxDecoration(
-        color: isExpanded
-            ? (isDark
-                  ? AppTheme.goldColor.withValues(alpha: 0.08)
-                  : AppTheme.goldColor.withValues(alpha: 0.05))
-            : context.cardColor,
-        borderRadius: BorderRadius.circular(12.r),
+        color: t.surface,
+        borderRadius: GymRadius.radiusMd,
         border: Border.all(
-          color: isExpanded
-              ? AppTheme.goldColor
-              : AppTheme.goldColor.withValues(alpha: 0.2),
-          width: isExpanded ? 2 : 1,
+          color: isExpanded ? t.accentBorder : t.borderSubtle,
         ),
-        boxShadow: isExpanded
-            ? [
-                BoxShadow(
-                  color: AppTheme.goldColor.withValues(alpha: 0.15),
-                  blurRadius: 8.r,
-                  offset: Offset(0, 2.h),
-                ),
-              ]
-            : [
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: isDark ? 0.1 : 0.05),
-                  blurRadius: 2.r,
-                  offset: Offset(0, 1.h),
-                ),
-              ],
       ),
       child: Theme(
         data: Theme.of(context).copyWith(
           dividerColor: Colors.transparent,
-          splashColor: AppTheme.goldColor.withValues(alpha: 0.1),
-          highlightColor: AppTheme.goldColor.withValues(alpha: 0.05),
+          splashColor: t.accentSoft,
+          highlightColor: t.accentSoft,
         ),
         child: ExpansionTile(
           initiallyExpanded: isExpanded,
-          iconColor: AppTheme.goldColor,
-          collapsedIconColor: AppTheme.goldColor,
-          tilePadding: EdgeInsets.symmetric(horizontal: 16.w, vertical: 8.h),
+          iconColor: t.inkAccent,
+          collapsedIconColor: t.textSecondary,
+          tilePadding: EdgeInsets.symmetric(horizontal: 16.w, vertical: 6.h),
           childrenPadding: EdgeInsets.fromLTRB(16.w, 0, 16.w, 16.h),
           title: Row(
             children: [
-              AnimatedContainer(
-                duration: const Duration(milliseconds: 200),
-                padding: EdgeInsets.all(6.w),
+              Container(
+                width: 34,
+                height: 34,
                 decoration: BoxDecoration(
-                  color: isExpanded
-                      ? AppTheme.goldColor.withValues(alpha: 0.25)
-                      : AppTheme.goldColor.withValues(alpha: 0.15),
-                  borderRadius: BorderRadius.circular(8.r),
+                  color: isExpanded ? t.accentSoft : t.neutralFill,
+                  borderRadius: GymRadius.radiusSm,
+                  border: Border.all(
+                    color: isExpanded ? t.accentBorder : t.borderSubtle,
+                  ),
                 ),
-                child: Icon(icon, color: AppTheme.goldColor, size: 16.sp),
+                child: Icon(
+                  icon,
+                  color: isExpanded ? t.inkAccent : t.textSecondary,
+                  size: 16,
+                ),
               ),
               SizedBox(width: 12.w),
               Expanded(
                 child: Text(
                   title,
-                  style: TextStyle(
-                    color: context.textColor,
-                    fontWeight: isExpanded ? FontWeight.bold : FontWeight.w600,
-                    fontSize: 16.sp,
-                    fontFamily: AppTheme.fontFamily,
+                  style: GymTypography.bodyStrong.copyWith(
+                    color: t.textPrimary,
                   ),
                 ),
               ),
@@ -863,8 +768,8 @@ class _ConfidentialUserInfoScreenState
           ),
           children: [
             AnimatedSize(
-              duration: const Duration(milliseconds: 300),
-              curve: Curves.easeInOut,
+              duration: animDuration,
+              curve: animCurve,
               child: child,
             ),
           ],
@@ -1122,18 +1027,17 @@ class _ConfidentialUserInfoScreenState
 
   /// آلبوم عکس‌ها + تیک نمایش برای مربی
   Widget _buildAlbumSection() {
+    final t = context.tokens;
     final canAdd = _canAddNewPhoto();
     final remainingDays = _daysUntilNextPhoto();
 
     return Container(
-      margin: EdgeInsets.only(bottom: 10.h),
-      padding: EdgeInsets.all(10.w),
+      margin: EdgeInsets.only(bottom: 12.h),
+      padding: EdgeInsets.all(16.w),
       decoration: BoxDecoration(
-        color: context.cardColor,
-        borderRadius: BorderRadius.circular(10.r),
-        border: Border.all(
-          color: AppTheme.goldColor.withValues(alpha: 0.2),
-        ),
+        color: t.surface,
+        borderRadius: GymRadius.radiusMd,
+        border: Border.all(color: t.borderSubtle),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1141,43 +1045,37 @@ class _ConfidentialUserInfoScreenState
           Row(
             children: [
               Container(
-                padding: EdgeInsets.all(4.w),
+                width: 34,
+                height: 34,
                 decoration: BoxDecoration(
-                  color: AppTheme.goldColor.withValues(alpha: 0.15),
-                  borderRadius: BorderRadius.circular(6.r),
+                  color: t.accentSoft,
+                  borderRadius: GymRadius.radiusSm,
+                  border: Border.all(color: t.accentBorder),
                 ),
-                child: Icon(
-                  LucideIcons.camera,
-                  color: AppTheme.goldColor,
-                  size: 14.sp,
-                ),
+                child: Icon(LucideIcons.camera, color: t.inkAccent, size: 16),
               ),
-              SizedBox(width: 8.w),
+              SizedBox(width: 10.w),
               Expanded(
                 child: Text(
                   'آلبوم عکس‌ها',
-                  style: TextStyle(
-                    color: context.textColor,
-                    fontWeight: FontWeight.bold,
-                    fontSize: 15.sp,
-                    fontFamily: AppTheme.fontFamily,
+                  style: GymTypography.bodyStrong.copyWith(
+                    color: t.textPrimary,
                   ),
                 ),
               ),
             ],
           ),
-          SizedBox(height: 8.h),
+          SizedBox(height: 12.h),
 
-          // انتخاب نوع عکس (کشویی/تب‌گونه)
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: Row(
-              children: [
-                _buildTypeChip(_PhotoType.front, 'جلو'),
-                _buildTypeChip(_PhotoType.back, 'پشت'),
-                _buildTypeChip(_PhotoType.side, 'کنار'),
-              ],
-            ),
+          GymSegmentedControl<_PhotoType>(
+            compact: true,
+            selected: _selectedType,
+            onChanged: (type) => setState(() => _selectedType = type),
+            options: const [
+              GymSegmentOption(value: _PhotoType.front, label: 'جلو'),
+              GymSegmentOption(value: _PhotoType.back, label: 'پشت'),
+              GymSegmentOption(value: _PhotoType.side, label: 'کنار'),
+            ],
           ),
 
           SizedBox(height: 8.h),
@@ -1195,45 +1093,35 @@ class _ConfidentialUserInfoScreenState
               if (ok) {
                 setState(() => _photosVisibleToTrainer = newVal);
               } else {
+                final tokens = context.tokens;
                 ScaffoldMessenger.of(context).showSnackBar(
                   SnackBar(
                     content: Text(
                       'ثبت تغییرات ناموفق بود',
-                      style: TextStyle(
-                        fontFamily: AppTheme.fontFamily,
-                        color: context.textColor,
+                      style: GymTypography.meta.copyWith(
+                        color: tokens.textPrimary,
                       ),
                     ),
-                    backgroundColor: context.cardColor,
+                    backgroundColor: tokens.surfaceElevated,
                     behavior: SnackBarBehavior.floating,
                     shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12.r),
-                      side: BorderSide(
-                        color: AppTheme.errorColor.withValues(alpha: 0.3),
-                      ),
+                      borderRadius: GymRadius.radiusSm,
+                      side: BorderSide(color: tokens.danger.border),
                     ),
                   ),
                 );
               }
             },
             controlAffinity: ListTileControlAffinity.leading,
-            activeColor: AppTheme.goldColor,
+            activeColor: t.accent,
+            checkColor: t.onAccent,
             title: Text(
               'قابل نمایش برای مربی',
-              style: TextStyle(
-                color: context.textColor,
-                fontSize: 13.sp,
-                fontWeight: FontWeight.w600,
-                fontFamily: AppTheme.fontFamily,
-              ),
+              style: GymTypography.metaStrong.copyWith(color: t.textPrimary),
             ),
             subtitle: Text(
               'می‌توانید هر زمان این گزینه را تغییر دهید',
-              style: TextStyle(
-                color: context.textSecondary,
-                fontSize: 11.sp,
-                fontFamily: AppTheme.fontFamily,
-              ),
+              style: GymTypography.meta.copyWith(color: t.textSecondary),
             ),
             contentPadding: EdgeInsets.zero,
           ),
@@ -1241,50 +1129,39 @@ class _ConfidentialUserInfoScreenState
           // نکته درباره مات‌سازی صورت
           Container(
             width: double.infinity,
-            padding: EdgeInsets.all(8.w),
+            padding: EdgeInsets.all(10.w),
             decoration: BoxDecoration(
-              color: Colors.orange.withValues(alpha: 0.15),
-              borderRadius: BorderRadius.circular(8.r),
-              border: Border.all(
-                color: Colors.orange.withValues(alpha: 0.3),
-              ),
+              color: t.warning.bg,
+              borderRadius: GymRadius.radiusSm,
+              border: Border.all(color: t.warning.border),
             ),
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Icon(LucideIcons.info, color: Colors.orange, size: 14.sp),
-                SizedBox(width: 6.w),
+                Icon(LucideIcons.info, color: t.warning.fg, size: 16),
+                SizedBox(width: 8.w),
                 Expanded(
                   child: Text(
-                    'برای حفظ حریم خصوصی، صورت خود را تا حد امکان '
-                    'مات یا برش دهید.',
-                    style: TextStyle(
-                      color: Colors.orange,
-                      fontSize: 11.sp,
-                      fontFamily: AppTheme.fontFamily,
-                    ),
+                    'برای حفظ حریم خصوصی، صورت خود را تا حد امکان مات یا برش دهید.',
+                    style: GymTypography.meta.copyWith(color: t.warning.fg),
                   ),
                 ),
               ],
             ),
           ),
 
-          SizedBox(height: 8.h),
+          SizedBox(height: 10.h),
 
           if (!canAdd)
             Padding(
               padding: EdgeInsets.only(bottom: 8.h),
               child: Text(
-                'تا $remainingDays روز دیگر می‌توانید عکس جدید اضافه کنید',
-                style: TextStyle(
-                  color: context.textSecondary,
-                  fontSize: 11.sp,
-                  fontFamily: AppTheme.fontFamily,
-                ),
+                'تا ${GymNumbers.integer(remainingDays)} روز دیگر می‌توانید عکس جدید اضافه کنید',
+                style: GymTypography.meta
+                    .copyWith(color: t.textSecondary)
+                    .tabular,
               ),
             ),
-
-          SizedBox(height: 8.h),
 
           // گرید عکس‌ها (نوع منتخب) + مربع افزودن
           GridView.builder(
@@ -1312,60 +1189,6 @@ class _ConfidentialUserInfoScreenState
             },
           ),
         ],
-      ),
-    );
-  }
-
-  /// ساخت چیپ نوع عکس
-  Widget _buildTypeChip(_PhotoType type, String label) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final bool selected = _selectedType == type;
-    return Padding(
-      padding: EdgeInsets.only(right: 8.w),
-      child: DecoratedBox(
-        decoration: selected
-            ? BoxDecoration(
-                borderRadius: BorderRadius.circular(20.r),
-                boxShadow: [
-                  BoxShadow(
-                    color: AppTheme.goldColor.withValues(alpha: 0.4),
-                    blurRadius: 8.r,
-                    offset: Offset(0, 2.h),
-                  ),
-                ],
-              )
-            : const BoxDecoration(),
-        child: ChoiceChip(
-          label: Text(
-            label,
-            style: TextStyle(
-              fontSize: 11.sp,
-              fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-              fontFamily: AppTheme.fontFamily,
-            ),
-          ),
-          selected: selected,
-          onSelected: (_) => setState(() => _selectedType = type),
-          selectedColor: AppTheme.goldColor,
-          backgroundColor: isDark
-              ? context.veryDarkBackground
-              : context.cardColor,
-          labelStyle: TextStyle(
-            color: selected
-                ? (isDark ? Colors.white : AppTheme.onGoldColor)
-                : context.textSecondary,
-            fontSize: 11.sp,
-          ),
-          shape: StadiumBorder(
-            side: BorderSide(
-              color: selected
-                  ? AppTheme.goldColor
-                  : AppTheme.goldColor.withValues(alpha: 0.3),
-              width: selected ? 2 : 1,
-            ),
-          ),
-          padding: EdgeInsets.symmetric(horizontal: 12.w, vertical: 6.h),
-        ),
       ),
     );
   }
@@ -1741,13 +1564,14 @@ class _ConfidentialUserInfoScreenState
 
       final userId = GymBackend.instance.client.auth.currentUser?.id;
       if (userId == null) {
+        final t = context.tokens;
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
+          SnackBar(
             content: Text(
               'برای آپلود لازم است وارد حساب شوید',
-              style: TextStyle(fontFamily: AppTheme.fontFamily),
+              style: GymTypography.meta.copyWith(color: Colors.white),
             ),
-            backgroundColor: Colors.red,
+            backgroundColor: t.danger.fg,
           ),
         );
         return;
@@ -1781,13 +1605,17 @@ class _ConfidentialUserInfoScreenState
           unawaited(Navigator.of(context, rootNavigator: true).maybePop());
         }
         if (mounted) {
+          final t = context.tokens;
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
               content: Text(
-                'آپلود ناموفق بود. دوباره تلاش کنید.',
-                style: const TextStyle(fontFamily: AppTheme.fontFamily),
+                GymErrorCopy.from(
+                  e,
+                  fallback: 'آپلود ناموفق بود؛ دوباره تلاش کنید.',
+                ),
+                style: GymTypography.meta.copyWith(color: Colors.white),
               ),
-              backgroundColor: Colors.red,
+              backgroundColor: t.danger.fg,
             ),
           );
         }
@@ -1824,19 +1652,18 @@ class _ConfidentialUserInfoScreenState
           _lastPhotoAt[_selectedType] = now;
         });
       } else {
+        final t = context.tokens;
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: const Text(
+            content: Text(
               'ثبت عکس در دیتابیس ناموفق بود',
-              style: TextStyle(fontFamily: AppTheme.fontFamily),
+              style: GymTypography.meta.copyWith(color: t.textPrimary),
             ),
-            backgroundColor: context.cardColor,
+            backgroundColor: t.surfaceElevated,
             behavior: SnackBarBehavior.floating,
             shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(12.r),
-              side: BorderSide(
-                color: Colors.red.withValues(alpha: 0.3),
-              ),
+              borderRadius: GymRadius.radiusSm,
+              side: BorderSide(color: t.danger.border),
             ),
           ),
         );
@@ -1845,19 +1672,22 @@ class _ConfidentialUserInfoScreenState
       if (mounted) {
         unawaited(Navigator.of(context, rootNavigator: true).maybePop());
       }
+      if (!mounted) return;
+      final t = context.tokens;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            'خطا در انتخاب یا آپلود عکس: $e',
-            style: const TextStyle(fontFamily: AppTheme.fontFamily),
+            GymErrorCopy.from(
+              e,
+              fallback: 'انتخاب یا آپلود عکس ممکن نشد؛ دوباره تلاش کنید.',
+            ),
+            style: GymTypography.meta.copyWith(color: t.textPrimary),
           ),
-          backgroundColor: context.cardColor,
+          backgroundColor: t.surfaceElevated,
           behavior: SnackBarBehavior.floating,
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(12.r),
-            side: BorderSide(
-              color: Colors.red.withValues(alpha: 0.3),
-            ),
+            borderRadius: GymRadius.radiusSm,
+            side: BorderSide(color: t.danger.border),
           ),
         ),
       );
@@ -2322,44 +2152,48 @@ class _ImageProcessingDialogState extends State<_ImageProcessingDialog> {
                       Row(
                         children: [
                           Expanded(
-                            child: ElevatedButton.icon(
+                            child: OutlinedButton.icon(
                               onPressed: _clearStrokes,
-                              icon: Icon(LucideIcons.eraser, size: 16.sp),
+                              icon: const Icon(LucideIcons.eraser, size: 16),
                               label: Text(
                                 'پاک کردن',
-                                style: TextStyle(
-                                  fontSize: 15.sp,
-                                  fontWeight: FontWeight.w600,
-                                  fontFamily: AppTheme.fontFamily,
+                                style: GymTypography.metaStrong.copyWith(
+                                  color: context.tokens.warning.fg,
                                 ),
                               ),
-                              style: ElevatedButton.styleFrom(
-                                backgroundColor: Colors.orange,
-                                foregroundColor: Colors.white,
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(12.r),
+                              style: OutlinedButton.styleFrom(
+                                foregroundColor: context.tokens.warning.fg,
+                                backgroundColor: context.tokens.warning.bg,
+                                side: BorderSide(
+                                  color: context.tokens.warning.border,
+                                ),
+                                minimumSize: const Size(0, 44),
+                                shape: const RoundedRectangleBorder(
+                                  borderRadius: GymRadius.radiusSm,
                                 ),
                               ),
                             ),
                           ),
                           SizedBox(width: 8.w),
                           Expanded(
-                            child: ElevatedButton.icon(
+                            child: OutlinedButton.icon(
                               onPressed: _resetImage,
-                              icon: Icon(LucideIcons.rotateCcw, size: 16.sp),
+                              icon: const Icon(LucideIcons.rotateCcw, size: 16),
                               label: Text(
                                 'بازنشانی',
-                                style: TextStyle(
-                                  fontSize: 15.sp,
-                                  fontWeight: FontWeight.w600,
-                                  fontFamily: AppTheme.fontFamily,
+                                style: GymTypography.metaStrong.copyWith(
+                                  color: context.tokens.info.fg,
                                 ),
                               ),
-                              style: ElevatedButton.styleFrom(
-                                backgroundColor: Colors.blue,
-                                foregroundColor: Colors.white,
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(12.r),
+                              style: OutlinedButton.styleFrom(
+                                foregroundColor: context.tokens.info.fg,
+                                backgroundColor: context.tokens.info.bg,
+                                side: BorderSide(
+                                  color: context.tokens.info.border,
+                                ),
+                                minimumSize: const Size(0, 44),
+                                shape: const RoundedRectangleBorder(
+                                  borderRadius: GymRadius.radiusSm,
                                 ),
                               ),
                             ),

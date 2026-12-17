@@ -1,12 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:gymaipro/design_system/theme/gym_motion.dart';
 
-/// Scale-in entrance animation.
+/// Scale-in entrance animation respecting platform reduced-motion settings.
 class GymScaleIn extends StatelessWidget {
-  const GymScaleIn({
+  const new({
     required this.child,
-    this.duration = GymMotion.fast,
-    this.curve = GymMotion.enter,
+    this.duration = GymMotion.standardDuration,
+    this.curve = GymMotion.curve,
     this.beginScale = 0.94,
     super.key,
   });
@@ -18,10 +18,19 @@ class GymScaleIn extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (GymMotion.reduceMotion(context)) {
+      return child;
+    }
+
+    final effectiveDuration = GymMotion.durationOf(context, duration);
+    if (effectiveDuration == Duration.zero) {
+      return child;
+    }
+
     return TweenAnimationBuilder<double>(
       tween: Tween<double>(begin: beginScale, end: 1),
-      duration: duration,
-      curve: curve,
+      duration: effectiveDuration,
+      curve: GymMotion.curveOf(context, curve),
       builder: (context, value, child) {
         return Transform.scale(scale: value, child: child);
       },

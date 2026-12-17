@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:gymaipro/services/simple_profile_service.dart';
+import 'package:gymaipro/design_system/theme/gym_tokens.dart';
+import 'package:gymaipro/design_system/theme/gym_typography.dart';
 import 'package:gymaipro/theme/app_theme.dart';
 import 'package:gymaipro/trainer_channel/constants/trainer_channel_constants.dart';
 import 'package:gymaipro/trainer_channel/models/trainer_channel.dart';
@@ -358,43 +360,7 @@ class _TrainerChannelManageScreenState extends State<TrainerChannelManageScreen>
       child: Scaffold(
         backgroundColor: TrainerChannelTheme.scaffoldBackground(isDark),
         appBar: inShell
-            ? AppBar(
-                automaticallyImplyLeading: false,
-                backgroundColor: TrainerChannelTheme.appBarBackground(isDark),
-                elevation: 0,
-                toolbarHeight: 46,
-                title: !_loading
-                    ? Text(
-                        '${_posts.length} پست · امروز $_remainingToday پست باقی‌مانده',
-                        style: TextStyle(
-                          fontFamily: AppTheme.fontFamily,
-                          fontSize: 12.sp,
-                          fontWeight: FontWeight.w600,
-                          color: isDark
-                              ? AppTheme.darkTextSecondary
-                              : AppTheme.lightTextSecondary,
-                        ),
-                      )
-                    : null,
-                actions: [
-                  TextButton.icon(
-                    onPressed: _showChannelMenu,
-                    icon: const Icon(
-                      LucideIcons.settings2,
-                      size: 16,
-                      color: AppTheme.goldColor,
-                    ),
-                    label: Text(
-                      'تنظیمات کانال',
-                      style: TextStyle(
-                        fontFamily: AppTheme.fontFamily,
-                        fontSize: 12.sp,
-                        color: AppTheme.goldColor,
-                      ),
-                    ),
-                  ),
-                ],
-              )
+            ? null
             : AppBar(
           backgroundColor: TrainerChannelTheme.appBarBackground(isDark),
           leading: IconButton(
@@ -417,10 +383,8 @@ class _TrainerChannelManageScreenState extends State<TrainerChannelManageScreen>
               if (!_loading)
                 Text(
                   '${_posts.length} پست · امروز $_remainingToday باقی‌مانده',
-                  style: TextStyle(
-                    fontFamily: AppTheme.fontFamily,
-                    fontSize: 11.sp,
-                    color: AppTheme.lightTextSecondary,
+                  style: GymTypography.meta.copyWith(
+                    color: context.tokens.textSecondary,
                   ),
                 ),
             ],
@@ -441,20 +405,80 @@ class _TrainerChannelManageScreenState extends State<TrainerChannelManageScreen>
                 isDark: isDark,
                 child: Column(
                   children: [
-                    if (_channel != null && !_channel!.isEnabled)
+                    if (inShell)
                       Container(
                         width: double.infinity,
                         padding: EdgeInsets.symmetric(
-                          horizontal: 12.w,
-                          vertical: 8.h,
+                          horizontal: 14.w,
+                          vertical: 6.h,
                         ),
-                        color: Colors.orange.withValues(alpha: 0.2),
+                        decoration: BoxDecoration(
+                          color: TrainerChannelTheme.appBarBackground(isDark),
+                          border: Border(
+                            bottom: BorderSide(
+                              color: isDark
+                                  ? Colors.white.withValues(alpha: 0.08)
+                                  : Colors.black.withValues(alpha: 0.06),
+                            ),
+                          ),
+                        ),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                '${_posts.length} پست · امروز $_remainingToday پست باقی‌مانده',
+                                style: TextStyle(
+                                  fontFamily: AppTheme.fontFamily,
+                                  fontSize: 12.sp,
+                                  fontWeight: FontWeight.w600,
+                                  color: isDark
+                                      ? AppTheme.darkTextSecondary
+                                      : AppTheme.lightTextSecondary,
+                                ),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                            TextButton.icon(
+                              onPressed: _showChannelMenu,
+                              style: TextButton.styleFrom(
+                                padding: EdgeInsets.symmetric(
+                                  horizontal: 10.w,
+                                  vertical: 4.h,
+                                ),
+                                minimumSize: Size.zero,
+                                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                              ),
+                              icon: const Icon(
+                                LucideIcons.settings2,
+                                size: 15,
+                                color: AppTheme.goldColor,
+                              ),
+                              label: Text(
+                                'تنظیمات کانال',
+                                style: TextStyle(
+                                  fontFamily: AppTheme.fontFamily,
+                                  fontSize: 12.sp,
+                                  color: AppTheme.goldColor,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    if (_channel != null && !_channel!.isEnabled)
+                      Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 14,
+                          vertical: 9,
+                        ),
+                        color: context.tokens.warning.bg,
                         child: Text(
-                          'کانال غیرفعال است — فقط شما می‌بینید. از منو فعال کنید.',
+                          'کانال غیرفعال است و فقط برای شما نمایش داده می‌شود. از منو آن را فعال کنید.',
                           textAlign: TextAlign.center,
-                          style: TextStyle(
-                            fontFamily: AppTheme.fontFamily,
-                            fontSize: 12.sp,
+                          style: GymTypography.metaStrong.copyWith(
+                            color: context.tokens.warning.fg,
                           ),
                         ),
                       ),
@@ -462,35 +486,29 @@ class _TrainerChannelManageScreenState extends State<TrainerChannelManageScreen>
                       child: _posts.isEmpty
                           ? Center(
                               child: Padding(
-                                padding: EdgeInsets.all(32.w),
+                                padding: const EdgeInsets.all(32),
                                 child: Column(
                                   mainAxisSize: MainAxisSize.min,
                                   children: [
                                     Icon(
                                       LucideIcons.radio,
-                                      size: 56.sp,
-                                      color:
-                                          AppTheme.goldColor.withValues(alpha: 0.5),
+                                      size: 44,
+                                      color: context.tokens.inkAccent,
                                     ),
-                                    SizedBox(height: 16.h),
+                                    const SizedBox(height: 14),
                                     Text(
                                       'کانال شما خالی است',
                                       textAlign: TextAlign.center,
-                                      style: TextStyle(
-                                        fontFamily: AppTheme.fontFamily,
-                                        fontSize: 14.sp,
-                                        fontWeight: FontWeight.bold,
+                                      style: GymTypography.bodyStrong.copyWith(
+                                        color: context.tokens.textPrimary,
                                       ),
                                     ),
-                                    SizedBox(height: 8.h),
+                                    const SizedBox(height: 6),
                                     Text(
-                                      'مثل تلگرام: پایین بنویسید یا گیره را بزنید\n(عکس · ویدیو · صدا)',
+                                      'پیام خود را در کادر پایین بنویسید یا از دکمه پیوست برای ارسال عکس، ویدیو و صدا استفاده کنید.',
                                       textAlign: TextAlign.center,
-                                      style: TextStyle(
-                                        fontFamily: AppTheme.fontFamily,
-                                        fontSize: 13.sp,
-                                        color: AppTheme.lightTextSecondary,
-                                        height: 1.5,
+                                      style: GymTypography.meta.copyWith(
+                                        color: context.tokens.textSecondary,
                                       ),
                                     ),
                                   ],

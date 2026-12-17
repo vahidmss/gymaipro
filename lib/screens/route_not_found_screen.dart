@@ -1,15 +1,17 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:gymaipro/design_system/layout/reading_column.dart';
+import 'package:gymaipro/design_system/theme/gym_tokens.dart';
+import 'package:gymaipro/design_system/theme/gym_typography.dart';
 import 'package:gymaipro/theme/app_theme.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 /// Shown for unknown routes or when required navigation arguments are missing.
-/// Never returns an empty widget — user always sees a message and a way back.
 class RouteNotFoundScreen extends StatelessWidget {
   const RouteNotFoundScreen({
     this.title = 'صفحه پیدا نشد',
-    this.message = 'این مسیر در دسترس نیست. به صفحه قبل برگردید.',
+    this.message = 'این مسیر در دسترس نیست. لطفاً به صفحه قبل بازگردید.',
     super.key,
   });
 
@@ -18,18 +20,23 @@ class RouteNotFoundScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final t = context.tokens;
     final canPop = Navigator.of(context).canPop();
+
     return Directionality(
       textDirection: TextDirection.rtl,
       child: Scaffold(
-        backgroundColor: AppTheme.darkBackgroundColor,
+        backgroundColor: t.bg,
         appBar: AppBar(
-          backgroundColor: Colors.transparent,
+          systemOverlayStyle: context.systemOverlayStyle,
+          backgroundColor: t.bg,
+          foregroundColor: t.textPrimary,
           elevation: 0,
+          scrolledUnderElevation: 0,
+          surfaceTintColor: Colors.transparent,
           leading: canPop
               ? IconButton(
-                  icon: const Icon(LucideIcons.arrowRight),
-                  color: Colors.white.withValues(alpha: 0.9),
+                  icon: Icon(LucideIcons.arrowRight, color: t.textPrimary),
                   onPressed: () => Navigator.of(context).pop(),
                 )
               : null,
@@ -38,84 +45,65 @@ class RouteNotFoundScreen extends StatelessWidget {
           child: Center(
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 28),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Container(
-                    width: 72,
-                    height: 72,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: AppTheme.goldColor.withValues(alpha: 0.06),
-                      border: Border.all(
-                        color: AppTheme.goldColor.withValues(alpha: 0.18),
-                      ),
-                    ),
-                    child: Icon(
+              child: ReadingColumn(
+                maxWidth: 420,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
                       LucideIcons.circleAlert,
-                      size: 32,
-                      color: AppTheme.goldColor.withValues(alpha: 0.85),
+                      size: 40,
+                      color: t.textSecondary,
                     ),
-                  ),
-                  const SizedBox(height: 20),
-                  Text(
-                    title,
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      fontFamily: AppTheme.fontFamily,
-                      fontSize: 17,
-                      fontWeight: FontWeight.w700,
-                      color: Colors.white.withValues(alpha: 0.9),
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    message,
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      fontFamily: AppTheme.fontFamily,
-                      fontSize: 13,
-                      fontWeight: FontWeight.w500,
-                      color: Colors.white.withValues(alpha: 0.72),
-                      height: 1.5,
-                    ),
-                  ),
-                  const SizedBox(height: 32),
-                  SizedBox(
-                    width: double.infinity,
-                    child: FilledButton(
-                      onPressed: () {
-                        if (canPop) {
-                          Navigator.of(context).pop();
-                        } else {
-                          unawaited(
-                            Navigator.of(context).pushNamedAndRemoveUntil(
-                              '/main',
-                              (route) => false,
-                            ),
-                          );
-                        }
-                      },
-                      style: FilledButton.styleFrom(
-                        backgroundColor: AppTheme.goldColor,
-                        foregroundColor: AppTheme.onGoldColor,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(14),
-                        ),
-                        padding: const EdgeInsets.symmetric(vertical: 14),
-                        elevation: 0,
+                    const SizedBox(height: 18),
+                    Text(
+                      title,
+                      textAlign: TextAlign.center,
+                      style: GymTypography.heading.copyWith(
+                        color: t.textPrimary,
                       ),
-                      child: Text(
-                        canPop ? 'بازگشت' : 'رفتن به خانه',
-                        style: const TextStyle(
-                          fontFamily: AppTheme.fontFamily,
-                          fontSize: 15,
-                          fontWeight: FontWeight.w700,
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      message,
+                      textAlign: TextAlign.center,
+                      style: GymTypography.body.copyWith(
+                        color: t.textSecondary,
+                      ),
+                    ),
+                    const SizedBox(height: 28),
+                    SizedBox(
+                      width: double.infinity,
+                      height: 48,
+                      child: FilledButton(
+                        onPressed: () {
+                          if (canPop) {
+                            Navigator.of(context).pop();
+                          } else {
+                            unawaited(
+                              Navigator.of(context).pushNamedAndRemoveUntil(
+                                '/main',
+                                (route) => false,
+                              ),
+                            );
+                          }
+                        },
+                        style: FilledButton.styleFrom(
+                          backgroundColor: t.accent,
+                          foregroundColor: t.onAccent,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(14),
+                          ),
+                          elevation: 0,
+                        ),
+                        child: Text(
+                          canPop ? 'بازگشت' : 'رفتن به خانه',
+                          style: GymTypography.control,
                         ),
                       ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
           ),

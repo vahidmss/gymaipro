@@ -1,15 +1,22 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_screenutil/flutter_screenutil.dart';
+import 'package:gymaipro/core/backend_client.dart';
+import 'package:gymaipro/core/errors/gym_error_copy.dart';
+import 'package:gymaipro/design_system/components/gym_empty_state.dart';
+import 'package:gymaipro/design_system/components/gym_error_state.dart';
+import 'package:gymaipro/design_system/layout/reading_column.dart';
+import 'package:gymaipro/design_system/theme/gym_numbers.dart';
+import 'package:gymaipro/design_system/theme/gym_radius.dart';
+import 'package:gymaipro/design_system/theme/gym_spacing.dart';
+import 'package:gymaipro/design_system/theme/gym_tokens.dart';
+import 'package:gymaipro/design_system/theme/gym_typography.dart';
 import 'package:gymaipro/models/friendship_models.dart';
 import 'package:gymaipro/my_club/services/friendship_service.dart';
-import 'package:gymaipro/services/simple_profile_service.dart';
 import 'package:gymaipro/profile/widgets/profile_new_widgets.dart';
-import 'package:gymaipro/theme/app_theme.dart';
-import 'package:gymaipro/widgets/gymai_network_image.dart';
+import 'package:gymaipro/services/simple_profile_service.dart';
 import 'package:gymaipro/trainer_ranking/services/trainer_kpi_service.dart';
 import 'package:gymaipro/user_profile/services/user_profile_service.dart';
+import 'package:gymaipro/widgets/gymai_network_image.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
-import 'package:gymaipro/core/backend_client.dart';
 
 /// اسکرین پروفایل مربی (عمومی)
 class TrainerProfileScreen extends StatefulWidget {
@@ -24,6 +31,7 @@ class TrainerProfileScreen extends StatefulWidget {
 class _TrainerProfileScreenState extends State<TrainerProfileScreen> {
   Map<String, dynamic>? _profile;
   bool _loading = true;
+  bool _loadFailed = false;
   TrainerKpis? _trainerKpis;
   FriendshipStatus _friendshipStatus = FriendshipStatus.none;
   bool _actionLoading = false;
@@ -35,18 +43,25 @@ class _TrainerProfileScreenState extends State<TrainerProfileScreen> {
   }
 
   Future<void> _load() async {
+    if (mounted) {
+      setState(() {
+        _loading = true;
+        _loadFailed = false;
+      });
+    }
     try {
       _profile = await UserProfileService.fetchProfile(widget.userId);
       final targetId = _getTargetId();
 
-      if (targetId.isNotEmpty) {
+      if (_profile != null && targetId.isNotEmpty) {
         await Future.wait([
           _loadTrainerKpis(targetId),
           _loadFriendshipStatus(),
         ]);
       }
     } catch (_) {
-      // Error handling - profile will be null and error message will be shown
+      _profile = null;
+      _loadFailed = true;
     } finally {
       if (mounted) setState(() => _loading = false);
     }
@@ -89,34 +104,55 @@ class _TrainerProfileScreenState extends State<TrainerProfileScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final t = context.tokens;
+
     if (_loading) {
-      return const Center(
-        child: CircularProgressIndicator(color: AppTheme.goldColor),
-      );
+      return Center(child: CircularProgressIndicator(color: t.accent));
     }
 
     if (_profile == null) {
-      return const Center(
-        child: Text(
-          'پروفایل یافت نشد',
-          style: TextStyle(fontFamily: AppTheme.fontFamily),
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(GymSpacing.xxl),
+          child: ReadingColumn(
+            maxWidth: 440,
+            alignment: AlignmentDirectional.center,
+            child: _loadFailed
+                ? GymErrorState(
+                    title: 'بارگذاری پروفایل مربی انجام نشد',
+                    message:
+                        'در دریافت اطلاعات مربی خطایی رخ داد؛ دوباره تلاش کنید.',
+                    onRetry: _load,
+                  )
+                : GymEmptyState(
+                    icon: LucideIcons.userX,
+                    title: 'پروفایل یافت نشد',
+                    actionLabel: 'تلاش دوباره',
+                    onAction: _load,
+                  ),
+          ),
         ),
       );
     }
 
     return SingleChildScrollView(
-      padding: EdgeInsets.only(bottom: 32.h),
+      padding: const EdgeInsets.only(bottom: GymSpacing.xxxl),
       child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          _buildModernHeader(),
+          _buildGroundedHeader(t),
           Padding(
-            padding: EdgeInsets.symmetric(horizontal: 16.w),
+            padding: const EdgeInsets.fromLTRB(
+              GymSpacing.lg,
+              GymSpacing.lg,
+              GymSpacing.lg,
+              0,
+            ),
             child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                // فاصله کمتر تا هدر تا کل بلوک بالاتر بیاید
-                SizedBox(height: 40.h),
-                _buildQuickActions(),
-                SizedBox(height: 40.h),
+                _buildQuickActions(t),
+                const SizedBox(height: GymSpacing.lg),
                 ModernTrainerKpiDashboard(
                   profileData: _profile!,
                   kpis: _trainerKpis,
@@ -124,8 +160,7 @@ class _TrainerProfileScreenState extends State<TrainerProfileScreen> {
                       Navigator.pushNamed(context, '/trainer-ranking'),
                   isSelfView: false,
                 ),
-                SizedBox(height: 12.h),
-                _buildViewFullProfileButton(),
+                _buildFullProfileLink(t),
               ],
             ),
           ),
@@ -134,39 +169,49 @@ class _TrainerProfileScreenState extends State<TrainerProfileScreen> {
     );
   }
 
-  Widget _buildViewFullProfileButton() {
-    return SizedBox(
-      width: double.infinity,
-      child: OutlinedButton.icon(
-        onPressed: () => Navigator.pushNamed(
+  Widget _buildFullProfileLink(GymTokens t) {
+    return Material(
+      color: t.surface,
+      borderRadius: GymRadius.radiusMd,
+      child: InkWell(
+        onTap: () => Navigator.pushNamed(
           context,
           '/trainer-detail',
           arguments: {
             'trainerId': (_profile?['id'] ?? widget.userId).toString(),
           },
         ),
-        icon: Icon(LucideIcons.externalLink, size: 18.sp),
-        label: const Text(
-          'مشاهده صفحه کامل مربی',
-          style: TextStyle(
-            fontFamily: AppTheme.fontFamily,
-            fontWeight: FontWeight.bold,
+        borderRadius: GymRadius.radiusMd,
+        child: Container(
+          padding: const EdgeInsets.symmetric(
+            horizontal: GymSpacing.lg,
+            vertical: GymSpacing.md + 2,
           ),
-        ),
-        style: OutlinedButton.styleFrom(
-          foregroundColor: AppTheme.goldColor,
-          side: BorderSide(color: AppTheme.goldColor.withValues(alpha: 0.7)),
-          padding: EdgeInsets.symmetric(vertical: 12.h),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(12.r),
+          decoration: BoxDecoration(
+            borderRadius: GymRadius.radiusMd,
+            border: Border.all(color: t.border),
+          ),
+          child: Row(
+            children: [
+              Icon(LucideIcons.externalLink, size: 18, color: t.inkAccent),
+              const SizedBox(width: GymSpacing.md),
+              Expanded(
+                child: Text(
+                  'مشاهده صفحه کامل مربی و برنامه‌ها',
+                  style: GymTypography.bodyStrong.copyWith(
+                    color: t.textPrimary,
+                  ),
+                ),
+              ),
+              Icon(LucideIcons.chevronLeft, size: 18, color: t.textSecondary),
+            ],
           ),
         ),
       ),
     );
   }
 
-  Widget _buildModernHeader() {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+  Widget _buildGroundedHeader(GymTokens t) {
     final firstName = (_profile?['first_name'] ?? '').toString();
     final lastName = (_profile?['last_name'] ?? '').toString();
     final username = (_profile?['username'] ?? '').toString();
@@ -175,252 +220,103 @@ class _TrainerProfileScreenState extends State<TrainerProfileScreen> {
     if (avatarUrl.toLowerCase() == 'null') avatarUrl = '';
 
     final displayName = [firstName, lastName].join(' ').trim().isNotEmpty
-        ? [firstName, lastName].join(' ')
+        ? [firstName, lastName].join(' ').trim()
         : (username.isNotEmpty ? username : 'کاربر');
-
-    const accentColor = AppTheme.goldColor;
-    const roleLabel = 'مربی';
-
-    return Stack(
-      alignment: Alignment.bottomCenter,
-      clipBehavior: Clip.none,
-      children: [
-        Container(
-          height: 180.h,
-          width: double.infinity,
-          decoration: BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: isDark
-                  ? [
-                      AppTheme.goldColor.withValues(alpha: 0.15),
-                      context.backgroundColor,
-                    ]
-                  : [AppTheme.lightGradientStart, AppTheme.lightCardColor],
-            ),
-            borderRadius: BorderRadius.only(
-              bottomLeft: Radius.circular(32.r),
-              bottomRight: Radius.circular(32.r),
-            ),
-          ),
-        ),
-        Positioned(
-          bottom: 0.h,
-          left: 16.w,
-          right: 16.w,
-          child: Container(
-            padding: EdgeInsets.all(20.w),
-            decoration: BoxDecoration(
-              color: context.cardColor,
-              borderRadius: BorderRadius.circular(24.r),
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: isDark ? 0.3 : 0.08),
-                  blurRadius: 20,
-                  offset: const Offset(0, 8),
-                ),
-              ],
-            ),
-            child: Column(
-              children: [
-                _buildHeaderContent(
-                  context,
-                  avatarUrl: avatarUrl,
-                  displayName: displayName,
-                  username: username,
-                  bio: bio,
-                  accentColor: accentColor,
-                  roleLabel: roleLabel,
-                  isDark: isDark,
-                ),
-              ],
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildHeaderContent(
-    BuildContext context, {
-    required String avatarUrl,
-    required String displayName,
-    required String username,
-    required String bio,
-    required Color accentColor,
-    required String roleLabel,
-    required bool isDark,
-  }) {
     final rankingValue = (_profile?['ranking'] as num?)?.toInt();
 
-    return Row(
-      children: [
-        GestureDetector(
-          onTap: () {
-            if (avatarUrl.isNotEmpty) _showAvatar(avatarUrl);
-          },
-          child: Container(
-            width: 80.w,
-            height: 80.w,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              border: Border.all(color: accentColor, width: 3.w),
-              boxShadow: [
-                BoxShadow(
-                  color: accentColor.withValues(alpha: 0.3),
-                  blurRadius: 12,
-                  spreadRadius: 1,
-                ),
-              ],
-            ),
-            child: Padding(
-              padding: EdgeInsets.all(3.w),
+    final metaParts = <String>[
+      'مربی',
+      if (rankingValue != null && rankingValue > 0)
+        'رتبه ${GymNumbers.integer(rankingValue)}',
+      if (username.isNotEmpty) '@$username',
+    ];
+
+    return Container(
+      decoration: BoxDecoration(
+        color: t.surface,
+        border: Border(bottom: BorderSide(color: t.borderSubtle)),
+      ),
+      padding: const EdgeInsets.fromLTRB(
+        GymSpacing.lg,
+        GymSpacing.xl,
+        GymSpacing.lg,
+        GymSpacing.xl,
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: [
+          GestureDetector(
+            onTap: () {
+              if (avatarUrl.isNotEmpty) _showAvatar(avatarUrl);
+            },
+            child: Container(
+              width: 76,
+              height: 76,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: t.neutralFill,
+                border: Border.all(color: t.border, width: 1.5),
+              ),
               child: ClipOval(
                 child: avatarUrl.isNotEmpty
                     ? GymaiNetworkImage(imageUrl: avatarUrl)
-                    : Container(
-                        color: isDark ? Colors.grey[800] : Colors.grey[200],
+                    : ColoredBox(
+                        color: t.neutralFill,
                         child: Icon(
                           LucideIcons.user,
-                          size: 32.sp,
-                          color: Colors.grey,
+                          size: 32,
+                          color: t.textSecondary,
                         ),
                       ),
               ),
             ),
           ),
-        ),
-        SizedBox(width: 16.w),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      displayName,
-                      style: TextStyle(
-                        fontFamily: AppTheme.fontFamily,
-                        fontSize: 16.sp,
-                        fontWeight: FontWeight.bold,
-                        color: context.textColor,
-                      ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ),
-                  if (_profile?['is_verified'] == true)
-                    Icon(
-                      LucideIcons.badgeCheck,
-                      color: Colors.blue,
-                      size: 18.sp,
-                    ),
-                  if (rankingValue != null && rankingValue > 0) ...[
-                    SizedBox(width: 6.w),
-                    Container(
-                      padding: EdgeInsets.symmetric(
-                        horizontal: 8.w,
-                        vertical: 3.h,
-                      ),
-                      decoration: BoxDecoration(
-                        color: AppTheme.goldColor.withValues(alpha: 0.15),
-                        borderRadius: BorderRadius.circular(8.r),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(
-                            LucideIcons.trophy,
-                            size: 12.sp,
-                            color: AppTheme.goldColor,
-                          ),
-                          SizedBox(width: 4.w),
-                          Text(
-                            '#$rankingValue',
-                            style: TextStyle(
-                              fontFamily: AppTheme.fontFamily,
-                              fontSize: 10.sp,
-                              fontWeight: FontWeight.bold,
-                              color: AppTheme.goldColor,
-                            ),
-                          ),
-                        ],
+          const SizedBox(width: GymSpacing.lg),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Flexible(
+                      child: Text(
+                        displayName,
+                        style: GymTypography.heading.copyWith(
+                          color: t.textPrimary,
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                       ),
                     ),
+                    if (_profile?['is_verified'] == true) ...[
+                      const SizedBox(width: 6),
+                      Icon(LucideIcons.badgeCheck, color: t.info.fg, size: 18),
+                    ],
                   ],
-                ],
-              ),
-              SizedBox(height: 4.h),
-              Row(
-                children: [
-                  Container(
-                    padding: EdgeInsets.symmetric(
-                      horizontal: 10.w,
-                      vertical: 4.h,
-                    ),
-                    decoration: BoxDecoration(
-                      color: context.separatorColor.withValues(alpha: 0.12),
-                      borderRadius: BorderRadius.circular(999.r),
-                      border: Border.all(
-                        color: context.separatorColor.withValues(alpha: 0.4),
-                      ),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(
-                          LucideIcons.badgeCheck,
-                          size: 12.sp,
-                          color: accentColor,
-                        ),
-                        SizedBox(width: 6.w),
-                        Text(
-                          roleLabel,
-                          style: TextStyle(
-                            fontFamily: AppTheme.fontFamily,
-                            fontSize: 11.sp,
-                            fontWeight: FontWeight.w600,
-                            color: context.textColor,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  SizedBox(width: 8.w),
-                  Flexible(
-                    child: Text(
-                      username.isNotEmpty ? '@$username' : 'بدون نام کاربری',
-                      style: TextStyle(
-                        fontFamily: AppTheme.fontFamily,
-                        fontSize: 12.sp,
-                        color: context.textSecondary,
-                      ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ),
-                ],
-              ),
-              if (bio.isNotEmpty) ...[
-                SizedBox(height: 6.h),
+                ),
+                const SizedBox(height: GymSpacing.xs),
                 Text(
-                  bio,
-                  style: TextStyle(
-                    fontFamily: AppTheme.fontFamily,
-                    fontSize: 12.sp,
-                    color: context.textSecondary,
-                    height: 1.4,
+                  metaParts.join(' · '),
+                  style: GymTypography.metaStrong.tabular.copyWith(
+                    color: t.inkAccent,
                   ),
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                 ),
+                if (bio.isNotEmpty) ...[
+                  const SizedBox(height: GymSpacing.xs + 2),
+                  Text(
+                    bio,
+                    style: GymTypography.meta.copyWith(color: t.textSecondary),
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ],
               ],
-            ],
+            ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 
@@ -430,14 +326,14 @@ class _TrainerProfileScreenState extends State<TrainerProfileScreen> {
       builder: (_) => Dialog(
         backgroundColor: Colors.transparent,
         child: ClipRRect(
-          borderRadius: BorderRadius.circular(20.r),
+          borderRadius: GymRadius.radiusLg,
           child: GymaiNetworkImage(imageUrl: url),
         ),
       ),
     );
   }
 
-  Widget _buildQuickActions() {
+  Widget _buildQuickActions(GymTokens t) {
     final currentAuthId = GymBackend.instance.client.auth.currentUser?.id;
     final profileAuthId = (_profile?['auth_user_id'] ?? '').toString();
     final profileId = (_profile?['id'] ?? '').toString();
@@ -451,7 +347,7 @@ class _TrainerProfileScreenState extends State<TrainerProfileScreen> {
     final lastName = (_profile?['last_name'] ?? '').toString();
     final username = (_profile?['username'] ?? '').toString();
     final displayName = [firstName, lastName].join(' ').trim().isNotEmpty
-        ? [firstName, lastName].join(' ')
+        ? [firstName, lastName].join(' ').trim()
         : (username.isNotEmpty ? username : 'کاربر');
 
     final isPrimaryAction =
@@ -460,147 +356,116 @@ class _TrainerProfileScreenState extends State<TrainerProfileScreen> {
 
     return Row(
       children: [
-        // دکمه اصلی (درخواست دوستی)
         Expanded(
-          child: _buildPrimaryActionButton(
-            icon: _getFriendshipIcon(_friendshipStatus),
-            label: FriendshipStatusHelper.getStatusText(_friendshipStatus),
-            isLoading: _actionLoading,
-            onTap: _handleFriendAction,
-            isActive: isPrimaryAction,
+          child: SizedBox(
+            height: 46,
+            child: isPrimaryAction
+                ? FilledButton.icon(
+                    onPressed: _actionLoading ? null : _handleFriendAction,
+                    style: FilledButton.styleFrom(
+                      backgroundColor: t.accent,
+                      foregroundColor: t.onAccent,
+                      elevation: 0,
+                      shape: const RoundedRectangleBorder(
+                        borderRadius: GymRadius.radiusSm,
+                      ),
+                    ),
+                    icon: _actionLoading
+                        ? SizedBox(
+                            width: 16,
+                            height: 16,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: t.onAccent,
+                            ),
+                          )
+                        : Icon(
+                            _getFriendshipIcon(_friendshipStatus),
+                            size: 17,
+                            color: t.onAccent,
+                          ),
+                    label: Text(
+                      FriendshipStatusHelper.getStatusText(_friendshipStatus),
+                      style: GymTypography.metaStrong.copyWith(
+                        color: t.onAccent,
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  )
+                : OutlinedButton.icon(
+                    onPressed: _actionLoading ? null : _handleFriendAction,
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: t.textPrimary,
+                      backgroundColor: t.surface,
+                      side: BorderSide(color: t.border),
+                      shape: const RoundedRectangleBorder(
+                        borderRadius: GymRadius.radiusSm,
+                      ),
+                    ),
+                    icon: _actionLoading
+                        ? SizedBox(
+                            width: 16,
+                            height: 16,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: t.textPrimary,
+                            ),
+                          )
+                        : Icon(
+                            _getFriendshipIcon(_friendshipStatus),
+                            size: 17,
+                            color: t.textSecondary,
+                          ),
+                    label: Text(
+                      FriendshipStatusHelper.getStatusText(_friendshipStatus),
+                      style: GymTypography.metaStrong.copyWith(
+                        color: t.textPrimary,
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
           ),
         ),
-        SizedBox(width: 12.w),
-        // دکمه پیام
+        const SizedBox(width: GymSpacing.md),
         Expanded(
-          child: _buildSecondaryActionButton(
-            icon: LucideIcons.messageCircle,
-            label: 'پیام',
-            onTap: () {
-              final targetProfileId = (_profile?['id'] ?? widget.userId)
-                  .toString();
-              Navigator.pushNamed(
-                context,
-                '/chat',
-                arguments: {
-                  'otherUserId': targetProfileId,
-                  'otherUserName': displayName,
-                },
-              );
-            },
+          child: SizedBox(
+            height: 46,
+            child: OutlinedButton.icon(
+              onPressed: () {
+                final targetProfileId = (_profile?['id'] ?? widget.userId)
+                    .toString();
+                Navigator.pushNamed(
+                  context,
+                  '/chat',
+                  arguments: {
+                    'otherUserId': targetProfileId,
+                    'otherUserName': displayName,
+                  },
+                );
+              },
+              style: OutlinedButton.styleFrom(
+                foregroundColor: t.textPrimary,
+                backgroundColor: t.surface,
+                side: BorderSide(color: t.border),
+                shape: const RoundedRectangleBorder(
+                  borderRadius: GymRadius.radiusSm,
+                ),
+              ),
+              icon: Icon(
+                LucideIcons.messageCircle,
+                size: 17,
+                color: t.inkAccent,
+              ),
+              label: Text(
+                'پیام',
+                style: GymTypography.metaStrong.copyWith(color: t.textPrimary),
+              ),
+            ),
           ),
         ),
       ],
-    );
-  }
-
-  Widget _buildPrimaryActionButton({
-    required IconData icon,
-    required String label,
-    required VoidCallback onTap,
-    bool isLoading = false,
-    bool isActive = true,
-  }) {
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: isLoading ? null : onTap,
-        borderRadius: BorderRadius.circular(14.r),
-        child: Container(
-          padding: EdgeInsets.symmetric(vertical: 12.h, horizontal: 16.w),
-          decoration: BoxDecoration(
-            color: isActive
-                ? AppTheme.goldColor
-                : context.separatorColor.withValues(alpha: 0.1),
-            borderRadius: BorderRadius.circular(14.r),
-          ),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              if (isLoading)
-                SizedBox(
-                  width: 14.w,
-                  height: 14.w,
-                  child: CircularProgressIndicator(
-                    strokeWidth: 2,
-                    valueColor: AlwaysStoppedAnimation<Color>(
-                      isActive ? AppTheme.onGoldColor : context.textColor,
-                    ),
-                  ),
-                )
-              else
-                Icon(
-                  icon,
-                  size: 16.sp,
-                  color: isActive ? AppTheme.onGoldColor : context.textColor,
-                ),
-              SizedBox(width: 6.w),
-              Flexible(
-                child: Text(
-                  label,
-                  style: TextStyle(
-                    fontFamily: AppTheme.fontFamily,
-                    fontWeight: FontWeight.w600,
-                    fontSize: 10.sp,
-                    color: isActive ? AppTheme.onGoldColor : context.textColor,
-                  ),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  textAlign: TextAlign.center,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildSecondaryActionButton({
-    required IconData icon,
-    required String label,
-    required VoidCallback onTap,
-  }) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(14.r),
-        child: Container(
-          padding: EdgeInsets.symmetric(vertical: 12.h, horizontal: 16.w),
-          decoration: BoxDecoration(
-            color: isDark
-                ? Colors.white.withValues(alpha: 0.05)
-                : Colors.grey[50],
-            borderRadius: BorderRadius.circular(14.r),
-            border: Border.all(
-              color: context.separatorColor.withValues(alpha: 0.3),
-            ),
-          ),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(icon, size: 16.sp, color: context.textColor),
-              SizedBox(width: 6.w),
-              Flexible(
-                child: Text(
-                  label,
-                  style: TextStyle(
-                    fontFamily: AppTheme.fontFamily,
-                    fontWeight: FontWeight.w600,
-                    fontSize: 10.sp,
-                    color: context.textColor,
-                  ),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  textAlign: TextAlign.center,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
     );
   }
 
@@ -658,7 +523,12 @@ class _TrainerProfileScreenState extends State<TrainerProfileScreen> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('خطا: ${e.toString().replaceAll('Exception:', '')}'),
+            content: Text(
+              GymErrorCopy.from(
+                e,
+                fallback: 'انجام درخواست دوستی ممکن نشد؛ دوباره تلاش کنید.',
+              ),
+            ),
           ),
         );
       }

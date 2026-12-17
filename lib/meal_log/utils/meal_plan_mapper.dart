@@ -37,13 +37,17 @@ class MealPlanMapper {
     try {
       final planDay = selectedPlan.days.firstWhere(
         (d) => d.dayOfWeek == selectedSession,
+        orElse: () => (selectedSession >= 0 &&
+                selectedSession < selectedPlan.days.length)
+            ? selectedPlan.days[selectedSession]
+            : selectedPlan.days.first,
       );
-      
+
       // ساخت وعده‌های برنامه
       final planMeals = planDay.items.whereType<MealItem>().map((meal) {
         // غذاهای آزاد مرتبط با این وعده را پیدا کن
         final freeFoods = freeFoodsByMeal[meal.title] ?? [];
-        // لیست غذاهای برنامه‌ای جدید
+        // لیست غذاهای برنامه‌ای جدید (با حفظ واحد اصلی غذا)
         final planFoods = meal.foods
             .map(
               (f) => FoodLogItem(
@@ -52,6 +56,9 @@ class MealPlanMapper {
                 plannedAmount: f.amount, // Set planned amount for tracking
                 mealPlanId: selectedPlan.id,
                 alternatives: f.alternatives,
+                unit: (f.unit != null && f.unit!.trim().isNotEmpty)
+                    ? f.unit!.trim()
+                    : 'گرم',
               ),
             )
             .toList();
@@ -116,7 +123,10 @@ class MealPlanMapper {
         }
       }
 
-      // مکمل‌های برنامه
+      // مکمل‌های برنامه (با حفظ وضعیت تیک‌خوردن قبلی کاربر)
+      final prevFollowedByName = <String, bool>{
+        for (final s in currentLog.supplements) s.name: s.followedPlan,
+      };
       final supplements = planDay.items.whereType<SupplementEntry>().map((s) {
         return LoggedSupplement(
           name: s.name,
@@ -127,6 +137,7 @@ class MealPlanMapper {
           supplementType: s.supplementType,
           protein: s.protein,
           carbs: s.carbs,
+          followedPlan: prevFollowedByName[s.name] ?? false,
         );
       }).toList();
 

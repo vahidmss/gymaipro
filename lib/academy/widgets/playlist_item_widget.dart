@@ -110,7 +110,7 @@ class _PlaylistItemWidgetState extends State<PlaylistItemWidget> {
             kIsWeb
                 ? const SnackBar(
                     content: Text(
-                      'فایل در Downloads مرورگر ذخیره شد. پخش آفلاین داخل وب‌اپ بعد از رفرش ممکن نیست — برای آفلاین پایدار از اپ اندروید استفاده کنید.',
+                      'فایل در بخش دانلود مرورگر ذخیره شد. پخش آفلاین در نسخه وب پس از بارگذاری مجدد ممکن نیست؛ برای پخش آفلاین از اپلیکیشن اندروید استفاده کنید.',
                       maxLines: 4,
                       overflow: TextOverflow.ellipsis,
                     ),
@@ -425,7 +425,7 @@ class _PlaylistItemWidgetState extends State<PlaylistItemWidget> {
                                 child: Text(
                                   widget.music.displayArtist,
                                   style: context.bodyStyle.copyWith(
-                                    fontSize: 8.sp,
+                                    fontSize: 13,
                                   ),
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
@@ -447,7 +447,7 @@ class _PlaylistItemWidgetState extends State<PlaylistItemWidget> {
                                   child: Text(
                                     'نویسنده: ${widget.music.author}',
                                     style: context.bodyStyle.copyWith(
-                                      fontSize: 7.sp,
+                                      fontSize: 13,
                                       fontWeight: FontWeight.w600,
                                     ),
                                     maxLines: 1,
@@ -569,7 +569,7 @@ class _PlaylistItemWidgetState extends State<PlaylistItemWidget> {
                                     color: _isLiked
                                         ? Colors.red[600]
                                         : context.textSecondary,
-                                    fontSize: 9.sp,
+                                    fontSize: 13,
                                     fontWeight: _isLiked
                                         ? FontWeight.bold
                                         : FontWeight.w600,
@@ -689,7 +689,7 @@ class _PlaylistItemWidgetState extends State<PlaylistItemWidget> {
                       Text(
                         widget.music.formattedDuration,
                         style: context.bodyStyle.copyWith(
-                          fontSize: 9.sp,
+                          fontSize: 13,
                         ),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,

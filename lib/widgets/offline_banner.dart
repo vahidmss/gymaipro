@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_screenutil/flutter_screenutil.dart';
+import 'package:gymaipro/design_system/theme/gym_radius.dart';
+import 'package:gymaipro/design_system/theme/gym_spacing.dart';
+import 'package:gymaipro/design_system/theme/gym_tokens.dart';
+import 'package:gymaipro/design_system/theme/gym_typography.dart';
 import 'package:gymaipro/services/connectivity_service.dart';
-import 'package:gymaipro/theme/app_theme.dart';
 
 class OfflineBanner extends StatelessWidget {
-  const OfflineBanner({super.key});
+  const new({super.key});
 
   @override
   Widget build(BuildContext context) {
@@ -14,64 +16,51 @@ class OfflineBanner extends StatelessWidget {
       builder: (context, snapshot) {
         final isConnected = snapshot.data ?? true;
         if (isConnected) return const SizedBox.shrink();
-        return SafeArea(
-          child: Align(
-            alignment: Alignment.topCenter,
-            child: LayoutBuilder(
-              builder: (context, constraints) {
-                const double horizontalMargin = 12;
-                final double maxWidth =
-                    MediaQuery.of(context).size.width - (horizontalMargin * 2);
-                return Container(
-                  margin: const EdgeInsets.all(horizontalMargin),
-                  padding: EdgeInsets.symmetric(
-                    horizontal: 16.w,
-                    vertical: 12.h,
-                  ),
-                  constraints: BoxConstraints(maxWidth: maxWidth),
-                  decoration: BoxDecoration(
-                    // بنر هشدار همیشه تیره — روی لایت و دارک خوانا
-                    color: const Color(0xFF141414),
-                    borderRadius: BorderRadius.circular(12.r),
-                    border: Border.all(
-                      color: AppTheme.goldColor,
-                      width: 1.2,
+
+        final t = context.tokens;
+
+        return Material(
+          type: MaterialType.transparency,
+          child: Container(
+            width: double.infinity,
+            margin: const EdgeInsets.fromLTRB(
+              GymSpacing.md,
+              GymSpacing.sm,
+              GymSpacing.md,
+              0,
+            ),
+            padding: const EdgeInsets.symmetric(
+              horizontal: GymSpacing.lg,
+              vertical: GymSpacing.md,
+            ),
+            decoration: BoxDecoration(
+              color: t.danger.bg,
+              borderRadius: GymRadius.radiusSm,
+              border: Border.all(color: t.danger.border),
+              boxShadow: <BoxShadow>[
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: t.isDark ? 0.28 : 0.08),
+                  blurRadius: 12,
+                  offset: const Offset(0, 4),
+                ),
+              ],
+            ),
+            child: Row(
+              children: <Widget>[
+                Icon(Icons.wifi_off_rounded, color: t.danger.fg, size: 20),
+                const SizedBox(width: GymSpacing.md),
+                Expanded(
+                  child: Text(
+                    'اتصال اینترنت برقرار نیست. لطفاً اینترنت را روشن کنید.',
+                    textAlign: TextAlign.start,
+                    style: GymTypography.metaStrong.copyWith(
+                      color: t.textPrimary,
+                      decoration: TextDecoration.none,
                     ),
-                    boxShadow: [
-                      BoxShadow(
-                        color: Colors.black.withValues(alpha: 0.45),
-                        blurRadius: 14.r,
-                        offset: Offset(0.w, 4.h),
-                      ),
-                    ],
+                    softWrap: true,
                   ),
-                  child: Row(
-                    children: [
-                      Icon(
-                        Icons.wifi_off_rounded,
-                        color: AppTheme.goldColor,
-                        size: 22.sp,
-                      ),
-                      SizedBox(width: 10.w),
-                      Flexible(
-                        child: Text(
-                          'اتصال اینترنت برقرار نیست. لطفاً اینترنت را روشن کنید.',
-                          style: TextStyle(
-                            color: Colors.white,
-                            fontSize: 13.5.sp,
-                            fontWeight: FontWeight.w800,
-                            fontFamily: AppTheme.fontFamily,
-                            height: 1.45,
-                            decoration: TextDecoration.none,
-                          ),
-                          softWrap: true,
-                          overflow: TextOverflow.visible,
-                        ),
-                      ),
-                    ],
-                  ),
-                );
-              },
+                ),
+              ],
             ),
           ),
         );

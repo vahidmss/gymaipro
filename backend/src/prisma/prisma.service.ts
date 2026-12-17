@@ -1,4 +1,5 @@
-import { Injectable, OnModuleInit, OnModuleDestroy, Logger } from '@nestjs/common';
+import { Injectable, OnModuleInit, OnModuleDestroy, Logger, Optional } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { PrismaClient } from '@prisma/client';
 import { PrismaPg } from '@prisma/adapter-pg';
 
@@ -6,11 +7,13 @@ import { PrismaPg } from '@prisma/adapter-pg';
 export class PrismaService extends PrismaClient implements OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger(PrismaService.name);
 
-  constructor() {
+  constructor(@Optional() configService?: ConfigService) {
     // Local Flutter builds can briefly saturate the CPU while several requests
     // wait for the same owner lock. Keep the wait bounded without a 2 s race.
     super({
-      adapter: new PrismaPg({ connectionString: process.env.DATABASE_URL }),
+      adapter: new PrismaPg({
+        connectionString: configService?.get<string>('DATABASE_URL') ?? process.env.DATABASE_URL,
+      }),
       transactionOptions: { maxWait: 10000, timeout: 15000 },
     });
   }

@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
+import 'package:gymaipro/design_system/theme/gym_tokens.dart';
 import 'package:gymaipro/theme/app_theme.dart';
 import 'package:gymaipro/trainer_channel/theme/trainer_channel_theme.dart';
 import 'package:gymaipro/trainer_channel/constants/trainer_channel_constants.dart';
@@ -339,21 +340,23 @@ class _TrainerChannelComposeBarState extends State<TrainerChannelComposeBar> {
                             Icon(
                               LucideIcons.arrowLeft,
                               color: _cancelSlide
-                                  ? Colors.red
-                                  : AppTheme.lightTextSecondary,
+                                  ? context.tokens.danger.fg
+                                  : context.tokens.textSecondary,
                               size: 20.sp,
                             ),
                             SizedBox(width: 8.w),
                             Expanded(
                               child: Text(
                                 _cancelSlide
-                                    ? 'رها کنید — لغو'
+                                    ? 'رها کنید برای لغو'
                                     : '← بکشید برای لغو · رها کنید برای ارسال',
                                 style: TextStyle(
                                   fontFamily: AppTheme.fontFamily,
                                   fontSize: 13.sp,
                                   fontWeight: FontWeight.w600,
-                                  color: _cancelSlide ? Colors.red : null,
+                                  color: _cancelSlide
+                                      ? context.tokens.danger.fg
+                                      : context.tokens.textPrimary,
                                 ),
                               ),
                             ),
@@ -553,15 +556,15 @@ class _TrainerChannelComposeBarState extends State<TrainerChannelComposeBar> {
             if (widget.remainingToday <= 0)
               Container(
                 width: double.infinity,
-                padding: EdgeInsets.symmetric(horizontal: 16.w, vertical: 5.h),
-                color: Colors.orange.withValues(alpha: 0.12),
+                padding: EdgeInsets.symmetric(horizontal: 16.w, vertical: 6.h),
+                color: context.tokens.warning.bg,
                 child: Text(
-                  'سقف امروز پر شده — فردا ادامه دهید',
+                  'سقف امروز پر شده؛ فردا ادامه دهید',
                   textAlign: TextAlign.center,
                   style: TextStyle(
                     fontFamily: AppTheme.fontFamily,
-                    fontSize: 11.sp,
-                    color: Colors.orange.shade700,
+                    fontSize: 13,
+                    color: context.tokens.warning.fg,
                   ),
                 ),
               ),
@@ -661,7 +664,9 @@ class _TrainerChannelComposeBarState extends State<TrainerChannelComposeBar> {
                                   _isRecording
                                       ? Icons.stop_rounded
                                       : Icons.mic_rounded,
-                                  color: Colors.white,
+                                  color: _isRecording
+                                      ? Colors.white
+                                      : context.tokens.onAccent,
                                   size: _isRecording ? 20.sp : 24.sp,
                                 ),
                                 onTap: _isRecording

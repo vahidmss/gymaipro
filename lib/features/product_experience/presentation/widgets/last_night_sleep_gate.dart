@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:gymaipro/design_system/components/gym_button.dart';
 import 'package:gymaipro/design_system/theme/gym_spacing.dart';
-import 'package:gymaipro/design_system/theme/gym_theme_context.dart';
+import 'package:gymaipro/design_system/theme/gym_tokens.dart';
+import 'package:gymaipro/design_system/theme/gym_typography.dart';
 import 'package:gymaipro/features/product_experience/product_copy.dart';
 import 'package:gymaipro/features/product_experience/recovery/last_night_sleep.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -44,51 +45,41 @@ class _LastNightSleepGateState extends State<LastNightSleepGate> {
 
   @override
   Widget build(BuildContext context) {
+    final t = context.tokens;
     return ListView(
       children: <Widget>[
         Container(
           width: double.infinity,
           padding: const EdgeInsets.all(GymSpacing.xl),
           decoration: BoxDecoration(
-            color: context.gymCard,
-            borderRadius: BorderRadius.circular(18),
-            border: Border.all(color: context.gymBorderSubtle),
+            color: t.surface,
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: t.border),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[
               Row(
                 children: <Widget>[
-                  Icon(LucideIcons.moon, size: 18, color: context.gymPrimary),
+                  Icon(LucideIcons.moon, size: 18, color: t.inkAccent),
                   GymSpacing.gapSm,
                   Text(
                     ProductCopy.lastNightSleepTitle,
-                    style: context.gymTextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w800,
-                    ),
+                    style: GymTypography.heading.copyWith(color: t.textPrimary),
                   ),
                 ],
               ),
               GymSpacing.gapMd,
               Text(
                 ProductCopy.lastNightSleepGateBody,
-                style: context.gymTextStyle(
-                  fontSize: 14,
-                  height: 1.55,
-                  fontWeight: FontWeight.w600,
-                  color: context.gymTextSecondary,
-                ),
+                style: GymTypography.body.copyWith(color: t.textSecondary),
               ),
               GymSpacing.gapXxl,
               Center(
                 child: Text(
                   LastNightSleep.formatHoursLabel(_hours),
-                  style: context.gymTextStyle(
-                    fontSize: 40,
-                    fontWeight: FontWeight.w900,
-                    height: 1,
-                    color: context.gymGold,
+                  style: GymTypography.kpiHero.copyWith(
+                    color: t.textPrimary,
                   ),
                 ),
               ),
@@ -96,20 +87,16 @@ class _LastNightSleepGateState extends State<LastNightSleepGate> {
               Center(
                 child: Text(
                   ProductCopy.lastNightSleepRangeHint,
-                  style: context.gymTextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600,
-                    color: context.gymTextTertiary,
-                  ),
+                  style: GymTypography.meta.copyWith(color: t.textSecondary),
                 ),
               ),
               GymSpacing.gapLg,
               SliderTheme(
                 data: SliderTheme.of(context).copyWith(
-                  activeTrackColor: context.gymGold,
-                  inactiveTrackColor: context.gymGold.withValues(alpha: 0.22),
-                  thumbColor: context.gymGold,
-                  overlayColor: context.gymGold.withValues(alpha: 0.12),
+                  activeTrackColor: t.accent,
+                  inactiveTrackColor: t.neutralFill,
+                  thumbColor: t.accent,
+                  overlayColor: t.accentSoft,
                   trackHeight: 4,
                   thumbShape: const RoundSliderThumbShape(),
                 ),
@@ -132,28 +119,18 @@ class _LastNightSleepGateState extends State<LastNightSleepGate> {
                 children: <Widget>[
                   Text(
                     LastNightSleep.formatHoursLabel(LastNightSleep.minHours),
-                    style: context.gymTextStyle(
-                      fontSize: 12,
-                      color: context.gymTextTertiary,
-                    ),
+                    style: GymTypography.meta.copyWith(color: t.textSecondary),
                   ),
                   Text(
                     LastNightSleep.formatHoursLabel(LastNightSleep.maxHours),
-                    style: context.gymTextStyle(
-                      fontSize: 12,
-                      color: context.gymTextTertiary,
-                    ),
+                    style: GymTypography.meta.copyWith(color: t.textSecondary),
                   ),
                 ],
               ),
               GymSpacing.gapLg,
               Text(
                 ProductCopy.lastNightSleepHint,
-                style: context.gymTextStyle(
-                  fontSize: 13,
-                  height: 1.45,
-                  color: context.gymTextSecondary,
-                ),
+                style: GymTypography.meta.copyWith(color: t.textSecondary),
               ),
             ],
           ),

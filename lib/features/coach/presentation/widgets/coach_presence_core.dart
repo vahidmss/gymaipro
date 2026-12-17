@@ -2,376 +2,269 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
-import 'package:gymaipro/design_system/theme/gym_theme_context.dart';
-import 'package:gymaipro/theme/app_theme.dart';
+import 'package:gymaipro/design_system/theme/gym_motion.dart';
+import 'package:gymaipro/design_system/theme/gym_tokens.dart';
+import 'package:gymaipro/design_system/theme/gym_typography.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 
-// Presence mark intentionally has no human face — brand + motion only.
-
-/// Gender-neutral GymAI coach presence — living gold core, no face.
-///
-/// Large size: breathing glow, dual rotating rings, monogram.
-/// Compact size: quiet pulse + spark mark for chat / speech chips.
+/// هسته زنده و بیومتریک مربی هوشمند GymAI — کرنومتر طلایی با یک کنترلر سبک و احترام کامل به disableAnimations.
 class CoachPresenceCore extends StatefulWidget {
   const CoachPresenceCore({
-    this.size = 140,
+    this.size = 132,
     this.compact = false,
+    this.onDarkStage = false,
     super.key,
   });
 
   final double size;
   final bool compact;
+  final bool onDarkStage;
 
   @override
   State<CoachPresenceCore> createState() => _CoachPresenceCoreState();
 }
 
 class _CoachPresenceCoreState extends State<CoachPresenceCore>
-    with TickerProviderStateMixin {
-  late final AnimationController _pulse;
-  AnimationController? _spin;
-  AnimationController? _counter;
-  AnimationController? _sweep;
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _sweep;
+  bool _animating = false;
 
   @override
   void initState() {
     super.initState();
-    _pulse = AnimationController(
+    _sweep = AnimationController(
       vsync: this,
-      duration: Duration(milliseconds: widget.compact ? 3200 : 2600),
+      duration: const Duration(seconds: 16),
     );
-    unawaited(_pulse.repeat(reverse: true));
+  }
 
-    if (!widget.compact) {
-      _spin = AnimationController(
-        vsync: this,
-        duration: const Duration(seconds: 22),
-      );
-      _counter = AnimationController(
-        vsync: this,
-        duration: const Duration(seconds: 14),
-      );
-      _sweep = AnimationController(
-        vsync: this,
-        duration: const Duration(milliseconds: 4800),
-      );
-      unawaited(_spin!.repeat());
-      unawaited(_counter!.repeat());
-      unawaited(_sweep!.repeat());
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final reduce = GymMotion.reduceMotion(context) || widget.compact;
+    if (reduce) {
+      if (_animating) {
+        _sweep.stop();
+        _animating = false;
+      }
+    } else if (!_animating) {
+      _animating = true;
+      unawaited(_sweep.repeat());
     }
   }
 
   @override
   void dispose() {
-    _pulse.dispose();
-    _spin?.dispose();
-    _counter?.dispose();
-    _sweep?.dispose();
+    _sweep.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final gold = AppTheme.goldColor;
-    final size = widget.size;
-    final listenables = <Listenable>[_pulse];
-    if (_spin != null) listenables.add(_spin!);
-    if (_counter != null) listenables.add(_counter!);
-    if (_sweep != null) listenables.add(_sweep!);
+    final t = context.tokens;
+    const goldBright = Color(0xFFFFD05A);
+    const goldFill = Color(0xFFF2B738);
+    const obsidianCore = Color(0xFF0C0E13);
 
-    return AnimatedBuilder(
-      animation: Listenable.merge(listenables),
-      builder: (context, _) {
-        final breath = Curves.easeInOut.transform(_pulse.value);
-        final glow = widget.compact
-            ? 0.16 + breath * 0.12
-            : 0.22 + breath * (isDark ? 0.28 : 0.18);
-        final scale = 1 + breath * (widget.compact ? 0.02 : 0.028);
-
-        return SizedBox(
-          width: size,
-          height: size,
-          child: Transform.scale(
-            scale: scale,
-            child: Stack(
-              alignment: Alignment.center,
-              children: <Widget>[
-                Container(
-                  width: size,
-                  height: size,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    boxShadow: <BoxShadow>[
-                      BoxShadow(
-                        color: gold.withValues(alpha: glow),
-                        blurRadius: size * 0.28,
-                        spreadRadius: size * 0.02,
-                      ),
-                      if (!widget.compact)
-                        BoxShadow(
-                          color: gold.withValues(alpha: glow * 0.45),
-                          blurRadius: size * 0.42,
-                          spreadRadius: size * 0.06,
-                        ),
-                    ],
-                  ),
-                ),
-                CustomPaint(
-                  size: Size.square(size),
-                  painter: _PresencePainter(
-                    gold: gold,
-                    isDark: isDark,
-                    spin: (_spin?.value ?? 0) * math.pi * 2,
-                    counter: -(_counter?.value ?? 0) * math.pi * 2,
-                    sweep: _sweep?.value ?? 0,
-                    breath: breath,
-                    compact: widget.compact,
-                  ),
-                ),
-                if (!widget.compact) _Monogram(size: size, gold: gold),
-              ],
-            ),
+    if (widget.compact) {
+      final bg = widget.onDarkStage ? const Color(0xFF231B0A) : t.accentSoft;
+      final border = widget.onDarkStage
+          ? const Color(0x70F2B738)
+          : t.accentBorder;
+      final iconColor = widget.onDarkStage ? goldBright : t.inkAccent;
+      return Container(
+        width: widget.size,
+        height: widget.size,
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          color: bg,
+          border: Border.all(color: border),
+        ),
+        child: Center(
+          child: Icon(
+            LucideIcons.sparkles,
+            size: (widget.size * 0.48).clamp(14.0, 22.0),
+            color: iconColor,
           ),
-        );
-      },
-    );
-  }
-}
+        ),
+      );
+    }
 
-class _Monogram extends StatelessWidget {
-  const _Monogram({required this.size, required this.gold});
+    final size = widget.size;
+    final innerSize = size * 0.62;
 
-  final double size;
-  final Color gold;
+    return SizedBox(
+      width: size,
+      height: size,
+      child: AnimatedBuilder(
+        animation: _sweep,
+        builder: (context, child) {
+          final tVal = _sweep.value;
+          final breath = (math.sin(tVal * math.pi * 4) + 1) / 2;
+          return Stack(
+            alignment: Alignment.center,
+            children: [
+              // هاله نرم طلایی قهرمانی زیر هسته
+              Container(
+                width: size * (0.86 + breath * 0.06),
+                height: size * (0.86 + breath * 0.06),
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  boxShadow: [
+                    BoxShadow(
+                      color: goldFill.withValues(
+                        alpha: 0.16 + breath * 0.10,
+                      ),
+                      blurRadius: 28,
+                      spreadRadius: 2,
+                    ),
+                  ],
+                ),
+              ),
 
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: <Widget>[
-        Text(
-          'GymAI',
-          style: TextStyle(
-            fontFamily: AppTheme.fontFamily,
-            fontSize: size * 0.16,
-            fontWeight: FontWeight.w800,
-            letterSpacing: size * 0.012,
-            height: 1,
-            color: context.gymPrimary,
-            shadows: <Shadow>[
-              Shadow(
-                color: gold.withValues(alpha: 0.55),
-                blurRadius: size * 0.08,
+              // حلقه‌های دقیق کرنومتریک و قوس چرخان طلایی
+              CustomPaint(
+                size: Size(size, size),
+                painter: _BiometricCorePainter(
+                  phase: tVal,
+                  gold: goldFill,
+                  goldBright: goldBright,
+                ),
+              ),
+
+              // دیسک مرکزی کربن آهنی با حاشیه فلزی طلایی و مونوگرام
+              ?child,
+            ],
+          );
+        },
+        child: Container(
+          width: innerSize,
+          height: innerSize,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            gradient: const RadialGradient(
+              center: Alignment(0, -0.35),
+              radius: 0.95,
+              colors: [Color(0xFF1F232C), obsidianCore],
+            ),
+            border: Border.all(color: goldFill.withValues(alpha: 0.85), width: 1.5),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withValues(alpha: 0.55),
+                blurRadius: 12,
+                offset: const Offset(0, 4),
               ),
             ],
           ),
-        ),
-        SizedBox(height: size * 0.035),
-        Text(
-          'مربی هوشمند',
-          style: context.gymTextStyle(
-            fontSize: size * 0.075,
-            fontWeight: FontWeight.w600,
-            color: context.gymTextSecondary.withValues(alpha: 0.85),
-            height: 1,
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(
+                LucideIcons.sparkles,
+                size: (innerSize * 0.30).clamp(18.0, 28.0),
+                color: goldBright,
+              ),
+              if (innerSize >= 66) ...[
+                const SizedBox(height: 3),
+                Text(
+                  'GymAI',
+                  style: GymTypography.metaStrong.copyWith(
+                    fontSize: 12,
+                    color: const Color(0xFFF5F4EF),
+                  ),
+                ),
+              ],
+            ],
           ),
         ),
-      ],
+      ),
     );
   }
 }
 
-class _PresencePainter extends CustomPainter {
-  _PresencePainter({
+class _BiometricCorePainter extends CustomPainter {
+  const _BiometricCorePainter({
+    required this.phase,
     required this.gold,
-    required this.isDark,
-    required this.spin,
-    required this.counter,
-    required this.sweep,
-    required this.breath,
-    required this.compact,
+    required this.goldBright,
   });
 
+  final double phase;
   final Color gold;
-  final bool isDark;
-  final double spin;
-  final double counter;
-  final double sweep;
-  final double breath;
-  final bool compact;
+  final Color goldBright;
 
   @override
   void paint(Canvas canvas, Size size) {
     final center = Offset(size.width / 2, size.height / 2);
-    final r = size.width / 2;
+    final outerR = size.width / 2 - 2;
+    final midR = size.width * 0.41;
 
-    // Core disc
-    final coreR = r * (compact ? 0.92 : 0.78);
-    final disc = Paint()
-      ..shader = RadialGradient(
-        colors: <Color>[
-          isDark ? const Color(0xFF1A1710) : const Color(0xFFFFF8E7),
-          isDark ? const Color(0xFF0B0B0E) : const Color(0xFFF5E6C8),
-          isDark ? const Color(0xFF050506) : const Color(0xFFE8D4A8),
-        ],
-        stops: const <double>[0.0, 0.55, 1.0],
-      ).createShader(Rect.fromCircle(center: center, radius: coreR));
-    canvas.drawCircle(center, coreR, disc);
-
-    // Inner vignette rim
-    final rim = Paint()
+    // ۱) حلقه ظریف بیرونی
+    final baseRing = Paint()
+      ..color = gold.withValues(alpha: 0.22)
       ..style = PaintingStyle.stroke
-      ..strokeWidth = r * 0.035
-      ..shader = SweepGradient(
-        colors: <Color>[
-          gold.withValues(alpha: 0.15),
-          gold.withValues(alpha: 0.75),
-          gold.withValues(alpha: 0.2),
-          gold.withValues(alpha: 0.85),
-          gold.withValues(alpha: 0.15),
-        ],
-        transform: GradientRotation(spin * 0.35),
-      ).createShader(Rect.fromCircle(center: center, radius: coreR));
-    canvas.drawCircle(center, coreR - r * 0.01, rim);
+      ..strokeWidth = 1;
+    canvas.drawCircle(center, outerR, baseRing);
 
-    if (compact) {
-      _paintSpark(canvas, center, r * 0.38, gold.withValues(alpha: 0.22));
-      _paintSpark(canvas, center, r * 0.28, gold.withValues(alpha: 0.92));
-      return;
+    // ۲) ۴۸ تیک دقیق کرنومتری
+    const ticks = 48;
+    final tickPaint = Paint()..strokeCap = StrokeCap.round;
+    for (var i = 0; i < ticks; i++) {
+      final angle = (i / ticks) * math.pi * 2;
+      final isMajor = i % 4 == 0;
+      final len = isMajor ? 5.5 : 2.8;
+      tickPaint
+        ..color = gold.withValues(alpha: isMajor ? 0.55 : 0.22)
+        ..strokeWidth = isMajor ? 1.4 : 0.9;
+      final p1 = Offset(
+        center.dx + math.cos(angle) * (outerR - len),
+        center.dy + math.sin(angle) * (outerR - len),
+      );
+      final p2 = Offset(
+        center.dx + math.cos(angle) * outerR,
+        center.dy + math.sin(angle) * outerR,
+      );
+      canvas.drawLine(p1, p2, tickPaint);
     }
 
-    // Outer dashed ring
-    _paintDashedRing(
-      canvas,
-      center,
-      r * 0.96,
-      gold.withValues(alpha: 0.55 + breath * 0.2),
-      spin,
-      dash: 0.11,
-      gap: 0.07,
-      stroke: r * 0.018,
-    );
-
-    // Counter arc (living tip)
-    final arcPaint = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = r * 0.028
-      ..strokeCap = StrokeCap.round
+    // ۳) قوس چرخان طلایی بیرونی
+    final sweepStart = phase * math.pi * 2 - math.pi / 2;
+    final arcRect = Rect.fromCircle(center: center, radius: outerR);
+    final sweepPaint = Paint()
       ..shader = SweepGradient(
         startAngle: 0,
-        endAngle: math.pi * 2,
-        colors: <Color>[
-          Colors.transparent,
-          gold.withValues(alpha: 0.05),
-          gold.withValues(alpha: 0.95),
-          Colors.transparent,
+        endAngle: math.pi * 0.65,
+        colors: [
+          gold.withValues(alpha: 0),
+          gold.withValues(alpha: 0.7),
+          goldBright,
         ],
-        stops: const <double>[0.0, 0.55, 0.82, 1.0],
-        transform: GradientRotation(counter),
-      ).createShader(Rect.fromCircle(center: center, radius: r * 0.88));
-    canvas.drawCircle(center, r * 0.88, arcPaint);
-
-    // Soft aurora sweep across core
-    final sweepAngle = sweep * math.pi * 2;
-    canvas.save();
-    canvas.translate(center.dx, center.dy);
-    canvas.rotate(sweepAngle);
-    final aurora = Paint()
-      ..blendMode = BlendMode.plus
-      ..shader = LinearGradient(
-        begin: Alignment.centerLeft,
-        end: Alignment.centerRight,
-        colors: <Color>[
-          Colors.transparent,
-          gold.withValues(alpha: isDark ? 0.14 : 0.1),
-          Colors.transparent,
-        ],
-      ).createShader(Rect.fromLTWH(-coreR, -coreR, coreR * 2, coreR * 2));
-    canvas.drawCircle(Offset.zero, coreR * 0.92, aurora);
-    canvas.restore();
-
-    // Micro nodes on ring
-    for (var i = 0; i < 4; i++) {
-      final a = spin + i * (math.pi / 2);
-      final p = Offset(
-        center.dx + math.cos(a) * r * 0.96,
-        center.dy + math.sin(a) * r * 0.96,
-      );
-      canvas.drawCircle(
-        p,
-        r * 0.028,
-        Paint()..color = gold.withValues(alpha: 0.85),
-      );
-      canvas.drawCircle(
-        p,
-        r * 0.055,
-        Paint()..color = gold.withValues(alpha: 0.18),
-      );
-    }
-
-    _paintSpark(canvas, center, r * 0.22, gold.withValues(alpha: 0.12));
-  }
-
-  void _paintDashedRing(
-    Canvas canvas,
-    Offset center,
-    double radius,
-    Color color,
-    double rotation, {
-    required double dash,
-    required double gap,
-    required double stroke,
-  }) {
-    final paint = Paint()
-      ..color = color
+        transform: GradientRotation(sweepStart),
+      ).createShader(arcRect)
       ..style = PaintingStyle.stroke
-      ..strokeWidth = stroke
+      ..strokeWidth = 2.4
       ..strokeCap = StrokeCap.round;
+    canvas.drawArc(arcRect, sweepStart, math.pi * 0.65, false, sweepPaint);
 
-    final step = dash + gap;
-    final count = (math.pi * 2 / step).floor();
-    for (var i = 0; i < count; i++) {
-      final start = rotation + i * step;
-      canvas.drawArc(
-        Rect.fromCircle(center: center, radius: radius),
-        start,
-        dash,
-        false,
-        paint,
-      );
-    }
-  }
-
-  void _paintSpark(Canvas canvas, Offset center, double radius, Color color) {
-    final paint = Paint()
-      ..color = color
-      ..style = PaintingStyle.fill;
-    final path = Path();
-    for (var i = 0; i < 8; i++) {
-      final a = i * math.pi / 4 - math.pi / 2;
-      final rr = i.isEven ? radius : radius * 0.38;
-      final p = Offset(
-        center.dx + math.cos(a) * rr,
-        center.dy + math.sin(a) * rr,
-      );
-      if (i == 0) {
-        path.moveTo(p.dx, p.dy);
-      } else {
-        path.lineTo(p.dx, p.dy);
-      }
-    }
-    path.close();
-    canvas.drawPath(path, paint);
+    // ۴) حلقه معکوس میانی
+    final innerStart = -phase * math.pi * 2;
+    final midRect = Rect.fromCircle(center: center, radius: midR);
+    final midPaint = Paint()
+      ..color = gold.withValues(alpha: 0.35)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.2
+      ..strokeCap = StrokeCap.round;
+    canvas.drawArc(midRect, innerStart, math.pi * 0.45, false, midPaint);
+    canvas.drawArc(
+      midRect,
+      innerStart + math.pi,
+      math.pi * 0.45,
+      false,
+      midPaint,
+    );
   }
 
   @override
-  bool shouldRepaint(covariant _PresencePainter oldDelegate) {
-    return oldDelegate.spin != spin ||
-        oldDelegate.counter != counter ||
-        oldDelegate.sweep != sweep ||
-        oldDelegate.breath != breath ||
-        oldDelegate.gold != gold ||
-        oldDelegate.isDark != isDark ||
-        oldDelegate.compact != compact;
-  }
+  bool shouldRepaint(_BiometricCorePainter oldDelegate) =>
+      oldDelegate.phase != phase;
 }

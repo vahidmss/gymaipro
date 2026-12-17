@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:gymaipro/design_system/theme/gym_radius.dart';
-import 'package:gymaipro/design_system/theme/gym_shadows.dart';
 import 'package:gymaipro/design_system/theme/gym_spacing.dart';
-import 'package:gymaipro/design_system/theme/gym_theme_context.dart';
+import 'package:gymaipro/design_system/theme/gym_tokens.dart';
+import 'package:gymaipro/design_system/theme/gym_typography.dart';
 
 enum GymCardVariant {
   hero,
@@ -15,9 +15,9 @@ enum GymCardVariant {
   compact,
 }
 
-/// Base card container with design-system variants.
+/// Base flat tonal card container with design-system variants.
 class GymCard extends StatelessWidget {
-  const GymCard({
+  const new({
     required this.child,
     this.variant = GymCardVariant.insight,
     this.padding,
@@ -33,23 +33,29 @@ class GymCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final decoration = _decoration(context);
-    final borderRadius = decoration.borderRadius ?? GymRadius.radiusXl;
-    final content = Container(
-      width: double.infinity,
-      padding: padding ?? _defaultPadding(),
-      decoration: decoration,
-      child: child,
-    );
+    final resolvedPadding = padding ?? _defaultPadding();
+    final radius = decoration.borderRadius;
+    final inkRadius = radius is BorderRadius ? radius : GymRadius.radiusMd;
 
-    if (onTap == null) return content;
+    if (onTap == null) {
+      return Container(
+        width: double.infinity,
+        padding: resolvedPadding,
+        decoration: decoration,
+        child: child,
+      );
+    }
+
     return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: borderRadius is BorderRadius
-            ? borderRadius
-            : BorderRadius.circular(GymRadius.xl),
-        child: content,
+      type: MaterialType.transparency,
+      child: Ink(
+        width: double.infinity,
+        decoration: decoration,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: inkRadius,
+          child: Padding(padding: resolvedPadding, child: child),
+        ),
       ),
     );
   }
@@ -61,63 +67,48 @@ class GymCard extends StatelessWidget {
   }
 
   BoxDecoration _decoration(BuildContext context) {
-    final card = context.gymCard;
-    final surface = context.gymSurface;
-    final elevated = context.gymElevated;
-    final primary = context.gymPrimary;
-    final borderSubtle = context.gymBorderSubtle;
-    final border = context.gymBorder;
+    final t = context.tokens;
 
     return switch (variant) {
       GymCardVariant.hero => BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topRight,
-          end: Alignment.bottomLeft,
-          colors: <Color>[elevated, card],
-        ),
-        borderRadius: GymRadius.radiusXxl,
-        border: Border.all(color: primary.withValues(alpha: 0.2)),
-        boxShadow: GymShadows.large,
+        color: t.surfaceElevated,
+        borderRadius: GymRadius.radiusLg,
+        border: Border.all(color: t.accentBorder),
       ),
       GymCardVariant.metric => BoxDecoration(
-        color: card,
-        borderRadius: GymRadius.radiusXl,
-        border: Border.all(color: borderSubtle),
-        boxShadow: GymShadows.small,
+        color: t.surface,
+        borderRadius: GymRadius.radiusMd,
+        border: Border.all(color: t.borderSubtle),
       ),
       GymCardVariant.insight => BoxDecoration(
-        color: card,
-        borderRadius: GymRadius.radiusXl,
-        border: Border.all(color: borderSubtle),
+        color: t.surface,
+        borderRadius: GymRadius.radiusMd,
+        border: Border.all(color: t.borderSubtle),
       ),
       GymCardVariant.action => BoxDecoration(
-        color: surface,
-        borderRadius: GymRadius.radiusXl,
-        border: Border.all(color: primary.withValues(alpha: 0.24)),
-        boxShadow: GymShadows.medium,
+        color: t.surface,
+        borderRadius: GymRadius.radiusMd,
+        border: Border.all(color: t.accentBorder),
       ),
       GymCardVariant.warning => BoxDecoration(
-        color: context.gymWarningMuted,
-        borderRadius: GymRadius.radiusXl,
-        border: Border.all(color: context.gymWarning.withValues(alpha: 0.3)),
+        color: t.warning.bg,
+        borderRadius: GymRadius.radiusMd,
+        border: Border.all(color: t.warning.border),
       ),
       GymCardVariant.timeline => BoxDecoration(
-        color: surface,
-        borderRadius: GymRadius.radiusLg,
-        border: Border.all(color: border),
+        color: t.neutralFill,
+        borderRadius: GymRadius.radiusMd,
+        border: Border.all(color: t.borderSubtle),
       ),
       GymCardVariant.glass => BoxDecoration(
-        color: card.withValues(alpha: context.gymIsDark ? 0.92 : 0.96),
-        borderRadius: GymRadius.radiusXxl,
-        border: Border.all(
-          color: context.gymTextPrimary.withValues(alpha: 0.08),
-        ),
-        boxShadow: GymShadows.large,
+        color: t.surfaceElevated,
+        borderRadius: GymRadius.radiusLg,
+        border: Border.all(color: t.border),
       ),
       GymCardVariant.compact => BoxDecoration(
-        color: card,
-        borderRadius: GymRadius.radiusMd,
-        border: Border.all(color: borderSubtle),
+        color: t.surface,
+        borderRadius: GymRadius.radiusSm,
+        border: Border.all(color: t.borderSubtle),
       ),
     };
   }
@@ -125,7 +116,7 @@ class GymCard extends StatelessWidget {
 
 /// Expandable card with header and collapsible body.
 class GymExpandableCard extends StatefulWidget {
-  const GymExpandableCard({
+  const new({
     required this.title,
     required this.child,
     this.subtitle,
@@ -149,6 +140,8 @@ class _GymExpandableCardState extends State<GymExpandableCard> {
 
   @override
   Widget build(BuildContext context) {
+    final t = context.tokens;
+
     return GymCard(
       variant: widget.variant,
       padding: GymSpacing.paddingLg,
@@ -164,18 +157,16 @@ class _GymExpandableCardState extends State<GymExpandableCard> {
                   children: <Widget>[
                     Text(
                       widget.title,
-                      style: context.gymTextStyle(
-                        fontSize: 18,
-                        fontWeight: FontWeight.w700,
+                      style: GymTypography.heading.copyWith(
+                        color: t.textPrimary,
                       ),
                     ),
                     if (widget.subtitle != null) ...<Widget>[
                       const SizedBox(height: GymSpacing.xs),
                       Text(
                         widget.subtitle!,
-                        style: context.gymTextStyle(
-                          fontSize: 12,
-                          color: context.gymTextTertiary,
+                        style: GymTypography.meta.copyWith(
+                          color: t.textSecondary,
                         ),
                       ),
                     ],
@@ -184,7 +175,7 @@ class _GymExpandableCardState extends State<GymExpandableCard> {
               ),
               Icon(
                 _expanded ? Icons.expand_less : Icons.expand_more,
-                color: context.gymTextTertiary,
+                color: t.textSecondary,
               ),
             ],
           ),

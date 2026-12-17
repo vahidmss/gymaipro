@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter_screenutil/flutter_screenutil.dart';
-import 'package:gymaipro/theme/app_theme.dart';
+import 'package:gymaipro/design_system/theme/gym_motion.dart';
+import 'package:gymaipro/design_system/theme/gym_radius.dart';
+import 'package:gymaipro/design_system/theme/gym_tokens.dart';
+import 'package:gymaipro/design_system/theme/gym_typography.dart';
 import 'package:pin_code_fields/pin_code_fields.dart';
 
 /// Keeps the screen's SMS/autofill controller alive across the PIN widget lifecycle.
@@ -47,6 +49,10 @@ class _AuthOtpFieldState extends State<AuthOtpField> {
 
   @override
   Widget build(BuildContext context) {
+    final t = context.tokens;
+    final duration = GymMotion.durationOf(context, GymMotion.fast);
+    final curve = GymMotion.curveOf(context);
+
     return PinInput(
       length: 6,
       pinController: _pinController,
@@ -57,39 +63,44 @@ class _AuthOtpFieldState extends State<AuthOtpField> {
       inputFormatters: [FilteringTextInputFormatter.digitsOnly],
       onChanged: widget.onChanged,
       builder: (context, cells) => Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: cells
-            .map(
-              (cell) => AnimatedContainer(
-                duration: const Duration(milliseconds: 140),
-                width: 44.w,
-                height: 54.h,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  color: cell.isFocused
-                      ? AppTheme.goldColor.withValues(alpha: 0.1)
-                      : context.surfaceElevated,
-                  borderRadius: BorderRadius.circular(12.r),
-                  border: Border.all(
-                    width: 1.2,
-                    color: cell.isFocused || cell.isFilled
-                        ? AppTheme.goldColor
-                        : context.separatorColor,
-                  ),
-                ),
-                child: Text(
-                  cell.character ?? (cell.isFocused ? '|' : ''),
-                  style: TextStyle(
-                    fontFamily: AppTheme.fontFamily,
-                    fontSize: 22.sp,
-                    fontWeight: FontWeight.w800,
-                    color: context.textColor,
-                    height: 1,
+        children: [
+          for (var i = 0; i < cells.length; i++) ...[
+            if (i > 0) const SizedBox(width: 8),
+            Expanded(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: 48, maxHeight: 56),
+                child: AspectRatio(
+                  aspectRatio: 0.84,
+                  child: AnimatedContainer(
+                    duration: duration,
+                    curve: curve,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: cells[i].isFocused ? t.accentSoft : t.surface,
+                      borderRadius: GymRadius.radiusSm,
+                      border: Border.all(
+                        width: cells[i].isFocused ? 1.5 : 1,
+                        color: cells[i].isFocused
+                            ? t.accent
+                            : (cells[i].isFilled ? t.accentBorder : t.border),
+                      ),
+                    ),
+                    child: Text(
+                      cells[i].character ?? (cells[i].isFocused ? '|' : ''),
+                      style: GymTypography.heading.tabular.copyWith(
+                        fontSize: 22,
+                        color: cells[i].character != null
+                            ? t.textPrimary
+                            : t.inkAccent,
+                        height: 1,
+                      ),
+                    ),
                   ),
                 ),
               ),
-            )
-            .toList(),
+            ),
+          ],
+        ],
       ),
     );
   }

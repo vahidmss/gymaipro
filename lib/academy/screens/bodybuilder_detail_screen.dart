@@ -150,26 +150,19 @@ class BodybuilderDetailScreen extends StatelessWidget {
 
                   SizedBox(height: 24.h),
 
-                  // Biography
+                  // Biography — unboxed editorial prose, RTL start alignment (no justify rivers)
                   _buildSectionTitle(context, 'زندگی‌نامه'),
-                  SizedBox(height: 12.h),
-                  Container(
-                    padding: EdgeInsets.all(16.w),
-                    decoration: BoxDecoration(
-                      color: context.cardColor,
-                      borderRadius: BorderRadius.circular(12.r),
-                      border: Border.all(
-                        color: context.separatorColor,
-                      ),
-                    ),
+                  SizedBox(height: 10.h),
+                  ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 660),
                     child: Text(
                       bodybuilder.biography,
                       style: context.bodyStyle.copyWith(
-                        fontSize: 14.sp,
+                        fontSize: 15,
                         height: 1.8,
                         color: context.textColor,
                       ),
-                      textAlign: TextAlign.justify,
+                      textAlign: TextAlign.start,
                     ),
                   ),
 

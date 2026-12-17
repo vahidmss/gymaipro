@@ -14,6 +14,8 @@ import 'package:gymaipro/features/session_analysis/application/session_analysis_
 import 'package:gymaipro/features/session_analysis/application/workout_log_session_bridge.dart';
 import 'package:gymaipro/features/session_analysis/domain/session_analysis_eligibility.dart';
 import 'package:gymaipro/features/session_analysis/domain/session_analysis_snapshot.dart';
+import 'package:gymaipro/my_club/models/athlete_hub_models.dart';
+import 'package:gymaipro/my_club/services/athlete_hub_service.dart';
 import 'package:gymaipro/ranking/services/ranking_tracker_helper.dart';
 import 'package:gymaipro/services/active_program_service.dart';
 import 'package:gymaipro/services/muscle_heatmap_aggregate.dart';
@@ -26,6 +28,7 @@ import 'package:gymaipro/workout_log/services/beginner_starter_program_service.d
 import 'package:gymaipro/workout_log/services/workout_program_log_service.dart';
 import 'package:gymaipro/workout_log/utils/program_log_date_bounds.dart';
 import 'package:gymaipro/workout_log/utils/workout_day_identity.dart';
+import 'package:gymaipro/workout_log/widgets/workout_pro_modals.dart';
 import 'package:gymaipro/workout_plan_builder/models/workout_program.dart';
 import 'package:gymaipro/workout_plan_builder/services/workout_program_service.dart';
 import 'package:shamsi_date/shamsi_date.dart';
@@ -64,6 +67,12 @@ class WorkoutLogViewModel extends ChangeNotifier {
   final Map<String, Timer> _heatmapPreviewTimers = {};
   int _dbSaveGeneration = 0;
   int _dayLoadGeneration = 0;
+  int _sessionLoadGeneration = 0;
+  Future<void> _saveQueue = Future<void>.value();
+  final Set<String> _markedProgramUsedIds = <String>{};
+  Map<int, ExercisePrRecord> _historicalPrs = <int, ExercisePrRecord>{};
+  final Map<String, List<String>> _setTypes = <String, List<String>>{};
+  final Map<String, String> _exerciseNotes = <String, String>{};
   bool _isLoadingData = false;
   /// وقتی پد عددی باز است، تایپ نباید auto-save کند.
   bool _suppressAutoSave = false;
@@ -568,7 +577,316 @@ class WorkoutLogViewModel extends ChangeNotifier {
     _loggedSessionDateKey = null;
   }
 
-  Future<void> initialize() async {
+  Map<int, ExercisePrRecord> get historicalPrs => _historicalPrs;
+  Map<String, List<String>> get setTypes => _setTypes;
+  Map<String, String> get exerciseNotes => _exerciseNotes;
+  bool get isFreeWorkoutMode => _selectedProgram?.generatedBy == 'free_workout';
+
+  String setTypeFor(String exerciseId, int setIndex) {
+    final list = _setTypes[exerciseId];
+    if (list == null || setIndex < 0 || setIndex >= list.length) {
+      return 'normal';
+    }
+    return list[setIndex];
+  }
+
+  void cycleSetType(String exerciseId, int setIndex) {
+    const order = ['normal', 'warmup', 'drop', 'failure'];
+    final controllers = _exerciseControllers[exerciseId];
+    final count = controllers?.length ?? (setIndex + 1);
+    final list = _setTypes.putIfAbsent(
+      exerciseId,
+      () => List<String>.filled(count, 'normal', growable: true),
+    );
+    while (list.length <= setIndex) {
+      list.add('normal');
+    }
+    final cur = list[setIndex];
+    final nextIdx = (order.indexOf(cur) + 1) % order.length;
+    list[setIndex] = order[nextIdx];
+    _bumpExerciseUi(exerciseId, bumpProgress: false);
+
+    final status = _setSavedStatus[exerciseId];
+    if (status != null &&
+        status.length > setIndex &&
+        status[setIndex] &&
+        _selectedSession != null) {
+      unawaited(
+        _persistSessionToDatabase(
+          sessionDay: _selectedSession!.day,
+          generation: _dbSaveGeneration,
+        ),
+      );
+    }
+  }
+
+  void setExerciseNote(String exerciseId, String note) {
+    final trimmed = note.trim();
+    if (trimmed.isEmpty) {
+      _exerciseNotes.remove(exerciseId);
+    } else {
+      _exerciseNotes[exerciseId] = trimmed;
+    }
+    _bumpExerciseUi(exerciseId, bumpProgress: false);
+    if (hasAnySavedSet && _selectedSession != null) {
+      unawaited(
+        _persistSessionToDatabase(
+          sessionDay: _selectedSession!.day,
+          generation: _dbSaveGeneration,
+        ),
+      );
+    }
+  }
+
+  ({double est1Rm, bool isNewPr, double weight, int reps})?
+  evaluateExerciseBestInSession(String exerciseKey, int catalogExerciseId) {
+    final controllers = _exerciseControllers[exerciseKey];
+    final saved = _setSavedStatus[exerciseKey];
+    if (controllers == null || saved == null) return null;
+
+    var best1Rm = 0.0;
+    var bestW = 0.0;
+    var bestR = 0;
+    for (var i = 0; i < controllers.length; i++) {
+      if (i >= saved.length || !saved[i]) continue;
+      final w = double.tryParse(controllers[i]['weight']?.text.trim() ?? '') ?? 0;
+      final r = int.tryParse(controllers[i]['reps']?.text.trim() ?? '') ?? 0;
+      if (w <= 0 || r <= 0) continue;
+      final est = ExercisePrRecord.estimateEpley1Rm(w, r);
+      if (est > best1Rm) {
+        best1Rm = est;
+        bestW = w;
+        bestR = r;
+      }
+    }
+    if (best1Rm <= 0) return null;
+    final prev = _historicalPrs[catalogExerciseId];
+    final isNewPr = prev != null && best1Rm > prev.best1RmKg + 0.05;
+    return (est1Rm: best1Rm, isNewPr: isNewPr, weight: bestW, reps: bestR);
+  }
+
+  double get sessionTotalVolumeKg {
+    var total = 0.0;
+    for (final entry in _exerciseControllers.entries) {
+      final saved = _setSavedStatus[entry.key];
+      if (saved == null) continue;
+      for (var i = 0; i < entry.value.length; i++) {
+        if (i >= saved.length || !saved[i]) continue;
+        final w =
+            double.tryParse(entry.value[i]['weight']?.text.trim() ?? '') ?? 0;
+        final r = int.tryParse(entry.value[i]['reps']?.text.trim() ?? '') ?? 0;
+        if (w > 0 && r > 0) total += w * r;
+      }
+    }
+    return (total * 10).roundToDouble() / 10;
+  }
+
+  int get completedExercisesCount {
+    var count = 0;
+    for (final status in _setSavedStatus.values) {
+      if (status.any((s) => s)) count++;
+    }
+    return count;
+  }
+
+  List<WorkoutPrBreak> get sessionBrokenPrs {
+    final session = _selectedSession;
+    if (session == null) return const [];
+    final out = <WorkoutPrBreak>[];
+    for (final ex in session.exercises) {
+      if (ex is NormalExercise) {
+        final key = ex.exerciseId.toString();
+        final eval = evaluateExerciseBestInSession(key, ex.exerciseId);
+        if (eval != null && eval.isNewPr) {
+          final name = _exerciseDetails[ex.exerciseId]?.name ?? ex.tag;
+          out.add(
+            WorkoutPrBreak(
+              exerciseName: name.isNotEmpty ? name : 'حرکت #${ex.exerciseId}',
+              weightKg: eval.weight,
+              reps: eval.reps,
+              est1RmKg: eval.est1Rm,
+            ),
+          );
+        }
+      } else if (ex is SupersetExercise) {
+        for (final item in ex.exercises) {
+          final key = '${ex.id}_${item.exerciseId}';
+          final eval = evaluateExerciseBestInSession(key, item.exerciseId);
+          if (eval != null && eval.isNewPr) {
+            final name = _exerciseDetails[item.exerciseId]?.name ?? ex.tag;
+            out.add(
+              WorkoutPrBreak(
+                exerciseName:
+                    name.isNotEmpty ? name : 'حرکت #${item.exerciseId}',
+                weightKg: eval.weight,
+                reps: eval.reps,
+                est1RmKg: eval.est1Rm,
+              ),
+            );
+          }
+        }
+      }
+    }
+    return out;
+  }
+
+  Future<void> _loadHistoricalPrs() async {
+    try {
+      final prs = await AthleteHubService.instance.getExercisePrs();
+      if (_isDisposed) return;
+      _historicalPrs = prs;
+      _safeNotifyListeners();
+    } catch (_) {}
+  }
+
+  Future<void> startFreeWorkout() async {
+    final user = GymBackend.instance.client.auth.currentUser;
+    final dateIso = _selectedDateOnly.toIso8601String().substring(0, 10);
+    final freeSession = WorkoutSession(
+      day: 'تمرین آزاد',
+      exercises: <WorkoutExercise>[],
+    );
+    _selectedProgram = WorkoutProgram(
+      id: 'free_workout_$dateIso',
+      name: 'تمرین آزاد',
+      userId: user?.id,
+      sessions: <WorkoutSession>[freeSession],
+      generatedBy: 'free_workout',
+    );
+    _analysisProgramKind = SessionAnalysisProgramKind.unsupported;
+    _isLoadingTodayLog = false;
+    await onSessionSelected(freeSession, startFresh: true);
+    if (user != null) {
+      await _hydrateFreeWorkoutFromTodayLog(user.id);
+    }
+    _safeNotifyListeners();
+  }
+
+  Future<void> _hydrateFreeWorkoutFromTodayLog(String userId) async {
+    try {
+      final existing = await _workoutLogService.getDailyLogByDate(
+        userId,
+        _selectedDateOnly,
+        preferRemote: false,
+      );
+      if (existing == null || _selectedSession == null || _isDisposed) return;
+      final matched = existing.sessions
+          .where((s) => s.day == 'تمرین آزاد')
+          .toList();
+      if (matched.isEmpty) return;
+      final sessionLog = matched.first;
+      for (final exLog in sessionLog.exercises) {
+        if (exLog is! NormalExerciseLog) continue;
+        final sets = List.generate(
+          exLog.sets.isEmpty ? 3 : exLog.sets.length,
+          (_) => ExerciseSet(reps: 10, weight: 0),
+        );
+        _selectedSession!.exercises.add(
+          NormalExercise(
+            exerciseId: exLog.exerciseId,
+            tag: exLog.exerciseName,
+            style: exLog.style == 'setsTime'
+                ? ExerciseStyle.setsTime
+                : ExerciseStyle.setsReps,
+            sets: sets,
+            note: exLog.note,
+          ),
+        );
+      }
+      if (_selectedSession!.exercises.isNotEmpty) {
+        initExerciseControllers();
+        await loadExerciseDetails();
+        await loadSavedDataForSession(_selectedSession!);
+        await _loadPreviousExercisePerformance();
+      }
+    } catch (_) {}
+  }
+
+  Future<void> addExerciseToSession(Exercise exercise) async {
+    final session = _selectedSession;
+    if (session == null) return;
+    final existingKey = exercise.id.toString();
+    if (_exerciseControllers.containsKey(existingKey)) {
+      _collapsedExercises[existingKey] = false;
+      _bumpExerciseUi(existingKey, bumpProgress: false);
+      return;
+    }
+    _exerciseDetails[exercise.id] = exercise;
+    final newEx = NormalExercise(
+      exerciseId: exercise.id,
+      tag: exercise.name,
+      style: ExerciseStyle.setsReps,
+      sets: [
+        ExerciseSet(reps: 10, weight: 0),
+        ExerciseSet(reps: 10, weight: 0),
+        ExerciseSet(reps: 10, weight: 0),
+      ],
+    );
+    session.exercises.add(newEx);
+    _initNormalExerciseControllers(newEx);
+    _collapsedExercises[existingKey] = false;
+    await _loadPreviousExercisePerformance();
+    bumpSessionHeatmapPreview();
+    _safeNotifyListeners();
+  }
+
+  void addSetToNormalExercise(NormalExercise exercise) {
+    final exerciseId = exercise.exerciseId.toString();
+    final lastSet = exercise.sets.isNotEmpty
+        ? exercise.sets.last
+        : ExerciseSet(reps: 10, weight: 0);
+    exercise.sets.add(
+      ExerciseSet(
+        reps: lastSet.reps,
+        weight: lastSet.weight,
+        timeSeconds: lastSet.timeSeconds,
+      ),
+    );
+    final index = exercise.sets.length - 1;
+    final weightController = TextEditingController();
+    final repsController = TextEditingController();
+    final timeController = TextEditingController();
+    final rpeController = TextEditingController();
+    final setKey = '$exerciseId-$index';
+    weightController.addListener(
+      () => scheduleAutoSave(setKey, exerciseId, index),
+    );
+    repsController.addListener(
+      () => scheduleAutoSave(setKey, exerciseId, index),
+    );
+    timeController.addListener(
+      () => scheduleAutoSave(setKey, exerciseId, index),
+    );
+    rpeController.addListener(
+      () => scheduleAutoSave(setKey, exerciseId, index),
+    );
+    _exerciseControllers.putIfAbsent(exerciseId, () => []).add({
+      'weight': weightController,
+      'reps': repsController,
+      'time': timeController,
+      'rpe': rpeController,
+    });
+    _setSavedStatus.putIfAbsent(exerciseId, () => []).add(false);
+    _exerciseFocusNodes.putIfAbsent(exerciseId, () => []).add({
+      'weight': FocusNode(),
+      'reps': FocusNode(),
+      'time': FocusNode(),
+      'rpe': FocusNode(),
+    });
+    _bumpExerciseUi(exerciseId);
+    _safeNotifyListeners();
+  }
+
+  Future<void> initialize({bool startFreeMode = false}) async {
+    final user = GymBackend.instance.client.auth.currentUser;
+    if (user != null) {
+      unawaited(_workoutLogService.syncDirtyLogs(user.id));
+    }
+    unawaited(_loadHistoricalPrs());
+    if (startFreeMode) {
+      await startFreeWorkout();
+      return;
+    }
     await loadActiveProgram();
     await refreshAnalysisEligibility();
     final bounds = logDateBounds;
@@ -806,10 +1124,30 @@ class WorkoutLogViewModel extends ChangeNotifier {
     _applyFocusAccordion();
   }
 
+  void _disposeControllersForKey(String exerciseId) {
+    final existingControllers = _exerciseControllers.remove(exerciseId);
+    if (existingControllers != null) {
+      for (final map in existingControllers) {
+        for (final c in map.values) {
+          c.dispose();
+        }
+      }
+    }
+    final existingNodes = _exerciseFocusNodes.remove(exerciseId);
+    if (existingNodes != null) {
+      for (final map in existingNodes) {
+        for (final n in map.values) {
+          n.dispose();
+        }
+      }
+    }
+  }
+
   void _initNormalExerciseControllers(NormalExercise exercise) {
     final exerciseId = exercise.exerciseId.toString();
     final sets = exercise.sets.length;
 
+    _disposeControllersForKey(exerciseId);
     _exerciseControllers[exerciseId] = [];
     _setSavedStatus[exerciseId] = [];
     _exerciseFocusNodes[exerciseId] = [];
@@ -854,6 +1192,7 @@ class WorkoutLogViewModel extends ChangeNotifier {
       final exerciseId = '${exercise.id}_${item.exerciseId}';
       final sets = item.sets.length;
 
+      _disposeControllersForKey(exerciseId);
       _exerciseControllers[exerciseId] = [];
       _setSavedStatus[exerciseId] = [];
       _exerciseFocusNodes[exerciseId] = [];
@@ -1036,7 +1375,9 @@ class WorkoutLogViewModel extends ChangeNotifier {
       }
       _bumpExerciseUi(exerciseId);
 
-      final sessionDay = _selectedSession!.day;
+      final session = _selectedSession;
+      if (session == null) return;
+      final sessionDay = session.day;
       final generation = _dbSaveGeneration;
       await _saveSetToDatabase(
         exerciseId,
@@ -1168,7 +1509,49 @@ class WorkoutLogViewModel extends ChangeNotifier {
     );
   }
 
+  /// تخلیه تمام تایمرهای auto-save و انتظار برای تکمیل صف ذخیره قبل از تغییر صفحه یا جلسه
+  Future<void> flushPendingSaves() async {
+    if (_isDisposed) return;
+    final pendingKeys = _autoSaveTimers.keys.toList();
+    for (final timer in _autoSaveTimers.values) {
+      timer.cancel();
+    }
+    _autoSaveTimers.clear();
+
+    if (pendingKeys.isNotEmpty && _selectedSession != null) {
+      for (final key in pendingKeys) {
+        final dash = key.lastIndexOf('-');
+        if (dash <= 0) continue;
+        final exerciseId = key.substring(0, dash);
+        final setIndex = int.tryParse(key.substring(dash + 1));
+        if (setIndex != null) {
+          final status = _setSavedStatus[exerciseId];
+          if (status != null && status.length > setIndex && status[setIndex]) {
+            await saveSet(exerciseId, setIndex);
+          }
+        }
+      }
+    }
+    try {
+      await _saveQueue;
+    } catch (_) {}
+  }
+
   Future<void> _persistSessionToDatabase({
+    required String sessionDay,
+    required int generation,
+  }) {
+    final next = _saveQueue.then(
+      (_) => _persistSessionToDatabaseSerialized(
+        sessionDay: sessionDay,
+        generation: generation,
+      ),
+    );
+    _saveQueue = next.catchError((_) {});
+    return next;
+  }
+
+  Future<void> _persistSessionToDatabaseSerialized({
     required String sessionDay,
     required int generation,
   }) async {
@@ -1188,7 +1571,7 @@ class WorkoutLogViewModel extends ChangeNotifier {
       final existingDailyLog = await _workoutLogService.getDailyLogByDate(
         user.id,
         selectedDateTime,
-        preferRemote: true,
+        preferRemote: false,
       );
 
       if (!_isDbSaveStillValid(generation, sessionDay)) return;
@@ -1208,24 +1591,32 @@ class WorkoutLogViewModel extends ChangeNotifier {
 
       if (!_isDbSaveStillValid(generation, sessionDay)) return;
 
-      try {
-        await GymBackend.instance.client
-            .from('workout_programs')
-            .update({'is_used': true})
-            .eq('id', _selectedProgram!.id)
-            .eq('is_used', false);
-        final programRow = await GymBackend.instance.client
-            .from('workout_programs')
-            .select('first_used_at, is_used')
-            .eq('id', _selectedProgram!.id)
-            .maybeSingle();
-        if (programRow != null && programRow['first_used_at'] == null) {
+      final programId = _selectedProgram!.id;
+      if (programId.isNotEmpty &&
+          !programId.startsWith('free_workout_') &&
+          !_markedProgramUsedIds.contains(programId)) {
+        _markedProgramUsedIds.add(programId);
+        try {
           await GymBackend.instance.client
               .from('workout_programs')
-              .update({'first_used_at': DateTime.now().toIso8601String()})
-              .eq('id', _selectedProgram!.id);
+              .update({'is_used': true})
+              .eq('id', programId)
+              .eq('is_used', false);
+          final programRow = await GymBackend.instance.client
+              .from('workout_programs')
+              .select('first_used_at, is_used')
+              .eq('id', programId)
+              .maybeSingle();
+          if (programRow != null && programRow['first_used_at'] == null) {
+            await GymBackend.instance.client
+                .from('workout_programs')
+                .update({'first_used_at': DateTime.now().toIso8601String()})
+                .eq('id', programId);
+          }
+        } catch (_) {
+          _markedProgramUsedIds.remove(programId);
         }
-      } catch (_) {}
+      }
 
       unawaited(RankingTrackerHelper().trackWorkoutLog());
       unawaited(AchievementHooks.unlockOnce('log_exercise'));
@@ -1363,6 +1754,7 @@ class WorkoutLogViewModel extends ChangeNotifier {
         final exerciseName =
             exerciseDetails?.name ??
             (exercise.tag.isNotEmpty ? exercise.tag : 'تمرین ناشناخته');
+        final customNote = _exerciseNotes[exercise.exerciseId.toString()];
         exercises.add(
           NormalExerciseLog(
             id: const Uuid().v4(),
@@ -1371,7 +1763,9 @@ class WorkoutLogViewModel extends ChangeNotifier {
             tag: exercise.tag,
             style: exercise.style.toString().split('.').last,
             sets: sets,
-            note: exercise.note,
+            note: (customNote != null && customNote.isNotEmpty)
+                ? customNote
+                : exercise.note,
           ),
         );
       } else if (exercise is SupersetExercise) {
@@ -1504,6 +1898,7 @@ class WorkoutLogViewModel extends ChangeNotifier {
         seconds: timeText.isNotEmpty ? int.tryParse(timeText) : null,
         weight: weightText.isNotEmpty ? double.tryParse(weightText) : null,
         rpe: rpeText.isNotEmpty ? int.tryParse(rpeText) : null,
+        setType: setTypeFor(exerciseId, i),
       );
       if (!MuscleHeatmapAggregate.setHasWork(log)) continue;
       sets.add(log);
@@ -1513,6 +1908,15 @@ class WorkoutLogViewModel extends ChangeNotifier {
 
   String _findSupersetItemId(String supersetId, int exerciseId) {
     if (_selectedSession != null) {
+      for (final exercise in _selectedSession!.exercises) {
+        if (exercise is SupersetExercise && exercise.id == supersetId) {
+          for (final item in exercise.exercises) {
+            if (item.exerciseId == exerciseId) {
+              return '${exercise.id}_$exerciseId';
+            }
+          }
+        }
+      }
       for (final exercise in _selectedSession!.exercises) {
         if (exercise is SupersetExercise) {
           for (final item in exercise.exercises) {
@@ -1987,6 +2391,7 @@ class WorkoutLogViewModel extends ChangeNotifier {
     WorkoutSession? session, {
     bool startFresh = false,
   }) async {
+    final loadToken = ++_sessionLoadGeneration;
     _cancelPendingAutoSaves();
 
     if (session == null) {
@@ -2005,18 +2410,24 @@ class WorkoutLogViewModel extends ChangeNotifier {
     _selectedSession = session;
     initExerciseControllers();
     await loadExerciseDetails();
+    if (_isDisposed || loadToken != _sessionLoadGeneration) return;
     if (startFresh) {
       _clearLoggedSessionMeta();
+      _hasTodayLog = false;
     } else {
       await loadSavedDataForSession(session);
+      if (_isDisposed || loadToken != _sessionLoadGeneration) return;
     }
     await _loadPreviousExercisePerformance();
+    if (_isDisposed || loadToken != _sessionLoadGeneration) return;
     _isLoadingData = false;
     bumpSessionHeatmapPreview();
     _safeNotifyListeners();
 
     final programId = _selectedProgram?.id;
-    if (programId != null && programId.isNotEmpty) {
+    if (programId != null &&
+        programId.isNotEmpty &&
+        !programId.startsWith('free_workout_')) {
       unawaited(
         ActiveWorkoutSessionService().saveSelection(
           programId: programId,

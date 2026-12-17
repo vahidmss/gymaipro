@@ -2,55 +2,112 @@
   "version": "0.2.0",
   "configurations": [
     {
-      "name": "GymAI - Emulator (local + hot reload)",
-      "request": "launch",
+      "name": "وب — بک‌اند محلی، دیتابیس سرور",
       "type": "dart",
-      "program": "lib/main.dart",
+      "request": "launch",
       "cwd": "${workspaceFolder}",
+      "program": "lib/main.dart",
+      "deviceId": "chrome",
+      "flutterMode": "debug",
+      "preLaunchTask": "backend ensure running (server db)",
+      "toolArgs": [
+        "--web-hostname=127.0.0.1",
+        "--web-port=7358",
+        "--dart-define=API_BASE_URL=http://127.0.0.1:3001/api",
+        "--dart-define=SOCKET_BASE_URL=http://127.0.0.1:3001",
+        "--dart-define=BACKEND_HEALTHCHECK_URL=http://127.0.0.1:3001/api/health/ready",
+        "--dart-define=FIREBASE_PUSH_ENABLED=false",
+        "--dart-define=ONLINE_PAYMENT_ENABLED=false",
+        "--dart-define=OPENAI_USE_PROXY=true"
+      ]
+    },
+    {
+      "name": "وب — بک‌اند و دیتابیس سرور",
+      "type": "dart",
+      "request": "launch",
+      "cwd": "${workspaceFolder}",
+      "program": "lib/main.dart",
+      "deviceId": "chrome",
+      "flutterMode": "debug",
+      "toolArgs": [
+        "--web-hostname=127.0.0.1",
+        "--web-port=7358",
+        "--dart-define=API_BASE_URL=http://127.0.0.1:7358/api",
+        "--dart-define=SOCKET_BASE_URL=https://api.gymaipro.ir",
+        "--dart-define=BACKEND_HEALTHCHECK_URL=http://127.0.0.1:7358/api/health/ready",
+        "--dart-define=FIREBASE_PUSH_ENABLED=true",
+        "--dart-define=ONLINE_PAYMENT_ENABLED=true",
+        "--dart-define=OPENAI_USE_PROXY=true"
+      ]
+    },
+    {
+      "name": "امولاتور — بک‌اند محلی، دیتابیس سرور",
+      "type": "dart",
+      "request": "launch",
+      "cwd": "${workspaceFolder}",
+      "program": "lib/main.dart",
       "deviceId": "emulator-5554",
       "flutterMode": "debug",
-      "preLaunchTask": "GymAI: ensure local backend",
+      "preLaunchTask": "backend ensure running (server db)",
       "toolArgs": [
         "--dart-define=API_BASE_URL=http://10.0.2.2:3001/api",
         "--dart-define=SOCKET_BASE_URL=http://10.0.2.2:3001",
-        "--dart-define=BACKEND_HEALTHCHECK_URL=http://10.0.2.2:3001/api/health",
+        "--dart-define=BACKEND_HEALTHCHECK_URL=http://10.0.2.2:3001/api/health/ready",
         "--dart-define=FIREBASE_PUSH_ENABLED=false",
         "--dart-define=ONLINE_PAYMENT_ENABLED=false",
         "--dart-define=OPENAI_USE_PROXY=true"
       ]
     },
     {
-      "name": "GymAI - Android / USB (local via adb reverse)",
-      "request": "launch",
+      "name": "امولاتور — بک‌اند و دیتابیس سرور",
       "type": "dart",
-      "program": "lib/main.dart",
+      "request": "launch",
       "cwd": "${workspaceFolder}",
+      "program": "lib/main.dart",
+      "deviceId": "emulator-5554",
       "flutterMode": "debug",
-      "preLaunchTask": "GymAI: local backend + adb reverse",
+      "toolArgs": [
+        "--dart-define=API_BASE_URL=https://api.gymaipro.ir/api",
+        "--dart-define=SOCKET_BASE_URL=https://api.gymaipro.ir",
+        "--dart-define=BACKEND_HEALTHCHECK_URL=https://api.gymaipro.ir/api/health/ready",
+        "--dart-define=FIREBASE_PUSH_ENABLED=true",
+        "--dart-define=ONLINE_PAYMENT_ENABLED=true",
+        "--dart-define=OPENAI_USE_PROXY=true"
+      ]
+    },
+    {
+      "name": "گوشی USB — بک‌اند محلی، دیتابیس سرور",
+      "type": "dart",
+      "request": "launch",
+      "cwd": "${workspaceFolder}",
+      "program": "lib/main.dart",
+      "deviceId": "RZCRC04L5AB",
+      "flutterMode": "debug",
+      "preLaunchTask": "usb phone launch (local api)",
       "toolArgs": [
         "--dart-define=API_BASE_URL=http://127.0.0.1:3001/api",
         "--dart-define=SOCKET_BASE_URL=http://127.0.0.1:3001",
-        "--dart-define=BACKEND_HEALTHCHECK_URL=http://127.0.0.1:3001/api/health",
+        "--dart-define=BACKEND_HEALTHCHECK_URL=http://127.0.0.1:3001/api/health/ready",
         "--dart-define=FIREBASE_PUSH_ENABLED=false",
         "--dart-define=ONLINE_PAYMENT_ENABLED=false",
         "--dart-define=OPENAI_USE_PROXY=true"
       ]
     },
     {
-      "name": "GymAI - Chrome (local + hot reload)",
-      "request": "launch",
+      "name": "گوشی — بک‌اند و دیتابیس سرور",
       "type": "dart",
-      "program": "lib/main.dart",
-      "deviceId": "chrome",
+      "request": "launch",
       "cwd": "${workspaceFolder}",
+      "program": "lib/main.dart",
+      "deviceId": "RZCRC04L5AB",
       "flutterMode": "debug",
-      "preLaunchTask": "GymAI: ensure local backend",
+      "preLaunchTask": "flutter select usb phone device",
       "toolArgs": [
-        "--dart-define=API_BASE_URL=http://127.0.0.1:3001/api",
-        "--dart-define=SOCKET_BASE_URL=http://127.0.0.1:3001",
-        "--dart-define=BACKEND_HEALTHCHECK_URL=http://127.0.0.1:3001/api/health",
-        "--dart-define=FIREBASE_PUSH_ENABLED=false",
-        "--dart-define=ONLINE_PAYMENT_ENABLED=false",
+        "--dart-define=API_BASE_URL=https://api.gymaipro.ir/api",
+        "--dart-define=SOCKET_BASE_URL=https://api.gymaipro.ir",
+        "--dart-define=BACKEND_HEALTHCHECK_URL=https://api.gymaipro.ir/api/health/ready",
+        "--dart-define=FIREBASE_PUSH_ENABLED=true",
+        "--dart-define=ONLINE_PAYMENT_ENABLED=true",
         "--dart-define=OPENAI_USE_PROXY=true"
       ]
     }

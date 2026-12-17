@@ -1,8 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:gymaipro/config/app_config.dart';
+import 'package:gymaipro/design_system/theme/gym_numbers.dart';
+import 'package:gymaipro/design_system/theme/gym_radius.dart';
+import 'package:gymaipro/design_system/theme/gym_tokens.dart';
+import 'package:gymaipro/design_system/theme/gym_typography.dart';
 import 'package:gymaipro/services/ai_trainer_service.dart';
-import 'package:gymaipro/theme/app_theme.dart';
 import 'package:gymaipro/widgets/gymai_trainer_avatar.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
@@ -23,11 +26,12 @@ class MyClubTrainerCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final t = context.tokens;
     final profile = trainer['trainer'] as Map<String, dynamic>?;
     final status = trainer['status'] as String? ?? 'pending';
     final isActive = status == 'active';
-    final trainerId = profile?['id'] as String? ?? trainer['trainer_id'] as String?;
+    final trainerId =
+        profile?['id'] as String? ?? trainer['trainer_id'] as String?;
     final isAi = AITrainerService.isGymaiTrainer(
       userId: trainerId,
       username: profile?['username'] as String?,
@@ -38,32 +42,26 @@ class MyClubTrainerCard extends StatelessWidget {
     final experience = profile?['experience_years'];
     final specialization = _formatSpecializations(profile?['specializations']);
 
-    final borderColor = isActive
-        ? AppTheme.goldColor.withValues(alpha: isDark ? 0.35 : 0.45)
-        : (isDark ? Colors.white12 : AppTheme.lightDividerColor);
+    final metaParts = <String>[
+      if (isAi) 'مربی هوشمند',
+      if (rating != null) 'امتیاز $rating',
+      if (experience != null && experience.toString().isNotEmpty)
+        '${GymNumbers.digits(experience.toString())} سال سابقه',
+    ];
 
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: onViewProfile,
-        borderRadius: BorderRadius.circular(16.r),
-        child: Container(
-          margin: EdgeInsets.only(bottom: 12.h),
-          decoration: BoxDecoration(
-            color: context.cardColor,
-            borderRadius: BorderRadius.circular(16.r),
-            border: Border.all(color: borderColor),
-            boxShadow: [
-              if (!isDark)
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.04),
-                  blurRadius: 10.r,
-                  offset: Offset(0, 3.h),
-                ),
-            ],
-          ),
+    return Padding(
+      padding: EdgeInsets.only(bottom: 12.h),
+      child: Material(
+        color: t.surface,
+        shape: RoundedRectangleBorder(
+          borderRadius: GymRadius.radiusMd,
+          side: BorderSide(color: isActive ? t.accentBorder : t.borderSubtle),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onViewProfile,
           child: Padding(
-            padding: EdgeInsets.fromLTRB(14.w, 14.h, 10.w, 12.h),
+            padding: EdgeInsets.all(14.w),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
@@ -77,8 +75,8 @@ class MyClubTrainerCard extends StatelessWidget {
                       size: 52,
                       fallback: Icon(
                         LucideIcons.user,
-                        size: 24.sp,
-                        color: AppTheme.goldColor,
+                        size: 24,
+                        color: t.inkAccent,
                       ),
                     ),
                     SizedBox(width: 12.w),
@@ -93,15 +91,13 @@ class MyClubTrainerCard extends StatelessWidget {
                                   displayName,
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(
-                                    fontFamily: AppTheme.fontFamily,
-                                    fontSize: 14.sp,
-                                    fontWeight: FontWeight.w700,
-                                    color: context.textColor,
+                                  style: GymTypography.bodyStrong.copyWith(
+                                    color: t.textPrimary,
                                   ),
                                 ),
                               ),
-                              _StatusChip(status: status),
+                              SizedBox(width: 8.w),
+                              _StatusLabel(status: status),
                             ],
                           ),
                           if (username.isNotEmpty) ...[
@@ -110,52 +106,30 @@ class MyClubTrainerCard extends StatelessWidget {
                               '@$username',
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                fontFamily: AppTheme.fontFamily,
-                                fontSize: 12.sp,
-                                color: context.textSecondary,
+                              style: GymTypography.meta.copyWith(
+                                color: t.textSecondary,
                               ),
                             ),
                           ],
-                          SizedBox(height: 6.h),
-                          Wrap(
-                            spacing: 6.w,
-                            runSpacing: 4.h,
-                            children: [
-                              if (isAi)
-                                const _MetaChip(
-                                  icon: LucideIcons.bot,
-                                  label: 'مربی هوشمند',
-                                  color: AppTheme.goldColor,
-                                ),
-                              if (rating != null)
-                                _MetaChip(
-                                  icon: LucideIcons.star,
-                                  label: rating,
-                                  color: AppTheme.goldColor,
-                                ),
-                              if (experience != null &&
-                                  experience.toString().isNotEmpty)
-                                _MetaChip(
-                                  icon: LucideIcons.badgeCheck,
-                                  label: '$experience سال',
-                                  color: context.textSecondary,
-                                ),
-                            ],
-                          ),
+                          if (metaParts.isNotEmpty) ...[
+                            SizedBox(height: 4.h),
+                            Text(
+                              metaParts.join(' · '),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: GymTypography.meta
+                                  .copyWith(color: t.textSecondary)
+                                  .tabular,
+                            ),
+                          ],
                           if (specialization != null) ...[
-                            SizedBox(height: 6.h),
+                            SizedBox(height: 4.h),
                             Text(
                               specialization,
                               maxLines: 2,
                               overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                fontFamily: AppTheme.fontFamily,
-                                fontSize: 11.5.sp,
-                                height: 1.35,
-                                color: context.textSecondary.withValues(
-                                  alpha: 0.9,
-                                ),
+                              style: GymTypography.meta.copyWith(
+                                color: t.textTertiary,
                               ),
                             ),
                           ],
@@ -196,12 +170,8 @@ class MyClubTrainerCard extends StatelessWidget {
                   Text(
                     status == 'pending'
                         ? 'پس از تأیید مربی می‌توانید پیام بفرستید.'
-                        : 'رابطه غیرفعال — برای هماهنگی پروفایل را ببینید.',
-                    style: TextStyle(
-                      fontFamily: AppTheme.fontFamily,
-                      fontSize: 11.sp,
-                      color: context.textSecondary.withValues(alpha: 0.85),
-                    ),
+                        : 'رابطه غیرفعال است؛ برای هماهنگی پروفایل را ببینید.',
+                    style: GymTypography.meta.copyWith(color: t.textSecondary),
                   ),
                 ],
               ],
@@ -235,7 +205,7 @@ class MyClubTrainerCard extends StatelessWidget {
     if (raw == null) return null;
     final n = raw is num ? raw.toDouble() : double.tryParse(raw.toString());
     if (n == null || n <= 0) return null;
-    return n.toStringAsFixed(1);
+    return GymNumbers.decimal(n, fractionDigits: 1, trimTrailingZeros: false);
   }
 
   static String? _formatSpecializations(dynamic raw) {
@@ -253,76 +223,25 @@ class MyClubTrainerCard extends StatelessWidget {
   }
 }
 
-class _StatusChip extends StatelessWidget {
-  const _StatusChip({required this.status});
+class _StatusLabel extends StatelessWidget {
+  const _StatusLabel({required this.status});
 
   final String status;
 
   @override
   Widget build(BuildContext context) {
+    final t = context.tokens;
     final (label, color) = switch (status) {
-      'active' => ('فعال', AppTheme.successColor),
-      'pending' => ('در انتظار', Colors.orange.shade700),
-      'ended' => ('پایان‌یافته', context.textSecondary),
-      'rejected' => ('رد شده', AppTheme.errorColor),
-      _ => ('غیرفعال', context.textSecondary),
+      'active' => ('فعال', t.success.fg),
+      'pending' => ('در انتظار', t.warning.fg),
+      'ended' => ('پایان‌یافته', t.textSecondary),
+      'rejected' => ('رد شده', t.danger.fg),
+      _ => ('غیرفعال', t.textSecondary),
     };
 
-    return Container(
-      padding: EdgeInsets.symmetric(horizontal: 8.w, vertical: 3.h),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.12),
-        borderRadius: BorderRadius.circular(20.r),
-        border: Border.all(color: color.withValues(alpha: 0.35)),
-      ),
-      child: Text(
-        label,
-        style: TextStyle(
-          fontFamily: AppTheme.fontFamily,
-          fontSize: 10.5.sp,
-          fontWeight: FontWeight.w600,
-          color: color,
-        ),
-      ),
-    );
-  }
-}
-
-class _MetaChip extends StatelessWidget {
-  const _MetaChip({
-    required this.icon,
-    required this.label,
-    required this.color,
-  });
-
-  final IconData icon;
-  final String label;
-  final Color color;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: EdgeInsets.symmetric(horizontal: 7.w, vertical: 3.h),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.1),
-        borderRadius: BorderRadius.circular(8.r),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon, size: 12.sp, color: color),
-          SizedBox(width: 4.w),
-          Text(
-            label,
-            style: TextStyle(
-              fontFamily: AppTheme.fontFamily,
-              fontSize: 11.sp,
-              fontWeight: FontWeight.w600,
-              color: color,
-            ),
-          ),
-        ],
-      ),
+    return Text(
+      label,
+      style: GymTypography.metaStrong.copyWith(color: color),
     );
   }
 }
@@ -344,44 +263,37 @@ class _ActionButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final t = context.tokens;
     final fg = enabled
-        ? (filled ? AppTheme.onGoldColor : AppTheme.goldColor)
-        : context.textSecondary.withValues(alpha: 0.5);
+        ? (filled ? t.onAccent : t.textPrimary)
+        : t.textDisabled;
     final bg = enabled && filled
-        ? AppTheme.goldColor
-        : (isDark
-              ? Colors.white.withValues(alpha: 0.06)
-              : AppTheme.goldColor.withValues(alpha: 0.08));
-    final border = enabled
-        ? AppTheme.goldColor.withValues(alpha: filled ? 0 : 0.35)
-        : context.textSecondary.withValues(alpha: 0.2);
+        ? t.accent
+        : (enabled ? t.neutralFill : t.neutralFill);
+    final borderColor = enabled
+        ? (filled ? Colors.transparent : t.border)
+        : t.borderSubtle;
 
     return Material(
-      color: Colors.transparent,
+      color: bg,
+      shape: RoundedRectangleBorder(
+        borderRadius: GymRadius.radiusSm,
+        side: BorderSide(color: borderColor),
+      ),
+      clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: enabled ? onPressed : null,
-        borderRadius: BorderRadius.circular(10.r),
         child: Container(
-          padding: EdgeInsets.symmetric(vertical: 10.h),
-          decoration: BoxDecoration(
-            color: bg,
-            borderRadius: BorderRadius.circular(10.r),
-            border: Border.all(color: border),
-          ),
+          constraints: const BoxConstraints(minHeight: 42),
+          padding: EdgeInsets.symmetric(vertical: 10.h, horizontal: 10.w),
           child: Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Icon(icon, size: 16.sp, color: fg),
+              Icon(icon, size: 16, color: fg),
               SizedBox(width: 6.w),
               Text(
                 label,
-                style: TextStyle(
-                  fontFamily: AppTheme.fontFamily,
-                  fontSize: 12.5.sp,
-                  fontWeight: FontWeight.w600,
-                  color: fg,
-                ),
+                style: GymTypography.metaStrong.copyWith(color: fg),
               ),
             ],
           ),
@@ -398,14 +310,19 @@ class _MoreMenu extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final t = context.tokens;
     return PopupMenuButton<String>(
       icon: Icon(
-        LucideIcons.moreVertical,
-        color: context.textSecondary,
-        size: 20.sp,
+        LucideIcons.ellipsisVertical,
+        color: t.textSecondary,
+        size: 20,
       ),
-      color: context.cardColor,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12.r)),
+      constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
+      color: t.surfaceElevated,
+      shape: RoundedRectangleBorder(
+        borderRadius: GymRadius.radiusMd,
+        side: BorderSide(color: t.borderSubtle),
+      ),
       onSelected: (value) {
         if (value == 'end') onEndRelationship();
       },
@@ -414,19 +331,11 @@ class _MoreMenu extends StatelessWidget {
           value: 'end',
           child: Row(
             children: [
-              Icon(
-                LucideIcons.userMinus,
-                size: 18.sp,
-                color: AppTheme.errorColor,
-              ),
+              Icon(LucideIcons.userMinus, size: 18, color: t.danger.fg),
               SizedBox(width: 10.w),
               Text(
                 'پایان رابطه',
-                style: TextStyle(
-                  fontFamily: AppTheme.fontFamily,
-                  fontSize: 13.sp,
-                  color: AppTheme.errorColor,
-                ),
+                style: GymTypography.metaStrong.copyWith(color: t.danger.fg),
               ),
             ],
           ),

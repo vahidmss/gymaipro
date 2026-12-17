@@ -97,7 +97,7 @@ class AdminCommandCenterPage extends StatelessWidget {
           ),
           const SizedBox(height: 12),
           TrainerResponsiveGrid(
-            minItemWidth: 185,
+            minItemWidth: 260,
             mobileColumns: 2,
             children: [
               TrainerMetricCard(

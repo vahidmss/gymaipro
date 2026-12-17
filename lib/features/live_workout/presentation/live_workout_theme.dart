@@ -1,50 +1,40 @@
 import 'package:flutter/material.dart';
 import 'package:gymaipro/design_system/theme/gym_spacing.dart';
-import 'package:gymaipro/design_system/theme/gym_theme_context.dart';
+import 'package:gymaipro/design_system/theme/gym_tokens.dart';
+import 'package:gymaipro/design_system/theme/gym_typography.dart';
 
-/// Readable typography for Live Workout (AppTheme-aware).
+/// Readable tabular typography for Live Workout (GymTokens-aware).
 extension LiveWorkoutTheme on BuildContext {
-  TextStyle get lwTitle => gymTextStyle(
-    fontSize: 20,
-    fontWeight: FontWeight.w800,
-    height: 1.25,
-  );
+  TextStyle get lwTitle => GymTypography.heading.copyWith(
+        color: tokens.textPrimary,
+      );
 
-  TextStyle get lwExerciseName => gymTextStyle(
-    fontSize: 24,
-    fontWeight: FontWeight.w900,
-    height: 1.2,
-  );
+  TextStyle get lwExerciseName => GymTypography.heroDisplay.copyWith(
+        fontSize: 22,
+        color: tokens.textPrimary,
+      );
 
-  TextStyle get lwSection => gymTextStyle(
-    fontSize: 16,
-    fontWeight: FontWeight.w800,
-  );
+  TextStyle get lwSection => GymTypography.heading.copyWith(
+        fontSize: 16,
+        color: tokens.textPrimary,
+      );
 
-  TextStyle get lwBody => gymTextStyle(
-    fontSize: 15,
-    fontWeight: FontWeight.w500,
-    height: 1.6,
-  );
+  TextStyle get lwBody => GymTypography.body.copyWith(
+        color: tokens.textPrimary,
+      );
 
-  TextStyle get lwBodyStrong => gymTextStyle(
-    fontSize: 15,
-    fontWeight: FontWeight.w700,
-    height: 1.45,
-  );
+  TextStyle get lwBodyStrong => GymTypography.bodyStrong.copyWith(
+        color: tokens.textPrimary,
+      );
 
-  TextStyle get lwCaption => gymTextStyle(
-    fontSize: 13,
-    fontWeight: FontWeight.w500,
-    height: 1.45,
-    color: gymTextSecondary,
-  );
+  TextStyle get lwCaption => GymTypography.meta.copyWith(
+        color: tokens.textSecondary,
+      );
 
-  TextStyle get lwMetric => gymTextStyle(
-    fontSize: 22,
-    fontWeight: FontWeight.w900,
-    height: 1.1,
-  );
+  TextStyle get lwMetric => GymTypography.metric.copyWith(
+        fontSize: 22,
+        color: tokens.textPrimary,
+      );
 }
 
 class LiveWorkoutSectionHeader extends StatelessWidget {

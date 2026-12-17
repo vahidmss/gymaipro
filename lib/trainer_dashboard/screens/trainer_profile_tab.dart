@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:gymaipro/core/backend_client.dart';
 import 'package:gymaipro/profile/models/user_profile.dart';
 import 'package:gymaipro/services/simple_profile_service.dart';
@@ -103,13 +102,46 @@ class _TrainerProfileTabState extends State<TrainerProfileTab> {
     }
   }
 
+  String _normalizeDigits(String raw) {
+    const fa = '۰۱۲۳۴۵۶۷۸۹';
+    const ar = '٠١٢٣٤٥٦٧٨٩';
+    final buf = StringBuffer();
+    for (final code in raw.runes) {
+      final ch = String.fromCharCode(code);
+      final faIdx = fa.indexOf(ch);
+      if (faIdx >= 0) {
+        buf.write(faIdx);
+        continue;
+      }
+      final arIdx = ar.indexOf(ch);
+      if (arIdx >= 0) {
+        buf.write(arIdx);
+        continue;
+      }
+      if (code >= 48 && code <= 57) buf.write(ch);
+    }
+    return buf.toString();
+  }
+
   Future<void> _save() async {
     if (!(_formKey.currentState?.validate() ?? false) || _saving) return;
+    final exp = int.tryParse(_normalizeDigits(_expCtrl.text)) ?? 0;
+    if (exp < 0 || exp > 60) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'سابقه مربیگری باید عددی بین ۰ تا ۶۰ سال باشد',
+            style: TextStyle(fontFamily: AppTheme.fontFamily),
+          ),
+        ),
+      );
+      return;
+    }
     SafeSetState.call(this, () => _saving = true);
     try {
       await SimpleProfileService.updateProfile(<String, dynamic>{
         'bio': _bioCtrl.text.trim(),
-        'experience_years': int.tryParse(_expCtrl.text.trim()) ?? 0,
+        'experience_years': exp,
         'specializations': _selectedSpecs.toList(),
         'role': 'trainer',
       });
@@ -135,6 +167,58 @@ class _TrainerProfileTabState extends State<TrainerProfileTab> {
       );
     } finally {
       SafeSetState.call(this, () => _saving = false);
+    }
+  }
+
+  Future<void> _confirmDeleteCertificate(Certificate cert) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text(
+          'حذف مدرک',
+          style: TextStyle(fontFamily: AppTheme.fontFamily, fontSize: 15),
+        ),
+        content: Text(
+          'آیا از حذف مدرک «${cert.title}» اطمینان دارید؟',
+          style: const TextStyle(fontFamily: AppTheme.fontFamily, fontSize: 13),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('انصراف'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            style: TextButton.styleFrom(foregroundColor: AppTheme.errorColor),
+            child: const Text('حذف'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    try {
+      await CertificateService.deleteCertificate(cert.id);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'مدرک حذف شد',
+            style: TextStyle(fontFamily: AppTheme.fontFamily),
+          ),
+        ),
+      );
+      await _loadAll();
+      widget.onDataChanged?.call();
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            'خطا در حذف مدرک: $e',
+            style: const TextStyle(fontFamily: AppTheme.fontFamily),
+          ),
+        ),
+      );
     }
   }
 
@@ -237,7 +321,6 @@ class _TrainerProfileTabState extends State<TrainerProfileTab> {
                   TextFormField(
                     controller: _expCtrl,
                     keyboardType: TextInputType.number,
-                    inputFormatters: [FilteringTextInputFormatter.digitsOnly],
                     style: TextStyle(
                       fontFamily: AppTheme.fontFamily,
                       fontSize: 13,
@@ -362,7 +445,13 @@ class _TrainerProfileTabState extends State<TrainerProfileTab> {
                   children: [
                     for (var i = 0; i < _certificates.length; i++) ...[
                       if (i > 0) Divider(height: 1, color: p.borderSubtle),
-                      _CertificateRow(cert: _certificates[i]),
+                      _CertificateRow(
+                        cert: _certificates[i],
+                        onDelete: _certificates[i].status !=
+                                CertificateStatus.approved
+                            ? () => _confirmDeleteCertificate(_certificates[i])
+                            : null,
+                      ),
                     ],
                   ],
                 ),
@@ -408,9 +497,10 @@ class _TrainerProfileTabState extends State<TrainerProfileTab> {
 }
 
 class _CertificateRow extends StatelessWidget {
-  const _CertificateRow({required this.cert});
+  const _CertificateRow({required this.cert, this.onDelete});
 
   final Certificate cert;
+  final VoidCallback? onDelete;
 
   @override
   Widget build(BuildContext context) {
@@ -423,48 +513,89 @@ class _CertificateRow extends StatelessWidget {
 
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 11),
-      child: Row(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          DecoratedBox(
-            decoration: BoxDecoration(
-              color: p.tone(tone).bg,
-              borderRadius: BorderRadius.circular(10),
-              border: Border.all(color: p.tone(tone).border),
-            ),
-            child: SizedBox(
-              width: 36,
-              height: 36,
-              child: Icon(LucideIcons.award, size: 17, color: p.tone(tone).fg),
-            ),
-          ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  cert.title,
-                  style: TextStyle(
-                    fontFamily: AppTheme.fontFamily,
-                    fontSize: 13,
-                    fontWeight: FontWeight.w700,
-                    color: p.textPrimary,
+          Row(
+            children: [
+              DecoratedBox(
+                decoration: BoxDecoration(
+                  color: p.tone(tone).bg,
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(color: p.tone(tone).border),
+                ),
+                child: SizedBox(
+                  width: 36,
+                  height: 36,
+                  child: Icon(LucideIcons.award, size: 17, color: p.tone(tone).fg),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      cert.title,
+                      style: TextStyle(
+                        fontFamily: AppTheme.fontFamily,
+                        fontSize: 13,
+                        fontWeight: FontWeight.w700,
+                        color: p.textPrimary,
+                      ),
+                    ),
+                    if (cert.issuingOrganization != null &&
+                        cert.issuingOrganization!.isNotEmpty)
+                      Text(
+                        cert.issuingOrganization!,
+                        style: TextStyle(
+                          fontFamily: AppTheme.fontFamily,
+                          fontSize: 11,
+                          color: p.textSecondary,
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+              TrainerStatusPill(label: label, tone: tone, compact: true),
+              if (onDelete != null) ...[
+                const SizedBox(width: 4),
+                IconButton(
+                  tooltip: 'حذف مدرک',
+                  onPressed: onDelete,
+                  visualDensity: VisualDensity.compact,
+                  icon: Icon(
+                    LucideIcons.trash2,
+                    size: 16,
+                    color: p.tone(TrainerTone.danger).fg,
                   ),
                 ),
-                if (cert.issuingOrganization != null &&
-                    cert.issuingOrganization!.isNotEmpty)
-                  Text(
-                    cert.issuingOrganization!,
-                    style: TextStyle(
-                      fontFamily: AppTheme.fontFamily,
-                      fontSize: 11,
-                      color: p.textSecondary,
-                    ),
-                  ),
               ],
-            ),
+            ],
           ),
-          TrainerStatusPill(label: label, tone: tone, compact: true),
+          if (cert.status == CertificateStatus.rejected &&
+              cert.rejectionReason != null &&
+              cert.rejectionReason!.trim().isNotEmpty) ...[
+            const SizedBox(height: 8),
+            DecoratedBox(
+              decoration: BoxDecoration(
+                color: p.tone(TrainerTone.danger).bg,
+                borderRadius: BorderRadius.circular(8),
+                border: Border.all(color: p.tone(TrainerTone.danger).border),
+              ),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+                child: Text(
+                  'دلیل رد: ${cert.rejectionReason!.trim()}',
+                  style: TextStyle(
+                    fontFamily: AppTheme.fontFamily,
+                    fontSize: 11.5,
+                    color: p.tone(TrainerTone.danger).fg,
+                  ),
+                ),
+              ),
+            ),
+          ],
         ],
       ),
     );
@@ -517,15 +648,22 @@ class _ReviewsDistributionCard extends StatelessWidget {
                     child: Row(
                       children: [
                         SizedBox(
-                          width: 24,
-                          child: Text(
-                            '${TrainerConsoleFormat.count(star)}★',
-                            style: TextStyle(
-                              fontFamily: AppTheme.fontFamily,
-                              fontSize: 11,
-                              fontWeight: FontWeight.w700,
-                              color: p.textSecondary,
-                            ),
+                          width: 34,
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(
+                                TrainerConsoleFormat.count(star),
+                                style: TextStyle(
+                                  fontFamily: AppTheme.fontFamily,
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w700,
+                                  color: p.textSecondary,
+                                ),
+                              ),
+                              const SizedBox(width: 2),
+                              Icon(LucideIcons.star, size: 11, color: p.accent),
+                            ],
                           ),
                         ),
                         Expanded(
@@ -617,7 +755,8 @@ class _ReviewRow extends StatelessWidget {
                 ),
               ),
               TrainerStatusPill(
-                label: '★ ${TrainerConsoleFormat.count(item.rating)}',
+                label: TrainerConsoleFormat.count(item.rating),
+                icon: LucideIcons.star,
                 tone: TrainerTone.brand,
                 compact: true,
               ),

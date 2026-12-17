@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:gymaipro/announcements/models/in_app_announcement.dart';
-import 'package:gymaipro/theme/app_theme.dart';
+import 'package:gymaipro/design_system/theme/gym_motion.dart';
+import 'package:gymaipro/design_system/theme/gym_radius.dart';
+import 'package:gymaipro/design_system/theme/gym_spacing.dart';
+import 'package:gymaipro/design_system/theme/gym_tokens.dart';
+import 'package:gymaipro/design_system/theme/gym_typography.dart';
 import 'package:gymaipro/widgets/gymai_network_image.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -38,12 +41,18 @@ class InAppAnnouncementModal extends StatelessWidget {
         case AnnouncementCtaType.none:
           return false;
       }
-    } catch (e) {
+    } on Object catch (_) {
       if (context.mounted) {
+        final t = context.tokens;
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('لینک اقدام قابل باز شدن نیست'),
-            backgroundColor: Colors.red,
+          SnackBar(
+            backgroundColor: t.danger.fg,
+            content: Text(
+              'لینک اقدام قابل باز شدن نیست',
+              style: GymTypography.metaStrong.copyWith(
+                color: t.isDark ? t.bgDeep : t.surface,
+              ),
+            ),
           ),
         );
       }
@@ -53,139 +62,203 @@ class InAppAnnouncementModal extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final t = context.tokens;
+    final hasMedia = announcement.mediaUrl?.trim().isNotEmpty ?? false;
+    final duration = GymMotion.durationOf(
+      context,
+      GymMotion.emphasizedDuration,
+    );
+    final curve = GymMotion.curveOf(context);
+    final yOffset = GymMotion.offsetOf(context, 10);
+
     return Dialog(
       backgroundColor: Colors.transparent,
-      insetPadding: EdgeInsets.symmetric(horizontal: 20.w, vertical: 24.h),
-      child: Container(
-        padding: EdgeInsets.all(16.w),
-        decoration: BoxDecoration(
-          color: isDark ? AppTheme.darkCardColor : AppTheme.lightCardColor,
-          borderRadius: BorderRadius.circular(20.r),
-          border: Border.all(color: AppTheme.goldColor.withValues(alpha: 0.35)),
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
+      elevation: 0,
+      insetPadding: const EdgeInsets.symmetric(
+        horizontal: GymSpacing.xl,
+        vertical: GymSpacing.xxl,
+      ),
+      child: TweenAnimationBuilder<double>(
+        tween: Tween<double>(begin: duration == Duration.zero ? 1 : 0, end: 1),
+        duration: duration,
+        curve: curve,
+        builder: (context, value, child) {
+          return Opacity(
+            opacity: value,
+            child: Transform.translate(
+              offset: Offset(0, yOffset * (1 - value)),
+              child: child,
+            ),
+          );
+        },
+        child: Container(
+          padding: const EdgeInsets.all(GymSpacing.xl),
+          decoration: BoxDecoration(
+            color: t.surface,
+            borderRadius: GymRadius.radiusLg,
+            border: Border.all(color: t.border),
+          ),
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Container(
-                  padding: EdgeInsets.all(8.w),
-                  decoration: BoxDecoration(
-                    color: AppTheme.goldColor.withValues(alpha: 0.2),
-                    borderRadius: BorderRadius.circular(10.r),
-                  ),
-                  child: const Icon(LucideIcons.megaphone, color: AppTheme.goldColor),
-                ),
-                SizedBox(width: 10.w),
-                Expanded(
-                  child: Text(
-                    'اطلاعیه جدید',
-                    style: TextStyle(
-                      fontSize: 14.sp,
-                      fontWeight: FontWeight.w600,
-                      color: isDark
-                          ? AppTheme.darkTextColor.withValues(alpha: 0.8)
-                          : AppTheme.lightTextSecondary,
+                Row(
+                  textDirection: TextDirection.rtl,
+                  children: [
+                    Container(
+                      width: 36,
+                      height: 36,
+                      decoration: BoxDecoration(
+                        color: t.accentSoft,
+                        borderRadius: GymRadius.radiusSm,
+                        border: Border.all(color: t.accentBorder),
+                      ),
+                      alignment: Alignment.center,
+                      child: Icon(
+                        LucideIcons.megaphone,
+                        color: t.inkAccent,
+                        size: 18,
+                      ),
                     ),
-                  ),
+                    const SizedBox(width: GymSpacing.md),
+                    Expanded(
+                      child: Text(
+                        'اطلاعیه جدید',
+                        textDirection: TextDirection.rtl,
+                        style: GymTypography.metaStrong.copyWith(
+                          color: t.textSecondary,
+                        ),
+                      ),
+                    ),
+                    IconButton(
+                      onPressed: onDismiss,
+                      tooltip: 'بستن',
+                      constraints: const BoxConstraints(
+                        minWidth: 44,
+                        minHeight: 44,
+                      ),
+                      padding: EdgeInsets.zero,
+                      visualDensity: VisualDensity.compact,
+                      icon: Icon(
+                        LucideIcons.x,
+                        size: 20,
+                        color: t.textSecondary,
+                      ),
+                    ),
+                  ],
                 ),
-                IconButton(onPressed: onDismiss, icon: const Icon(Icons.close)),
+                if (hasMedia) ...[
+                  const SizedBox(height: GymSpacing.md),
+                  _buildMedia(t),
+                ],
+                const SizedBox(height: GymSpacing.lg),
+                Text(
+                  announcement.title,
+                  textDirection: TextDirection.rtl,
+                  style: GymTypography.heading.copyWith(color: t.textPrimary),
+                ),
+                const SizedBox(height: GymSpacing.sm),
+                Text(
+                  announcement.description,
+                  textDirection: TextDirection.rtl,
+                  style: GymTypography.body.copyWith(color: t.textSecondary),
+                ),
+                const SizedBox(height: GymSpacing.xl),
+                Row(
+                  textDirection: TextDirection.rtl,
+                  children: [
+                    Expanded(
+                      child: OutlinedButton(
+                        onPressed: onDismiss,
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: t.textPrimary,
+                          side: BorderSide(color: t.border),
+                          minimumSize: const Size.fromHeight(44),
+                          shape: const RoundedRectangleBorder(
+                            borderRadius: GymRadius.radiusSm,
+                          ),
+                        ),
+                        child: Text(
+                          'بعدا',
+                          style: GymTypography.control.copyWith(
+                            color: t.textPrimary,
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: GymSpacing.md),
+                    Expanded(
+                      child: FilledButton(
+                        onPressed: announcement.hasCta
+                            ? () async {
+                                final opened = await _openCta(context);
+                                if (opened) {
+                                  onCtaTap();
+                                }
+                              }
+                            : null,
+                        style: FilledButton.styleFrom(
+                          backgroundColor: t.accent,
+                          foregroundColor: t.onAccent,
+                          disabledBackgroundColor: t.neutralFill,
+                          disabledForegroundColor: t.textDisabled,
+                          minimumSize: const Size.fromHeight(44),
+                          elevation: 0,
+                          shape: const RoundedRectangleBorder(
+                            borderRadius: GymRadius.radiusSm,
+                          ),
+                        ),
+                        child: Text(
+                          (announcement.ctaText?.trim().isNotEmpty ?? false)
+                              ? announcement.ctaText!.trim()
+                              : 'بزن بریم',
+                          style: GymTypography.control.copyWith(
+                            color: announcement.hasCta
+                                ? t.onAccent
+                                : t.textDisabled,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
               ],
             ),
-            SizedBox(height: 10.h),
-            _buildMedia(isDark),
-            SizedBox(height: 12.h),
-            Text(
-              announcement.title,
-              textDirection: TextDirection.rtl,
-              style: TextStyle(
-                fontSize: 18.sp,
-                fontWeight: FontWeight.bold,
-                color: isDark
-                    ? AppTheme.darkTextColor
-                    : AppTheme.lightTextColor,
-              ),
-            ),
-            SizedBox(height: 8.h),
-            Text(
-              announcement.description,
-              textDirection: TextDirection.rtl,
-              style: TextStyle(
-                fontSize: 14.sp,
-                color: isDark
-                    ? AppTheme.darkTextColor.withValues(alpha: 0.85)
-                    : AppTheme.lightTextSecondary,
-              ),
-            ),
-            SizedBox(height: 16.h),
-            Row(
-              children: [
-                Expanded(
-                  child: OutlinedButton(
-                    onPressed: onDismiss,
-                    child: const Text('بعدا'),
-                  ),
-                ),
-                SizedBox(width: 10.w),
-                Expanded(
-                  child: ElevatedButton(
-                    onPressed: announcement.hasCta
-                        ? () async {
-                            final opened = await _openCta(context);
-                            if (opened) {
-                              onCtaTap();
-                            }
-                          }
-                        : null,
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: AppTheme.goldColor,
-                      foregroundColor: AppTheme.onGoldColor,
-                    ),
-                    child: Text(
-                      (announcement.ctaText?.trim().isNotEmpty ?? false)
-                          ? announcement.ctaText!.trim()
-                          : 'بزن بریم',
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ],
+          ),
         ),
       ),
     );
   }
 
-  Widget _buildMedia(bool isDark) {
+  Widget _buildMedia(GymTokens t) {
     final mediaUrl = announcement.mediaUrl?.trim();
     if (mediaUrl == null || mediaUrl.isEmpty) return const SizedBox.shrink();
 
     if (announcement.mediaType == AnnouncementMediaType.video) {
       return Container(
         width: double.infinity,
-        padding: EdgeInsets.all(16.w),
+        padding: const EdgeInsets.all(GymSpacing.lg),
         decoration: BoxDecoration(
-          color: isDark ? Colors.black26 : Colors.black12,
-          borderRadius: BorderRadius.circular(14.r),
+          color: t.neutralFill,
+          borderRadius: GymRadius.radiusMd,
+          border: Border.all(color: t.borderSubtle),
         ),
         child: Row(
+          textDirection: TextDirection.rtl,
           children: [
             Icon(
               LucideIcons.playCircle,
-              color: AppTheme.goldColor,
-              size: 28.sp,
+              color: t.inkAccent,
+              size: 24,
             ),
-            SizedBox(width: 10.w),
+            const SizedBox(width: GymSpacing.md),
             Expanded(
               child: Text(
                 'ویدیو این اطلاعیه آماده مشاهده است',
-                style: TextStyle(
-                  fontSize: 13.sp,
-                  color: isDark
-                      ? AppTheme.darkTextColor
-                      : AppTheme.lightTextColor,
+                textDirection: TextDirection.rtl,
+                style: GymTypography.metaStrong.copyWith(
+                  color: t.textPrimary,
                 ),
               ),
             ),
@@ -195,16 +268,30 @@ class InAppAnnouncementModal extends StatelessWidget {
     }
 
     return ClipRRect(
-      borderRadius: BorderRadius.circular(14.r),
+      borderRadius: GymRadius.radiusMd,
       child: GymaiNetworkImage(
         imageUrl: mediaUrl,
         width: double.infinity,
-        height: 180.h,
+        height: 180,
         errorWidget: Container(
-          height: 120.h,
-          color: isDark ? Colors.black26 : Colors.black12,
+          height: 120,
+          decoration: BoxDecoration(
+            color: t.neutralFill,
+            borderRadius: GymRadius.radiusMd,
+            border: Border.all(color: t.borderSubtle),
+          ),
           alignment: Alignment.center,
-          child: const Text('خطا در بارگذاری تصویر'),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(LucideIcons.image, size: 18, color: t.textTertiary),
+              const SizedBox(width: GymSpacing.sm),
+              Text(
+                'خطا در بارگذاری تصویر',
+                style: GymTypography.meta.copyWith(color: t.textSecondary),
+              ),
+            ],
+          ),
         ),
       ),
     );

@@ -5,7 +5,6 @@ import 'package:flutter/services.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:gymaipro/design_system/components/gym_button.dart';
 import 'package:gymaipro/design_system/components/gym_card.dart';
-import 'package:gymaipro/design_system/components/gym_chip.dart';
 import 'package:gymaipro/design_system/components/gym_empty_state.dart';
 import 'package:gymaipro/design_system/components/gym_error_state.dart';
 import 'package:gymaipro/design_system/components/gym_skeleton.dart';
@@ -14,6 +13,8 @@ import 'package:gymaipro/design_system/layout/page_padding.dart';
 import 'package:gymaipro/design_system/layout/page_scaffold.dart';
 import 'package:gymaipro/design_system/theme/gym_spacing.dart';
 import 'package:gymaipro/design_system/theme/gym_theme_context.dart';
+import 'package:gymaipro/design_system/theme/gym_tokens.dart';
+import 'package:gymaipro/design_system/theme/gym_typography.dart';
 import 'package:gymaipro/features/coach_chat/navigation/coach_chat_navigation.dart';
 import 'package:gymaipro/features/live_workout/presentation/adapters/live_workout_exercise_adapter.dart';
 import 'package:gymaipro/features/live_workout/presentation/cards/live_workout_cards.dart';
@@ -351,8 +352,10 @@ class _LiveWorkoutScreenState extends State<LiveWorkoutScreen> {
                   return ListTile(
                     contentPadding: EdgeInsets.zero,
                     title: Text(
-                      '${ProductCopy.quickActionEmoji(id)} '
-                      '${ProductCopy.defaultQuickChipLabel(id, id)}',
+                      ProductCopy.defaultQuickChipLabel(id, id),
+                      style: GymTypography.body.copyWith(
+                        color: context.tokens.textPrimary,
+                      ),
                     ),
                     onTap: () {
                       Navigator.pop(context);
@@ -747,6 +750,7 @@ class _LiveExecutionHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final t = context.tokens;
     final dayLabel = (sessionDay != null && sessionDay!.isNotEmpty)
         ? sessionDay!
         : focus;
@@ -754,51 +758,84 @@ class _LiveExecutionHeader extends StatelessWidget {
         ? programTitle!.trim()
         : null;
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: <Widget>[
-        Row(
-          children: <Widget>[
-            GymChip(
-              label: ProductCopy.liveSessionInProgress,
-              variant: GymChipVariant.filled,
-            ),
-            GymSpacing.gapSm,
-            Expanded(
-              child: Text(
-                dayLabel,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: context.gymTextStyle(
-                  fontSize: 15,
-                  fontWeight: FontWeight.w700,
+    const goldAccent = Color(0xFFF2B738);
+    const goldInk = Color(0xFFF5C249);
+    const heroWhite = Color(0xFFF5F4EF);
+    const heroMuted = Color(0xFFA4A8B0);
+
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: t.heroSurface,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(
+          color: t.isDark ? const Color(0x4DF2B738) : const Color(0x59C79221),
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          Row(
+            children: <Widget>[
+              Expanded(
+                child: Text(
+                  dayLabel,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: GymTypography.heading.copyWith(
+                    fontSize: 19,
+                    color: heroWhite,
+                  ),
                 ),
               ),
+              const SizedBox(width: 8),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                decoration: BoxDecoration(
+                  color: const Color(0x24F2B738),
+                  borderRadius: BorderRadius.circular(999),
+                  border: Border.all(color: const Color(0x52F2B738)),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: <Widget>[
+                    Container(
+                      width: 7,
+                      height: 7,
+                      decoration: const BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: goldAccent,
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                    Text(
+                      ProductCopy.liveSessionInProgress,
+                      style: GymTypography.metaStrong.copyWith(
+                        fontSize: 12,
+                        color: goldInk,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          if (program != null) ...[
+            const SizedBox(height: 5),
+            Text(
+              program,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: GymTypography.metaStrong.copyWith(color: goldInk),
             ),
           ],
-        ),
-        if (program != null) ...[
-          SizedBox(height: 6.h),
+          const SizedBox(height: 4),
           Text(
-            program,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: context.gymTextStyle(
-              fontSize: 12,
-              color: context.gymTextSecondary,
-            ),
+            ProductCopy.liveSessionModeHint,
+            style: GymTypography.meta.copyWith(color: heroMuted),
           ),
         ],
-        SizedBox(height: 8.h),
-        Text(
-          ProductCopy.liveSessionModeHint,
-          style: context.gymTextStyle(
-            fontSize: 12,
-            color: context.gymTextSecondary,
-            height: 1.35,
-          ),
-        ),
-      ],
+      ),
     );
   }
 }
@@ -810,6 +847,7 @@ class _LiveCoachTipLine extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final t = context.tokens;
     return GymCard(
       variant: GymCardVariant.compact,
       padding: const EdgeInsets.symmetric(
@@ -819,7 +857,7 @@ class _LiveCoachTipLine extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
-          Icon(GymIcons.success, size: 16, color: context.gymPrimary),
+          Icon(GymIcons.success, size: 16, color: t.inkAccent),
           GymSpacing.gapSm,
           Expanded(
             child: Text(

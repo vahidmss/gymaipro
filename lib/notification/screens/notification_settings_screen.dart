@@ -2,11 +2,12 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
-import 'package:flutter_screenutil/flutter_screenutil.dart';
+import 'package:gymaipro/design_system/layout/reading_column.dart';
+import 'package:gymaipro/design_system/theme/gym_tokens.dart';
+import 'package:gymaipro/design_system/theme/gym_typography.dart';
 import 'package:gymaipro/notification/models/notification_model.dart';
 import 'package:gymaipro/notification/services/notification_sync_service.dart';
 import 'package:gymaipro/theme/app_theme.dart';
-import 'package:gymaipro/utils/animation_utils.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -18,43 +19,21 @@ class NotificationSettingsScreen extends StatefulWidget {
       _NotificationSettingsScreenState();
 }
 
-class _NotificationSettingsScreenState extends State<NotificationSettingsScreen>
-    with TickerProviderStateMixin {
-  late AnimationController _animationController;
-  late Animation<double> _fadeAnimation;
-  late Animation<Offset> _slideAnimation;
-
+class _NotificationSettingsScreenState
+    extends State<NotificationSettingsScreen> {
   NotificationSettingsModel _settings = NotificationSettingsModel();
   bool _isLoading = true;
   bool _isSaving = false;
-
-  // Debounce timer برای جلوگیری از ذخیره مکرر
   Timer? _saveTimer;
 
   @override
   void initState() {
     super.initState();
-
-    _animationController = AnimationController(
-      duration: const Duration(milliseconds: 800),
-      vsync: this,
-    );
-
-    _fadeAnimation = Tween<double>(begin: 0, end: 1).animate(
-      CurvedAnimation(parent: _animationController, curve: Curves.easeOut),
-    );
-
-    _slideAnimation = Tween<Offset>(begin: Offset(0.w, 0.3.h), end: Offset.zero)
-        .animate(
-          CurvedAnimation(parent: _animationController, curve: Curves.easeOut),
-        );
-
-    _loadSettings();
+    unawaited(_loadSettings());
   }
 
   @override
   void dispose() {
-    _animationController.dispose();
     _saveTimer?.cancel();
     super.dispose();
   }
@@ -90,10 +69,7 @@ class _NotificationSettingsScreenState extends State<NotificationSettingsScreen>
       debugPrint('Error loading notification settings: $e');
     } finally {
       if (mounted) {
-        setState(() {
-          _isLoading = false;
-        });
-        _animationController.safeForward();
+        setState(() => _isLoading = false);
       }
     }
   }
@@ -102,11 +78,8 @@ class _NotificationSettingsScreenState extends State<NotificationSettingsScreen>
     if (_isSaving || !mounted) return;
 
     try {
-      setState(() {
-        _isSaving = true;
-      });
+      setState(() => _isSaving = true);
 
-      // ذخیره در SharedPreferences
       final prefs = await SharedPreferences.getInstance();
       await prefs.setString(
         'notification_settings',
@@ -122,405 +95,287 @@ class _NotificationSettingsScreenState extends State<NotificationSettingsScreen>
         }),
       );
 
-      // همگام‌سازی با دیتابیس - با timeout کوتاه
       try {
         await NotificationSyncService.syncSettingsToDatabase().timeout(
           const Duration(seconds: 3),
         );
       } catch (syncError) {
-        // اگر sync ناموفق بود، فقط log کن - اپ کرش نکنه
         debugPrint('Sync failed but app continues: $syncError');
       }
     } catch (e) {
       debugPrint('Error saving notification settings: $e');
       if (mounted) {
+        final t = context.tokens;
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: const Text('خطا در ذخیره تنظیمات'),
-            backgroundColor: Colors.red,
+            content: Text(
+              'ذخیره تنظیمات با خطا روبه‌رو شد. لطفاً دوباره تلاش کنید.',
+              style: GymTypography.meta.copyWith(color: t.textPrimary),
+            ),
+            backgroundColor: t.surface,
             behavior: SnackBarBehavior.floating,
             shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(10.r),
+              borderRadius: BorderRadius.circular(12),
+              side: BorderSide(color: t.danger.border),
             ),
           ),
         );
       }
     } finally {
       if (mounted) {
-        setState(() {
-          _isSaving = false;
-          _saveTimer = null; // Clear timer after save
-        });
+        setState(() => _isSaving = false);
       }
     }
   }
 
   void _updateSetting(String key, bool value) {
-    if (!mounted) return;
+    setState(() {
+      switch (key) {
+        case 'chat_notifications':
+          _settings = _settings.copyWith(chatNotifications: value);
+        case 'workout_reminders':
+          _settings = _settings.copyWith(workoutReminders: value);
+        case 'meal_reminders':
+          _settings = _settings.copyWith(mealReminders: value);
+        case 'weight_reminders':
+          _settings = _settings.copyWith(weightReminders: value);
+        case 'achievement_notifications':
+          _settings = _settings.copyWith(achievementNotifications: value);
+        case 'general_notifications':
+          _settings = _settings.copyWith(generalNotifications: value);
+        case 'sound_enabled':
+          _settings = _settings.copyWith(soundEnabled: value);
+        case 'vibration_enabled':
+          _settings = _settings.copyWith(vibrationEnabled: value);
+      }
+    });
 
-    try {
-      setState(() {
-        switch (key) {
-          case 'workout_reminders':
-            _settings = _settings.copyWith(workoutReminders: value);
-          case 'meal_reminders':
-            _settings = _settings.copyWith(mealReminders: value);
-          case 'weight_reminders':
-            _settings = _settings.copyWith(weightReminders: value);
-          case 'chat_notifications':
-            _settings = _settings.copyWith(chatNotifications: value);
-          case 'achievement_notifications':
-            _settings = _settings.copyWith(achievementNotifications: value);
-          case 'general_notifications':
-            _settings = _settings.copyWith(generalNotifications: value);
-          case 'sound_enabled':
-            _settings = _settings.copyWith(soundEnabled: value);
-          case 'vibration_enabled':
-            _settings = _settings.copyWith(vibrationEnabled: value);
-        }
-      });
-
-      // Cancel previous timer if exists
-      _saveTimer?.cancel();
-
-      // Set new timer for debounced save
-      _saveTimer = Timer(const Duration(milliseconds: 500), () {
-        if (mounted) {
-          _saveSettings();
-        }
-      });
-    } catch (e) {
-      debugPrint('Error updating setting: $e');
-      // Continue without crashing
-    }
+    _saveTimer?.cancel();
+    _saveTimer = Timer(const Duration(milliseconds: 450), () {
+      unawaited(_saveSettings());
+    });
   }
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: context.backgroundColor,
-      appBar: AppBar(
-        title: const Text('تنظیمات نوتیفیکیشن'),
-        centerTitle: true,
-        actions: [
-          if (_isSaving)
-            Padding(
-              padding: EdgeInsets.all(16.w),
-              child: SizedBox(
-                width: 20.w,
-                height: 20.h,
-                child: const CircularProgressIndicator(
-                  strokeWidth: 2,
-                  valueColor: AlwaysStoppedAnimation<Color>(AppTheme.goldColor),
-                ),
-              ),
-            ),
-          if (_saveTimer != null && !_isSaving)
-            Padding(
-              padding: EdgeInsets.all(16.w),
-              child: Icon(
-                LucideIcons.check,
-                color: AppTheme.goldColor,
-                size: 20.sp,
-              ),
-            ),
-        ],
-      ),
-      body: _isLoading
-          ? const Center(
-              child: CircularProgressIndicator(
-                valueColor: AlwaysStoppedAnimation<Color>(AppTheme.goldColor),
-              ),
-            )
-          : FadeTransition(
-              opacity: _fadeAnimation,
-              child: SlideTransition(
-                position: _slideAnimation,
-                child: SingleChildScrollView(
-                  padding: EdgeInsets.all(16.w),
+    final t = context.tokens;
+
+    return Directionality(
+      textDirection: TextDirection.rtl,
+      child: Scaffold(
+        backgroundColor: t.bg,
+        appBar: AppBar(
+          systemOverlayStyle: context.systemOverlayStyle,
+          backgroundColor: t.bg,
+          foregroundColor: t.textPrimary,
+          elevation: 0,
+          scrolledUnderElevation: 0,
+          surfaceTintColor: Colors.transparent,
+          centerTitle: true,
+          leading: IconButton(
+            icon: Icon(LucideIcons.arrowRight, color: t.textPrimary, size: 22),
+            onPressed: () => Navigator.of(context).pop(),
+            tooltip: 'بازگشت',
+          ),
+          title: Text(
+            'تنظیمات اعلان‌ها',
+            style: GymTypography.heading.copyWith(color: t.textPrimary),
+          ),
+          bottom: PreferredSize(
+            preferredSize: const Size.fromHeight(1),
+            child: Divider(height: 1, thickness: 1, color: t.borderSubtle),
+          ),
+        ),
+        body: _isLoading
+            ? Center(child: CircularProgressIndicator(color: t.accent))
+            : SingleChildScrollView(
+                padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
+                child: ReadingColumn(
                   child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      // Header Card
-                      _buildHeaderCard(),
-                      const SizedBox(height: 20),
-
-                      // Notification Types Section
-                      _buildSectionTitle('انواع اعلان‌ها'),
-                      const SizedBox(height: 12),
-
-                      // پیام‌های خصوصی
-                      _buildNotificationTypeCard(
-                        icon: '💬',
-                        title: 'پیام‌های خصوصی',
-                        subtitle: 'اعلان پیام‌های جدید از کاربران',
-                        value: _settings.chatNotifications,
-                        onChanged: (value) =>
-                            _updateSetting('chat_notifications', value),
+                      _SectionTitle('انواع اعلان‌ها'),
+                      const SizedBox(height: 8),
+                      _GroupedCard(
+                        children: [
+                          _ToggleRow(
+                            icon: LucideIcons.messageCircle,
+                            title: 'پیام‌ها و گفتگوها',
+                            subtitle: 'اعلان پیام‌های جدید از مربی و دوستان',
+                            value: _settings.chatNotifications,
+                            onChanged: (v) =>
+                                _updateSetting('chat_notifications', v),
+                          ),
+                          _ToggleRow(
+                            icon: LucideIcons.dumbbell,
+                            title: 'یادآوری تمرین و برنامه',
+                            subtitle: 'یادآوری جلسات تمرینی و برنامه‌های جدید',
+                            value: _settings.workoutReminders,
+                            onChanged: (v) =>
+                                _updateSetting('workout_reminders', v),
+                          ),
+                          _ToggleRow(
+                            icon: LucideIcons.utensils,
+                            title: 'یادآوری وعده‌های غذایی',
+                            subtitle: 'یادآوری ثبت تغذیه و برنامه غذایی',
+                            value: _settings.mealReminders,
+                            onChanged: (v) =>
+                                _updateSetting('meal_reminders', v),
+                          ),
+                          _ToggleRow(
+                            icon: LucideIcons.scale,
+                            title: 'یادآوری ثبت وزن',
+                            subtitle: 'یادآوری پیگیری هفتگی وزن بدن',
+                            value: _settings.weightReminders,
+                            onChanged: (v) =>
+                                _updateSetting('weight_reminders', v),
+                          ),
+                          _ToggleRow(
+                            icon: LucideIcons.award,
+                            title: 'دستاوردها و پیشرفت',
+                            subtitle: 'اعلان باز شدن دستاوردها و امتیازهای جدید',
+                            value: _settings.achievementNotifications,
+                            onChanged: (v) =>
+                                _updateSetting('achievement_notifications', v),
+                          ),
+                          _ToggleRow(
+                            icon: LucideIcons.megaphone,
+                            title: 'اعلان‌های عمومی سامانه',
+                            subtitle: 'اطلاعیه‌های مهم و به‌روزرسانی‌های برنامه',
+                            value: _settings.generalNotifications,
+                            onChanged: (v) =>
+                                _updateSetting('general_notifications', v),
+                          ),
+                        ],
                       ),
-                      const SizedBox(height: 12),
-
-                      // برنامه‌های مربی
-                      _buildNotificationTypeCard(
-                        icon: '📋',
-                        title: 'برنامه‌های مربی',
-                        subtitle: 'اعلان برنامه‌های جدید از مربی',
-                        value: _settings.workoutReminders,
-                        onChanged: (value) =>
-                            _updateSetting('workout_reminders', value),
+                      const SizedBox(height: 24),
+                      _SectionTitle('صدا و لرزش'),
+                      const SizedBox(height: 8),
+                      _GroupedCard(
+                        children: [
+                          _ToggleRow(
+                            icon: LucideIcons.volume2,
+                            title: 'صدای اعلان',
+                            subtitle: 'پخش صدا هنگام دریافت اعلان',
+                            value: _settings.soundEnabled,
+                            onChanged: (v) =>
+                                _updateSetting('sound_enabled', v),
+                          ),
+                          _ToggleRow(
+                            icon: LucideIcons.vibrate,
+                            title: 'لرزش اعلان',
+                            subtitle: 'لرزش گوشی هنگام دریافت اعلان',
+                            value: _settings.vibrationEnabled,
+                            onChanged: (v) =>
+                                _updateSetting('vibration_enabled', v),
+                          ),
+                        ],
                       ),
-                      const SizedBox(height: 12),
-
-                      // درخواست‌های دوستی
-                      _buildNotificationTypeCard(
-                        icon: '👥',
-                        title: 'درخواست‌های دوستی',
-                        subtitle: 'اعلان درخواست دوستی جدید',
-                        value: _settings.achievementNotifications,
-                        onChanged: (value) =>
-                            _updateSetting('achievement_notifications', value),
-                      ),
-                      const SizedBox(height: 12),
-
-                      // درخواست مربی
-                      _buildNotificationTypeCard(
-                        icon: '🏋️',
-                        title: 'درخواست مربی',
-                        subtitle: 'اعلان درخواست مربیگری جدید',
-                        value: _settings.mealReminders,
-                        onChanged: (value) =>
-                            _updateSetting('meal_reminders', value),
-                      ),
-                      const SizedBox(height: 12),
-
-                      // پیام مربی
-                      _buildNotificationTypeCard(
-                        icon: '💼',
-                        title: 'پیام مربی',
-                        subtitle: 'اعلان پیام‌های جدید از مربی',
-                        value: _settings.weightReminders,
-                        onChanged: (value) =>
-                            _updateSetting('weight_reminders', value),
-                      ),
-                      const SizedBox(height: 12),
-
-                      // اعلان‌های عمومی
-                      _buildNotificationTypeCard(
-                        icon: '📢',
-                        title: 'اعلان‌های عمومی',
-                        subtitle: 'اعلان‌های مهم و عمومی سیستم',
-                        value: _settings.generalNotifications,
-                        onChanged: (value) =>
-                            _updateSetting('general_notifications', value),
-                      ),
-                      const SizedBox(height: 20),
-
-                      // Sound & Vibration Section
-                      _buildSectionTitle('صدا و لرزش'),
-                      const SizedBox(height: 12),
-                      _buildSettingCard(
-                        icon: LucideIcons.volume2,
-                        title: 'صدا',
-                        subtitle: 'فعال‌سازی صدای نوتیفیکیشن',
-                        value: _settings.soundEnabled,
-                        onChanged: (value) =>
-                            _updateSetting('sound_enabled', value),
-                      ),
-                      const SizedBox(height: 12),
-                      _buildSettingCard(
-                        icon: LucideIcons.vibrate,
-                        title: 'لرزش',
-                        subtitle: 'فعال‌سازی لرزش نوتیفیکیشن',
-                        value: _settings.vibrationEnabled,
-                        onChanged: (value) =>
-                            _updateSetting('vibration_enabled', value),
-                      ),
-                      const SizedBox(height: 20),
                     ],
                   ),
                 ),
               ),
-            ),
-    );
-  }
-
-  Widget _buildHeaderCard() {
-    return Container(
-      width: double.infinity,
-      padding: EdgeInsets.all(20.w),
-      decoration: AppTheme.gradientDecoration,
-      child: Column(
-        children: [
-          Icon(
-            LucideIcons.bell,
-            size: 48.sp,
-            color: AppTheme.onGoldColor,
-          ),
-          const SizedBox(height: 12),
-          Text(
-            'تنظیمات نوتیفیکیشن',
-            style: TextStyle(
-              fontSize: 24.sp,
-              fontWeight: FontWeight.bold,
-              fontFamily: AppTheme.fontFamily,
-              color: AppTheme.onGoldColor,
-            ),
-          ),
-          const SizedBox(height: 8),
-          Text(
-            'نوتیفیکیشن‌های خود را شخصی‌سازی کنید',
-            style: TextStyle(
-              fontSize: 16.sp,
-              fontFamily: AppTheme.fontFamily,
-              color: AppTheme.onGoldColor.withValues(alpha: 0.8),
-            ),
-            textAlign: TextAlign.center,
-          ),
-        ],
       ),
     );
   }
+}
 
-  Widget _buildSectionTitle(String title) {
-    return Text(
-      title,
-      style: TextStyle(
-        fontSize: 18.sp,
-        fontWeight: FontWeight.bold,
-        color: AppTheme.goldColor,
+class _SectionTitle extends StatelessWidget {
+  const _SectionTitle(this.text);
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 4),
+      child: Text(
+        text,
+        style: GymTypography.metaStrong.copyWith(color: t.textSecondary),
       ),
     );
   }
+}
 
-  Widget _buildNotificationTypeCard({
-    required String icon,
-    required String title,
-    required String subtitle,
-    required bool value,
-    required ValueChanged<bool> onChanged,
-  }) {
-    return Container(
-      padding: EdgeInsets.all(16.w),
+class _GroupedCard extends StatelessWidget {
+  const _GroupedCard({required this.children});
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    return DecoratedBox(
       decoration: BoxDecoration(
-        color: context.cardColor,
-        borderRadius: BorderRadius.circular(20.r),
-        border: Border.all(
-          color: context.isDark
-              ? AppTheme.goldColor.withValues(alpha: 0.1)
-              : context.separatorColor,
+        color: t.surface,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: t.border),
+      ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(14),
+        child: Column(
+          children: [
+            for (var i = 0; i < children.length; i++) ...[
+              if (i > 0)
+                Divider(
+                  height: 1,
+                  thickness: 1,
+                  indent: 14,
+                  endIndent: 14,
+                  color: t.borderSubtle,
+                ),
+              children[i],
+            ],
+          ],
         ),
       ),
+    );
+  }
+}
+
+class _ToggleRow extends StatelessWidget {
+  const _ToggleRow({
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    required this.value,
+    required this.onChanged,
+  });
+
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final bool value;
+  final ValueChanged<bool> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
       child: Row(
+        textDirection: TextDirection.rtl,
         children: [
-          Container(
-            width: 48.w,
-            height: 48.h,
-            decoration: BoxDecoration(
-              color: AppTheme.goldColor.withValues(alpha: 0.1),
-              borderRadius: BorderRadius.circular(12.r),
-            ),
-            child: Center(
-              child: Text(icon, style: const TextStyle(fontSize: 24)),
-            ),
-          ),
-          const SizedBox(width: 16),
+          Icon(icon, size: 20, color: t.textSecondary),
+          const SizedBox(width: 12),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
                   title,
-                  style: TextStyle(
-                    fontSize: 16.sp,
-                    fontWeight: FontWeight.w600,
-                    fontFamily: AppTheme.fontFamily,
-                    color: context.textColor,
+                  style: GymTypography.bodyStrong.copyWith(
+                    color: t.textPrimary,
                   ),
                 ),
-                const SizedBox(height: 4),
+                const SizedBox(height: 2),
                 Text(
                   subtitle,
-                  style: TextStyle(
-                    fontSize: 14.sp,
-                    fontFamily: AppTheme.fontFamily,
-                    color: context.textSecondary,
-                  ),
+                  style: GymTypography.meta.copyWith(color: t.textSecondary),
                 ),
               ],
             ),
           ),
-          Switch(
-            value: value,
-            onChanged: onChanged,
-            activeThumbColor: AppTheme.goldColor,
-            activeTrackColor: AppTheme.goldColor.withValues(alpha: 0.3),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildSettingCard({
-    required IconData icon,
-    required String title,
-    required String subtitle,
-    required bool value,
-    required ValueChanged<bool> onChanged,
-  }) {
-    return Container(
-      padding: EdgeInsets.all(16.w),
-      decoration: BoxDecoration(
-        color: context.cardColor,
-        borderRadius: BorderRadius.circular(20.r),
-        border: Border.all(
-          color: context.isDark
-              ? AppTheme.goldColor.withValues(alpha: 0.1)
-              : context.separatorColor,
-        ),
-      ),
-      child: Row(
-        children: [
-          Container(
-            width: 48.w,
-            height: 48.h,
-            decoration: BoxDecoration(
-              color: AppTheme.goldColor.withValues(alpha: 0.1),
-              borderRadius: BorderRadius.circular(12.r),
-            ),
-            child: Icon(icon, color: AppTheme.goldColor, size: 24),
-          ),
-          const SizedBox(width: 16),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  title,
-                  style: TextStyle(
-                    fontSize: 16.sp,
-                    fontWeight: FontWeight.w600,
-                    fontFamily: AppTheme.fontFamily,
-                    color: context.textColor,
-                  ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  subtitle,
-                  style: TextStyle(
-                    fontSize: 14.sp,
-                    fontFamily: AppTheme.fontFamily,
-                    color: context.textSecondary,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          Switch(
-            value: value,
-            onChanged: onChanged,
-            activeThumbColor: AppTheme.goldColor,
-            activeTrackColor: AppTheme.goldColor.withValues(alpha: 0.3),
-          ),
+          Switch(value: value, onChanged: onChanged),
         ],
       ),
     );

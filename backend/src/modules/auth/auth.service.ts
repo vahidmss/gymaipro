@@ -16,7 +16,11 @@ import { PrismaService } from '../../prisma/prisma.service';
 import { SmsService } from '../sms/sms.service';
 import { RegisterDto, SendOtpDto, VerifyOtpDto } from './dto/auth.dto';
 import { JwtPayload } from './jwt.strategy';
-import { isLocalDebugAccount, localDebugAccountsEnabled } from './debug-accounts';
+import {
+  isLocalConsoleOtpEnabled,
+  isLocalDebugAccount,
+  localDebugAccountsEnabled,
+} from './debug-accounts';
 
 const MAX_OTP_FAILED_ATTEMPTS = 5;
 const OTP_LOCKOUT_MS = 5 * 60 * 1000;
@@ -103,7 +107,9 @@ export class AuthService {
       },
     });
 
-    if (recentOtp && !isLocalDebugAccount(this.configService, account)) {
+    const isDebugFixture = isLocalDebugAccount(this.configService, account);
+
+    if (recentOtp && !isDebugFixture) {
       throw new BadRequestException('لطفاً قبل از ارسال مجدد کد، ۶۰ ثانیه صبر کنید');
     }
 
@@ -128,8 +134,15 @@ export class AuthService {
       },
     });
 
-    // Send SMS via Payamito
-    const sent = await this.smsService.sendOtp(phone, code);
+    // Never send real SMS to local debug fixture numbers (09129999001..009).
+    let sent = true;
+    if (isDebugFixture) {
+      this.logger.log(
+        `[LOCAL DEBUG OTP] Simulated OTP for ${account!.username} (no real SMS sent).`,
+      );
+    } else {
+      sent = await this.smsService.sendOtp(phone, code);
+    }
     if (!sent) {
       await this.prisma.otpCode.update({ where: { id: otp.id }, data: { isUsed: true } });
       throw new ServiceUnavailableException('ارسال پیامک ناموفق بود؛ دوباره تلاش کنید');
@@ -138,8 +151,9 @@ export class AuthService {
     // Reset failed OTP attempts once a fresh code has been sent.
     this.otpFailures.delete(phone);
 
-    // Fail-closed: only expose devCode in strict local console development mode.
-    const allowDevCode = localDebugAccountsEnabled(this.configService);
+    // Fail-closed: expose devCode only for verified local debug fixtures,
+    // or in strict local console-only /GymAI development mode.
+    const allowDevCode = isDebugFixture || isLocalConsoleOtpEnabled(this.configService);
 
     return {
       message: 'کد تایید با موفقیت ارسال شد',

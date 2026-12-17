@@ -12,6 +12,8 @@ import 'package:gymaipro/design_system/layout/page_padding.dart';
 import 'package:gymaipro/design_system/layout/page_scaffold.dart';
 import 'package:gymaipro/design_system/theme/gym_spacing.dart';
 import 'package:gymaipro/design_system/theme/gym_theme_context.dart';
+import 'package:gymaipro/design_system/theme/gym_tokens.dart';
+import 'package:gymaipro/design_system/theme/gym_typography.dart';
 import 'package:gymaipro/features/coach/presentation/state/coach_home_state.dart';
 import 'package:gymaipro/features/coach/presentation/widgets/coach_hub_sections.dart';
 import 'package:gymaipro/features/coach/presentation/widgets/coach_orbit_menu.dart';
@@ -228,12 +230,6 @@ class _CoachHomeScreenState extends State<CoachHomeScreen>
                           locked: freeTeaser,
                           action: _askFormTip,
                         ),
-                      ),
-                      CoachGuideChip(
-                        id: 'recovery',
-                        label: ProductCopy.recovery,
-                        icon: LucideIcons.heartPulse,
-                        onTap: _openRecovery,
                       ),
                       CoachGuideChip(
                         id: 'modify',
@@ -482,21 +478,21 @@ class _PlanBadgeChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final t = context.tokens;
     return Padding(
       padding: const EdgeInsetsDirectional.only(end: 4),
       child: ActionChip(
         onPressed: onTap,
-        avatar: Icon(LucideIcons.sparkles, size: 14, color: context.gymPrimary),
+        avatar: Icon(LucideIcons.sparkles, size: 14, color: t.inkAccent),
         label: Text(
           label,
-          style: TextStyle(
-            fontSize: 12,
-            fontWeight: FontWeight.w600,
-            color: context.gymTextPrimary,
+          style: GymTypography.metaStrong.copyWith(
+            fontSize: 12.5,
+            color: t.inkAccent,
           ),
         ),
-        backgroundColor: context.gymPrimary.withValues(alpha: 0.12),
-        side: BorderSide(color: context.gymPrimary.withValues(alpha: 0.35)),
+        backgroundColor: t.accentSoft,
+        side: BorderSide(color: t.accentBorder),
         visualDensity: VisualDensity.compact,
         materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
         padding: const EdgeInsets.symmetric(horizontal: 4),

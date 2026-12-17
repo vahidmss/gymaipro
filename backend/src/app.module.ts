@@ -33,7 +33,11 @@ import { RateLimitGuard } from './common/guards/rate-limit.guard';
     { provide: APP_GUARD, useClass: JwtAuthGuard },
   ],
   imports: [
-    ConfigModule.forRoot({ isGlobal: true, validate: validateEnv }),
+    ConfigModule.forRoot({
+      isGlobal: true,
+      envFilePath: ['.env.local.dev-prod', '.env', '/etc/gymaipro/env'],
+      validate: validateEnv,
+    }),
     PrismaModule,
     RealtimeModule,
     SocialModule,

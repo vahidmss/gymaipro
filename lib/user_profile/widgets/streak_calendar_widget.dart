@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_screenutil/flutter_screenutil.dart';
-import 'package:gymaipro/theme/app_theme.dart';
+import 'package:gymaipro/design_system/theme/gym_numbers.dart';
+import 'package:gymaipro/design_system/theme/gym_radius.dart';
+import 'package:gymaipro/design_system/theme/gym_spacing.dart';
+import 'package:gymaipro/design_system/theme/gym_tokens.dart';
+import 'package:gymaipro/design_system/theme/gym_typography.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:shamsi_date/shamsi_date.dart';
 
@@ -35,63 +38,45 @@ class StreakCalendarWidget extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final t = context.tokens;
+
     return Container(
-      padding: EdgeInsets.all(20.w),
-      margin: EdgeInsets.only(bottom: 16.h),
+      padding: GymSpacing.card,
+      margin: const EdgeInsets.only(bottom: GymSpacing.md),
       decoration: BoxDecoration(
-        color: context.cardColor,
-        borderRadius: BorderRadius.circular(20.r),
-        border: Border.all(color: context.separatorColor),
+        color: t.surface,
+        borderRadius: GymRadius.radiusMd,
+        border: Border.all(color: t.border),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              Icon(
-                LucideIcons.flame,
-                size: 18.sp,
-                color: const Color(0xFFFF5722),
-              ),
-              SizedBox(width: 8.w),
+              Icon(LucideIcons.flame, size: 18, color: t.warning.fg),
+              const SizedBox(width: GymSpacing.sm),
               Text(
                 'زنجیره فعالیت',
-                style: TextStyle(
-                  fontFamily: AppTheme.fontFamily,
-                  fontSize: 16.sp,
-                  fontWeight: FontWeight.bold,
-                  color: context.textColor,
-                ),
+                style: GymTypography.heading.copyWith(color: t.textPrimary),
               ),
             ],
           ),
-          SizedBox(height: 12.h),
-          _buildChainVisualization(context),
-          SizedBox(height: 12.h),
+          const SizedBox(height: GymSpacing.md),
+          _buildChainVisualization(t),
+          const SizedBox(height: GymSpacing.md),
           Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Icon(
-                LucideIcons.trophy,
-                size: 14.sp,
-                color: const Color(0xFFE91E63),
-              ),
-              SizedBox(width: 6.w),
+              Icon(LucideIcons.trophy, size: 15, color: t.inkAccent),
+              const SizedBox(width: 6),
               Text(
                 'رکورد زنجیره: ',
-                style: TextStyle(
-                  fontFamily: AppTheme.fontFamily,
-                  fontSize: 12.sp,
-                  color: context.textSecondary,
-                ),
+                style: GymTypography.meta.copyWith(color: t.textSecondary),
               ),
               Text(
-                '$longestStreak روز متوالی',
-                style: TextStyle(
-                  fontFamily: AppTheme.fontFamily,
-                  fontSize: 12.sp,
-                  fontWeight: FontWeight.bold,
-                  color: const Color(0xFFE91E63),
+                '${GymNumbers.integer(longestStreak)} روز متوالی',
+                style: GymTypography.metaStrong.tabular.copyWith(
+                  color: t.inkAccent,
                 ),
               ),
             ],
@@ -101,8 +86,7 @@ class StreakCalendarWidget extends StatelessWidget {
     );
   }
 
-  Widget _buildChainVisualization(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+  Widget _buildChainVisualization(GymTokens t) {
     final streakSet = <int>{};
     for (final d in streakDates) {
       streakSet.add(DateTime(d.year, d.month, d.day).millisecondsSinceEpoch);
@@ -111,37 +95,26 @@ class StreakCalendarWidget extends StatelessWidget {
     final monthsToShow = _getStreakMonths();
 
     return Container(
-      padding: EdgeInsets.symmetric(vertical: 12.h, horizontal: 8.w),
+      padding: const EdgeInsets.symmetric(
+        vertical: GymSpacing.md,
+        horizontal: GymSpacing.sm,
+      ),
       decoration: BoxDecoration(
-        gradient: isDark
-            ? null
-            : LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: [
-                  AppTheme.goldColor.withValues(alpha: 0.06),
-                  AppTheme.goldColor.withValues(alpha: 0.02),
-                ],
-              ),
-        color: isDark
-            ? AppTheme.darkGreySeparator.withValues(alpha: 0.25)
-            : null,
-        borderRadius: BorderRadius.circular(16.r),
-        border: Border.all(
-          color: AppTheme.goldColor.withValues(alpha: isDark ? 0.2 : 0.12),
-        ),
+        color: t.neutralFill,
+        borderRadius: GymRadius.radiusSm,
+        border: Border.all(color: t.borderSubtle),
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
           for (final entry in monthsToShow) ...[
-            if (monthsToShow.indexOf(entry) > 0) SizedBox(height: 16.h),
+            if (monthsToShow.indexOf(entry) > 0)
+              const SizedBox(height: GymSpacing.lg),
             _buildSingleMonthCalendar(
-              context,
+              t,
               year: entry.$1,
               month: entry.$2,
               streakSet: streakSet,
-              isDark: isDark,
             ),
           ],
         ],
@@ -175,11 +148,10 @@ class StreakCalendarWidget extends StatelessWidget {
   }
 
   Widget _buildSingleMonthCalendar(
-    BuildContext context, {
+    GymTokens t, {
     required int year,
     required int month,
     required Set<int> streakSet,
-    required bool isDark,
   }) {
     final daysInMonth = _getJalaliDaysInMonth(year, month);
     final firstDay = Jalali(year, month);
@@ -192,44 +164,31 @@ class StreakCalendarWidget extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       children: [
         Text(
-          _persianMonthNames[month],
-          style: TextStyle(
-            fontFamily: AppTheme.fontFamily,
-            color: isDark ? AppTheme.goldColor : context.textColor,
-            fontWeight: FontWeight.bold,
-            fontSize: 18.sp,
+          '${_persianMonthNames[month]} ${GymNumbers.digits(year)}',
+          style: GymTypography.bodyStrong.tabular.copyWith(
+            color: t.textPrimary,
           ),
         ),
-        SizedBox(height: 4.h),
-        Text(
-          '$year',
-          style: TextStyle(
-            fontFamily: AppTheme.fontFamily,
-            color: context.textColor.withValues(alpha: 0.6),
-            fontSize: 12.sp,
-          ),
-        ),
-        SizedBox(height: 12.h),
-        _buildStreakWeekdayHeaders(context, isDark),
-        SizedBox(height: 6.h),
+        const SizedBox(height: GymSpacing.md),
+        _buildStreakWeekdayHeaders(t),
+        const SizedBox(height: GymSpacing.xs + 2),
         ...List.generate(
           weeks,
           (weekIndex) => _buildStreakWeekRow(
-            context,
+            t,
             weekIndex,
             emptyBoxes,
             daysInMonth,
             year,
             month,
             streakSet,
-            isDark,
           ),
         ),
       ],
     );
   }
 
-  Widget _buildStreakWeekdayHeaders(BuildContext context, bool isDark) {
+  Widget _buildStreakWeekdayHeaders(GymTokens t) {
     const weekdays = ['ش', 'ی', 'د', 'س', 'چ', 'پ', 'ج'];
     return Row(
       children: weekdays
@@ -238,13 +197,8 @@ class StreakCalendarWidget extends StatelessWidget {
               child: Center(
                 child: Text(
                   day,
-                  style: TextStyle(
-                    fontFamily: AppTheme.fontFamily,
-                    color: isDark
-                        ? AppTheme.goldColor.withValues(alpha: 0.7)
-                        : context.textColor.withValues(alpha: 0.6),
-                    fontWeight: FontWeight.w600,
-                    fontSize: 11.sp,
+                  style: GymTypography.metaStrong.copyWith(
+                    color: t.textSecondary,
                   ),
                 ),
               ),
@@ -255,24 +209,23 @@ class StreakCalendarWidget extends StatelessWidget {
   }
 
   Widget _buildStreakWeekRow(
-    BuildContext context,
+    GymTokens t,
     int weekIndex,
     int emptyBoxes,
     int daysInMonth,
     int year,
     int month,
     Set<int> streakSet,
-    bool isDark,
   ) {
     final startCell = weekIndex * 7;
     return Padding(
-      padding: EdgeInsets.symmetric(vertical: 2.h),
+      padding: const EdgeInsets.symmetric(vertical: 2),
       child: Row(
         children: List.generate(7, (dayIndex) {
           final cellIndex = startCell + dayIndex;
           final dayNumber = cellIndex - emptyBoxes + 1;
           if (dayNumber < 1 || dayNumber > daysInMonth) {
-            return Expanded(child: SizedBox(height: 40.h));
+            return const Expanded(child: SizedBox(height: 38));
           }
           final persianDate = Jalali(year, month, dayNumber);
           final gregorianDate = persianDate.toGregorian().toDateTime();
@@ -316,13 +269,12 @@ class StreakCalendarWidget extends StatelessWidget {
 
           return Expanded(
             child: _buildStreakDayCell(
-              context,
+              t,
               dayNumber: dayNumber,
               isStreak: isStreak,
               isTodayAndStreak: isTodayAndStreak,
               connectLeft: connectLeft,
               connectRight: connectRight,
-              isDark: isDark,
             ),
           );
         }),
@@ -331,50 +283,32 @@ class StreakCalendarWidget extends StatelessWidget {
   }
 
   Widget _buildStreakDayCell(
-    BuildContext context, {
+    GymTokens t, {
     required int dayNumber,
     required bool isStreak,
     required bool isTodayAndStreak,
     required bool connectLeft,
     required bool connectRight,
-    required bool isDark,
   }) {
-    final radius = 10.r;
+    const double radius = 10;
     final borderRadius = BorderRadius.horizontal(
-      left: Radius.circular(isStreak && !connectLeft ? radius : 4.r),
-      right: Radius.circular(isStreak && !connectRight ? radius : 4.r),
+      left: Radius.circular(isStreak && !connectLeft ? radius : 4),
+      right: Radius.circular(isStreak && !connectRight ? radius : 4),
     );
 
     return Container(
       margin: EdgeInsets.symmetric(
-        horizontal: isStreak ? 0.5.w : 1.5.w,
-        vertical: 1.5.h,
+        horizontal: isStreak ? 0.5 : 1.5,
+        vertical: 1.5,
       ),
-      height: 40.h,
+      height: 38,
       alignment: Alignment.center,
       decoration: BoxDecoration(
-        color: isStreak
-            ? null
-            : (isDark
-                  ? AppTheme.darkGreySeparator.withValues(alpha: 0.2)
-                  : Colors.transparent),
-        gradient: isStreak
-            ? LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: [
-                  const Color(0xFFFF5722).withValues(alpha: 0.9),
-                  const Color(0xFFFF5722).withValues(alpha: 0.75),
-                ],
-              )
-            : null,
+        color: isStreak ? t.accent : Colors.transparent,
         borderRadius: borderRadius,
-        border: Border.all(
-          color: isTodayAndStreak
-              ? AppTheme.goldColor.withValues(alpha: 0.7)
-              : Colors.transparent,
-          width: isTodayAndStreak ? 1.5 : 0,
-        ),
+        border: isTodayAndStreak
+            ? Border.all(color: t.textPrimary, width: 1.5)
+            : null,
       ),
       child: FittedBox(
         fit: BoxFit.scaleDown,
@@ -382,22 +316,14 @@ class StreakCalendarWidget extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            if (isStreak) ...[
-              Icon(
-                LucideIcons.flame,
-                size: 12.sp,
-                color: Colors.white.withValues(alpha: 0.95),
-              ),
-              SizedBox(height: 2.h),
-            ] else
-              SizedBox(height: 2.h),
+            if (isStreak)
+              Icon(LucideIcons.flame, size: 11, color: t.onAccent),
             Text(
-              '$dayNumber',
-              style: TextStyle(
-                fontFamily: AppTheme.fontFamily,
-                fontSize: 13.sp,
-                fontWeight: isStreak ? FontWeight.bold : FontWeight.w500,
-                color: isStreak ? Colors.white : context.textColor,
+              GymNumbers.digits(dayNumber),
+              style: GymTypography.meta.tabular.copyWith(
+                fontWeight: isStreak ? GymWeights.bold : GymWeights.regular,
+                color: isStreak ? t.onAccent : t.textPrimary,
+                height: 1.15,
               ),
             ),
           ],

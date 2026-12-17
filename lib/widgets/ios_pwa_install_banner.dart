@@ -2,15 +2,18 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:gymaipro/core/pwa_platform.dart';
-import 'package:gymaipro/theme/app_theme.dart';
+import 'package:gymaipro/design_system/theme/gym_motion.dart';
+import 'package:gymaipro/design_system/theme/gym_radius.dart';
+import 'package:gymaipro/design_system/theme/gym_spacing.dart';
+import 'package:gymaipro/design_system/theme/gym_tokens.dart';
+import 'package:gymaipro/design_system/theme/gym_typography.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// Guides iPhone/iPad Safari users to Add to Home Screen (no auto-prompt on iOS).
 class IosPwaInstallBanner extends StatefulWidget {
-  const IosPwaInstallBanner({super.key});
+  const new({super.key});
 
   @override
   State<IosPwaInstallBanner> createState() => _IosPwaInstallBannerState();
@@ -67,13 +70,28 @@ class _IosPwaInstallBannerState extends State<IosPwaInstallBanner> {
     return SafeArea(
       child: Align(
         alignment: Alignment.bottomCenter,
-        child: Padding(
-          padding: EdgeInsets.fromLTRB(12.w, 0, 12.w, 12.h + bottom * 0.15),
-          child: Material(
-            color: Colors.transparent,
-            child: AnimatedSwitcher(
-              duration: const Duration(milliseconds: 220),
-              child: _showGuide ? _buildGuideCard(context) : _buildTeaser(context),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 520),
+          child: Padding(
+            padding: EdgeInsets.fromLTRB(
+              GymSpacing.md,
+              0,
+              GymSpacing.md,
+              GymSpacing.md + bottom * 0.15,
+            ),
+            child: Material(
+              type: MaterialType.transparency,
+              child: AnimatedSwitcher(
+                duration: GymMotion.durationOf(
+                  context,
+                  GymMotion.emphasizedDuration,
+                ),
+                switchInCurve: GymMotion.curveOf(context),
+                switchOutCurve: GymMotion.curveOf(context),
+                child: _showGuide
+                    ? _buildGuideCard(context)
+                    : _buildTeaser(context),
+              ),
             ),
           ),
         ),
@@ -82,83 +100,80 @@ class _IosPwaInstallBannerState extends State<IosPwaInstallBanner> {
   }
 
   Widget _buildTeaser(BuildContext context) {
+    final t = context.tokens;
+
     return Container(
-      key: const ValueKey('pwa-teaser'),
-      padding: EdgeInsets.symmetric(horizontal: 14.w, vertical: 12.h),
+      key: const ValueKey<String>('pwa-teaser'),
+      padding: const EdgeInsets.symmetric(
+        horizontal: GymSpacing.md,
+        vertical: GymSpacing.md,
+      ),
       decoration: BoxDecoration(
-        color: context.cardColor.withValues(alpha: 0.97),
-        borderRadius: BorderRadius.circular(14.r),
-        border: Border.all(color: AppTheme.goldColor.withValues(alpha: 0.35)),
-        boxShadow: [
+        color: t.surfaceElevated,
+        borderRadius: GymRadius.radiusMd,
+        border: Border.all(color: t.border),
+        boxShadow: <BoxShadow>[
           BoxShadow(
-            color: Colors.black.withValues(alpha: 0.35),
-            blurRadius: 16.r,
-            offset: Offset(0, 6.h),
+            color: Colors.black.withValues(alpha: t.isDark ? 0.35 : 0.1),
+            blurRadius: 16,
+            offset: const Offset(0, 6),
           ),
         ],
       ),
       child: Row(
-        children: [
-          Container(
-            width: 40.w,
-            height: 40.w,
-            decoration: BoxDecoration(
-              color: AppTheme.goldColor.withValues(alpha: 0.15),
-              borderRadius: BorderRadius.circular(10.r),
-            ),
-            child: Icon(
-              LucideIcons.smartphone,
-              color: AppTheme.goldColor,
-              size: 22.sp,
+        children: <Widget>[
+          SizedBox(
+            width: 40,
+            height: 40,
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                color: t.accentSoft,
+                borderRadius: GymRadius.radiusSm,
+                border: Border.all(color: t.accentBorder),
+              ),
+              child: Icon(
+                LucideIcons.smartphone,
+                color: t.inkAccent,
+                size: 20,
+              ),
             ),
           ),
-          SizedBox(width: 10.w),
+          const SizedBox(width: GymSpacing.md),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisSize: MainAxisSize.min,
-              children: [
+              children: <Widget>[
                 Text(
                   'نصب روی صفحه اصلی آیفون',
-                  style: TextStyle(
-                    fontFamily: AppTheme.fontFamily,
-                    fontSize: 13.sp,
-                    fontWeight: FontWeight.w700,
-                    color: context.textColor,
+                  style: GymTypography.metaStrong.copyWith(
+                    color: t.textPrimary,
                   ),
                 ),
-                SizedBox(height: 2.h),
+                const SizedBox(height: 2),
                 Text(
-                  'مثل اپ واقعی، بدون نوار آدرس — از Share اضافه کنید',
-                  style: TextStyle(
-                    fontFamily: AppTheme.fontFamily,
-                    fontSize: 11.sp,
-                    color: context.textSecondary,
-                  ),
+                  'مثل اپ واقعی، بدون نوار آدرس؛ از Share اضافه کنید',
+                  style: GymTypography.meta.copyWith(color: t.textSecondary),
                 ),
               ],
             ),
           ),
           TextButton(
             onPressed: _openGuide,
+            style: TextButton.styleFrom(
+              foregroundColor: t.inkAccent,
+              minimumSize: const Size(0, 44),
+            ),
             child: Text(
               'آموزش',
-              style: TextStyle(
-                fontFamily: AppTheme.fontFamily,
-                color: AppTheme.goldColor,
-                fontWeight: FontWeight.w700,
-                fontSize: 12.sp,
-              ),
+              style: GymTypography.metaStrong.copyWith(color: t.inkAccent),
             ),
           ),
           IconButton(
             tooltip: 'بعداً',
-            onPressed: () => _dismiss(permanent: false),
-            icon: Icon(
-              LucideIcons.x,
-              size: 18.sp,
-              color: context.textSecondary,
-            ),
+            constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
+            onPressed: () => unawaited(_dismiss(permanent: false)),
+            icon: Icon(LucideIcons.x, size: 18, color: t.textSecondary),
           ),
         ],
       ),
@@ -166,122 +181,115 @@ class _IosPwaInstallBannerState extends State<IosPwaInstallBanner> {
   }
 
   Widget _buildGuideCard(BuildContext context) {
-    final steps = <(IconData, String)>[
+    final t = context.tokens;
+    const steps = <(IconData, String)>[
       (LucideIcons.share, '۱. دکمه Share (مربع با فلش) پایین Safari را بزنید'),
       (LucideIcons.plusSquare, '۲. گزینه «Add to Home Screen» را انتخاب کنید'),
-      (LucideIcons.check, '۳. Add را بزنید — آیکن GYMAI روی صفحه اصلی می‌آید'),
+      (LucideIcons.check, '۳. Add را بزنید تا آیکن GYMAI روی صفحه اصلی بیاید'),
     ];
 
     return Container(
-      key: const ValueKey('pwa-guide'),
-      padding: EdgeInsets.fromLTRB(16.w, 14.h, 16.w, 12.h),
+      key: const ValueKey<String>('pwa-guide'),
+      padding: const EdgeInsets.fromLTRB(
+        GymSpacing.lg,
+        GymSpacing.lg,
+        GymSpacing.lg,
+        GymSpacing.md,
+      ),
       decoration: BoxDecoration(
-        color: context.cardColor.withValues(alpha: 0.98),
-        borderRadius: BorderRadius.circular(16.r),
-        border: Border.all(color: AppTheme.goldColor.withValues(alpha: 0.4)),
-        boxShadow: [
+        color: t.surfaceElevated,
+        borderRadius: GymRadius.radiusMd,
+        border: Border.all(color: t.border),
+        boxShadow: <BoxShadow>[
           BoxShadow(
-            color: Colors.black.withValues(alpha: 0.4),
-            blurRadius: 20.r,
-            offset: Offset(0, 8.h),
+            color: Colors.black.withValues(alpha: t.isDark ? 0.35 : 0.1),
+            blurRadius: 20,
+            offset: const Offset(0, 8),
           ),
         ],
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
+        children: <Widget>[
           Row(
-            children: [
-              Icon(LucideIcons.info, color: AppTheme.goldColor, size: 20.sp),
-              SizedBox(width: 8.w),
+            children: <Widget>[
+              Icon(LucideIcons.info, color: t.inkAccent, size: 20),
+              const SizedBox(width: GymSpacing.sm),
               Expanded(
                 child: Text(
                   'نصب وب‌اپ GYMAI Pro',
-                  style: TextStyle(
-                    fontFamily: AppTheme.fontFamily,
-                    fontSize: 14.sp,
-                    fontWeight: FontWeight.w800,
-                    color: context.textColor,
+                  style: GymTypography.bodyStrong.copyWith(
+                    color: t.textPrimary,
                   ),
                 ),
               ),
               IconButton(
+                tooltip: 'بستن راهنما',
+                constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
                 onPressed: () => setState(() => _showGuide = false),
                 icon: Icon(
                   LucideIcons.chevronDown,
-                  size: 20.sp,
-                  color: context.textSecondary,
+                  size: 20,
+                  color: t.textSecondary,
                 ),
               ),
             ],
           ),
-          SizedBox(height: 8.h),
+          const SizedBox(height: GymSpacing.sm),
           Text(
             'در آیفون نصب خودکار وجود ندارد. این کار را فقط یک‌بار در Safari انجام دهید:',
-            style: TextStyle(
-              fontFamily: AppTheme.fontFamily,
-              fontSize: 11.5.sp,
-              height: 1.45,
-              color: context.textSecondary,
-            ),
+            style: GymTypography.meta.copyWith(color: t.textSecondary),
           ),
-          SizedBox(height: 12.h),
-          for (final step in steps) ...[
+          const SizedBox(height: GymSpacing.md),
+          for (final step in steps) ...<Widget>[
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Icon(step.$1, size: 18.sp, color: AppTheme.goldColor),
-                SizedBox(width: 10.w),
+              children: <Widget>[
+                Padding(
+                  padding: const EdgeInsets.only(top: 2),
+                  child: Icon(step.$1, size: 18, color: t.inkAccent),
+                ),
+                const SizedBox(width: GymSpacing.md),
                 Expanded(
                   child: Text(
                     step.$2,
-                    style: TextStyle(
-                      fontFamily: AppTheme.fontFamily,
-                      fontSize: 12.sp,
-                      height: 1.4,
-                      color: context.textColor,
-                    ),
+                    style: GymTypography.meta.copyWith(color: t.textPrimary),
                   ),
                 ),
               ],
             ),
-            SizedBox(height: 10.h),
+            const SizedBox(height: GymSpacing.sm),
           ],
+          const SizedBox(height: GymSpacing.xs),
           Text(
             'نکته: اعلان سیستمی پوش روی وب‌اپ iOS فعلاً فعال نیست؛ اعلان‌های داخل برنامه کار می‌کنند. بعد از نصب، یک‌بار وارد حساب شوید.',
-            style: TextStyle(
-              fontFamily: AppTheme.fontFamily,
-              fontSize: 10.5.sp,
-              height: 1.4,
-              color: AppTheme.goldColor.withValues(alpha: 0.9),
-            ),
+            style: GymTypography.meta.copyWith(color: t.textSecondary),
           ),
-          SizedBox(height: 10.h),
+          const SizedBox(height: GymSpacing.md),
           Row(
-            children: [
+            children: <Widget>[
               TextButton(
-                onPressed: () => _dismiss(permanent: true),
+                onPressed: () => unawaited(_dismiss(permanent: true)),
+                style: TextButton.styleFrom(
+                  foregroundColor: t.textSecondary,
+                  minimumSize: const Size(0, 44),
+                ),
                 child: Text(
                   'دیگر نشان نده',
-                  style: TextStyle(
-                    fontFamily: AppTheme.fontFamily,
-                    fontSize: 11.sp,
-                    color: context.textSecondary,
-                  ),
+                  style: GymTypography.meta.copyWith(color: t.textSecondary),
                 ),
               ),
               const Spacer(),
               TextButton(
-                onPressed: () => _dismiss(permanent: false),
+                onPressed: () => unawaited(_dismiss(permanent: false)),
+                style: TextButton.styleFrom(
+                  foregroundColor: t.inkAccent,
+                  minimumSize: const Size(0, 44),
+                ),
                 child: Text(
                   'باشه',
-                  style: TextStyle(
-                    fontFamily: AppTheme.fontFamily,
-                    fontWeight: FontWeight.w700,
-                    color: AppTheme.goldColor,
-                    fontSize: 13.sp,
-                  ),
+                  style: GymTypography.metaStrong.copyWith(color: t.inkAccent),
                 ),
               ),
             ],

@@ -6,6 +6,7 @@ import 'package:gymaipro/trainer_dashboard/console/trainer_module_hero.dart';
 import 'package:gymaipro/trainer_dashboard/models/trainer_console_models.dart';
 import 'package:gymaipro/trainer_dashboard/services/trainer_console_service.dart';
 import 'package:gymaipro/trainer_dashboard/trainer_desk_tabs.dart';
+import 'package:gymaipro/trainer_dashboard/widgets/trainer_template_editor_sheet.dart';
 import 'package:gymaipro/utils/safe_set_state.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
@@ -18,6 +19,7 @@ class TrainerExecutiveDashboard extends StatefulWidget {
     this.loading = false,
     this.errorMessage,
     this.onRefresh,
+    this.onOpenStudentsWithSegment,
   });
 
   final TrainerDashboardSummary? summary;
@@ -25,6 +27,7 @@ class TrainerExecutiveDashboard extends StatefulWidget {
   final String? errorMessage;
   final Future<void> Function()? onRefresh;
   final ValueChanged<TrainerConsoleSection> onNavigateSection;
+  final ValueChanged<String>? onOpenStudentsWithSegment;
   final void Function(String athleteId, String athleteName) onOpenClient360;
 
   @override
@@ -74,6 +77,14 @@ class _TrainerExecutiveDashboardState extends State<TrainerExecutiveDashboard> {
   }
 
   void _openBuilderForTriage(TrainerTriageItem item) {
+    if (item.serviceType == 'consulting') {
+      _openChat(item.athlete);
+      return;
+    }
+    if (item.serviceType == 'package') {
+      _showPackageOrderActionSheet(item);
+      return;
+    }
     final isDiet = item.serviceType == 'diet';
     Navigator.of(context)
         .pushNamed(
@@ -86,6 +97,98 @@ class _TrainerExecutiveDashboardState extends State<TrainerExecutiveDashboard> {
           },
         )
         .then((_) => widget.onRefresh?.call());
+  }
+
+  void _showPackageOrderActionSheet(TrainerTriageItem item) {
+    final p = TrainerConsolePalette.of(context);
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: p.surface,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 14, 16, 20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                'تحویل سفارش پکیج ${item.athlete.displayName}',
+                style: TextStyle(
+                  fontFamily: AppTheme.fontFamily,
+                  fontSize: 15,
+                  fontWeight: FontWeight.w800,
+                  color: p.textPrimary,
+                ),
+              ),
+              const SizedBox(height: 12),
+              TrainerQuickActionTile(
+                title: 'ساخت برنامه تمرینی',
+                subtitle: 'اتصال خودکار به سفارش پکیج شاگرد',
+                icon: LucideIcons.dumbbell,
+                tone: TrainerTone.brand,
+                onTap: () {
+                  Navigator.pop(ctx);
+                  Navigator.of(context)
+                      .pushNamed(
+                        '/workout-program-builder',
+                        arguments: <String, dynamic>{
+                          'programId': null,
+                          'targetUserId': item.athlete.id,
+                          'targetUserName': item.athlete.displayName,
+                          'subscriptionId': item.id,
+                        },
+                      )
+                      .then((_) => widget.onRefresh?.call());
+                },
+              ),
+              const SizedBox(height: 8),
+              TrainerQuickActionTile(
+                title: 'ساخت برنامه غذایی',
+                subtitle: 'تنظیم رژیم و درشت‌مغذی برای این سفارش',
+                icon: LucideIcons.utensils,
+                tone: TrainerTone.success,
+                onTap: () {
+                  Navigator.pop(ctx);
+                  Navigator.of(context)
+                      .pushNamed(
+                        '/meal-plan-builder',
+                        arguments: <String, dynamic>{
+                          'planId': null,
+                          'targetUserId': item.athlete.id,
+                          'targetUserName': item.athlete.displayName,
+                          'subscriptionId': item.id,
+                        },
+                      )
+                      .then((_) => widget.onRefresh?.call());
+                },
+              ),
+              const SizedBox(height: 8),
+              TrainerQuickActionTile(
+                title: 'تخصیص یک‌کلیکی از قالب آماده',
+                subtitle: 'انتخاب از بانک قالب‌ها و تحویل مستقیم سفارش',
+                icon: LucideIcons.copyCheck,
+                tone: TrainerTone.violet,
+                onTap: () async {
+                  Navigator.pop(ctx);
+                  final ok = await TrainerAssignTemplateSheet.showForClient(
+                    context,
+                    athleteId: item.athlete.id,
+                    athleteName: item.athlete.displayName,
+                    subscriptionId: item.id,
+                  );
+                  if (ok == true && mounted) {
+                    await widget.onRefresh?.call();
+                  }
+                },
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 
   void _openChat(TrainerAthleteBrief athlete) {
@@ -130,7 +233,9 @@ class _TrainerExecutiveDashboardState extends State<TrainerExecutiveDashboard> {
                 tone: TrainerTone.brand,
                 onTap: () {
                   Navigator.pop(ctx);
-                  Navigator.of(context).pushNamed('/workout-program-builder');
+                  Navigator.of(context)
+                      .pushNamed('/workout-program-builder')
+                      .then((_) => widget.onRefresh?.call());
                 },
               ),
               const SizedBox(height: 8),
@@ -141,7 +246,9 @@ class _TrainerExecutiveDashboardState extends State<TrainerExecutiveDashboard> {
                 tone: TrainerTone.success,
                 onTap: () {
                   Navigator.pop(ctx);
-                  Navigator.of(context).pushNamed('/meal-plan-builder');
+                  Navigator.of(context)
+                      .pushNamed('/meal-plan-builder')
+                      .then((_) => widget.onRefresh?.call());
                 },
               ),
               const SizedBox(height: 8),
@@ -205,7 +312,7 @@ class _TrainerExecutiveDashboardState extends State<TrainerExecutiveDashboard> {
                 '${TrainerConsoleFormat.todayJalaliFull()} · ${summary.trainer.isVerified ? 'مربی تأییدشده' : 'میز کار مربیگری'}',
             icon: LucideIcons.layoutDashboard,
             badgeLabel: summary.trainer.reviewsCount > 0
-                ? '★ ${TrainerConsoleFormat.toPersianDigits(summary.trainer.score.toStringAsFixed(1))}'
+                ? 'امتیاز ${TrainerConsoleFormat.toPersianDigits(summary.trainer.score.toStringAsFixed(1))}'
                 : null,
             badgeTone: TrainerTone.brand,
             onRefresh: () => widget.onRefresh?.call(),
@@ -243,7 +350,7 @@ class _TrainerExecutiveDashboardState extends State<TrainerExecutiveDashboard> {
           ),
           const SizedBox(height: 12),
           TrainerResponsiveGrid(
-            minItemWidth: 180,
+            minItemWidth: 260,
             mobileColumns: 2,
             children: [
               TrainerMetricCard(
@@ -276,8 +383,17 @@ class _TrainerExecutiveDashboardState extends State<TrainerExecutiveDashboard> {
                         : 'همه کارها انجام شده است'),
                 badge: kpis.totalActionNeeded > 0 ? 'فوری' : 'مرتب',
                 emphasized: kpis.totalActionNeeded > 0,
-                onTap: () =>
-                    widget.onNavigateSection(TrainerConsoleSection.requests),
+                onTap: () {
+                  final onlyCheckIns =
+                      kpis.pendingProgramOrders == 0 &&
+                      kpis.pendingClientRequests == 0 &&
+                      kpis.pendingCheckIns > 0;
+                  widget.onNavigateSection(
+                    onlyCheckIns
+                        ? TrainerConsoleSection.checkIns
+                        : TrainerConsoleSection.requests,
+                  );
+                },
               ),
               TrainerMetricCard(
                 label: 'موجودی قابل برداشت',
@@ -325,8 +441,13 @@ class _TrainerExecutiveDashboardState extends State<TrainerExecutiveDashboard> {
                     : TrainerTone.success,
                 caption:
                     '${TrainerConsoleFormat.count(kpis.expiringSubscriptionsSoon)} اشتراک در حال انقضا',
-                onTap: () =>
-                    widget.onNavigateSection(TrainerConsoleSection.students),
+                onTap: () {
+                  if (widget.onOpenStudentsWithSegment != null) {
+                    widget.onOpenStudentsWithSegment!('attention');
+                  } else {
+                    widget.onNavigateSection(TrainerConsoleSection.students);
+                  }
+                },
               ),
             ],
           ),
@@ -450,8 +571,9 @@ class _TrainerExecutiveDashboardState extends State<TrainerExecutiveDashboard> {
               subtitle: 'باز کردن طراح برنامه تمرینی',
               icon: LucideIcons.dumbbell,
               tone: TrainerTone.brand,
-              onTap: () =>
-                  Navigator.of(context).pushNamed('/workout-program-builder'),
+              onTap: () => Navigator.of(context)
+                  .pushNamed('/workout-program-builder')
+                  .then((_) => widget.onRefresh?.call()),
             ),
             const SizedBox(height: 8),
             TrainerQuickActionTile(
@@ -459,7 +581,9 @@ class _TrainerExecutiveDashboardState extends State<TrainerExecutiveDashboard> {
               subtitle: 'تنظیم رژیم و درشت‌مغذی‌ها',
               icon: LucideIcons.utensils,
               tone: TrainerTone.success,
-              onTap: () => Navigator.of(context).pushNamed('/meal-plan-builder'),
+              onTap: () => Navigator.of(context)
+                  .pushNamed('/meal-plan-builder')
+                  .then((_) => widget.onRefresh?.call()),
             ),
             const SizedBox(height: 8),
             TrainerQuickActionTile(
@@ -504,10 +628,38 @@ class _TrainerExecutiveDashboardState extends State<TrainerExecutiveDashboard> {
           subtitle: 'اشتراک‌های رو به اتمام یا شاگردان بدون فعالیت اخیر',
           icon: LucideIcons.radar,
           trailing: items.isNotEmpty
-              ? TrainerStatusPill(
-                  label: '${TrainerConsoleFormat.count(items.length)} شاگرد',
-                  tone: TrainerTone.warning,
-                  compact: true,
+              ? Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    TrainerStatusPill(
+                      label: '${TrainerConsoleFormat.count(items.length)} شاگرد',
+                      tone: TrainerTone.warning,
+                      compact: true,
+                    ),
+                    if (items.length > 6) ...[
+                      const SizedBox(width: 4),
+                      TextButton(
+                        onPressed: () {
+                          if (widget.onOpenStudentsWithSegment != null) {
+                            widget.onOpenStudentsWithSegment!('attention');
+                          } else {
+                            widget.onNavigateSection(
+                              TrainerConsoleSection.students,
+                            );
+                          }
+                        },
+                        child: Text(
+                          'مشاهده همه',
+                          style: TextStyle(
+                            fontFamily: AppTheme.fontFamily,
+                            fontSize: 12,
+                            fontWeight: FontWeight.w700,
+                            color: p.accent,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ],
                 )
               : null,
         ),
@@ -811,10 +963,19 @@ class _TriageItemCard extends StatelessWidget {
                         borderRadius: BorderRadius.circular(10),
                       ),
                     ),
-                    icon: const Icon(LucideIcons.filePlus2, size: 15),
-                    label: const Text(
-                      'ساخت و ارسال برنامه',
-                      style: TextStyle(
+                    icon: Icon(
+                      item.serviceType == 'consulting'
+                          ? LucideIcons.messageSquare
+                          : LucideIcons.filePlus2,
+                      size: 15,
+                    ),
+                    label: Text(
+                      item.serviceType == 'consulting'
+                          ? 'شروع مشاوره در چت'
+                          : (item.serviceType == 'package'
+                              ? 'تحویل برنامه پکیج'
+                              : 'ساخت و ارسال برنامه'),
+                      style: const TextStyle(
                         fontFamily: AppTheme.fontFamily,
                         fontSize: 12,
                         fontWeight: FontWeight.w800,
@@ -939,9 +1100,15 @@ class _RetentionRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = TrainerConsolePalette.of(context);
-    final isExpiring = item.daysLeft != null;
+    final daysLeft = item.daysLeft;
+    final isExpiring = daysLeft != null;
+    final isUrgentExpiry = isExpiring && daysLeft <= 7;
     final tag = isExpiring
-        ? 'انقضا تا ${TrainerConsoleFormat.count(item.daysLeft!)} روز'
+        ? (daysLeft < 0
+            ? 'منقضی‌شده'
+            : (daysLeft == 0
+                ? 'امروز منقضی می‌شود'
+                : 'انقضا تا ${TrainerConsoleFormat.count(daysLeft)} روز'))
         : (item.daysInactive != null
             ? '${TrainerConsoleFormat.count(item.daysInactive!)} روز غیرفعال'
             : 'بدون ثبت تمرین');
@@ -957,7 +1124,7 @@ class _RetentionRow extends StatelessWidget {
               name: item.athlete.displayName,
               imageUrl: item.athlete.avatarUrl,
               size: 38,
-              ringColor: isExpiring
+              ringColor: isUrgentExpiry
                   ? p.tone(TrainerTone.danger).fg
                   : p.tone(TrainerTone.warning).fg,
             ),
@@ -983,7 +1150,9 @@ class _RetentionRow extends StatelessWidget {
                   const SizedBox(height: 3),
                   TrainerStatusPill(
                     label: tag,
-                    tone: isExpiring ? TrainerTone.danger : TrainerTone.warning,
+                    tone: isUrgentExpiry
+                        ? TrainerTone.danger
+                        : TrainerTone.warning,
                     compact: true,
                   ),
                 ],

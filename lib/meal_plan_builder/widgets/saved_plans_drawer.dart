@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_screenutil/flutter_screenutil.dart';
+import 'package:gymaipro/design_system/theme/gym_numbers.dart';
+import 'package:gymaipro/design_system/theme/gym_tokens.dart';
+import 'package:gymaipro/design_system/theme/gym_typography.dart';
 import 'package:gymaipro/models/meal_plan.dart';
-import 'package:gymaipro/theme/app_theme.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 class SavedPlansDrawerMealPlanBuilder extends StatelessWidget {
@@ -13,6 +14,7 @@ class SavedPlansDrawerMealPlanBuilder extends StatelessWidget {
     required this.onClose,
     super.key,
   });
+
   final List<MealPlan> savedPlans;
   final void Function(MealPlan) onSelect;
   final void Function(String) onDelete;
@@ -21,200 +23,132 @@ class SavedPlansDrawerMealPlanBuilder extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final t = context.tokens;
+    final drawerWidth = MediaQuery.sizeOf(context).width.clamp(280.0, 340.0);
+
     return Align(
-      alignment: Alignment.centerRight,
+      alignment: AlignmentDirectional.centerStart,
       child: Container(
-        width: 320.w,
+        width: drawerWidth,
         decoration: BoxDecoration(
-          color: context.cardColor,
-          borderRadius: BorderRadius.horizontal(left: Radius.circular(20.r)),
-          border: Border.all(color: AppTheme.goldColor.withValues(alpha: 0.1)),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withValues(alpha: 0.35),
-              blurRadius: 18.r,
-              offset: const Offset(-8, 0),
-            ),
-          ],
+          color: t.surface,
+          borderRadius: const BorderRadiusDirectional.horizontal(
+            end: Radius.circular(20),
+          ),
+          border: BorderDirectional(
+            end: BorderSide(color: t.border),
+          ),
         ),
         child: SafeArea(
           child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Padding(
-                padding: EdgeInsets.all(16.w),
+                padding: const EdgeInsets.fromLTRB(16, 18, 20, 14),
                 child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Text(
-                      'برنامه‌های ذخیره‌شده',
-                      style: TextStyle(
-                        fontFamily: AppTheme.fontFamily,
-                        color: context.textColor,
-                        fontSize: 18.sp,
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: 0.2,
+                    Expanded(
+                      child: Text(
+                        'برنامه‌های ذخیره‌شده',
+                        style: GymTypography.heading.copyWith(
+                          color: t.textPrimary,
+                        ),
                       ),
                     ),
-                    DecoratedBox(
-                      decoration: BoxDecoration(
-                        color: AppTheme.goldColor.withValues(alpha: 0.12),
-                        borderRadius: BorderRadius.circular(12.r),
-                        border: Border.all(
-                          color: AppTheme.goldColor.withValues(alpha: 0.35),
-                        ),
+                    IconButton(
+                      icon: Icon(
+                        LucideIcons.x,
+                        color: t.textSecondary,
+                        size: 20,
                       ),
-                      child: IconButton(
-                        icon: Icon(
-                          LucideIcons.x,
-                          color: AppTheme.goldColor,
-                          size: 20.sp,
-                        ),
-                        onPressed: onClose,
-                        tooltip: 'بستن',
-                      ),
+                      onPressed: onClose,
+                      tooltip: 'بستن',
                     ),
                   ],
                 ),
               ),
+              Divider(height: 1, color: t.borderSubtle),
               Expanded(
                 child: savedPlans.isEmpty
                     ? Center(
                         child: Text(
-                          'برنامه‌ای ذخیره نشده',
-                          style: TextStyle(
-                            fontFamily: AppTheme.fontFamily,
-                            color: context.textSecondary,
-                            fontSize: 14.sp,
-                            fontWeight: FontWeight.w600,
+                          'برنامه‌ای ذخیره نشده است',
+                          style: GymTypography.body.copyWith(
+                            color: t.textSecondary,
                           ),
                         ),
                       )
                     : ListView.separated(
-                        padding: EdgeInsets.fromLTRB(12.w, 0.h, 12.w, 0.h),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 8,
+                        ),
                         itemCount: savedPlans.length,
                         separatorBuilder: (_, __) => Divider(
-                          color: context.separatorColor,
-                          height: 12.h,
-                          thickness: 0.8,
+                          color: t.borderSubtle,
+                          height: 1,
                         ),
                         itemBuilder: (context, idx) {
                           final plan = savedPlans[idx];
-                          return Container(
-                            margin: EdgeInsets.symmetric(
-                              horizontal: 4.w,
-                              vertical: 4.h,
+                          final dateRaw = plan.createdAt.toString();
+                          final dateShort = dateRaw.length >= 10
+                              ? dateRaw.substring(0, 10)
+                              : dateRaw;
+
+                          return ListTile(
+                            contentPadding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 4,
                             ),
-                            decoration: BoxDecoration(
-                              gradient: LinearGradient(
-                                begin: Alignment.topLeft,
-                                end: Alignment.bottomRight,
-                                colors: [
-                                  context.cardColor,
-                                  context.backgroundColor,
-                                ],
-                              ),
-                              borderRadius: BorderRadius.circular(14.r),
-                              border: Border.all(
-                                color: AppTheme.goldColor.withValues(
-                                  alpha: 0.15,
-                                ),
-                              ),
-                              boxShadow: [
-                                BoxShadow(
-                                  color: Colors.black.withValues(alpha: 0.15),
-                                  blurRadius: 10.r,
-                                  offset: Offset(0.w, 3.h),
-                                ),
-                              ],
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(12),
                             ),
-                            child: ListTile(
-                              contentPadding: EdgeInsets.symmetric(
-                                horizontal: 12.w,
-                                vertical: 8.h,
+                            title: Text(
+                              plan.planName.isEmpty
+                                  ? 'بدون نام'
+                                  : plan.planName,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: GymTypography.bodyStrong.copyWith(
+                                color: t.textPrimary,
                               ),
-                              title: Text(
-                                plan.planName.isEmpty
-                                    ? 'بدون نام'
-                                    : plan.planName,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  fontFamily: AppTheme.fontFamily,
-                                  color: context.textColor,
-                                  fontSize: 16.sp,
-                                  fontWeight: FontWeight.w700,
-                                ),
+                            ),
+                            subtitle: Text(
+                              'تاریخ: ${GymNumbers.digits(dateShort)}',
+                              style: GymTypography.meta.copyWith(
+                                color: t.textSecondary,
                               ),
-                              subtitle: Text(
-                                'تاریخ: ${plan.createdAt.toString().substring(0, 10)}',
-                                style: TextStyle(
-                                  fontFamily: AppTheme.fontFamily,
-                                  color: context.textSecondary,
-                                  fontSize: 12.sp,
-                                ),
+                            ),
+                            onTap: () => onSelect(plan),
+                            trailing: IconButton(
+                              icon: Icon(
+                                LucideIcons.trash2,
+                                color: t.danger.fg,
+                                size: 18,
                               ),
-                              onTap: () => onSelect(plan),
-                              trailing: DecoratedBox(
-                                decoration: BoxDecoration(
-                                  color: AppTheme.errorColor.withValues(
-                                    alpha: 0.12,
-                                  ),
-                                  borderRadius: BorderRadius.circular(10.r),
-                                  border: Border.all(
-                                    color: AppTheme.errorColor.withValues(
-                                      alpha: 0.5,
-                                    ),
-                                  ),
-                                ),
-                                child: IconButton(
-                                  icon: Icon(
-                                    LucideIcons.trash2,
-                                    color: AppTheme.errorColor,
-                                    size: 18.sp,
-                                  ),
-                                  onPressed: () => onDelete(plan.id),
-                                  tooltip: 'حذف',
-                                ),
-                              ),
+                              onPressed: () => onDelete(plan.id),
+                              tooltip: 'حذف',
                             ),
                           );
                         },
                       ),
               ),
+              Divider(height: 1, color: t.borderSubtle),
               Padding(
-                padding: EdgeInsets.all(16.w),
+                padding: const EdgeInsets.all(16),
                 child: SizedBox(
-                  width: double.infinity,
-                  child: OutlinedButton.icon(
-                    icon: Icon(
-                      LucideIcons.plus,
-                      color: const Color(0xFFD4AF37),
-                      size: 18.sp,
-                    ),
-                    label: Text(
-                      'برنامه جدید',
-                      style: TextStyle(
-                        color: const Color(0xFFD4AF37),
-                        fontSize: 15.sp,
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: 0.2,
-                      ),
-                    ),
-                    style: OutlinedButton.styleFrom(
-                      side: BorderSide(
-                        color: const Color(0xFFD4AF37),
-                        width: 1.2.w,
-                      ),
-                      foregroundColor: const Color(0xFFD4AF37),
-                      padding: EdgeInsets.symmetric(
-                        horizontal: 18.w,
-                        vertical: 14.h,
-                      ),
+                  height: 48,
+                  child: FilledButton.icon(
+                    icon: const Icon(LucideIcons.plus, size: 18),
+                    label: const Text('برنامه جدید'),
+                    style: FilledButton.styleFrom(
+                      backgroundColor: t.accent,
+                      foregroundColor: t.onAccent,
+                      elevation: 0,
                       shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12.r),
+                        borderRadius: BorderRadius.circular(12),
                       ),
-                      backgroundColor: Colors.transparent,
+                      textStyle: GymTypography.control,
                     ),
                     onPressed: onNewPlan,
                   ),

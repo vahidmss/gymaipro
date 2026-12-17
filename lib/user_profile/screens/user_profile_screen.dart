@@ -1,9 +1,14 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_screenutil/flutter_screenutil.dart';
+import 'package:gymaipro/design_system/components/gym_empty_state.dart';
+import 'package:gymaipro/design_system/components/gym_error_state.dart';
+import 'package:gymaipro/design_system/icons/gym_icons.dart';
+import 'package:gymaipro/design_system/layout/reading_column.dart';
+import 'package:gymaipro/design_system/theme/gym_spacing.dart';
+import 'package:gymaipro/design_system/theme/gym_tokens.dart';
+import 'package:gymaipro/design_system/theme/gym_typography.dart';
 import 'package:gymaipro/my_club/services/confidential_user_info_service.dart';
 import 'package:gymaipro/services/simple_profile_service.dart';
 import 'package:gymaipro/services/trainer_service.dart';
-import 'package:gymaipro/theme/app_theme.dart';
 import 'package:gymaipro/user_profile/screens/athlete_profile_screen.dart';
 import 'package:gymaipro/user_profile/screens/trainer_profile_screen.dart';
 import 'package:gymaipro/user_profile/services/user_profile_service.dart';
@@ -12,6 +17,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 /// Wrapper برای پروفایل کاربر - بر اساس role اسکرین مناسب رو نمایش می‌دهد
 class UserProfileScreen extends StatefulWidget {
   const UserProfileScreen({required this.userId, super.key});
+
   final String userId;
 
   @override
@@ -21,6 +27,7 @@ class UserProfileScreen extends StatefulWidget {
 class _UserProfileScreenState extends State<UserProfileScreen> {
   Map<String, dynamic>? _profile;
   bool _loading = true;
+  bool _loadFailed = false;
   bool _hasTrainerAccess = false;
   bool _confHasConsented = false;
   Map<String, dynamic>? _confidentialData;
@@ -32,15 +39,22 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
   }
 
   Future<void> _load() async {
+    if (mounted) {
+      setState(() {
+        _loading = true;
+        _loadFailed = false;
+      });
+    }
     try {
       _profile = await UserProfileService.fetchProfile(widget.userId);
       final targetId = _getTargetId();
 
-      if (targetId.isNotEmpty) {
+      if (_profile != null && targetId.isNotEmpty) {
         await _checkTrainerAccess(targetId);
       }
     } catch (_) {
-      // Error handling - profile will be null and error message will be shown
+      _profile = null;
+      _loadFailed = true;
     } finally {
       if (mounted) setState(() => _loading = false);
     }
@@ -94,55 +108,69 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final t = context.tokens;
+
     return Directionality(
       textDirection: TextDirection.rtl,
       child: Scaffold(
-        backgroundColor: context.backgroundColor,
-        appBar: _buildAppBar(context),
-        body: _buildBody(),
+        backgroundColor: t.bg,
+        appBar: _buildAppBar(context, t),
+        body: _buildBody(t),
       ),
     );
   }
 
-  PreferredSizeWidget _buildAppBar(BuildContext context) {
+  PreferredSizeWidget _buildAppBar(BuildContext context, GymTokens t) {
     return AppBar(
-      backgroundColor: context.backgroundColor,
+      backgroundColor: t.surface,
       elevation: 0,
+      scrolledUnderElevation: 0,
       surfaceTintColor: Colors.transparent,
-      centerTitle: true,
+      centerTitle: false,
+      bottom: PreferredSize(
+        preferredSize: const Size.fromHeight(1),
+        child: Divider(height: 1, thickness: 1, color: t.borderSubtle),
+      ),
       leading: IconButton(
-        icon: Icon(
-          LucideIcons.arrowRight,
-          color: context.textColor,
-          size: 24.sp,
-        ),
+        icon: Icon(GymIcons.back, color: t.textPrimary, size: 22),
         onPressed: () => Navigator.pop(context),
         tooltip: 'بازگشت',
       ),
       title: Text(
         _appBarTitle,
-        style: TextStyle(
-          fontFamily: AppTheme.fontFamily,
-          fontSize: 22.sp,
-          fontWeight: FontWeight.w700,
-          color: context.textColor,
-        ),
+        style: GymTypography.heading.copyWith(color: t.textPrimary),
       ),
     );
   }
 
-  Widget _buildBody() {
+  Widget _buildBody(GymTokens t) {
     if (_loading) {
-      return const Center(
-        child: CircularProgressIndicator(color: AppTheme.goldColor),
-      );
+      return Center(child: CircularProgressIndicator(color: t.accent));
     }
 
     if (_profile == null) {
-      return const Center(
-        child: Text(
-          'پروفایل یافت نشد',
-          style: TextStyle(fontFamily: AppTheme.fontFamily),
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(GymSpacing.xxl),
+          child: ReadingColumn(
+            maxWidth: 440,
+            alignment: AlignmentDirectional.center,
+            child: _loadFailed
+                ? GymErrorState(
+                    title: 'بارگذاری پروفایل انجام نشد',
+                    message:
+                        'در دریافت اطلاعات کاربر خطایی رخ داد؛ اتصال شبکه را بررسی و دوباره تلاش کنید.',
+                    onRetry: _load,
+                  )
+                : GymEmptyState(
+                    icon: LucideIcons.userX,
+                    title: 'پروفایل یافت نشد',
+                    message:
+                        'اطلاعات این کاربر در دسترس نیست یا حساب او غیرفعال شده است.',
+                    actionLabel: 'تلاش دوباره',
+                    onAction: _load,
+                  ),
+          ),
         ),
       );
     }

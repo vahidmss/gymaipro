@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:gymaipro/design_system/theme/gym_tokens.dart';
+import 'package:gymaipro/design_system/theme/gym_typography.dart';
 import 'package:gymaipro/navigation/constants/navigation_constants.dart';
 
 class GymaiLogo extends StatelessWidget {
@@ -7,33 +9,42 @@ class GymaiLogo extends StatelessWidget {
     this.size = NavigationConstants.defaultLogoSize,
     this.isAnimated = NavigationConstants.defaultLogoAnimation,
   });
+
   final double size;
   final bool isAnimated;
 
+  static const String _logoLight = 'images/logoforlightmode.png';
+  static const String _logoDark = 'images/logofordarkmode.png';
+
   @override
   Widget build(BuildContext context) {
+    final t = context.tokens;
+    final assetPath = Theme.of(context).brightness == Brightness.dark
+        ? _logoDark
+        : _logoLight;
+
     return SizedBox(
-      width: size,
       height: size,
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          // دمبل بزرگ مشکی در وسط
-          Icon(Icons.fitness_center, color: Colors.black, size: size * 1),
-
-          SizedBox(height: size * 0.03),
-
-          // متن gym ai
-          Text(
-            'GYM AI',
-            style: TextStyle(
-              color: Colors.black,
-              fontSize: size * 0.3,
-              fontWeight: FontWeight.bold,
-              letterSpacing: 0.5,
+      child: Image.asset(
+        assetPath,
+        height: size,
+        fit: BoxFit.contain,
+        filterQuality: FilterQuality.high,
+        semanticLabel: 'GYM AI',
+        errorBuilder: (context, error, stackTrace) {
+          return Center(
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                'GYM AI',
+                maxLines: 1,
+                style: GymTypography.brandWordmark.copyWith(
+                  color: t.textPrimary,
+                ),
+              ),
             ),
-          ),
-        ],
+          );
+        },
       ),
     );
   }

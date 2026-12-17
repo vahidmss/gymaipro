@@ -1,13 +1,13 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:flutter_screenutil/flutter_screenutil.dart';
+import 'package:gymaipro/design_system/theme/gym_tokens.dart';
 import 'package:gymaipro/notification/providers/notification_provider.dart';
 import 'package:gymaipro/theme/app_theme.dart';
 import 'package:gymaipro/widgets/notification_icon.dart';
 import 'package:provider/provider.dart';
 
-/// اپ‌بار Home — برند GymAI + نوتیف.
+/// اپ‌بار یکپارچه Home — برند GymAI و نوتیفیکیشن بدون جداکننده خشک.
 class DashboardAppBar extends StatelessWidget implements PreferredSizeWidget {
   const DashboardAppBar({super.key});
 
@@ -15,25 +15,27 @@ class DashboardAppBar extends StatelessWidget implements PreferredSizeWidget {
   static const _logoDark = 'images/logofordarkmode.png';
 
   @override
-  Size get preferredSize => Size.fromHeight(48.h);
+  Size get preferredSize => const Size.fromHeight(52);
 
   @override
   Widget build(BuildContext context) {
-    final logoAsset = context.isDark ? _logoDark : _logoLight;
+    final t = context.tokens;
+    final logoAsset = t.isDark ? _logoDark : _logoLight;
 
     return AppBar(
       systemOverlayStyle: context.systemOverlayStyle,
-      backgroundColor: context.backgroundColor,
+      backgroundColor: t.bg,
       elevation: 0,
       scrolledUnderElevation: 0,
-      toolbarHeight: 48.h,
+      surfaceTintColor: Colors.transparent,
+      toolbarHeight: 52,
       automaticallyImplyLeading: false,
       titleSpacing: 0,
       title: Padding(
-        padding: EdgeInsetsDirectional.only(start: 16.w),
+        padding: const EdgeInsetsDirectional.only(start: 16),
         child: Image.asset(
           logoAsset,
-          height: 26.h,
+          height: 28,
           fit: BoxFit.contain,
           filterQuality: FilterQuality.high,
           alignment: AlignmentDirectional.centerStart,
@@ -50,7 +52,7 @@ class DashboardAppBar extends StatelessWidget implements PreferredSizeWidget {
             }
           },
         ),
-        SizedBox(width: 12.w),
+        const SizedBox(width: 8),
       ],
     );
   }

@@ -173,14 +173,18 @@ class TrainerStatusPill extends StatelessWidget {
               Icon(icon, size: compact ? 11 : 12.5, color: colors.fg),
               const SizedBox(width: 4),
             ],
-            Text(
-              label,
-              style: TextStyle(
-                fontFamily: AppTheme.fontFamily,
-                fontSize: compact ? 10.5 : 11,
-                fontWeight: FontWeight.w700,
-                color: colors.fg,
-                fontFeatures: TrainerConsoleFormat.tabularFigures,
+            Flexible(
+              child: Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontFamily: AppTheme.fontFamily,
+                  fontSize: compact ? 10.5 : 11,
+                  fontWeight: FontWeight.w700,
+                  color: colors.fg,
+                  fontFeatures: TrainerConsoleFormat.tabularFigures,
+                ),
               ),
             ),
           ],
@@ -243,9 +247,18 @@ class TrainerMetricCard extends StatelessWidget {
                   child: Icon(icon, size: 17, color: colors.fg),
                 ),
               ),
-              const Spacer(),
+              const SizedBox(width: 8),
               if (badge != null)
-                TrainerStatusPill(label: badge!, tone: tone, compact: true),
+                Flexible(
+                  child: Align(
+                    alignment: AlignmentDirectional.centerEnd,
+                    child: TrainerStatusPill(
+                      label: badge!,
+                      tone: tone,
+                      compact: true,
+                    ),
+                  ),
+                ),
             ],
           ),
           const SizedBox(height: 12),
@@ -402,11 +415,17 @@ class TrainerResponsiveGrid extends StatelessWidget {
   Widget build(BuildContext context) {
     return LayoutBuilder(
       builder: (context, constraints) {
-        final maxWidth = constraints.maxWidth;
+        final rawWidth = constraints.maxWidth;
+        final maxWidth = rawWidth.isFinite && rawWidth > 0
+            ? rawWidth
+            : MediaQuery.sizeOf(context).width;
         final cols = maxWidth < 600
             ? mobileColumns
-            : (maxWidth / (minItemWidth + spacing)).floor().clamp(mobileColumns, 4);
-        final itemWidth = (maxWidth - spacing * (cols - 1)) / cols;
+            : (maxWidth / (minItemWidth + spacing))
+                .floor()
+                .clamp(mobileColumns, 4);
+        final itemWidth =
+            ((maxWidth - spacing * (cols - 1)) / cols).clamp(1.0, maxWidth);
         return Wrap(
           spacing: spacing,
           runSpacing: runSpacing,

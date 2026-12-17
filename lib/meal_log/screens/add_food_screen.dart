@@ -7,6 +7,7 @@ import 'package:gymaipro/meal_log/models/meal_quick_log_entry.dart';
 import 'package:gymaipro/meal_log/services/meal_quick_log_service.dart';
 import 'package:gymaipro/meal_log/utils/meal_log_utils.dart';
 import 'package:gymaipro/meal_log/widgets/meal_log_colors.dart';
+import 'package:gymaipro/meal_log/widgets/quick_custom_food_sheet.dart';
 import 'package:gymaipro/models/food.dart';
 import 'package:gymaipro/services/food_service.dart';
 import 'package:gymaipro/services/user_preferences_service.dart';
@@ -37,6 +38,8 @@ class _AddFoodScreenState extends State<AddFoodScreen> {
   String _selectedMealTitle = '';
   String _searchQuery = '';
   String _filterType = 'همه'; // 'همه' | 'اخیر' | 'مورد علاقه'
+  late List<Food> _catalogFoods;
+  late Map<int, Food> _foodsById;
   List<Food> _filteredFoods = [];
   List<MealQuickLogEntry> _recentEntries = [];
   List<MealQuickLogEntry> _filteredRecentEntries = [];
@@ -46,8 +49,10 @@ class _AddFoodScreenState extends State<AddFoodScreen> {
   void initState() {
     super.initState();
     _selectedMealTitle = widget.initialMealTitle;
+    _catalogFoods = List<Food>.from(widget.foods);
+    _foodsById = MealLogUtils.indexFoods(_catalogFoods);
     // Initialize with all foods
-    _filteredFoods = widget.foods;
+    _filteredFoods = _catalogFoods;
     // Load favorites from database and sync
     _syncFavoritesFromDatabase();
     unawaited(_loadRecentEntries());
@@ -64,11 +69,20 @@ class _AddFoodScreenState extends State<AddFoodScreen> {
     });
   }
 
-  Food? _foodForId(int foodId) {
-    for (final food in widget.foods) {
-      if (food.id == foodId) return food;
-    }
-    return null;
+  Food? _foodForId(int foodId) => _foodsById[foodId];
+
+  Future<void> _createCustomFood() async {
+    final created = await QuickCustomFoodSheet.show(
+      context,
+      initialName: _searchQuery.trim().isNotEmpty ? _searchQuery.trim() : null,
+    );
+    if (created == null || !mounted) return;
+    setState(() {
+      _catalogFoods.insert(0, created);
+      _foodsById[created.id] = created;
+      _filteredFoods = _catalogFoods;
+    });
+    await _showAmountDialog(created);
   }
 
   void _applyRecentFilter() {
@@ -134,7 +148,7 @@ class _AddFoodScreenState extends State<AddFoodScreen> {
         return;
       }
 
-      var filtered = widget.foods;
+      var filtered = _catalogFoods;
 
       // Apply search filter
       if (_searchQuery.isNotEmpty) {
@@ -299,6 +313,24 @@ class _AddFoodScreenState extends State<AddFoodScreen> {
             child: Text(
               'افزودن $_selectedMealTitle',
               style: MealLogTypography.sectionTitle(context),
+            ),
+          ),
+          TextButton.icon(
+            onPressed: _createCustomFood,
+            style: TextButton.styleFrom(
+              foregroundColor: AppTheme.goldColor,
+              padding: EdgeInsets.symmetric(horizontal: 8.w, vertical: 4.h),
+              minimumSize: Size.zero,
+              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            ),
+            icon: Icon(LucideIcons.plusCircle, size: 15.sp),
+            label: Text(
+              'غذای شخصی',
+              style: TextStyle(
+                fontFamily: AppTheme.fontFamily,
+                fontSize: 12.sp,
+                fontWeight: FontWeight.w800,
+              ),
             ),
           ),
         ],

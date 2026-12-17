@@ -1,11 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
+import 'package:gymaipro/design_system/theme/gym_numbers.dart';
+import 'package:gymaipro/design_system/theme/gym_radius.dart';
+import 'package:gymaipro/design_system/theme/gym_tokens.dart';
+import 'package:gymaipro/design_system/theme/gym_typography.dart';
 import 'package:gymaipro/meal_log/models/food_log.dart';
 import 'package:gymaipro/meal_log/utils/meal_log_utils.dart';
 import 'package:gymaipro/my_club/models/program_activity_filter.dart';
 import 'package:gymaipro/my_club/services/program_meal_activity_service.dart';
 import 'package:gymaipro/my_club/widgets/program_activity_calendar.dart';
-import 'package:gymaipro/theme/app_theme.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:shamsi_date/shamsi_date.dart';
 
@@ -64,13 +67,20 @@ class _ProgramMealActivitySheetState extends State<ProgramMealActivitySheet> {
   }
 
   Future<void> _load() async {
-    final data = await _service.load(widget.filter);
-    if (!mounted) return;
-    setState(() {
-      _data = data;
-      _loading = false;
-      _pickInitialSelection(data);
-    });
+    try {
+      final data = await _service.load(widget.filter);
+      if (!mounted) return;
+      setState(() {
+        _data = data;
+        _loading = false;
+        _pickInitialSelection(data);
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _loading = false;
+      });
+    }
   }
 
   void _pickInitialSelection(ProgramMealActivityData? data) {
@@ -105,32 +115,30 @@ class _ProgramMealActivitySheetState extends State<ProgramMealActivitySheet> {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final bottomInset = MediaQuery.of(context).viewInsets.bottom;
+    final t = context.tokens;
+    final bottomInset = MediaQuery.viewInsetsOf(context).bottom;
 
     return Padding(
       padding: EdgeInsets.only(bottom: bottomInset),
       child: Container(
         constraints: BoxConstraints(
-          maxHeight: MediaQuery.of(context).size.height * 0.88,
+          maxHeight: MediaQuery.sizeOf(context).height * 0.88,
         ),
         decoration: BoxDecoration(
-          color: isDark ? AppTheme.darkCardColor : AppTheme.darkTextColor,
-          borderRadius: BorderRadius.vertical(top: Radius.circular(20.r)),
-          border: Border.all(
-            color: AppTheme.goldColor.withValues(alpha: isDark ? 0.22 : 0.18),
-          ),
+          color: t.surface,
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
+          border: Border.all(color: t.borderSubtle),
         ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             SizedBox(height: 10.h),
             Container(
-              width: 40.w,
-              height: 4.h,
+              width: 40,
+              height: 4,
               decoration: BoxDecoration(
-                color: context.textSecondary.withValues(alpha: 0.35),
-                borderRadius: BorderRadius.circular(2.r),
+                color: t.border,
+                borderRadius: BorderRadius.circular(2),
               ),
             ),
             Padding(
@@ -143,21 +151,15 @@ class _ProgramMealActivitySheetState extends State<ProgramMealActivitySheet> {
                       children: [
                         Text(
                           'پیش‌نمایش تغذیه',
-                          style: TextStyle(
-                            fontFamily: AppTheme.fontFamily,
-                            fontSize: 14.sp,
-                            fontWeight: FontWeight.bold,
-                            color:
-                                isDark ? AppTheme.goldColor : context.textColor,
+                          style: GymTypography.bodyStrong.copyWith(
+                            color: t.textPrimary,
                           ),
                         ),
-                        SizedBox(height: 4.h),
+                        SizedBox(height: 2.h),
                         Text(
                           widget.planTitle,
-                          style: TextStyle(
-                            fontFamily: AppTheme.fontFamily,
-                            fontSize: 12.sp,
-                            color: context.textSecondary,
+                          style: GymTypography.meta.copyWith(
+                            color: t.textSecondary,
                           ),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
@@ -167,10 +169,14 @@ class _ProgramMealActivitySheetState extends State<ProgramMealActivitySheet> {
                   ),
                   IconButton(
                     onPressed: () => Navigator.of(context).pop(),
+                    constraints: const BoxConstraints(
+                      minWidth: 44,
+                      minHeight: 44,
+                    ),
                     icon: Icon(
                       LucideIcons.x,
-                      color: context.textSecondary,
-                      size: 20.sp,
+                      color: t.textSecondary,
+                      size: 20,
                     ),
                   ),
                 ],
@@ -179,7 +185,7 @@ class _ProgramMealActivitySheetState extends State<ProgramMealActivitySheet> {
             if (_loading)
               Padding(
                 padding: EdgeInsets.symmetric(vertical: 48.h),
-                child: const CircularProgressIndicator(color: AppTheme.goldColor),
+                child: CircularProgressIndicator(color: t.accent),
               )
             else
               Flexible(
@@ -190,23 +196,18 @@ class _ProgramMealActivitySheetState extends State<ProgramMealActivitySheet> {
                     children: [
                       if (_data != null && _data!.loggedDayCount > 0)
                         Text(
-                          '${_data!.loggedDayCount} روز با این برنامه',
+                          '${GymNumbers.integer(_data!.loggedDayCount)} روز با این برنامه',
                           textAlign: TextAlign.center,
-                          style: TextStyle(
-                            fontFamily: AppTheme.fontFamily,
-                            fontSize: 12.sp,
-                            color: AppTheme.goldColor,
-                            fontWeight: FontWeight.w600,
-                          ),
+                          style: GymTypography.metaStrong
+                              .copyWith(color: t.inkAccent)
+                              .tabular,
                         )
                       else
                         Text(
                           'هنوز ثبتی برای این برنامه نیست',
                           textAlign: TextAlign.center,
-                          style: TextStyle(
-                            fontFamily: AppTheme.fontFamily,
-                            fontSize: 12.sp,
-                            color: context.textSecondary,
+                          style: GymTypography.meta.copyWith(
+                            color: t.textSecondary,
                           ),
                         ),
                       SizedBox(height: 12.h),
@@ -224,22 +225,25 @@ class _ProgramMealActivitySheetState extends State<ProgramMealActivitySheet> {
                       SizedBox(height: 16.h),
                       SizedBox(
                         width: double.infinity,
-                        child: ElevatedButton.icon(
+                        child: FilledButton.icon(
                           onPressed: () {
                             Navigator.of(context).pop();
                             widget.onOpenMealLog();
                           },
-                          icon: Icon(LucideIcons.utensils, size: 18.sp),
-                          label: const Text(
+                          icon: const Icon(LucideIcons.utensils, size: 18),
+                          label: Text(
                             'رفتن به ثبت تغذیه',
-                            style: TextStyle(fontFamily: AppTheme.fontFamily),
+                            style: GymTypography.control.copyWith(
+                              color: t.onAccent,
+                            ),
                           ),
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: AppTheme.goldColor,
-                            foregroundColor: AppTheme.onGoldColor,
-                            padding: EdgeInsets.symmetric(vertical: 12.h),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(12.r),
+                          style: FilledButton.styleFrom(
+                            backgroundColor: t.accent,
+                            foregroundColor: t.onAccent,
+                            elevation: 0,
+                            minimumSize: const Size.fromHeight(48),
+                            shape: const RoundedRectangleBorder(
+                              borderRadius: GymRadius.radiusSm,
                             ),
                           ),
                         ),
@@ -278,39 +282,35 @@ class _ProgramMealActivitySheetState extends State<ProgramMealActivitySheet> {
       return _emptyDayMessage(context, 'غذایی از این برنامه ثبت نشده');
     }
 
+    final t = context.tokens;
     final dateLabel = MealLogUtils.getPersianFormattedDate(_selectedDate!);
     return Container(
       padding: EdgeInsets.all(14.w),
       decoration: BoxDecoration(
-        color: context.cardColor,
-        borderRadius: BorderRadius.circular(14.r),
-        border: Border.all(color: context.separatorColor.withValues(alpha: 0.6)),
+        color: t.neutralFill,
+        borderRadius: GymRadius.radiusMd,
+        border: Border.all(color: t.borderSubtle),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              Icon(LucideIcons.calendarCheck, size: 16.sp, color: AppTheme.goldColor),
+              Icon(LucideIcons.calendarCheck, size: 16, color: t.inkAccent),
               SizedBox(width: 8.w),
               Expanded(
                 child: Text(
                   dateLabel,
-                  style: TextStyle(
-                    fontFamily: AppTheme.fontFamily,
-                    fontSize: 13.sp,
-                    fontWeight: FontWeight.w700,
-                    color: context.textColor,
+                  style: GymTypography.metaStrong.copyWith(
+                    color: t.textPrimary,
                   ),
                 ),
               ),
               Text(
-                '${meals.length} وعده',
-                style: TextStyle(
-                  fontFamily: AppTheme.fontFamily,
-                  fontSize: 11.sp,
-                  color: context.textSecondary,
-                ),
+                '${GymNumbers.integer(meals.length)} وعده',
+                style: GymTypography.meta
+                    .copyWith(color: t.textSecondary)
+                    .tabular,
               ),
             ],
           ),
@@ -331,7 +331,7 @@ class _ProgramMealActivitySheetState extends State<ProgramMealActivitySheet> {
       lines.add(
         _MealPreviewLine(
           title: meal.title,
-          detail: '${planFoods.length} مورد ثبت شده',
+          detail: '${GymNumbers.integer(planFoods.length)} مورد ثبت شده',
         ),
       );
     }
@@ -339,17 +339,14 @@ class _ProgramMealActivitySheetState extends State<ProgramMealActivitySheet> {
   }
 
   Widget _emptyDayMessage(BuildContext context, String message) {
+    final t = context.tokens;
     return Container(
       padding: EdgeInsets.symmetric(vertical: 28.h, horizontal: 16.w),
       alignment: Alignment.center,
       child: Text(
         message,
         textAlign: TextAlign.center,
-        style: TextStyle(
-          fontFamily: AppTheme.fontFamily,
-          fontSize: 13.sp,
-          color: context.textSecondary,
-        ),
+        style: GymTypography.meta.copyWith(color: t.textSecondary),
       ),
     );
   }
@@ -367,6 +364,7 @@ class _MealPreviewRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final t = context.tokens;
     return Padding(
       padding: EdgeInsets.only(bottom: 10.h),
       child: Row(
@@ -374,8 +372,8 @@ class _MealPreviewRow extends StatelessWidget {
         children: [
           Icon(
             MealLogUtils.getMealIcon(meal.title),
-            size: 16.sp,
-            color: AppTheme.goldColor.withValues(alpha: 0.85),
+            size: 16,
+            color: t.inkAccent,
           ),
           SizedBox(width: 10.w),
           Expanded(
@@ -385,20 +383,15 @@ class _MealPreviewRow extends StatelessWidget {
               children: [
                 Text(
                   meal.title,
-                  style: TextStyle(
-                    fontFamily: AppTheme.fontFamily,
-                    fontSize: 13.sp,
-                    fontWeight: FontWeight.w600,
-                    color: context.textColor,
+                  style: GymTypography.metaStrong.copyWith(
+                    color: t.textPrimary,
                   ),
                 ),
                 Text(
                   meal.detail,
-                  style: TextStyle(
-                    fontFamily: AppTheme.fontFamily,
-                    fontSize: 12.sp,
-                    color: context.textSecondary,
-                  ),
+                  style: GymTypography.meta
+                      .copyWith(color: t.textSecondary)
+                      .tabular,
                 ),
               ],
             ),

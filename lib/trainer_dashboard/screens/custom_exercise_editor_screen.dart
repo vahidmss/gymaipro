@@ -259,13 +259,6 @@ class _CustomExerciseEditorScreenState extends State<CustomExerciseEditorScreen>
     return null;
   }
 
-  bool get _canSaveReady =>
-      _titleController.text.trim().isNotEmpty &&
-      _mainMuscle.isNotEmpty &&
-      _imageCount >= 1 &&
-      MuscleTargets.hasData(_muscleTargets) &&
-      _hasCoreMetrics;
-
   Color _mutedText(bool isDark) =>
       isDark ? Colors.grey[400]! : const Color(0xFF5A5A5A);
 
@@ -278,7 +271,7 @@ class _CustomExerciseEditorScreenState extends State<CustomExerciseEditorScreen>
     final uploading = _isLoading;
 
     return Scaffold(
-      backgroundColor: isDark ? AppTheme.darkBackgroundColor : Colors.grey[50],
+      backgroundColor: isDark ? AppTheme.darkBackgroundColor : AppTheme.lightBackgroundColor,
       appBar: AppBar(
         title: Text(
           widget.exercise == null ? 'تمرین جدید' : 'ویرایش تمرین',
@@ -287,7 +280,7 @@ class _CustomExerciseEditorScreenState extends State<CustomExerciseEditorScreen>
             fontWeight: FontWeight.bold,
           ),
         ),
-        backgroundColor: isDark ? AppTheme.darkCardColor : AppTheme.darkTextColor,
+        backgroundColor: isDark ? AppTheme.darkCardColor : AppTheme.lightCardColor,
         elevation: 0,
         automaticallyImplyLeading: !uploading,
       ),
@@ -401,7 +394,7 @@ class _CustomExerciseEditorScreenState extends State<CustomExerciseEditorScreen>
             ] else ...[
               SizedBox(height: 8.h),
               Text(
-                'لطفاً صبر کن — قطع نکن',
+                'لطفاً چند لحظه صبر کنید و صفحه را نبندید',
                 textAlign: TextAlign.center,
                 style: TextStyle(
                   fontFamily: AppTheme.fontFamily,
@@ -469,7 +462,6 @@ class _CustomExerciseEditorScreenState extends State<CustomExerciseEditorScreen>
             icon: LucideIcons.type,
             isDark: isDark,
             validator: (v) => v?.isEmpty ?? true ? 'عنوان الزامی است' : null,
-            onChanged: (_) => setState(() {}),
           ),
         ],
       ),
@@ -654,7 +646,7 @@ class _CustomExerciseEditorScreenState extends State<CustomExerciseEditorScreen>
                     SizedBox(height: 2.h),
                     Text(
                       ready
-                          ? 'پر شد — می‌تونی ذخیره کنی'
+                          ? 'تکمیل شد؛ آماده ذخیره است'
                           : 'AI نزدیک‌ترین حرکت را پیدا می‌کند و نقشه + کالری را پر می‌کند',
                       style: TextStyle(
                         fontFamily: AppTheme.fontFamily,
@@ -805,7 +797,7 @@ class _CustomExerciseEditorScreenState extends State<CustomExerciseEditorScreen>
             if (!_aiMetadataService.isAvailable) ...[
               SizedBox(height: 6.h),
               Text(
-                'AI در دسترس نیست — همه فیلدها را دستی پر کنید.',
+                'هوش مصنوعی در دسترس نیست؛ لطفاً فیلدها را به‌صورت دستی تکمیل کنید.',
                 textAlign: TextAlign.center,
                 style: TextStyle(
                   fontFamily: AppTheme.fontFamily,
@@ -1435,7 +1427,7 @@ class _CustomExerciseEditorScreenState extends State<CustomExerciseEditorScreen>
     WidgetSafetyUtils.safeShowSnackBar(
       context,
       _imageCount < 1
-          ? 'نقشه عضلانی ذخیره شد — کاور را اضافه کن و ذخیره کن.'
+          ? 'نقشه عضلانی ذخیره شد؛ تصویر کاور را اضافه و ذخیره کنید.'
           : 'نقشه عضلانی دستی ذخیره شد.',
       backgroundColor: AppTheme.successColor,
     );
@@ -1468,10 +1460,10 @@ class _CustomExerciseEditorScreenState extends State<CustomExerciseEditorScreen>
           context,
           result.profile.isFromCatalog
               ? (needsCover
-                  ? 'نقشه عضلانی اعمال شد — کاور را اضافه کن و ذخیره کن.'
+                  ? 'نقشه عضلانی اعمال شد؛ تصویر کاور را اضافه و ذخیره کنید.'
                   : 'نقشه عضلانی از کاتالوگ اعمال شد.')
               : (needsCover
-                  ? 'تخمین AI اعمال شد — کاور را اضافه کن و ذخیره کن.'
+                  ? 'تخمین هوش مصنوعی اعمال شد؛ تصویر کاور را اضافه و ذخیره کنید.'
                   : 'تخمین AI اعمال شد.'),
           backgroundColor: AppTheme.successColor,
         );
@@ -1555,7 +1547,7 @@ class _CustomExerciseEditorScreenState extends State<CustomExerciseEditorScreen>
         isDense: compact,
         prefixIcon: Icon(icon, color: AppTheme.goldColor, size: compact ? 18.sp : 20.sp),
         filled: true,
-        fillColor: isDark ? AppTheme.darkCardColor : AppTheme.darkTextColor,
+        fillColor: isDark ? AppTheme.darkCardColor : AppTheme.lightCardColor,
         contentPadding: EdgeInsets.symmetric(
           horizontal: 12.w,
           vertical: compact ? 12.h : 14.h,
@@ -2000,7 +1992,7 @@ class _CustomExerciseEditorScreenState extends State<CustomExerciseEditorScreen>
       _scrollToMuscleSection();
       WidgetSafetyUtils.safeShowSnackBar(
         context,
-        'نقشه عضلانی هنوز کامل نیست — با AI یا دستی پر کن.',
+        'نقشه عضلانی هنوز کامل نیست؛ با هوش مصنوعی یا به‌صورت دستی تکمیل کنید.',
         backgroundColor: AppTheme.errorColor,
       );
       return;

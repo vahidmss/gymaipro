@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_screenutil/flutter_screenutil.dart';
+import 'package:gymaipro/design_system/theme/gym_tokens.dart';
+import 'package:gymaipro/design_system/theme/gym_typography.dart';
 import 'package:gymaipro/meal_plan_builder/widgets/meal_type_card.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
@@ -9,133 +10,107 @@ class MealTypeSelectorOverlayMealPlanBuilder extends StatelessWidget {
     required this.onClose,
     super.key,
   });
+
   final void Function(String) onSelectType;
   final VoidCallback onClose;
 
   @override
   Widget build(BuildContext context) {
+    final t = context.tokens;
+
     return Positioned.fill(
       child: GestureDetector(
         onTap: onClose,
         child: ColoredBox(
-          color: Colors.black.withValues(alpha: 0.7),
+          color: Colors.black.withValues(alpha: 0.55),
           child: Center(
-            child: Container(
-              width: 220.w,
-              margin: EdgeInsets.all(10.w),
-              padding: EdgeInsets.all(10.w),
-              decoration: BoxDecoration(
-                color: const Color(0xFF1A1A1A),
-                borderRadius: BorderRadius.circular(12.r),
-                border: Border.all(
-                  color: const Color(0xFFD4AF37).withValues(alpha: 0.25),
+            child: GestureDetector(
+              onTap: () {},
+              child: Container(
+                width: 280,
+                margin: const EdgeInsets.all(16),
+                padding: const EdgeInsets.all(16),
+                decoration: BoxDecoration(
+                  color: t.surface,
+                  borderRadius: BorderRadius.circular(18),
+                  border: Border.all(color: t.border),
                 ),
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withValues(alpha: 0.25),
-                    blurRadius: 12.r,
-                    offset: Offset(0.w, 6.h),
-                  ),
-                ],
-              ),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  // Title with close button
-                  Row(
-                    children: [
-                      Container(
-                        padding: EdgeInsets.all(6.w),
-                        decoration: BoxDecoration(
-                          color: const Color(
-                            0xFFD4AF37,
-                          ).withValues(alpha: 0.12),
-                          borderRadius: BorderRadius.circular(8.r),
-                          border: Border.all(
-                            color: const Color(
-                              0xFFD4AF37,
-                            ).withValues(alpha: 0.35),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Row(
+                      children: [
+                        Container(
+                          width: 34,
+                          height: 34,
+                          decoration: BoxDecoration(
+                            color: t.accentSoft,
+                            borderRadius: BorderRadius.circular(10),
+                            border: Border.all(color: t.accentBorder),
+                          ),
+                          child: Icon(
+                            LucideIcons.utensils,
+                            color: t.inkAccent,
+                            size: 16,
                           ),
                         ),
-                        child: Icon(
-                          LucideIcons.utensils,
-                          color: const Color(0xFFD4AF37),
-                          size: 14.sp,
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: Text(
-                          'نوع وعده غذایی را انتخاب کنید',
-                          style: TextStyle(
-                            color: Colors.white,
-                            fontSize: 12.sp,
-                            fontWeight: FontWeight.w800,
-                            letterSpacing: 0.2,
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Text(
+                            'انتخاب نوع وعده',
+                            style: GymTypography.bodyStrong.copyWith(
+                              color: t.textPrimary,
+                            ),
                           ),
                         ),
-                      ),
-                      Container(
-                        width: 30.w,
-                        height: 30.h,
-                        decoration: BoxDecoration(
-                          color: Colors.white.withValues(alpha: 0.06),
-                          borderRadius: BorderRadius.circular(6.r),
-                          border: Border.all(
-                            color: Colors.white.withValues(alpha: 0.15),
-                          ),
-                        ),
-                        child: IconButton(
+                        IconButton(
                           icon: Icon(
                             LucideIcons.x,
-                            color: Colors.white70,
-                            size: 14.sp,
+                            color: t.textSecondary,
+                            size: 18,
                           ),
+                          tooltip: 'بستن',
                           onPressed: onClose,
                         ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 10),
-                  SizedBox(
-                    height: 260.h,
-                    width: 200.w,
-                    child: GridView.count(
+                      ],
+                    ),
+                    const SizedBox(height: 14),
+                    GridView.count(
                       shrinkWrap: true,
                       crossAxisCount: 2,
-                      crossAxisSpacing: 6,
-                      mainAxisSpacing: 6,
-                      childAspectRatio: 0.8,
+                      crossAxisSpacing: 8,
+                      mainAxisSpacing: 8,
+                      childAspectRatio: 1.05,
                       physics: const NeverScrollableScrollPhysics(),
                       children: [
                         MealTypeCardMealPlanBuilder(
                           title: 'صبحانه',
                           icon: LucideIcons.sunrise,
-                          color: Colors.orange[400]!,
+                          color: t.warning.fg,
                           onTap: () => onSelectType('صبحانه'),
                         ),
                         MealTypeCardMealPlanBuilder(
                           title: 'ناهار',
                           icon: LucideIcons.sun,
-                          color: Colors.green[400]!,
+                          color: t.success.fg,
                           onTap: () => onSelectType('ناهار'),
                         ),
                         MealTypeCardMealPlanBuilder(
                           title: 'شام',
                           icon: LucideIcons.moon,
-                          color: Colors.blue[400]!,
+                          color: t.info.fg,
                           onTap: () => onSelectType('شام'),
                         ),
                         MealTypeCardMealPlanBuilder(
-                          title: 'میان وعده',
+                          title: 'میان‌وعده',
                           icon: LucideIcons.coffee,
-                          color: Colors.purple[400]!,
+                          color: t.inkAccent,
                           onTap: () => onSelectType('میان وعده'),
                         ),
                       ],
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
           ),

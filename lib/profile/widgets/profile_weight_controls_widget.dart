@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_screenutil/flutter_screenutil.dart';
-import 'package:gymaipro/theme/app_theme.dart';
+import 'package:gymaipro/design_system/theme/gym_radius.dart';
+import 'package:gymaipro/design_system/theme/gym_spacing.dart';
+import 'package:gymaipro/design_system/theme/gym_tokens.dart';
+import 'package:gymaipro/design_system/theme/gym_typography.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 class ProfileWeightControlsWidget extends StatelessWidget {
@@ -9,82 +11,58 @@ class ProfileWeightControlsWidget extends StatelessWidget {
     required this.onWeightHistoryPressed,
     super.key,
   });
+
   final VoidCallback onAddWeightPressed;
   final VoidCallback onWeightHistoryPressed;
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final t = context.tokens;
+
     return Padding(
-      padding: EdgeInsets.only(bottom: 12.h),
+      padding: const EdgeInsets.only(bottom: GymSpacing.md),
       child: Row(
         children: [
           Expanded(
-            child: Material(
-              color: AppTheme.goldColor,
-              borderRadius: BorderRadius.circular(10.r),
-              child: InkWell(
-                onTap: onAddWeightPressed,
-                borderRadius: BorderRadius.circular(10.r),
-                child: Padding(
-                  padding: EdgeInsets.symmetric(vertical: 11.h),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Icon(
-                        LucideIcons.plus,
-                        size: 15.sp,
-                        color: AppTheme.onGoldColor,
-                      ),
-                      SizedBox(width: 6.w),
-                      Text(
-                        'ثبت وزن',
-                        style: TextStyle(
-                          fontFamily: AppTheme.fontFamily,
-                          color: AppTheme.onGoldColor,
-                          fontWeight: FontWeight.w700,
-                          fontSize: 12.sp,
-                        ),
-                      ),
-                    ],
+            child: SizedBox(
+              height: 44,
+              child: FilledButton.icon(
+                onPressed: onAddWeightPressed,
+                style: FilledButton.styleFrom(
+                  backgroundColor: t.accent,
+                  foregroundColor: t.onAccent,
+                  elevation: 0,
+                  shape: const RoundedRectangleBorder(
+                    borderRadius: GymRadius.radiusSm,
                   ),
+                ),
+                icon: Icon(LucideIcons.plus, size: 16, color: t.onAccent),
+                label: Text(
+                  'ثبت وزن',
+                  style: GymTypography.metaStrong.copyWith(color: t.onAccent),
                 ),
               ),
             ),
           ),
-          SizedBox(width: 8.w),
+          const SizedBox(width: GymSpacing.sm),
           Expanded(
-            child: Material(
-              color: isDark
-                  ? Colors.white.withValues(alpha: 0.06)
-                  : AppTheme.lightButtonBackground,
-              borderRadius: BorderRadius.circular(10.r),
-              child: InkWell(
-                onTap: onWeightHistoryPressed,
-                borderRadius: BorderRadius.circular(10.r),
-                child: Padding(
-                  padding: EdgeInsets.symmetric(vertical: 11.h),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Icon(
-                        LucideIcons.history,
-                        size: 15.sp,
-                        color: AppTheme.goldColor,
-                      ),
-                      SizedBox(width: 6.w),
-                      Text(
-                        'تاریخچه',
-                        style: TextStyle(
-                          fontFamily: AppTheme.fontFamily,
-                          color: isDark
-                              ? AppTheme.goldColor
-                              : context.textColor,
-                          fontWeight: FontWeight.w600,
-                          fontSize: 12.sp,
-                        ),
-                      ),
-                    ],
+            child: SizedBox(
+              height: 44,
+              child: OutlinedButton.icon(
+                onPressed: onWeightHistoryPressed,
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: t.textPrimary,
+                  backgroundColor: t.neutralFill,
+                  side: BorderSide(color: t.border),
+                  shape: const RoundedRectangleBorder(
+                    borderRadius: GymRadius.radiusSm,
+                  ),
+                ),
+                icon: Icon(LucideIcons.history, size: 16, color: t.inkAccent),
+                label: Text(
+                  'تاریخچه',
+                  style: GymTypography.metaStrong.copyWith(
+                    color: t.textPrimary,
                   ),
                 ),
               ),

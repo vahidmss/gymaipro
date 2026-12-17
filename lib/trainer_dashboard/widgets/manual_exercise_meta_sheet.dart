@@ -656,11 +656,11 @@ class _MuscleIntensityRow extends StatelessWidget {
                   ),
                 ),
               ),
-              _presetChip('۰', value == 0, () => onChanged(0)),
+              _presetChip(context, '۰', value == 0, () => onChanged(0)),
               SizedBox(width: 4.w),
-              _presetChip('۴۰', value == 40, () => onChanged(40)),
+              _presetChip(context, '۴۰', value == 40, () => onChanged(40)),
               SizedBox(width: 4.w),
-              _presetChip('۸۵', value == 85, () => onChanged(85)),
+              _presetChip(context, '۸۵', value == 85, () => onChanged(85)),
               SizedBox(width: 8.w),
               SizedBox(
                 width: 36.w,
@@ -697,7 +697,12 @@ class _MuscleIntensityRow extends StatelessWidget {
     );
   }
 
-  Widget _presetChip(String label, bool selected, VoidCallback onTap) {
+  Widget _presetChip(
+    BuildContext context,
+    String label,
+    bool selected,
+    VoidCallback onTap,
+  ) {
     return InkWell(
       onTap: onTap,
       borderRadius: BorderRadius.circular(6.r),
@@ -718,7 +723,9 @@ class _MuscleIntensityRow extends StatelessWidget {
             fontFamily: AppTheme.fontFamily,
             fontSize: 10.sp,
             fontWeight: FontWeight.w700,
-            color: selected ? AppTheme.veryDarkBackground : Colors.grey[700],
+            color: selected
+                ? AppTheme.veryDarkBackground
+                : context.textSecondary,
           ),
         ),
       ),

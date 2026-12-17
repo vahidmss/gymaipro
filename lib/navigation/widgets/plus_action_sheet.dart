@@ -1,25 +1,29 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:gymaipro/core/app_navigator.dart';
+import 'package:gymaipro/dashboard/services/dashboard_cache_service.dart';
+import 'package:gymaipro/design_system/theme/gym_motion.dart';
+import 'package:gymaipro/design_system/theme/gym_radius.dart';
+import 'package:gymaipro/design_system/theme/gym_spacing.dart';
+import 'package:gymaipro/design_system/theme/gym_tokens.dart';
+import 'package:gymaipro/design_system/theme/gym_typography.dart';
 import 'package:gymaipro/features/product_experience/navigation/workout_program_request_navigation.dart';
 import 'package:gymaipro/navigation/constants/navigation_constants.dart';
 import 'package:gymaipro/navigation/utils/app_role.dart';
 import 'package:gymaipro/profile/widgets/weight_widgets.dart';
-import 'package:gymaipro/dashboard/services/dashboard_cache_service.dart';
 import 'package:gymaipro/services/simple_profile_service.dart';
 import 'package:gymaipro/services/weekly_weight_service.dart';
-import 'package:gymaipro/theme/app_theme.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
-/// شیت اکشن مرکزی (+) — نقش‌محور، فقط ساخت/ثبت.
+/// Role-aware quick-action bottom sheet for the center (+) trigger.
 Future<void> showPlusActionSheet(BuildContext context, {String? userRole}) {
   return showModalBottomSheet<void>(
     context: context,
     backgroundColor: Colors.transparent,
     barrierColor: Colors.black.withValues(alpha: 0.45),
     useSafeArea: true,
+    isScrollControlled: true,
     builder: (sheetContext) => _PlusActionSheet(userRole: userRole),
   );
 }
@@ -37,8 +41,11 @@ class _PlusActionSheet extends StatelessWidget {
     FutureOr<void> Function(BuildContext navContext) action,
   ) async {
     final navContext = Navigator.of(sheetContext, rootNavigator: true).context;
+    final delay = GymMotion.durationOf(sheetContext, GymMotion.interactive);
     Navigator.of(sheetContext).pop();
-    await Future<void>.delayed(const Duration(milliseconds: 160));
+    if (delay > Duration.zero) {
+      await Future<void>.delayed(delay);
+    }
     if (!navContext.mounted) return;
     await action(navContext);
   }
@@ -49,10 +56,10 @@ class _PlusActionSheet extends StatelessWidget {
       if (weight == null) {
         if (!navContext.mounted) return;
         ScaffoldMessenger.of(navContext).showSnackBar(
-          SnackBar(
+          const SnackBar(
             content: Text(
               'وزن واردشده معتبر نیست (مثلاً ۷۵.۵)',
-              style: TextStyle(fontFamily: AppTheme.fontFamily),
+              style: GymTypography.meta,
             ),
           ),
         );
@@ -69,10 +76,10 @@ class _PlusActionSheet extends StatelessWidget {
       if (result.success) {
         DashboardCacheService().invalidateDashboard();
         ScaffoldMessenger.of(navContext).showSnackBar(
-          SnackBar(
+          const SnackBar(
             content: Text(
               'وزن با موفقیت ثبت شد',
-              style: TextStyle(fontFamily: AppTheme.fontFamily),
+              style: GymTypography.meta,
             ),
           ),
         );
@@ -81,7 +88,7 @@ class _PlusActionSheet extends StatelessWidget {
           SnackBar(
             content: Text(
               result.message ?? 'ثبت وزن انجام نشد. دوباره تلاش کنید.',
-              style: TextStyle(fontFamily: AppTheme.fontFamily),
+              style: GymTypography.meta,
             ),
           ),
         );
@@ -91,11 +98,13 @@ class _PlusActionSheet extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final t = context.tokens;
     final actions = _isAdmin
         ? <_PlusAction>[
             _PlusAction(
               icon: LucideIcons.shield,
               title: 'ورود به پنل ادمین',
+              hint: 'مدیریت کاربران، مالی و محتوا',
               onTap: () => unawaited(
                 _closeThen(context, (nav) {
                   Navigator.pushNamed(nav, '/admin-dashboard');
@@ -105,6 +114,7 @@ class _PlusActionSheet extends StatelessWidget {
             _PlusAction(
               icon: LucideIcons.arrowUpCircle,
               title: 'درخواست‌های برداشت',
+              hint: 'بررسی و تایید تسویه مربیان',
               onTap: () => unawaited(
                 _closeThen(context, (nav) {
                   Navigator.pushNamed(nav, '/admin-payout-requests');
@@ -117,6 +127,7 @@ class _PlusActionSheet extends StatelessWidget {
             _PlusAction(
               icon: LucideIcons.dumbbell,
               title: 'ساخت برنامه',
+              hint: 'طراحی برنامه تمرینی جدید',
               onTap: () => unawaited(
                 _closeThen(context, (nav) {
                   Navigator.pushNamed(
@@ -129,6 +140,7 @@ class _PlusActionSheet extends StatelessWidget {
             _PlusAction(
               icon: LucideIcons.utensils,
               title: 'ساخت برنامه غذایی',
+              hint: 'تنظیم رژیم و وعده‌های شاگرد',
               onTap: () => unawaited(
                 _closeThen(context, (nav) {
                   Navigator.pushNamed(
@@ -141,6 +153,7 @@ class _PlusActionSheet extends StatelessWidget {
             _PlusAction(
               icon: LucideIcons.userPlus,
               title: 'مدیریت شاگردان',
+              hint: 'مشاهده و پیگیری لیست شاگردان',
               onTap: () => unawaited(
                 _closeThen(context, (_) {
                   openMainTrainerDashboard(initialTab: 0);
@@ -152,6 +165,7 @@ class _PlusActionSheet extends StatelessWidget {
             _PlusAction(
               icon: LucideIcons.clipboardCheck,
               title: 'ثبت تمرین',
+              hint: 'ثبت ست‌ها و تمرین امروز',
               onTap: () => unawaited(
                 _closeThen(context, (nav) {
                   Navigator.pushNamed(nav, NavigationConstants.workoutLogRoute);
@@ -161,6 +175,7 @@ class _PlusActionSheet extends StatelessWidget {
             _PlusAction(
               icon: LucideIcons.utensils,
               title: 'ثبت وعده',
+              hint: 'ثبت کالری و وعده غذایی',
               onTap: () => unawaited(
                 _closeThen(context, (nav) {
                   Navigator.pushNamed(nav, NavigationConstants.mealLogRoute);
@@ -170,6 +185,7 @@ class _PlusActionSheet extends StatelessWidget {
             _PlusAction(
               icon: LucideIcons.clipboardList,
               title: 'درخواست برنامه',
+              hint: 'دریافت برنامه تمرینی یا غذایی',
               onTap: () => unawaited(
                 _closeThen(context, (nav) {
                   unawaited(WorkoutProgramRequestNavigation.open(nav));
@@ -179,6 +195,7 @@ class _PlusActionSheet extends StatelessWidget {
             _PlusAction(
               icon: LucideIcons.scale,
               title: 'ثبت وزن',
+              hint: 'به‌روزرسانی وزن هفتگی بدن',
               onTap: () => unawaited(_closeThen(context, _logWeight)),
             ),
           ];
@@ -186,75 +203,157 @@ class _PlusActionSheet extends StatelessWidget {
     return Align(
       alignment: Alignment.bottomCenter,
       child: Material(
-        color: context.surfaceElevated,
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20.r)),
+        color: t.surface,
+        clipBehavior: Clip.antiAlias,
+        shape: RoundedRectangleBorder(
+          borderRadius: const BorderRadius.vertical(
+            top: Radius.circular(GymRadius.lg),
+          ),
+          side: BorderSide(color: t.borderSubtle),
+        ),
         child: SafeArea(
           top: false,
           child: Padding(
-            padding: EdgeInsets.fromLTRB(16.w, 10.h, 16.w, 16.h),
+            padding: const EdgeInsets.only(top: 10, bottom: 12),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
                 Container(
-                  width: 36.w,
-                  height: 4.h,
+                  width: 36,
+                  height: 4,
                   decoration: BoxDecoration(
-                    color: context.separatorColor,
-                    borderRadius: BorderRadius.circular(99.r),
+                    color: t.border,
+                    borderRadius: GymRadius.pill,
                   ),
                 ),
-                SizedBox(height: 14.h),
-                Align(
-                  alignment: Alignment.centerRight,
-                  child: Text(
-                    'افزودن سریع',
-                    style: TextStyle(
-                      fontFamily: AppTheme.fontFamily,
-                      fontWeight: FontWeight.w800,
-                      fontSize: 16.sp,
-                      color: context.textColor,
-                    ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(
+                    GymSpacing.lg,
+                    14,
+                    GymSpacing.lg,
+                    12,
+                  ),
+                  child: Row(
+                    textDirection: TextDirection.rtl,
+                    children: [
+                      Expanded(
+                        child: Text(
+                          'افزودن سریع',
+                          style: GymTypography.heading.copyWith(
+                            color: t.textPrimary,
+                          ),
+                        ),
+                      ),
+                      IconButton(
+                        onPressed: () => Navigator.of(context).pop(),
+                        tooltip: 'بستن',
+                        constraints: const BoxConstraints(
+                          minWidth: 44,
+                          minHeight: 44,
+                        ),
+                        padding: EdgeInsets.zero,
+                        visualDensity: VisualDensity.compact,
+                        icon: Icon(
+                          LucideIcons.x,
+                          size: 20,
+                          color: t.textSecondary,
+                        ),
+                      ),
+                    ],
                   ),
                 ),
-                SizedBox(height: 10.h),
-                for (final action in actions)
-                  ListTile(
-                    onTap: action.onTap,
-                    minTileHeight: 52.h,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(16.r),
+                Divider(height: 1, thickness: 1, color: t.borderSubtle),
+                for (var i = 0; i < actions.length; i++) ...[
+                  _PlusActionRow(action: actions[i]),
+                  if (i < actions.length - 1)
+                    Divider(
+                      height: 1,
+                      thickness: 1,
+                      color: t.borderSubtle,
+                      indent: 68,
+                      endIndent: GymSpacing.lg,
                     ),
-                    contentPadding: EdgeInsets.symmetric(horizontal: 4.w),
-                    leading: Container(
-                      width: 40.w,
-                      height: 40.w,
-                      decoration: BoxDecoration(
-                        color: context.actionFill.withValues(alpha: 0.12),
-                        borderRadius: BorderRadius.circular(12.r),
-                      ),
-                      child: Icon(
-                        action.icon,
-                        size: 20.sp,
-                        color: context.inkAccent,
-                      ),
-                    ),
-                    title: Text(
-                      action.title,
-                      style: TextStyle(
-                        fontFamily: AppTheme.fontFamily,
-                        fontWeight: FontWeight.w600,
-                        fontSize: 14.sp,
-                        color: context.textColor,
-                      ),
-                    ),
-                    trailing: Icon(
-                      LucideIcons.chevronLeft,
-                      size: 16.sp,
-                      color: context.textSecondary,
-                    ),
-                  ),
+                ],
               ],
             ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _PlusActionRow extends StatelessWidget {
+  const _PlusActionRow({required this.action});
+
+  final _PlusAction action;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+
+    return InkWell(
+      onTap: action.onTap,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 60),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(
+            horizontal: GymSpacing.lg,
+            vertical: 12,
+          ),
+          child: Row(
+            textDirection: TextDirection.rtl,
+            children: [
+              Container(
+                width: 40,
+                height: 40,
+                decoration: BoxDecoration(
+                  color: t.neutralFill,
+                  borderRadius: GymRadius.radiusSm,
+                  border: Border.all(color: t.borderSubtle),
+                ),
+                alignment: Alignment.center,
+                child: Icon(
+                  action.icon,
+                  size: 20,
+                  color: t.textPrimary,
+                ),
+              ),
+              const SizedBox(width: GymSpacing.md),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      action.title,
+                      style: GymTypography.bodyStrong.copyWith(
+                        color: t.textPrimary,
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    if (action.hint != null) ...[
+                      const SizedBox(height: 2),
+                      Text(
+                        action.hint!,
+                        style: GymTypography.meta.copyWith(
+                          color: t.textSecondary,
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+              const SizedBox(width: GymSpacing.sm),
+              Icon(
+                LucideIcons.chevronLeft,
+                size: 18,
+                color: t.textTertiary,
+              ),
+            ],
           ),
         ),
       ),
@@ -267,9 +366,11 @@ class _PlusAction {
     required this.icon,
     required this.title,
     required this.onTap,
+    this.hint,
   });
 
   final IconData icon;
   final String title;
+  final String? hint;
   final VoidCallback onTap;
 }

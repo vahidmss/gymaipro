@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_screenutil/flutter_screenutil.dart';
-import 'package:gymaipro/theme/app_theme.dart';
-import 'package:gymaipro/utils/format_utils.dart';
+import 'package:gymaipro/design_system/theme/gym_numbers.dart';
+import 'package:gymaipro/design_system/theme/gym_radius.dart';
+import 'package:gymaipro/design_system/theme/gym_spacing.dart';
+import 'package:gymaipro/design_system/theme/gym_tokens.dart';
+import 'package:gymaipro/design_system/theme/gym_typography.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 /// خلاصهٔ عملی شاگرد برای مربی — بدون متریک‌های گیمیفیکیشن مبهم.
@@ -40,87 +42,74 @@ class TrainerStudentOverviewCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final t = context.tokens;
+
     return Container(
       width: double.infinity,
-      padding: EdgeInsets.all(16.w),
+      padding: GymSpacing.card,
       decoration: BoxDecoration(
-        color: context.cardColor,
-        borderRadius: BorderRadius.circular(20.r),
-        border: Border.all(color: context.separatorColor),
+        color: t.surface,
+        borderRadius: GymRadius.radiusMd,
+        border: Border.all(color: t.border),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
             'پرونده شاگرد',
-            style: TextStyle(
-              fontFamily: AppTheme.fontFamily,
-              fontSize: 16.sp,
-              fontWeight: FontWeight.w700,
-              color: context.textColor,
-            ),
+            style: GymTypography.heading.copyWith(color: t.textPrimary),
           ),
           if (_hasProfileFacts) ...[
-            SizedBox(height: 14.h),
+            const SizedBox(height: GymSpacing.lg),
             _ProfileFactGrid(
               height: height,
               weight: weight,
               fitnessGoals: fitnessGoals,
             ),
           ],
-          SizedBox(height: 14.h),
+          const SizedBox(height: GymSpacing.lg),
           Text(
             'ثبت فعالیت',
-            style: TextStyle(
-              fontFamily: AppTheme.fontFamily,
-              fontSize: 12.sp,
-              fontWeight: FontWeight.w600,
-              color: context.textSecondary,
-            ),
+            style: GymTypography.metaStrong.copyWith(color: t.textSecondary),
           ),
-          SizedBox(height: 10.h),
+          const SizedBox(height: GymSpacing.sm),
           Row(
             children: [
               Expanded(
                 child: _ActivityStat(
                   label: 'برنامه فعال',
-                  value: FormatUtils.formatNumber(activePrograms),
+                  value: GymNumbers.integer(activePrograms),
                   icon: LucideIcons.clipboardList,
                 ),
               ),
-              SizedBox(width: 8.w),
+              const SizedBox(width: GymSpacing.sm),
               Expanded(
                 child: _ActivityStat(
                   label: 'تمرین ثبت‌شده',
-                  value: FormatUtils.formatNumber(totalWorkouts),
+                  value: GymNumbers.integer(totalWorkouts),
                   icon: LucideIcons.dumbbell,
                 ),
               ),
-              SizedBox(width: 8.w),
+              const SizedBox(width: GymSpacing.sm),
               Expanded(
                 child: _ActivityStat(
                   label: 'وعده ثبت‌شده',
-                  value: FormatUtils.formatNumber(totalMeals),
+                  value: GymNumbers.integer(totalMeals),
                   icon: LucideIcons.utensils,
                 ),
               ),
             ],
           ),
-          SizedBox(height: 10.h),
+          const SizedBox(height: GymSpacing.md),
           _EngagementRow(
             currentStreak: currentStreak,
             lastLoginLabel: lastLoginLabel,
           ),
           if (!_hasProfileFacts && !_hasAnyActivity) ...[
-            SizedBox(height: 12.h),
+            const SizedBox(height: GymSpacing.md),
             Text(
               'هنوز اطلاعات یا فعالیت ثبت‌شده‌ای برای این شاگرد دیده نمی‌شود.',
-              style: TextStyle(
-                fontFamily: AppTheme.fontFamily,
-                fontSize: 12.sp,
-                color: context.textSecondary,
-                height: 1.45,
-              ),
+              style: GymTypography.meta.copyWith(color: t.textSecondary),
             ),
           ],
         ],
@@ -155,7 +144,8 @@ class _ProfileFactGrid extends StatelessWidget {
                     icon: LucideIcons.ruler,
                   ),
                 ),
-              if (height != null && weight != null) SizedBox(width: 8.w),
+              if (height != null && weight != null)
+                const SizedBox(width: GymSpacing.sm),
               if (weight != null)
                 Expanded(
                   child: _ProfileFactTile(
@@ -167,7 +157,8 @@ class _ProfileFactGrid extends StatelessWidget {
             ],
           ),
         if (fitnessGoals != null && fitnessGoals!.isNotEmpty) ...[
-          if (height != null || weight != null) SizedBox(height: 8.h),
+          if (height != null || weight != null)
+            const SizedBox(height: GymSpacing.sm),
           _ProfileFactTile(
             label: 'هدف',
             value: fitnessGoals!,
@@ -195,41 +186,36 @@ class _ProfileFactTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final t = context.tokens;
+
     return Container(
       width: fullWidth ? double.infinity : null,
-      padding: EdgeInsets.symmetric(horizontal: 12.w, vertical: 10.h),
+      padding: const EdgeInsets.symmetric(
+        horizontal: GymSpacing.md,
+        vertical: GymSpacing.md,
+      ),
       decoration: BoxDecoration(
-        color: AppTheme.goldColor.withValues(alpha: 0.06),
-        borderRadius: BorderRadius.circular(14.r),
-        border: Border.all(
-          color: AppTheme.goldColor.withValues(alpha: 0.18),
-        ),
+        color: t.neutralFill,
+        borderRadius: GymRadius.radiusSm,
+        border: Border.all(color: t.borderSubtle),
       ),
       child: Row(
         children: [
-          Icon(icon, size: 15.sp, color: AppTheme.goldColor),
-          SizedBox(width: 8.w),
+          Icon(icon, size: 17, color: t.inkAccent),
+          const SizedBox(width: GymSpacing.sm),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
                   label,
-                  style: TextStyle(
-                    fontFamily: AppTheme.fontFamily,
-                    fontSize: 10.sp,
-                    color: context.textSecondary,
-                  ),
+                  style: GymTypography.meta.copyWith(color: t.textSecondary),
                 ),
-                SizedBox(height: 2.h),
+                const SizedBox(height: 2),
                 Text(
-                  value,
-                  style: TextStyle(
-                    fontFamily: AppTheme.fontFamily,
-                    fontSize: 13.sp,
-                    fontWeight: FontWeight.w600,
-                    color: context.textColor,
-                    height: 1.3,
+                  GymNumbers.digits(value),
+                  style: GymTypography.bodyStrong.tabular.copyWith(
+                    color: t.textPrimary,
                   ),
                   maxLines: fullWidth ? 2 : 1,
                   overflow: TextOverflow.ellipsis,
@@ -256,36 +242,33 @@ class _ActivityStat extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final t = context.tokens;
+
     return Container(
-      padding: EdgeInsets.symmetric(vertical: 12.h, horizontal: 8.w),
+      padding: const EdgeInsets.symmetric(
+        vertical: GymSpacing.md,
+        horizontal: GymSpacing.sm,
+      ),
       decoration: BoxDecoration(
-        color: context.separatorColor.withValues(alpha: 0.08),
-        borderRadius: BorderRadius.circular(14.r),
+        color: t.neutralFill,
+        borderRadius: GymRadius.radiusSm,
+        border: Border.all(color: t.borderSubtle),
       ),
       child: Column(
         children: [
-          Icon(icon, size: 15.sp, color: context.textSecondary),
-          SizedBox(height: 6.h),
+          Icon(icon, size: 17, color: t.inkAccent),
+          const SizedBox(height: GymSpacing.xs + 2),
           Text(
             value,
-            style: TextStyle(
-              fontFamily: AppTheme.fontFamily,
-              fontSize: 17.sp,
-              fontWeight: FontWeight.w700,
-              color: context.textColor,
-            ),
+            style: GymTypography.heading.tabular.copyWith(color: t.textPrimary),
           ),
-          SizedBox(height: 3.h),
+          const SizedBox(height: 2),
           Text(
             label,
-            style: TextStyle(
-              fontFamily: AppTheme.fontFamily,
-              fontSize: 9.sp,
-              color: context.textSecondary,
-              height: 1.2,
-            ),
+            style: GymTypography.meta.copyWith(color: t.textSecondary),
             textAlign: TextAlign.center,
             maxLines: 2,
+            overflow: TextOverflow.ellipsis,
           ),
         ],
       ),
@@ -304,71 +287,60 @@ class _EngagementRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final t = context.tokens;
     final streakText = currentStreak > 0
-        ? '${FormatUtils.formatNumber(currentStreak)} روز پشت‌سرهم'
+        ? '${GymNumbers.integer(currentStreak)} روز پشت‌سرهم'
         : 'بدون پیوستگی فعلی';
 
     return Container(
       width: double.infinity,
-      padding: EdgeInsets.symmetric(horizontal: 12.w, vertical: 10.h),
+      padding: const EdgeInsets.symmetric(
+        horizontal: GymSpacing.md,
+        vertical: GymSpacing.md,
+      ),
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(12.r),
-        border: Border.all(color: context.separatorColor),
+        color: t.neutralFill,
+        borderRadius: GymRadius.radiusSm,
+        border: Border.all(color: t.borderSubtle),
       ),
       child: Row(
         children: [
-          Icon(LucideIcons.flame, size: 15.sp, color: AppTheme.goldColor),
-          SizedBox(width: 8.w),
+          Icon(LucideIcons.flame, size: 18, color: t.warning.fg),
+          const SizedBox(width: GymSpacing.sm),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
                   'پیوستگی',
-                  style: TextStyle(
-                    fontFamily: AppTheme.fontFamily,
-                    fontSize: 10.sp,
-                    color: context.textSecondary,
-                  ),
+                  style: GymTypography.meta.copyWith(color: t.textSecondary),
                 ),
+                const SizedBox(height: 2),
                 Text(
                   streakText,
-                  style: TextStyle(
-                    fontFamily: AppTheme.fontFamily,
-                    fontSize: 12.sp,
-                    fontWeight: FontWeight.w600,
-                    color: context.textColor,
+                  style: GymTypography.metaStrong.tabular.copyWith(
+                    color: t.textPrimary,
                   ),
                 ),
               ],
             ),
           ),
           if (lastLoginLabel != null && lastLoginLabel!.isNotEmpty) ...[
-            Container(
-              width: 1,
-              height: 28.h,
-              color: context.separatorColor,
-            ),
-            SizedBox(width: 10.w),
+            Container(width: 1, height: 32, color: t.border),
+            const SizedBox(width: GymSpacing.md),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
                     'آخرین ورود',
-                    style: TextStyle(
-                      fontFamily: AppTheme.fontFamily,
-                      fontSize: 10.sp,
-                      color: context.textSecondary,
-                    ),
+                    style: GymTypography.meta.copyWith(color: t.textSecondary),
                   ),
+                  const SizedBox(height: 2),
                   Text(
-                    lastLoginLabel!,
-                    style: TextStyle(
-                      fontFamily: AppTheme.fontFamily,
-                      fontSize: 12.sp,
-                      fontWeight: FontWeight.w600,
-                      color: context.textColor,
+                    GymNumbers.digits(lastLoginLabel!),
+                    style: GymTypography.metaStrong.tabular.copyWith(
+                      color: t.textPrimary,
                     ),
                   ),
                 ],
@@ -394,31 +366,19 @@ class TrainerConfidentialSection extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final t = context.tokens;
     final prefs =
         (confidentialData?['lifestyle_preferences'] as Map<String, dynamic>?) ??
         {};
 
     return Container(
       width: double.infinity,
-      padding: EdgeInsets.all(16.w),
+      padding: GymSpacing.card,
       decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: isDark
-              ? [
-                  AppTheme.goldColor.withValues(alpha: 0.12),
-                  AppTheme.goldColor.withValues(alpha: 0.04),
-                ]
-              : [
-                  AppTheme.goldColor.withValues(alpha: 0.08),
-                  context.cardColor,
-                ],
-        ),
-        borderRadius: BorderRadius.circular(20.r),
+        color: t.surface,
+        borderRadius: GymRadius.radiusMd,
         border: Border.all(
-          color: AppTheme.goldColor.withValues(alpha: 0.25),
+          color: hasConsented ? t.accentBorder : t.border,
         ),
       ),
       child: Column(
@@ -427,83 +387,55 @@ class TrainerConfidentialSection extends StatelessWidget {
           Row(
             children: [
               Container(
-                padding: EdgeInsets.all(8.w),
+                width: 40,
+                height: 40,
+                alignment: Alignment.center,
                 decoration: BoxDecoration(
-                  color: AppTheme.goldColor.withValues(alpha: 0.2),
-                  borderRadius: BorderRadius.circular(12.r),
+                  color: hasConsented ? t.accentSoft : t.neutralFill,
+                  borderRadius: GymRadius.radiusSm,
+                  border: Border.all(
+                    color: hasConsented ? t.accentBorder : t.borderSubtle,
+                  ),
                 ),
                 child: Icon(
                   hasConsented ? LucideIcons.shieldCheck : LucideIcons.shield,
-                  color: AppTheme.goldColor,
-                  size: 18.sp,
+                  color: hasConsented ? t.inkAccent : t.textSecondary,
+                  size: 20,
                 ),
               ),
-              SizedBox(width: 10.w),
+              const SizedBox(width: GymSpacing.md),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
                       'اطلاعات محرمانه',
-                      style: TextStyle(
-                        fontFamily: AppTheme.fontFamily,
-                        fontSize: 14.sp,
-                        fontWeight: FontWeight.w700,
-                        color: context.textColor,
+                      style: GymTypography.heading.copyWith(
+                        color: t.textPrimary,
                       ),
                     ),
-                    SizedBox(height: 2.h),
+                    const SizedBox(height: 2),
                     Text(
                       hasConsented
-                          ? 'با تایید شاگرد، فقط برای شما قابل مشاهده است.'
-                          : 'شاگرد هنوز دسترسی را تایید نکرده.',
-                      style: TextStyle(
-                        fontFamily: AppTheme.fontFamily,
-                        fontSize: 11.sp,
-                        color: hasConsented
-                            ? AppTheme.goldColor
-                            : context.textSecondary,
-                        fontWeight: FontWeight.w500,
+                          ? 'با تایید شاگرد · فعال'
+                          : 'در انتظار تایید شاگرد',
+                      style: GymTypography.metaStrong.copyWith(
+                        color: hasConsented ? t.success.fg : t.textSecondary,
                       ),
                     ),
                   ],
                 ),
               ),
-              Container(
-                padding: EdgeInsets.symmetric(horizontal: 10.w, vertical: 5.h),
-                decoration: BoxDecoration(
-                  color: hasConsented
-                      ? const Color(0xFF4CAF50).withValues(alpha: 0.12)
-                      : context.separatorColor.withValues(alpha: 0.2),
-                  borderRadius: BorderRadius.circular(999.r),
-                ),
-                child: Text(
-                  hasConsented ? 'فعال' : 'در انتظار',
-                  style: TextStyle(
-                    fontFamily: AppTheme.fontFamily,
-                    fontSize: 10.sp,
-                    fontWeight: FontWeight.w700,
-                    color: hasConsented
-                        ? const Color(0xFF2E7D32)
-                        : context.textSecondary,
-                  ),
-                ),
-              ),
             ],
           ),
           if (!hasConsented) ...[
-            SizedBox(height: 12.h),
+            const SizedBox(height: GymSpacing.md),
             Text(
               'سلامت، دارو، آلرژی و جزئیات سبک زندگی بعد از تایید شاگرد اینجا نمایش داده می‌شود.',
-              style: TextStyle(
-                fontFamily: AppTheme.fontFamily,
-                fontSize: 12.sp,
-                color: context.textSecondary,
-                height: 1.45,
-              ),
+              style: GymTypography.meta.copyWith(color: t.textSecondary),
             ),
           ] else ...[
-            SizedBox(height: 14.h),
+            const SizedBox(height: GymSpacing.lg),
             _ConfidentialGroup(
               icon: LucideIcons.heart,
               title: 'سلامت',
@@ -515,7 +447,7 @@ class TrainerConfidentialSection extends StatelessWidget {
                 _entry('یادداشت', prefs['health_notes']),
               ],
             ),
-            SizedBox(height: 10.h),
+            const SizedBox(height: GymSpacing.md),
             _ConfidentialGroup(
               icon: LucideIcons.target,
               title: 'اهداف',
@@ -527,7 +459,7 @@ class TrainerConfidentialSection extends StatelessWidget {
                 _entry('انگیزه', prefs['motivation']),
               ],
             ),
-            SizedBox(height: 10.h),
+            const SizedBox(height: GymSpacing.md),
             _ConfidentialGroup(
               icon: LucideIcons.moon,
               title: 'سبک زندگی',
@@ -575,28 +507,26 @@ class _ConfidentialGroup extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final t = context.tokens;
     final visible = entries.whereType<MapEntry<String, String>>().toList();
+
     if (visible.isEmpty) {
       return Container(
         width: double.infinity,
-        padding: EdgeInsets.all(12.w),
+        padding: const EdgeInsets.all(GymSpacing.md),
         decoration: BoxDecoration(
-          color: context.cardColor.withValues(alpha: 0.7),
-          borderRadius: BorderRadius.circular(14.r),
-          border: Border.all(color: context.separatorColor),
+          color: t.neutralFill,
+          borderRadius: GymRadius.radiusSm,
+          border: Border.all(color: t.borderSubtle),
         ),
         child: Row(
           children: [
-            Icon(icon, size: 16.sp, color: AppTheme.goldColor),
-            SizedBox(width: 8.w),
+            Icon(icon, size: 17, color: t.inkAccent),
+            const SizedBox(width: GymSpacing.sm),
             Expanded(
               child: Text(
                 '$title — ثبت نشده',
-                style: TextStyle(
-                  fontFamily: AppTheme.fontFamily,
-                  fontSize: 12.sp,
-                  color: context.textSecondary,
-                ),
+                style: GymTypography.meta.copyWith(color: t.textSecondary),
               ),
             ),
           ],
@@ -606,56 +536,47 @@ class _ConfidentialGroup extends StatelessWidget {
 
     return Container(
       width: double.infinity,
-      padding: EdgeInsets.all(14.w),
+      padding: const EdgeInsets.all(GymSpacing.lg),
       decoration: BoxDecoration(
-        color: context.cardColor,
-        borderRadius: BorderRadius.circular(14.r),
-        border: Border.all(color: context.separatorColor),
+        color: t.neutralFill,
+        borderRadius: GymRadius.radiusSm,
+        border: Border.all(color: t.borderSubtle),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              Icon(icon, size: 16.sp, color: AppTheme.goldColor),
-              SizedBox(width: 8.w),
+              Icon(icon, size: 17, color: t.inkAccent),
+              const SizedBox(width: GymSpacing.sm),
               Text(
                 title,
-                style: TextStyle(
-                  fontFamily: AppTheme.fontFamily,
-                  fontSize: 13.sp,
-                  fontWeight: FontWeight.w700,
-                  color: context.textColor,
-                ),
+                style: GymTypography.bodyStrong.copyWith(color: t.textPrimary),
               ),
             ],
           ),
-          SizedBox(height: 10.h),
+          const SizedBox(height: GymSpacing.md),
           ...visible.map(
             (e) => Padding(
-              padding: EdgeInsets.only(bottom: 8.h),
+              padding: const EdgeInsets.only(bottom: GymSpacing.sm),
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   SizedBox(
-                    width: 96.w,
+                    width: 100,
                     child: Text(
                       e.key,
-                      style: TextStyle(
-                        fontFamily: AppTheme.fontFamily,
-                        fontSize: 12.sp,
-                        color: context.textSecondary,
+                      style: GymTypography.meta.copyWith(
+                        color: t.textSecondary,
                       ),
                     ),
                   ),
+                  const SizedBox(width: GymSpacing.sm),
                   Expanded(
                     child: Text(
-                      e.value,
-                      style: TextStyle(
-                        fontFamily: AppTheme.fontFamily,
-                        fontSize: 12.sp,
-                        color: context.textColor,
-                        height: 1.4,
+                      GymNumbers.digits(e.value),
+                      style: GymTypography.meta.tabular.copyWith(
+                        color: t.textPrimary,
                       ),
                     ),
                   ),

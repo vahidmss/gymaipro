@@ -17,6 +17,15 @@ class TrainerContentTab extends StatefulWidget {
 
 class _TrainerContentTabState extends State<TrainerContentTab> {
   int _segment = 0; // 0 = templates, 1 = exercises, 2 = music
+  final Set<int> _mountedSegments = <int>{0};
+
+  void _selectSegment(int next) {
+    if (_segment == next) return;
+    setState(() {
+      _segment = next;
+      _mountedSegments.add(next);
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -27,7 +36,7 @@ class _TrainerContentTabState extends State<TrainerContentTab> {
     return Column(
       children: [
         Padding(
-          padding: EdgeInsets.fromLTRB(horizontal, 14, horizontal, 10),
+          padding: EdgeInsets.fromLTRB(horizontal, 12, horizontal, 8),
           child: Column(
             children: [
               const TrainerModuleHero(
@@ -36,7 +45,7 @@ class _TrainerContentTabState extends State<TrainerContentTab> {
                     'قالب‌های آماده برنامه، حرکات اختصاصی و پلی‌لیست‌های مربیگری شما',
                 icon: LucideIcons.library,
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: 10),
               DecoratedBox(
                 decoration: BoxDecoration(
                   color: p.surface,
@@ -52,7 +61,7 @@ class _TrainerContentTabState extends State<TrainerContentTab> {
                           label: 'قالب‌ها',
                           icon: LucideIcons.copyCheck,
                           selected: _segment == 0,
-                          onTap: () => setState(() => _segment = 0),
+                          onTap: () => _selectSegment(0),
                         ),
                       ),
                       Expanded(
@@ -60,7 +69,7 @@ class _TrainerContentTabState extends State<TrainerContentTab> {
                           label: 'حرکات من',
                           icon: LucideIcons.dumbbell,
                           selected: _segment == 1,
-                          onTap: () => setState(() => _segment = 1),
+                          onTap: () => _selectSegment(1),
                         ),
                       ),
                       Expanded(
@@ -68,7 +77,7 @@ class _TrainerContentTabState extends State<TrainerContentTab> {
                           label: 'موزیک‌ها',
                           icon: LucideIcons.music,
                           selected: _segment == 2,
-                          onTap: () => setState(() => _segment = 2),
+                          onTap: () => _selectSegment(2),
                         ),
                       ),
                     ],
@@ -81,10 +90,16 @@ class _TrainerContentTabState extends State<TrainerContentTab> {
         Expanded(
           child: IndexedStack(
             index: _segment,
-            children: const [
-              TrainerTemplatesTab(),
-              CustomExercisesTab(),
-              CustomMusicsTab(),
+            children: [
+              _mountedSegments.contains(0)
+                  ? const TrainerTemplatesTab()
+                  : const SizedBox.shrink(),
+              _mountedSegments.contains(1)
+                  ? const CustomExercisesTab()
+                  : const SizedBox.shrink(),
+              _mountedSegments.contains(2)
+                  ? const CustomMusicsTab()
+                  : const SizedBox.shrink(),
             ],
           ),
         ),

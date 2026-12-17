@@ -219,7 +219,13 @@ class ProfileStatsWidgets {
                         textDirection: TextDirection.rtl,
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Icon(icon, color: AppTheme.goldColor, size: 16.sp),
+                          Icon(
+                            icon,
+                            color: isDark
+                                ? AppTheme.goldColor
+                                : AppTheme.darkGold,
+                            size: 16.sp,
+                          ),
                           SizedBox(width: 8.w),
                           Flexible(
                             child: Text(

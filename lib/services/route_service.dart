@@ -262,6 +262,8 @@ class RouteService {
         String? programId;
         String? targetUserId;
         String? targetUserName;
+        String? subscriptionIdWp;
+        String? paymentTransactionIdWp;
         final args = settings.arguments;
         if (args is String?) {
           programId = args;
@@ -269,16 +271,24 @@ class RouteService {
           programId = args['programId'] as String?;
           targetUserId = args['targetUserId'] as String?;
           targetUserName = args['targetUserName'] as String?;
+          subscriptionIdWp = args['subscriptionId'] as String?;
+          paymentTransactionIdWp = args['paymentTransactionId'] as String?;
         }
         return MaterialPageRoute(
           builder: (_) => WorkoutProgramBuilderScreen(
             programId: programId,
             targetUserId: targetUserId,
             targetUserName: targetUserName,
+            subscriptionId: subscriptionIdWp,
+            paymentTransactionId: paymentTransactionIdWp,
           ),
         );
       case '/workout-log':
-        return MaterialPageRoute(builder: (_) => const WorkoutLogScreen());
+        final wlArgs = _argMap(settings.arguments);
+        final freeMode = wlArgs?['freeMode'] == true;
+        return MaterialPageRoute(
+          builder: (_) => WorkoutLogScreen(initialFreeMode: freeMode),
+        );
       case '/meal-plan-builder':
         String? planId;
         String? targetUserIdMp;
@@ -347,7 +357,11 @@ class RouteService {
           builder: (_) => const ProgramTypeSelectionScreen(),
         );
       case '/my-programs':
-        return MaterialPageRoute(builder: (_) => const MyProgramsScreen());
+        return MaterialPageRoute(
+          builder: (_) => const MyClubMainScreen(
+            initialTabIndex: MyClubTabs.programs,
+          ),
+        );
       case '/my-club':
         final args = _argMap(settings.arguments);
         return MaterialPageRoute(

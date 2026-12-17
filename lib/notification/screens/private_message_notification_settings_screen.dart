@@ -1,7 +1,10 @@
-﻿import 'package:flutter/material.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
+import 'package:gymaipro/design_system/theme/gym_tokens.dart';
+import 'package:gymaipro/design_system/theme/gym_typography.dart';
 import 'package:gymaipro/notification/services/private_message_notification_service.dart';
 import 'package:gymaipro/theme/app_theme.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 /// صفحه تنظیمات نوتیفیکیشن پیام‌های شخصی
 /// قابلیت‌های پیشرفته:
@@ -162,21 +165,28 @@ class _PrivateMessageNotificationSettingsScreenState
   }
 
   Widget _buildMessageTypeSection() {
+    final t = context.tokens;
     return Card(
-      color: context.cardColor,
+      color: t.surface,
+      elevation: 0,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(14),
+        side: BorderSide(color: t.borderSubtle),
+      ),
       child: Padding(
-        padding: EdgeInsets.all(16.w),
+        padding: const EdgeInsets.all(16),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
               'نوتیفیکیشن بر اساس نوع پیام',
-              style: TextStyle(fontSize: 18.sp, fontWeight: FontWeight.bold),
+              style: GymTypography.heading.copyWith(color: t.textPrimary),
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: 12),
             SwitchListTile(
-              title: const Text('پیام‌های متنی'),
-              subtitle: const Text('💬'),
+              secondary: Icon(LucideIcons.messageSquare, size: 18, color: t.inkAccent),
+              title: Text('پیام‌های متنی', style: GymTypography.body.copyWith(color: t.textPrimary)),
+              subtitle: Text('اعلان برای پیام‌های نوشتاری جدید', style: GymTypography.meta.copyWith(color: t.textSecondary)),
               value: _settings.notifyTextMessages,
               onChanged: _settings.enabled
                   ? (value) {
@@ -185,11 +195,12 @@ class _PrivateMessageNotificationSettingsScreenState
                       );
                     }
                   : null,
-              activeThumbColor: AppTheme.goldColor,
+              activeThumbColor: t.accent,
             ),
             SwitchListTile(
-              title: const Text('تصاویر'),
-              subtitle: const Text('📷'),
+              secondary: Icon(LucideIcons.image, size: 18, color: t.inkAccent),
+              title: Text('تصاویر', style: GymTypography.body.copyWith(color: t.textPrimary)),
+              subtitle: Text('اعلان برای عکس‌های ارسالی', style: GymTypography.meta.copyWith(color: t.textSecondary)),
               value: _settings.notifyImageMessages,
               onChanged: _settings.enabled
                   ? (value) {
@@ -198,11 +209,12 @@ class _PrivateMessageNotificationSettingsScreenState
                       );
                     }
                   : null,
-              activeThumbColor: AppTheme.goldColor,
+              activeThumbColor: t.accent,
             ),
             SwitchListTile(
-              title: const Text('فایل‌ها'),
-              subtitle: const Text('📎'),
+              secondary: Icon(LucideIcons.paperclip, size: 18, color: t.inkAccent),
+              title: Text('فایل‌ها', style: GymTypography.body.copyWith(color: t.textPrimary)),
+              subtitle: Text('اعلان برای فایل‌ها و پیوست‌ها', style: GymTypography.meta.copyWith(color: t.textSecondary)),
               value: _settings.notifyFileMessages,
               onChanged: _settings.enabled
                   ? (value) {
@@ -211,11 +223,12 @@ class _PrivateMessageNotificationSettingsScreenState
                       );
                     }
                   : null,
-              activeThumbColor: AppTheme.goldColor,
+              activeThumbColor: t.accent,
             ),
             SwitchListTile(
-              title: const Text('پیام‌های صوتی'),
-              subtitle: const Text('🎤'),
+              secondary: Icon(LucideIcons.mic, size: 18, color: t.inkAccent),
+              title: Text('پیام‌های صوتی', style: GymTypography.body.copyWith(color: t.textPrimary)),
+              subtitle: Text('اعلان برای پیام‌های صوتی جدید', style: GymTypography.meta.copyWith(color: t.textSecondary)),
               value: _settings.notifyVoiceMessages,
               onChanged: _settings.enabled
                   ? (value) {
@@ -224,7 +237,7 @@ class _PrivateMessageNotificationSettingsScreenState
                       );
                     }
                   : null,
-              activeThumbColor: AppTheme.goldColor,
+              activeThumbColor: t.accent,
             ),
           ],
         ),
@@ -271,9 +284,8 @@ class _PrivateMessageNotificationSettingsScreenState
                 padding: const EdgeInsets.only(top: 8),
                 child: Text(
                   'در این ساعات نوتیفیکیشن دریافت نمی‌کنید',
-                  style: TextStyle(
-                    color: context.textColor.withValues(alpha: 0.1),
-                    fontSize: 12.sp,
+                  style: GymTypography.meta.copyWith(
+                    color: context.tokens.textSecondary,
                   ),
                 ),
               ),

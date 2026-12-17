@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
-import 'package:gymaipro/theme/app_theme.dart';
+import 'package:gymaipro/design_system/theme/gym_motion.dart';
+import 'package:gymaipro/design_system/theme/gym_tokens.dart';
+import 'package:gymaipro/design_system/theme/gym_typography.dart';
 import 'package:gymaipro/trainer_dashboard/console/trainer_console_components.dart';
 import 'package:gymaipro/trainer_dashboard/console/trainer_console_tokens.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -16,7 +18,7 @@ class TrainerHeroAction {
   final VoidCallback onPressed;
 }
 
-/// Unified module header modeled after Niventa's `MgmtModuleHero`.
+/// Clean borderless typographic page header for Trainer Console modules.
 class TrainerModuleHero extends StatefulWidget {
   const TrainerModuleHero({
     required this.title,
@@ -52,7 +54,7 @@ class _TrainerModuleHeroState extends State<TrainerModuleHero>
     super.initState();
     _spinController = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 480),
+      duration: GymMotion.emphasizedDuration,
     );
   }
 
@@ -63,37 +65,26 @@ class _TrainerModuleHeroState extends State<TrainerModuleHero>
   }
 
   void _triggerRefresh() {
-    _spinController.forward(from: 0);
+    if (!GymMotion.reduceMotion(context)) {
+      _spinController.forward(from: 0);
+    }
     widget.onRefresh?.call();
   }
 
   @override
   Widget build(BuildContext context) {
-    final p = TrainerConsolePalette.of(context);
+    final t = context.tokens;
     final isCompact = MediaQuery.sizeOf(context).width < 520;
 
-    return TrainerPanel(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
-      radius: TrainerConsoleRadii.xl,
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 4),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         mainAxisSize: MainAxisSize.min,
         children: [
           Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              DecoratedBox(
-                decoration: BoxDecoration(
-                  color: p.accentSoft,
-                  borderRadius: BorderRadius.circular(13),
-                  border: Border.all(color: p.accentBorder),
-                ),
-                child: SizedBox(
-                  width: 42,
-                  height: 42,
-                  child: Icon(widget.icon, size: 20, color: p.accent),
-                ),
-              ),
-              const SizedBox(width: 12),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -101,14 +92,13 @@ class _TrainerModuleHeroState extends State<TrainerModuleHero>
                   children: [
                     Row(
                       children: [
+                        Icon(widget.icon, size: 18, color: t.inkAccent),
+                        const SizedBox(width: 8),
                         Flexible(
                           child: Text(
                             widget.title,
-                            style: TextStyle(
-                              fontFamily: AppTheme.fontFamily,
-                              fontSize: 16,
-                              fontWeight: FontWeight.w800,
-                              color: p.textPrimary,
+                            style: GymTypography.heading.copyWith(
+                              color: t.textPrimary,
                             ),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
@@ -124,13 +114,11 @@ class _TrainerModuleHeroState extends State<TrainerModuleHero>
                         ],
                       ],
                     ),
-                    const SizedBox(height: 3),
+                    const SizedBox(height: 4),
                     Text(
                       widget.subtitle,
-                      style: TextStyle(
-                        fontFamily: AppTheme.fontFamily,
-                        fontSize: 11.5,
-                        color: p.textSecondary,
+                      style: GymTypography.meta.copyWith(
+                        color: t.textSecondary,
                       ),
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
@@ -147,7 +135,7 @@ class _TrainerModuleHeroState extends State<TrainerModuleHero>
                 Tooltip(
                   message: 'به‌روزرسانی',
                   child: Material(
-                    color: p.surfaceElevated,
+                    color: t.surface,
                     borderRadius: BorderRadius.circular(10),
                     child: InkWell(
                       onTap: _triggerRefresh,
@@ -155,17 +143,17 @@ class _TrainerModuleHeroState extends State<TrainerModuleHero>
                       child: DecoratedBox(
                         decoration: BoxDecoration(
                           borderRadius: BorderRadius.circular(10),
-                          border: Border.all(color: p.border),
+                          border: Border.all(color: t.border),
                         ),
                         child: SizedBox(
-                          width: 36,
-                          height: 36,
+                          width: 38,
+                          height: 38,
                           child: RotationTransition(
                             turns: _spinController,
                             child: Icon(
                               LucideIcons.refreshCw,
                               size: 16,
-                              color: p.textSecondary,
+                              color: t.textSecondary,
                             ),
                           ),
                         ),
@@ -176,44 +164,40 @@ class _TrainerModuleHeroState extends State<TrainerModuleHero>
               ],
               if (!isCompact && widget.primaryAction != null) ...[
                 const SizedBox(width: 8),
-                _buildPrimaryButton(p, widget.primaryAction!),
+                _buildPrimaryButton(t, widget.primaryAction!),
               ],
             ],
           ),
           if (isCompact && widget.primaryAction != null) ...[
-            const SizedBox(height: 11),
-            _buildPrimaryButton(p, widget.primaryAction!, fullWidth: true),
+            const SizedBox(height: 12),
+            _buildPrimaryButton(t, widget.primaryAction!, fullWidth: true),
           ],
+          const SizedBox(height: 10),
+          Divider(height: 1, color: t.borderSubtle),
         ],
       ),
     );
   }
 
   Widget _buildPrimaryButton(
-    TrainerConsolePalette p,
+    GymTokens t,
     TrainerHeroAction action, {
     bool fullWidth = false,
   }) {
     final btn = FilledButton.icon(
       onPressed: action.onPressed,
       style: FilledButton.styleFrom(
-        backgroundColor: p.accent,
-        foregroundColor: p.onAccent,
+        backgroundColor: t.accent,
+        foregroundColor: t.onAccent,
         elevation: 0,
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(11),
         ),
+        textStyle: GymTypography.metaStrong,
       ),
       icon: Icon(action.icon, size: 16),
-      label: Text(
-        action.label,
-        style: const TextStyle(
-          fontFamily: AppTheme.fontFamily,
-          fontSize: 12.5,
-          fontWeight: FontWeight.w800,
-        ),
-      ),
+      label: Text(action.label),
     );
     return fullWidth ? SizedBox(width: double.infinity, child: btn) : btn;
   }

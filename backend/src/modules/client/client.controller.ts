@@ -24,7 +24,7 @@ export class ClientController {
   exercises(@Query() query: Record<string, string>) { return this.service.exercises(query); }
 
   @Get('foods')
-  catalogFoods(@Query() query: Record<string, string>) { return this.service.foods(query); }
+  catalogFoods(@CurrentUser('id') id: string, @Query() query: Record<string, string>) { return this.service.foods(query, id); }
 
   @Get('profiles')
   profiles(@CurrentUser('id') id: string, @Query() query: Record<string, string>) {
@@ -79,6 +79,11 @@ export class ClientController {
   @Delete('food-logs/:id')
   deleteFood(@CurrentUser('id') id: string, @Param('id') targetId: string) {
     return this.service.deleteDailyLog('food', id, targetId);
+  }
+
+  @Delete('food-logs')
+  deleteFoodByQuery(@CurrentUser('id') id: string, @Query() query: Record<string, string>) {
+    return this.service.deleteDailyLogByQuery('food', id, query);
   }
 
   @Get('workout-programs')

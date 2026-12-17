@@ -16,6 +16,8 @@ import 'package:gymaipro/core/lifecycle_observer.dart';
 import 'package:gymaipro/core/performance_monitor.dart';
 import 'package:gymaipro/core/web_interaction.dart';
 import 'package:gymaipro/debug/global_key_debugger.dart';
+import 'package:gymaipro/design_system/theme/gym_motion.dart';
+import 'package:gymaipro/design_system/theme/gym_tokens.dart';
 import 'package:gymaipro/payment/services/payment_deeplink_service.dart';
 import 'package:gymaipro/services/connectivity_service.dart';
 import 'package:gymaipro/services/backend_reachability_service.dart';
@@ -37,18 +39,15 @@ import 'package:provider/provider.dart';
 import 'package:responsive_framework/responsive_framework.dart';
 
 void main() {
-  runZonedGuarded(
-    () {
-      WidgetsFlutterBinding.ensureInitialized();
-      if (kIsWeb) {
-        usePathUrlStrategy();
-      }
-      configureImagePickerForPlatform();
-      AppErrorHandler.initialize();
-      runApp(const BootstrapApp());
-    },
-    AppErrorHandler.handleUncaughtError,
-  );
+  runZonedGuarded(() {
+    WidgetsFlutterBinding.ensureInitialized();
+    if (kIsWeb) {
+      usePathUrlStrategy();
+    }
+    configureImagePickerForPlatform();
+    AppErrorHandler.initialize();
+    runApp(const BootstrapApp());
+  }, AppErrorHandler.handleUncaughtError);
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -264,19 +263,31 @@ class _SplashScreenState extends State<_SplashScreen>
     with SingleTickerProviderStateMixin {
   late final AnimationController _fadeController;
   late final Animation<double> _fadeAnimation;
+  bool _fadeStarted = false;
 
   @override
   void initState() {
     super.initState();
-    // Subtle breathing opacity on the logo — not a spinner, just life
     _fadeController = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 2000),
-    )..repeat(reverse: true);
-
-    _fadeAnimation = Tween<double>(begin: 0.7, end: 1).animate(
-      CurvedAnimation(parent: _fadeController, curve: Curves.easeInOut),
+      duration: GymMotion.emphasizedDuration,
     );
+    _fadeAnimation = CurvedAnimation(
+      parent: _fadeController,
+      curve: GymMotion.curve,
+    );
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_fadeStarted) return;
+    _fadeStarted = true;
+    if (GymMotion.reduceMotion(context)) {
+      _fadeController.value = 1;
+    } else {
+      _fadeController.forward();
+    }
   }
 
   @override
@@ -318,7 +329,7 @@ class _SplashScreenState extends State<_SplashScreen>
     return Directionality(
       textDirection: TextDirection.rtl,
       child: Scaffold(
-        backgroundColor: const Color(0xFF0A0A0A),
+        backgroundColor: GymTokens.dark.bg,
         body: SafeArea(
           child: Center(
             child: Padding(
@@ -338,7 +349,10 @@ class _SplashScreenState extends State<_SplashScreen>
                   const SizedBox(height: 48),
                   AnimatedOpacity(
                     opacity: isFailed ? 0 : 1,
-                    duration: const Duration(milliseconds: 300),
+                    duration: GymMotion.durationOf(
+                      context,
+                      GymMotion.emphasizedDuration,
+                    ),
                     child: SizedBox(
                       width: 56,
                       child: ClipRRect(
@@ -590,91 +604,126 @@ class _MyAppState extends State<MyApp> {
           create: (_) => NotificationProvider(),
         ),
       ],
-      child: ScreenUtilInit(
-        designSize: const Size(375, 812),
-        minTextAdapt: true,
-        splitScreenMode: true,
-        useInheritedMediaQuery: true,
-        builder: (context, child) {
-          return Consumer<ThemeProvider>(
-            builder: (context, themeProvider, _) {
-              return MaterialApp(
-                title: 'GymAI Pro',
-                debugShowCheckedModeBanner: false,
-                scrollBehavior: WebInteraction.scrollBehavior,
-                navigatorKey: appNavigatorKey,
-                locale: const Locale('fa'),
-                builder: (context, child) {
-                  final isDark =
-                      Theme.of(context).brightness == Brightness.dark;
-                  // Cap system text scaling to 1.2 so huge device fonts don't
-                  // break fixed-height layouts or clip text silently.
-                  final mq = MediaQuery.of(context);
-                  final cappedScaler = mq.textScaler.clamp(maxScaleFactor: 1.2);
-                  return AnnotatedRegion<SystemUiOverlayStyle>(
-                    value: AppTheme.systemOverlayStyleFor(
-                      isDark ? Brightness.dark : Brightness.light,
-                    ),
-                    child: MediaQuery(
-                      data: mq.copyWith(textScaler: cappedScaler),
-                      child: ResponsiveBreakpoints.builder(
-                      breakpoints: const [
-                        Breakpoint(start: 0, end: 450, name: MOBILE),
-                        Breakpoint(start: 451, end: 800, name: TABLET),
-                        Breakpoint(start: 801, end: 1200, name: DESKTOP),
-                        Breakpoint(
-                          start: 1201,
-                          end: double.infinity,
-                          name: '4K',
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final w = constraints.maxWidth;
+          final h = constraints.maxHeight;
+          final adaptiveDesignSize = (w > 600 && h > 0)
+              ? Size(w, h)
+              : const Size(375, 812);
+          return ScreenUtilInit(
+            designSize: adaptiveDesignSize,
+            minTextAdapt: true,
+            splitScreenMode: true,
+            useInheritedMediaQuery: true,
+            builder: (context, child) {
+              return Consumer<ThemeProvider>(
+                builder: (context, themeProvider, _) {
+                  return MaterialApp(
+                    title: 'GymAI Pro',
+                    debugShowCheckedModeBanner: false,
+                    scrollBehavior: WebInteraction.scrollBehavior,
+                    navigatorKey: appNavigatorKey,
+                    locale: const Locale('fa'),
+                    builder: (context, child) {
+                      final isDark =
+                          Theme.of(context).brightness == Brightness.dark;
+                      // Clamp system text scaling cleanly so layouts stay intact
+                      // while remaining accessible.
+                      final mq = MediaQuery.of(context);
+                      final cappedScaler = mq.textScaler.clamp(
+                        minScaleFactor: 0.9,
+                        maxScaleFactor: 1.3,
+                      );
+                      return AnnotatedRegion<SystemUiOverlayStyle>(
+                        value: AppTheme.systemOverlayStyleFor(
+                          isDark ? Brightness.dark : Brightness.light,
                         ),
-                      ],
-                      child: Container(
-                        color: isDark
-                            ? AppTheme.darkBackgroundColor
-                            : AppTheme.lightBackgroundColor,
-                        child: AppUpdateCoordinator(
-                          child: Stack(
-                            children: [
-                              SafeArea(
-                                top: false,
-                                child: Directionality(
-                                  textDirection: TextDirection.rtl,
-                                  child: child ??
-                                      const Scaffold(
-                                        body: SizedBox.expand(),
+                        child: MediaQuery(
+                          data: mq.copyWith(textScaler: cappedScaler),
+                          child: ResponsiveBreakpoints.builder(
+                            breakpoints: const [
+                              Breakpoint(start: 0, end: 450, name: MOBILE),
+                              Breakpoint(start: 451, end: 800, name: TABLET),
+                              Breakpoint(start: 801, end: 1200, name: DESKTOP),
+                              Breakpoint(
+                                start: 1201,
+                                end: double.infinity,
+                                name: '4K',
+                              ),
+                            ],
+                            child: ColoredBox(
+                              color: isDark
+                                  ? AppTheme.darkBackgroundColor
+                                  : AppTheme.lightBackgroundColor,
+                              child: AppUpdateCoordinator(
+                                child: Stack(
+                                  children: [
+                                    SafeArea(
+                                      top: false,
+                                      child: Directionality(
+                                        textDirection: TextDirection.rtl,
+                                        child:
+                                            child ??
+                                            const Scaffold(
+                                              body: SizedBox.expand(),
+                                            ),
                                       ),
+                                    ),
+                                    Positioned(
+                                      top: 0,
+                                      left: 0,
+                                      right: 0,
+                                      child: SafeArea(
+                                        bottom: false,
+                                        child: Align(
+                                          alignment: Alignment.topCenter,
+                                          child: ConstrainedBox(
+                                            constraints: const BoxConstraints(
+                                              maxWidth: 560,
+                                            ),
+                                            child: const Column(
+                                              mainAxisSize: MainAxisSize.min,
+                                              children: [
+                                                OfflineBanner(),
+                                                VpnWarningBanner(),
+                                              ],
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                    const IosPwaInstallBanner(),
+                                  ],
                                 ),
                               ),
-                              const OfflineBanner(),
-                              const VpnWarningBanner(),
-                              const IosPwaInstallBanner(),
-                            ],
+                            ),
                           ),
                         ),
-                      ),
-                    ),
-                  ),
-                );
+                      );
+                    },
+                    localizationsDelegates: const [
+                      GlobalMaterialLocalizations.delegate,
+                      GlobalWidgetsLocalizations.delegate,
+                      GlobalCupertinoLocalizations.delegate,
+                    ],
+                    supportedLocales: const [Locale('fa'), Locale('en')],
+                    theme: AppTheme.lightTheme,
+                    darkTheme: AppTheme.darkTheme,
+                    themeMode: themeProvider.themeMode,
+                    onGenerateRoute: RouteService.generateRoute,
+                    // فقط یک مسیر اولیه بساز (نه استکِ پیش‌فرضِ «/»+«/main»)؛
+                    // در غیر این‌صورت MainNavigationScreen دوبار ساخته می‌شود و همهٔ
+                    // درخواست‌های شبکه (موزیک، تمرین، مربی، ویدیو) دوبار اجرا می‌شوند.
+                    onGenerateInitialRoutes: (initialRouteName) =>
+                        <Route<dynamic>>[
+                          RouteService.generateRoute(
+                            RouteSettings(name: initialRouteName),
+                          ),
+                        ],
+                    initialRoute: widget.initialRoute,
+                  );
                 },
-                localizationsDelegates: const [
-                  GlobalMaterialLocalizations.delegate,
-                  GlobalWidgetsLocalizations.delegate,
-                  GlobalCupertinoLocalizations.delegate,
-                ],
-                supportedLocales: const [Locale('fa'), Locale('en')],
-                theme: AppTheme.lightTheme,
-                darkTheme: AppTheme.darkTheme,
-                themeMode: themeProvider.themeMode,
-                onGenerateRoute: RouteService.generateRoute,
-                // فقط یک مسیر اولیه بساز (نه استکِ پیش‌فرضِ «/»+«/main»)؛
-                // در غیر این‌صورت MainNavigationScreen دوبار ساخته می‌شود و همهٔ
-                // درخواست‌های شبکه (موزیک، تمرین، مربی، ویدیو) دوبار اجرا می‌شوند.
-                onGenerateInitialRoutes: (initialRouteName) => <Route<dynamic>>[
-                  RouteService.generateRoute(
-                    RouteSettings(name: initialRouteName),
-                  ),
-                ],
-                initialRoute: widget.initialRoute,
               );
             },
           );

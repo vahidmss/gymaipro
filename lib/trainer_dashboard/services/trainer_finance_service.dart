@@ -15,31 +15,6 @@ class TrainerFinanceService {
 
   static const _paidStatuses = {'paid', 'active', 'completed'};
 
-  /// موجودی قابل مشاهده مربی (فقط پس از ارسال برنامه + پایان فرصت ادیت)
-  Future<Map<String, dynamic>> getTrainerBalances(String trainerId) async {
-    try {
-      final visible = await _escrowService.getTrainerVisibleBalances(trainerId);
-      return {
-        'available': visible['withdrawable'] as int? ?? 0,
-        'onHold': visible['onHold'] as int? ?? 0,
-        'frozen': visible['frozen'] as int? ?? 0,
-        'total': visible['total'] as int? ?? 0,
-        'withdrawable': visible['withdrawable'] as int? ?? 0,
-        'pendingProgram': visible['pendingProgram'] as int? ?? 0,
-        'pendingProgramCount': visible['pendingProgramCount'] as int? ?? 0,
-        'inEditWindow': visible['inEditWindow'] as int? ?? 0,
-        'inEditWindowCount': visible['inEditWindowCount'] as int? ?? 0,
-        'pendingPayouts': visible['pendingPayouts'] as int? ?? 0,
-        'holdDays': visible['holdDays'] as int? ?? 3,
-        'editWindowDays': visible['editWindowDays'] as int? ?? 3,
-        'commissionPercentage':
-            (visible['commissionPercentage'] as num?)?.toDouble() ?? 0.0,
-      };
-    } catch (_) {
-      return _emptyBalances();
-    }
-  }
-
   Map<String, dynamic> _emptyBalances() => {
         'available': 0,
         'onHold': 0,
@@ -121,22 +96,6 @@ class TrainerFinanceService {
       'commissionPercentage':
           (visible['commissionPercentage'] as num?)?.toDouble() ?? 0.0,
     };
-  }
-
-  /// درآمدهای اخیر قابل مشاهده برای مربی
-  Future<List<Map<String, dynamic>>> getRecentEarnings(
-    String trainerId, {
-    int limit = 25,
-  }) async {
-    try {
-      final visible = await _escrowService.getTrainerVisibleBalances(trainerId);
-      final list =
-          (visible['visibleEarnings'] as List?)?.cast<Map<String, dynamic>>() ??
-          [];
-      return list.take(limit).toList();
-    } catch (_) {
-      return [];
-    }
   }
 
   /// آمار کامل مربی

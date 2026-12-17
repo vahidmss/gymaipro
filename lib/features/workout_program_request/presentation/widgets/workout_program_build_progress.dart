@@ -1,12 +1,12 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:flutter_screenutil/flutter_screenutil.dart';
-import 'package:gymaipro/design_system/theme/gym_theme_context.dart';
-import 'package:gymaipro/theme/app_theme.dart';
+import 'package:gymaipro/design_system/theme/gym_motion.dart';
+import 'package:gymaipro/design_system/theme/gym_tokens.dart';
+import 'package:gymaipro/design_system/theme/gym_typography.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
-/// نیم‌صفحهٔ وضعیت ساخت برنامه با پیام‌های مرحله‌ای (مثل نسخه قدیمی).
+/// نیم‌صفحه وضعیت ساخت برنامه تمرینی با پیشرفت مرحله‌ای قطعی و بدون انیمیشن چرخه‌ای.
 class WorkoutProgramBuildProgress extends StatefulWidget {
   const WorkoutProgramBuildProgress({
     required this.status,
@@ -26,29 +26,25 @@ class WorkoutProgramBuildProgress extends StatefulWidget {
 }
 
 class _WorkoutProgramBuildProgressState
-    extends State<WorkoutProgramBuildProgress>
-    with SingleTickerProviderStateMixin {
+    extends State<WorkoutProgramBuildProgress> {
   static const List<String> _stages = <String>[
-    'در حال جمع‌آوری اطلاعات تو…',
-    'تحلیل هدف، تجهیزات و سطح تجربه…',
-    'طراحی جلسات تمرینی شخصی‌سازی‌شده…',
-    'انتخاب حرکات مناسب برای تو…',
-    'تنظیم ست‌ها و ترتیب تمرین…',
-    'داره برنامه نهایی آماده می‌شه…',
+    'در حال جمع‌آوری اطلاعات شما...',
+    'تحلیل هدف، تجهیزات و سطح تجربه...',
+    'طراحی جلسات تمرینی اختصاصی...',
+    'انتخاب حرکات متناسب با شرایط شما...',
+    'تنظیم ست‌ها و ترتیب تمرین...',
+    'آماده‌سازی نسخه نهایی برنامه...',
   ];
 
-  late final AnimationController _pulse;
   int _stageIndex = 0;
   Timer? _timer;
 
   @override
   void initState() {
     super.initState();
-    _pulse = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 1400),
-    )..repeat(reverse: true);
-    _startStageRotation();
+    if (widget.status == 'building') {
+      _startStageRotation();
+    }
   }
 
   @override
@@ -77,19 +73,41 @@ class _WorkoutProgramBuildProgressState
   @override
   void dispose() {
     _timer?.cancel();
-    _pulse.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
+    final t = context.tokens;
+    final reducedMotion = GymMotion.reduceMotion(context);
     final isBuilding = widget.status == 'building';
     final isError = widget.status == 'error';
+    final stageClamped = _stageIndex.clamp(0, _stages.length - 1);
+    final progressValue = isBuilding
+        ? ((stageClamped + 1) / _stages.length).clamp(0.15, 0.94)
+        : 1.0;
+
     final message = isError
         ? (widget.error ?? 'ساخت برنامه ممکن نشد.')
         : isBuilding
-        ? _stages[_stageIndex.clamp(0, _stages.length - 1)]
-        : 'برنامه تمرینی‌ات آماده‌ست!';
+        ? _stages[stageClamped]
+        : 'برنامه تمرینی شما آماده است.';
+
+    final iconBg = isError
+        ? t.danger.bg
+        : isBuilding
+        ? t.accentSoft
+        : t.success.bg;
+    final iconBorder = isError
+        ? t.danger.border
+        : isBuilding
+        ? t.accentBorder
+        : t.success.border;
+    final iconColor = isError
+        ? t.danger.fg
+        : isBuilding
+        ? t.inkAccent
+        : t.success.fg;
 
     return Material(
       color: Colors.black.withValues(alpha: 0.45),
@@ -98,147 +116,118 @@ class _WorkoutProgramBuildProgressState
         child: Container(
           width: double.infinity,
           constraints: BoxConstraints(
+            maxWidth: 520,
             maxHeight: MediaQuery.sizeOf(context).height * 0.52,
           ),
           decoration: BoxDecoration(
-            color: context.gymCard,
-            borderRadius: BorderRadius.vertical(top: Radius.circular(28.r)),
-            border: Border.all(
-              color: context.gymPrimary.withValues(alpha: 0.28),
-            ),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withValues(alpha: 0.22),
-                blurRadius: 28,
-                offset: const Offset(0, -10),
-              ),
-            ],
+            color: t.surface,
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+            border: Border(top: BorderSide(color: t.border)),
           ),
           child: SafeArea(
             top: false,
             child: Padding(
-              padding: EdgeInsets.fromLTRB(24.w, 18.h, 24.w, 24.h),
+              padding: const EdgeInsets.fromLTRB(24, 14, 24, 24),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Container(
-                    width: 42.w,
-                    height: 4.h,
+                    width: 40,
+                    height: 4,
                     decoration: BoxDecoration(
-                      color: context.gymTextSecondary.withValues(alpha: 0.35),
-                      borderRadius: BorderRadius.circular(2.r),
+                      color: t.border,
+                      borderRadius: BorderRadius.circular(2),
                     ),
                   ),
-                  SizedBox(height: 22.h),
-                  AnimatedBuilder(
-                    animation: _pulse,
-                    builder: (context, child) {
-                      final scale = isBuilding
-                          ? 0.94 + (_pulse.value * 0.08)
-                          : 1.0;
-                      return Transform.scale(scale: scale, child: child);
-                    },
-                    child: Container(
-                      width: 88.w,
-                      height: 88.w,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        gradient: LinearGradient(
-                          begin: Alignment.topLeft,
-                          end: Alignment.bottomRight,
-                          colors: isError
-                              ? [
-                                  Colors.red.shade400,
-                                  Colors.red.shade700,
-                                ]
-                              : [
-                                  AppTheme.goldColor,
-                                  context.gymPrimary,
-                                ],
-                        ),
-                        boxShadow: [
-                          BoxShadow(
-                            color: (isError ? Colors.red : AppTheme.goldColor)
-                                .withValues(alpha: 0.35),
-                            blurRadius: 18,
-                            offset: const Offset(0, 8),
-                          ),
-                        ],
-                      ),
-                      child: Icon(
-                        isError
-                            ? LucideIcons.circleAlert
-                            : isBuilding
-                            ? LucideIcons.bot
-                            : LucideIcons.circleCheck,
-                        color: Colors.white,
-                        size: 40.sp,
-                      ),
+                  const SizedBox(height: 22),
+                  Container(
+                    width: 64,
+                    height: 64,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: iconBg,
+                      border: Border.all(color: iconBorder),
+                    ),
+                    child: Icon(
+                      isError
+                          ? LucideIcons.circleAlert
+                          : isBuilding
+                          ? LucideIcons.sparkles
+                          : LucideIcons.circleCheck,
+                      color: iconColor,
+                      size: 28,
                     ),
                   ),
-                  SizedBox(height: 20.h),
+                  const SizedBox(height: 18),
                   Text(
                     isError
-                        ? 'یه مشکلی پیش اومد'
+                        ? 'ساخت برنامه متوقف شد'
                         : isBuilding
-                        ? 'جیم‌آی داره برات برنامه می‌سازه'
-                        : 'آماده شد',
+                        ? 'در حال طراحی برنامه تمرینی شما'
+                        : 'برنامه آماده شد',
                     textAlign: TextAlign.center,
-                    style: context.gymTextStyle(
-                      fontSize: 18,
-                      fontWeight: FontWeight.w800,
-                      color: context.gymTextPrimary,
-                    ),
+                    style: GymTypography.heading.copyWith(color: t.textPrimary),
                   ),
-                  SizedBox(height: 12.h),
+                  const SizedBox(height: 10),
                   AnimatedSwitcher(
-                    duration: const Duration(milliseconds: 420),
+                    duration: reducedMotion
+                        ? Duration.zero
+                        : GymMotion.standardDuration,
+                    switchInCurve: GymMotion.curve,
+                    switchOutCurve: GymMotion.curve,
                     child: Text(
                       message,
                       key: ValueKey<String>(message),
                       textAlign: TextAlign.center,
-                      style: context.gymTextStyle(
-                        fontSize: 14.5,
-                        height: 1.6,
-                        color: context.gymTextSecondary,
+                      style: GymTypography.body.copyWith(
+                        color: t.textSecondary,
                       ),
                     ),
                   ),
-                  SizedBox(height: 22.h),
+                  const SizedBox(height: 20),
                   if (isBuilding) ...[
                     ClipRRect(
                       borderRadius: BorderRadius.circular(999),
-                      child: LinearProgressIndicator(
-                        minHeight: 6.h,
-                        backgroundColor: context.gymPrimary.withValues(
-                          alpha: 0.12,
-                        ),
-                        color: AppTheme.goldColor,
+                      child: TweenAnimationBuilder<double>(
+                        tween: Tween<double>(end: progressValue),
+                        duration: reducedMotion
+                            ? Duration.zero
+                            : GymMotion.emphasizedDuration,
+                        curve: GymMotion.curve,
+                        builder: (context, value, _) {
+                          return LinearProgressIndicator(
+                            value: value,
+                            minHeight: 6,
+                            backgroundColor: t.neutralFill,
+                            valueColor: AlwaysStoppedAnimation<Color>(t.accent),
+                          );
+                        },
                       ),
                     ),
-                    SizedBox(height: 14.h),
+                    const SizedBox(height: 12),
                     Text(
-                      'ممکنه کمی طول بکشه — صفحه رو نبند.',
+                      'ممکن است چند لحظه زمان ببرد. لطفاً این صفحه را نبندید.',
                       textAlign: TextAlign.center,
-                      style: context.gymTextStyle(
-                        fontSize: 12,
-                        color: context.gymTextTertiary,
+                      style: GymTypography.meta.copyWith(
+                        color: t.textSecondary,
                       ),
                     ),
                   ] else if (isError) ...[
                     SizedBox(
                       width: double.infinity,
-                      child: ElevatedButton(
+                      height: 48,
+                      child: FilledButton(
                         onPressed: widget.onDismissError,
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: context.gymPrimary,
-                          foregroundColor: Colors.white,
-                          padding: EdgeInsets.symmetric(vertical: 12.h),
+                        style: FilledButton.styleFrom(
+                          backgroundColor: t.accent,
+                          foregroundColor: t.onAccent,
+                          elevation: 0,
                           shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(12.r),
+                            borderRadius: BorderRadius.circular(12),
                           ),
+                          textStyle: GymTypography.control,
                         ),
-                        child: const Text('باشه'),
+                        child: const Text('متوجه شدم'),
                       ),
                     ),
                   ],

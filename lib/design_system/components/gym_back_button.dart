@@ -1,13 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:gymaipro/design_system/icons/gym_icons.dart';
-import 'package:gymaipro/design_system/theme/gym_theme_context.dart';
+import 'package:gymaipro/design_system/theme/gym_tokens.dart';
 
 /// RTL back control for AppBars / overlays.
 ///
 /// Safari / iOS PWA system-back is unreliable for Flutter web routes, so
 /// every pushed page should expose an in-app back affordance.
 class GymBackButton extends StatelessWidget {
-  const GymBackButton({
+  const new({
     super.key,
     this.onPressed,
     this.color,
@@ -28,13 +28,13 @@ class GymBackButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final t = context.tokens;
+
     return IconButton(
       tooltip: tooltip,
+      constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
       onPressed: onPressed ?? () => Navigator.of(context).maybePop(),
-      icon: Icon(
-        GymIcons.back,
-        color: color ?? context.gymTextPrimary,
-      ),
+      icon: Icon(GymIcons.back, color: color ?? t.textPrimary),
     );
   }
 }

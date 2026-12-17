@@ -4,9 +4,16 @@ import {
   HttpException,
   HttpStatus,
   Injectable,
+  Optional,
   SetMetadata,
 } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { Reflector } from '@nestjs/core';
+import {
+  isDebugAccountPhone,
+  isLoopbackAddress,
+  localDebugAccountsEnabled,
+} from '../../modules/auth/debug-accounts';
 
 export const RATE_LIMIT_KEY = 'rate_limit_rule';
 
@@ -36,7 +43,10 @@ export class RateLimitGuard implements CanActivate {
   private readonly maxBuckets = 50_000;
   private readonly defaultRule: RateLimitRule = { limit: 120, windowSeconds: 60 };
 
-  constructor(private readonly reflector: Reflector) {}
+  constructor(
+    private readonly reflector: Reflector,
+    @Optional() private readonly configService?: ConfigService,
+  ) {}
 
   canActivate(context: ExecutionContext): boolean {
     if (context.getType() !== 'http') return true;
@@ -44,6 +54,9 @@ export class RateLimitGuard implements CanActivate {
 
     const req = context.switchToHttp().getRequest();
     const res = context.switchToHttp().getResponse();
+    const ip = this.extractClientIp(req);
+    if (this.isLocalDebugAuthBypass(req, ip)) return true;
+
     const rule =
       this.reflector.getAllAndOverride<RateLimitRule>(RATE_LIMIT_KEY, [
         context.getHandler(),
@@ -52,7 +65,6 @@ export class RateLimitGuard implements CanActivate {
 
     const now = Date.now();
     const windowMs = rule.windowSeconds * 1000;
-    const ip = this.extractClientIp(req);
     const routeKey = `${req.method}:${req.route?.path || req.path || 'unknown'}`;
 
     const keys = [`ip:${ip}:${routeKey}`];
@@ -97,6 +109,33 @@ export class RateLimitGuard implements CanActivate {
       return req.ip.trim();
     }
     return String(req.socket?.remoteAddress || 'unknown');
+  }
+
+  private isLocalDebugAuthBypass(req: any, ip: string): boolean {
+    if (!this.configService || !localDebugAccountsEnabled(this.configService)) {
+      return false;
+    }
+    if (!isLoopbackAddress(ip)) return false;
+    const path = String(req.route?.path || req.path || '');
+    if (path.endsWith('/development-status') || path === 'development-status') {
+      return true;
+    }
+    if (
+      (path.endsWith('/check-user') || path === 'check-user') &&
+      isDebugAccountPhone(req.query?.phone)
+    ) {
+      return true;
+    }
+    if (
+      (path.endsWith('/send-otp') ||
+        path === 'send-otp' ||
+        path.endsWith('/verify-otp') ||
+        path === 'verify-otp') &&
+      isDebugAccountPhone(req.body?.phone)
+    ) {
+      return true;
+    }
+    return false;
   }
 
   private consume(key: string, limit: number, windowMs: number, now: number) {

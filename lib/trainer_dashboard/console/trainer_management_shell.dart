@@ -319,7 +319,7 @@ class TrainerManagementShell extends StatelessWidget {
           const SizedBox(width: 4),
         ],
         bottom: PreferredSize(
-          preferredSize: const Size.fromHeight(46),
+          preferredSize: const Size.fromHeight(42),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -342,19 +342,13 @@ class TrainerManagementShell extends StatelessWidget {
           onSelectSection(s);
         },
         trainer: trainer,
-        onPreviewPublicProfile: onPreviewPublicProfile == null
-            ? null
-            : () {
-                Navigator.of(context).pop();
-                onPreviewPublicProfile!();
-              },
       ),
       body: scopedBody,
     );
   }
 }
 
-class _MobileQuickNavStrip extends StatelessWidget {
+class _MobileQuickNavStrip extends StatefulWidget {
   const _MobileQuickNavStrip({
     required this.destinations,
     required this.activeSection,
@@ -366,27 +360,64 @@ class _MobileQuickNavStrip extends StatelessWidget {
   final ValueChanged<TrainerConsoleSection> onSelectSection;
 
   @override
+  State<_MobileQuickNavStrip> createState() => _MobileQuickNavStripState();
+}
+
+class _MobileQuickNavStripState extends State<_MobileQuickNavStrip> {
+  final ScrollController _scrollCtrl = ScrollController();
+
+  @override
+  void didUpdateWidget(covariant _MobileQuickNavStrip oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.activeSection != widget.activeSection) {
+      _scrollToActive();
+    }
+  }
+
+  void _scrollToActive() {
+    if (!_scrollCtrl.hasClients) return;
+    final idx = widget.destinations.indexWhere(
+      (d) => d.section == widget.activeSection,
+    );
+    if (idx < 0) return;
+    final maxScroll = _scrollCtrl.position.maxScrollExtent;
+    final target = (idx * 96.0 - 48.0).clamp(0.0, maxScroll);
+    _scrollCtrl.animateTo(
+      target,
+      duration: const Duration(milliseconds: 220),
+      curve: Curves.easeOutCubic,
+    );
+  }
+
+  @override
+  void dispose() {
+    _scrollCtrl.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
     final p = TrainerConsolePalette.of(context);
     return SizedBox(
-      height: 44,
+      height: 40,
       child: ListView.separated(
+        controller: _scrollCtrl,
         scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-        itemCount: destinations.length,
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+        itemCount: widget.destinations.length,
         separatorBuilder: (_, __) => const SizedBox(width: 6),
         itemBuilder: (context, index) {
-          final dest = destinations[index];
-          final selected = dest.section == activeSection;
+          final dest = widget.destinations[index];
+          final selected = dest.section == widget.activeSection;
           return Material(
             color: Colors.transparent,
             borderRadius: BorderRadius.circular(10),
             child: InkWell(
-              onTap: () => onSelectSection(dest.section),
+              onTap: () => widget.onSelectSection(dest.section),
               borderRadius: BorderRadius.circular(10),
               child: AnimatedContainer(
                 duration: const Duration(milliseconds: 160),
-                padding: const EdgeInsets.symmetric(horizontal: 10),
+                padding: const EdgeInsets.symmetric(horizontal: 9),
                 decoration: BoxDecoration(
                   color: selected ? p.accentSoft : Colors.transparent,
                   borderRadius: BorderRadius.circular(10),
@@ -399,10 +430,10 @@ class _MobileQuickNavStrip extends StatelessWidget {
                   children: [
                     Icon(
                       dest.icon,
-                      size: 14,
+                      size: 13.5,
                       color: selected ? p.accent : p.textSecondary,
                     ),
-                    const SizedBox(width: 6),
+                    const SizedBox(width: 5),
                     Text(
                       dest.label,
                       style: TextStyle(
@@ -476,13 +507,17 @@ class _DesktopTopBar extends StatelessWidget {
             children: [
               Icon(current.icon, size: 18, color: p.accent),
               const SizedBox(width: 10),
-              Text(
-                current.label,
-                style: TextStyle(
-                  fontFamily: AppTheme.fontFamily,
-                  fontSize: 15.5,
-                  fontWeight: FontWeight.w800,
-                  color: p.textPrimary,
+              Flexible(
+                child: Text(
+                  current.label,
+                  style: TextStyle(
+                    fontFamily: AppTheme.fontFamily,
+                    fontSize: 15.5,
+                    fontWeight: FontWeight.w800,
+                    color: p.textPrimary,
+                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                 ),
               ),
               const Spacer(),
@@ -626,14 +661,12 @@ class _TrainerDrawer extends StatelessWidget {
     required this.activeSection,
     required this.onSelectSection,
     this.trainer,
-    this.onPreviewPublicProfile,
   });
 
   final List<TrainerNavDestination> destinations;
   final TrainerConsoleSection activeSection;
   final ValueChanged<TrainerConsoleSection> onSelectSection;
   final TrainerIdentityBrief? trainer;
-  final VoidCallback? onPreviewPublicProfile;
 
   @override
   Widget build(BuildContext context) {
@@ -658,35 +691,6 @@ class _TrainerDrawer extends StatelessWidget {
                 ),
               ),
             ),
-            if (onPreviewPublicProfile != null) ...[
-              Divider(height: 1, color: p.borderSubtle),
-              Padding(
-                padding: const EdgeInsets.all(12),
-                child: SizedBox(
-                  width: double.infinity,
-                  child: OutlinedButton.icon(
-                    onPressed: onPreviewPublicProfile,
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: p.accent,
-                      side: BorderSide(color: p.accentBorder),
-                      padding: const EdgeInsets.symmetric(vertical: 11),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(11),
-                      ),
-                    ),
-                    icon: const Icon(LucideIcons.eye, size: 16),
-                    label: const Text(
-                      'مشاهده صفحه عمومی من',
-                      style: TextStyle(
-                        fontFamily: AppTheme.fontFamily,
-                        fontSize: 12.5,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ],
           ],
         ),
       ),
@@ -834,10 +838,50 @@ List<Widget> _buildGroupedNavItems({
                   ),
                   child: collapsed
                       ? Center(
-                          child: Icon(
-                            dest.icon,
-                            size: 19,
-                            color: selected ? p.accent : p.textSecondary,
+                          child: Stack(
+                            clipBehavior: Clip.none,
+                            children: [
+                              Icon(
+                                dest.icon,
+                                size: 19,
+                                color: selected ? p.accent : p.textSecondary,
+                              ),
+                              if (dest.badgeCount > 0)
+                                Positioned(
+                                  top: -4,
+                                  right: -6,
+                                  child: DecoratedBox(
+                                    decoration: BoxDecoration(
+                                      color: p.tone(dest.badgeTone).fg,
+                                      borderRadius: BorderRadius.circular(99),
+                                      border: Border.all(
+                                        color: p.chrome,
+                                        width: 1.5,
+                                      ),
+                                    ),
+                                    child: Padding(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 4,
+                                        vertical: 1,
+                                      ),
+                                      child: Text(
+                                        dest.badgeCount > 9
+                                            ? '+۹'
+                                            : TrainerConsoleFormat.count(
+                                                dest.badgeCount,
+                                              ),
+                                        style: const TextStyle(
+                                          fontFamily: AppTheme.fontFamily,
+                                          fontSize: 8.5,
+                                          fontWeight: FontWeight.w800,
+                                          color: Colors.white,
+                                          height: 1.1,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                            ],
                           ),
                         )
                       : Row(

@@ -3,6 +3,7 @@ import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:gymaipro/features/product_experience/domain/workout_exercise_coach_feedback.dart';
 import 'package:gymaipro/features/product_experience/presentation/workout_exercise_coach_feedback_card.dart';
 import 'package:gymaipro/models/exercise.dart';
+import 'package:gymaipro/my_club/models/athlete_hub_models.dart';
 import 'package:gymaipro/theme/app_theme.dart';
 import 'package:gymaipro/workout_log/models/previous_exercise_performance.dart';
 import 'package:gymaipro/workout_log/widgets/workout_log_colors.dart';
@@ -29,6 +30,12 @@ class ExerciseCard extends StatelessWidget {
     this.compact = false,
     this.onDismissKeyboard,
     this.numpad,
+    this.historicalPrs = const <int, ExercisePrRecord>{},
+    this.setTypesByExercise = const <String, List<String>>{},
+    this.exerciseNotes = const <String, String>{},
+    this.onCycleSetType,
+    this.onEditNote,
+    this.onAddSet,
     super.key,
   });
 
@@ -51,6 +58,13 @@ class ExerciseCard extends StatelessWidget {
   final bool compact;
   final VoidCallback? onDismissKeyboard;
   final WorkoutSetNumpadController? numpad;
+  final Map<int, ExercisePrRecord> historicalPrs;
+  final Map<String, List<String>> setTypesByExercise;
+  final Map<String, String> exerciseNotes;
+  final void Function(String exerciseId, int setIndex)? onCycleSetType;
+  final void Function(String exerciseId, String exerciseName, String? currentNote)?
+  onEditNote;
+  final void Function(NormalExercise exercise)? onAddSet;
 
   @override
   Widget build(BuildContext context) {
@@ -114,7 +128,18 @@ class ExerciseCard extends StatelessWidget {
         : (!isCollapsed
               ? 'در حال ثبت · $completedSets/$totalSets'
               : '$completedSets/$totalSets');
-    final note = exercise.note?.trim();
+    final note = (exerciseNotes[exerciseId] ?? exercise.note)?.trim();
+    final histPr = historicalPrs[exercise.exerciseId];
+    var bestSession1Rm = 0.0;
+    for (var i = 0; i < controllers.length; i++) {
+      if (i >= savedStatus.length || !savedStatus[i]) continue;
+      final w = double.tryParse(controllers[i]['weight']?.text.trim() ?? '') ?? 0;
+      final r = int.tryParse(controllers[i]['reps']?.text.trim() ?? '') ?? 0;
+      final est = ExercisePrRecord.estimateEpley1Rm(w, r);
+      if (est > bestSession1Rm) bestSession1Rm = est;
+    }
+    final isNewPr = histPr != null && bestSession1Rm > histPr.best1RmKg + 0.05;
+    final setTypes = setTypesByExercise[exerciseId] ?? const <String>[];
 
     return _shell(
       context: context,
@@ -141,13 +166,61 @@ class ExerciseCard extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(
-                          name,
-                          style: WorkoutLogTypography.exerciseTitle(
-                            context,
-                          ).copyWith(fontSize: 15.sp, height: 1.25),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
+                        Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                name,
+                                style: WorkoutLogTypography.exerciseTitle(
+                                  context,
+                                ).copyWith(fontSize: 15.sp, height: 1.25),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                            if (isNewPr) ...[
+                              SizedBox(width: 6.w),
+                              Container(
+                                padding: EdgeInsets.symmetric(
+                                  horizontal: 6.w,
+                                  vertical: 2.h,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: AppTheme.goldColor.withValues(
+                                    alpha: 0.2,
+                                  ),
+                                  borderRadius: BorderRadius.circular(999.r),
+                                  border: Border.all(
+                                    color: AppTheme.goldColor.withValues(
+                                      alpha: 0.65,
+                                    ),
+                                  ),
+                                ),
+                                child: Text(
+                                  '🏆 PR · ${bestSession1Rm.round()}kg',
+                                  style: TextStyle(
+                                    fontFamily: AppTheme.fontFamily,
+                                    fontSize: 9.5.sp,
+                                    fontWeight: FontWeight.w900,
+                                    color: AppTheme.goldColor,
+                                  ),
+                                ),
+                              ),
+                            ] else if (!isCollapsed &&
+                                histPr != null &&
+                                histPr.best1RmKg > 0) ...[
+                              SizedBox(width: 6.w),
+                              Text(
+                                '1RM: ${histPr.best1RmKg.round()}kg',
+                                style: TextStyle(
+                                  fontFamily: AppTheme.fontFamily,
+                                  fontSize: 9.5.sp,
+                                  fontWeight: FontWeight.w700,
+                                  color: WorkoutLogColors.mutedText(context),
+                                ),
+                              ),
+                            ],
+                          ],
                         ),
                         SizedBox(height: 2.h),
                         Text(
@@ -189,6 +262,10 @@ class ExerciseCard extends StatelessWidget {
                   ),
                   _HeaderActions(
                     isCollapsed: isCollapsed,
+                    hasNote: note != null && note.isNotEmpty,
+                    onNote: onEditNote == null
+                        ? null
+                        : () => onEditNote!(exerciseId, name, note),
                     onTutorial: () => onNavigateToTutorial(exercise.exerciseId),
                   ),
                 ],
@@ -236,6 +313,12 @@ class ExerciseCard extends StatelessWidget {
                       previousWeight: prevSet?.weight,
                       previousTimeSeconds: prevSet?.seconds,
                       numpad: numpad,
+                      setType: setIndex < setTypes.length
+                          ? setTypes[setIndex]
+                          : 'normal',
+                      onCycleSetType: onCycleSetType == null
+                          ? null
+                          : () => onCycleSetType!(exerciseId, setIndex),
                       onSaveSet: () => onSaveSet(exerciseId, setIndex),
                       onUnsaveSet: () =>
                           onUnsaveSet?.call(exerciseId, setIndex),
@@ -256,6 +339,25 @@ class ExerciseCard extends StatelessWidget {
                           : null,
                     );
                   }),
+                  if (onAddSet != null)
+                    Padding(
+                      padding: EdgeInsets.only(top: 6.h),
+                      child: Align(
+                        alignment: Alignment.centerRight,
+                        child: TextButton.icon(
+                          onPressed: () => onAddSet!(exercise),
+                          icon: Icon(LucideIcons.plus, size: 14.sp),
+                          label: Text(
+                            'افزودن ست',
+                            style: TextStyle(
+                              fontFamily: AppTheme.fontFamily,
+                              fontSize: 11.5.sp,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
                 ],
               ),
             ),
@@ -611,16 +713,38 @@ class _OrderBadge extends StatelessWidget {
 }
 
 class _HeaderActions extends StatelessWidget {
-  const _HeaderActions({required this.isCollapsed, required this.onTutorial});
+  const _HeaderActions({
+    required this.isCollapsed,
+    required this.onTutorial,
+    this.hasNote = false,
+    this.onNote,
+  });
 
   final bool isCollapsed;
   final VoidCallback onTutorial;
+  final bool hasNote;
+  final VoidCallback? onNote;
 
   @override
   Widget build(BuildContext context) {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
+        if (onNote != null)
+          IconButton(
+            tooltip: 'یادداشت حرکت',
+            visualDensity: VisualDensity.compact,
+            padding: EdgeInsets.zero,
+            constraints: BoxConstraints.tightFor(width: 28.w, height: 28.w),
+            onPressed: onNote,
+            icon: Icon(
+              LucideIcons.stickyNote,
+              size: 15.sp,
+              color: hasNote
+                  ? AppTheme.goldColor
+                  : WorkoutLogColors.mutedText(context),
+            ),
+          ),
         IconButton(
           tooltip: 'آموزش',
           visualDensity: VisualDensity.compact,

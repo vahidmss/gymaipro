@@ -1,199 +1,126 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_screenutil/flutter_screenutil.dart';
-import 'package:gymaipro/theme/app_theme.dart';
-import 'package:gymaipro/widgets/gymai_network_image.dart';
+import 'package:gymaipro/design_system/theme/gym_numbers.dart';
+import 'package:gymaipro/design_system/theme/gym_tokens.dart';
+import 'package:gymaipro/design_system/theme/gym_typography.dart';
 import 'package:gymaipro/trainer_ranking/models/trainer_ranking_model.dart'
     show TrainerReview;
+import 'package:gymaipro/widgets/gymai_network_image.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 class TrainerReviewWidget extends StatelessWidget {
   const TrainerReviewWidget({required this.review, super.key});
+
   final TrainerReview review;
 
   @override
   Widget build(BuildContext context) {
-    return Card(
+    final t = context.tokens;
+
+    return Container(
       margin: const EdgeInsets.only(bottom: 12),
-      color: const Color(0xFF2A2A2A),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12.r)),
-      child: Padding(
-        padding: EdgeInsets.all(16.w),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // هدر نظر
-            Row(
-              children: [
-                // آواتار کاربر
-                Container(
-                  width: 40.w,
-                  height: 40.h,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    gradient: LinearGradient(
-                      colors: [
-                        AppTheme.goldColor.withValues(alpha: 0.2),
-                        AppTheme.goldColor.withValues(alpha: 0.1),
-                      ],
-                    ),
-                    boxShadow: [
-                      BoxShadow(
-                        color: AppTheme.goldColor.withValues(alpha: 0.3),
-                        blurRadius: 4.r,
-                        offset: Offset(0.w, 2.h),
-                      ),
-                    ],
-                  ),
-                  child: ClipOval(
-                    child: review.userAvatar != null
-                        ? GymaiNetworkImage(
-                            imageUrl: review.userAvatar!,
-                            errorWidget: Icon(
-                              LucideIcons.user,
-                              color: AppTheme.goldColor,
-                              size: 20.sp,
-                            ),
-                          )
-                        : Icon(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: t.surface,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: t.borderSubtle),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 40,
+                height: 40,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: t.neutralFill,
+                  border: Border.all(color: t.border),
+                ),
+                child: ClipOval(
+                  child: review.userAvatar != null
+                      ? GymaiNetworkImage(
+                          imageUrl: review.userAvatar!,
+                          errorWidget: Icon(
                             LucideIcons.user,
-                            color: AppTheme.goldColor,
-                            size: 20.sp,
+                            color: t.textSecondary,
+                            size: 18,
                           ),
-                  ),
-                ),
-                const SizedBox(width: 12),
-
-                // اطلاعات کاربر
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          Text(
-                            review.userFullName ?? review.studentName,
-                            style: TextStyle(
-    fontFamily: AppTheme.fontFamily,
-                              color: Colors.white,
-                              fontSize: 14.sp,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                          if (review.isVerifiedStudent) ...[
-                            SizedBox(width: 6.w),
-                            Container(
-                              padding: EdgeInsets.symmetric(
-                                horizontal: 6.w,
-                                vertical: 2.h,
-                              ),
-                              decoration: BoxDecoration(
-                                gradient: LinearGradient(
-                                  colors: [
-                                    Colors.green,
-                                    Colors.green.withValues(alpha: 0.8),
-                                  ],
-                                ),
-                                borderRadius: BorderRadius.circular(8.r),
-                                boxShadow: [
-                                  BoxShadow(
-                                    color: Colors.green.withValues(alpha: 0.3),
-                                    blurRadius: 3.r,
-                                    offset: Offset(0.w, 1.h),
-                                  ),
-                                ],
-                              ),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Icon(
-                                    LucideIcons.check,
-                                    color: Colors.white,
-                                    size: 8.sp,
-                                  ),
-                                  SizedBox(width: 3.w),
-                                  Text(
-                                    'شاگرد',
-                                    style: TextStyle(
-    fontFamily: AppTheme.fontFamily,
-                                      color: Colors.white,
-                                      fontSize: 8.sp,
-                                      fontWeight: FontWeight.bold,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ],
-                        ],
-                      ),
-                      Text(
-                        _formatDate(review.createdAt),
-                        style: TextStyle(
-    fontFamily: AppTheme.fontFamily,
-                          color: Colors.grey[400],
-                          fontSize: 12.sp,
+                        )
+                      : Icon(
+                          LucideIcons.user,
+                          color: t.textSecondary,
+                          size: 18,
                         ),
-                      ),
-                    ],
-                  ),
-                ),
-
-                // امتیاز
-                Container(
-                  padding: EdgeInsets.symmetric(
-                    horizontal: 8.w,
-                    vertical: 4.h,
-                  ),
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      colors: [
-                        Colors.amber,
-                        Colors.amber.withValues(alpha: 0.8),
-                      ],
-                    ),
-                    borderRadius: BorderRadius.circular(8.r),
-                    boxShadow: [
-                      BoxShadow(
-                        color: Colors.amber.withValues(alpha: 0.3),
-                        blurRadius: 3.r,
-                        offset: Offset(0.w, 1.h),
-                      ),
-                    ],
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const Icon(LucideIcons.star, color: Colors.white, size: 12),
-                      SizedBox(width: 3.w),
-                      Text(
-                        review.rating.toStringAsFixed(1),
-                        style: TextStyle(
-    fontFamily: AppTheme.fontFamily,
-                          color: Colors.white,
-                          fontSize: 12.sp,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 12),
-
-            // متن نظر
-            if (review.comment.isNotEmpty)
-              Text(
-                review.comment,
-                style: TextStyle(
-    fontFamily: AppTheme.fontFamily,
-                  color: Colors.white,
-                  fontSize: 14.sp,
-                  height: 1.5.h,
                 ),
               ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Flexible(
+                          child: Text(
+                            review.userFullName ?? review.studentName,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: GymTypography.bodyStrong.copyWith(
+                              color: t.textPrimary,
+                            ),
+                          ),
+                        ),
+                        if (review.isVerifiedStudent) ...[
+                          const SizedBox(width: 8),
+                          Icon(
+                            LucideIcons.badgeCheck,
+                            color: t.success.fg,
+                            size: 15,
+                          ),
+                          const SizedBox(width: 3),
+                          Text(
+                            'شاگرد',
+                            style: GymTypography.metaStrong.copyWith(
+                              color: t.success.fg,
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                    Text(
+                      _formatDate(review.createdAt),
+                      style: GymTypography.meta.copyWith(
+                        color: t.textSecondary,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(LucideIcons.star, color: t.warning.fg, size: 15),
+                  const SizedBox(width: 4),
+                  Text(
+                    GymNumbers.decimal(review.rating),
+                    style: GymTypography.metaStrong.copyWith(
+                      color: t.textPrimary,
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+          if (review.comment.isNotEmpty) ...[
+            const SizedBox(height: 12),
+            Text(
+              review.comment,
+              style: GymTypography.body.copyWith(color: t.textPrimary),
+            ),
           ],
-        ),
+        ],
       ),
     );
   }
@@ -207,16 +134,16 @@ class TrainerReviewWidget extends StatelessWidget {
     } else if (difference.inDays == 1) {
       return 'دیروز';
     } else if (difference.inDays < 7) {
-      return '${difference.inDays} روز پیش';
+      return '${GymNumbers.digits(difference.inDays)} روز پیش';
     } else if (difference.inDays < 30) {
       final weeks = (difference.inDays / 7).floor();
-      return '$weeks هفته پیش';
+      return '${GymNumbers.digits(weeks)} هفته پیش';
     } else if (difference.inDays < 365) {
       final months = (difference.inDays / 30).floor();
-      return '$months ماه پیش';
+      return '${GymNumbers.digits(months)} ماه پیش';
     } else {
       final years = (difference.inDays / 365).floor();
-      return '$years سال پیش';
+      return '${GymNumbers.digits(years)} سال پیش';
     }
   }
 }

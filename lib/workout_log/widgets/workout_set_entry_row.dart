@@ -30,6 +30,8 @@ class WorkoutSetEntryRow extends StatefulWidget {
     this.showColumnLabels = false,
     this.numpad,
     this.onOpenNextSet,
+    this.setType = 'normal',
+    this.onCycleSetType,
     super.key,
   });
 
@@ -54,6 +56,8 @@ class WorkoutSetEntryRow extends StatefulWidget {
   final bool showColumnLabels;
   final WorkoutSetNumpadController? numpad;
   final VoidCallback? onOpenNextSet;
+  final String setType;
+  final VoidCallback? onCycleSetType;
 
   @override
   State<WorkoutSetEntryRow> createState() => _WorkoutSetEntryRowState();
@@ -189,7 +193,17 @@ class _WorkoutSetEntryRowState extends State<WorkoutSetEntryRow> {
                   }
                 },
               ),
-              SizedBox(width: 8.w),
+              if (widget.onCycleSetType != null) ...[
+                SizedBox(width: 4.w),
+                _SetTypeBadge(
+                  setType: widget.setType,
+                  onTap: () {
+                    HapticFeedback.selectionClick();
+                    widget.onCycleSetType!();
+                  },
+                ),
+              ],
+              SizedBox(width: 6.w),
               if (style == ExerciseStyle.setsReps) ...[
                 Expanded(
                   child: _ValueChip(
@@ -417,7 +431,7 @@ class _MiniField extends StatelessWidget {
         filled: true,
         fillColor: emphasized
             ? WorkoutLogColors.successBackground(context).withValues(alpha: 0.5)
-            : AppTheme.lightSurfaceColor,
+            : context.cardColor,
         contentPadding: EdgeInsets.symmetric(horizontal: 4.w, vertical: 7.h),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(8.r),
@@ -564,6 +578,62 @@ class _ValueChip extends StatelessWidget {
                 ),
               ],
             ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _SetTypeBadge extends StatelessWidget {
+  const _SetTypeBadge({required this.setType, required this.onTap});
+
+  final String setType;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final (label, color) = switch (setType) {
+      'warmup' => ('W', Colors.amber.shade700),
+      'drop' => ('D', Colors.purple.shade400),
+      'failure' => ('F', AppTheme.errorColor),
+      _ => ('•', WorkoutLogColors.mutedText(context)),
+    };
+    final isNormal = setType == 'normal';
+
+    return Tooltip(
+      message: switch (setType) {
+        'warmup' => 'ست گرم‌کردن (لمس برای تغییر)',
+        'drop' => 'دراپ‌ست (لمس برای تغییر)',
+        'failure' => 'ست ناتوانی (لمس برای تغییر)',
+        _ => 'ست عادی (لمس برای تغییر نوع ست)',
+      },
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(6.r),
+        child: Container(
+          width: 22.w,
+          height: 24.h,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            color: isNormal
+                ? Colors.transparent
+                : color.withValues(alpha: 0.16),
+            borderRadius: BorderRadius.circular(6.r),
+            border: Border.all(
+              color: isNormal
+                  ? WorkoutLogColors.inputBorder(context).withValues(alpha: 0.6)
+                  : color.withValues(alpha: 0.5),
+            ),
+          ),
+          child: Text(
+            label,
+            style: TextStyle(
+              fontFamily: AppTheme.fontFamily,
+              fontSize: 10.sp,
+              fontWeight: FontWeight.w900,
+              color: color,
+            ),
           ),
         ),
       ),

@@ -1,187 +1,153 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_screenutil/flutter_screenutil.dart';
+import 'package:gymaipro/design_system/theme/gym_tokens.dart';
+import 'package:gymaipro/design_system/theme/gym_typography.dart';
 import 'package:gymaipro/theme/app_theme.dart';
 
-/// رنگ‌ها و تایپوگرافی خوانا برای ثبت رژیم غذایی.
+/// رنگ‌ها و تایپوگرافی خوانا برای ثبت رژیم غذایی — متصل به [GymTokens].
 abstract final class MealLogColors {
-  static bool isDark(BuildContext context) =>
-      Theme.of(context).brightness == Brightness.dark;
+  static bool isDark(BuildContext context) => GymTokens.of(context).isDark;
 
-  static Color primaryText(BuildContext context) => context.textColor;
+  static Color primaryText(BuildContext context) =>
+      GymTokens.of(context).textPrimary;
 
-  static Color secondaryText(BuildContext context) => isDark(context)
-      ? AppTheme.darkTextSecondary
-      : AppTheme.lightTextSecondary;
+  static Color secondaryText(BuildContext context) =>
+      GymTokens.of(context).textSecondary;
 
-  static Color mutedText(BuildContext context) => isDark(context)
-      ? AppTheme.darkTextSecondary.withValues(alpha: 0.78)
-      : AppTheme.lightTextSecondary.withValues(alpha: 0.92);
+  static Color mutedText(BuildContext context) =>
+      GymTokens.of(context).textTertiary;
 
-  static Color hintText(BuildContext context) => isDark(context)
-      ? AppTheme.darkTextDisabled
-      : AppTheme.lightTextSecondary.withValues(alpha: 0.8);
+  static Color hintText(BuildContext context) =>
+      GymTokens.of(context).textDisabled;
 
-  static Color accent(BuildContext context) =>
-      isDark(context) ? AppTheme.goldColor : AppTheme.darkGold;
+  static Color accent(BuildContext context) => GymTokens.of(context).accentFill;
 
   static Color iconOnSurface(BuildContext context) =>
-      isDark(context) ? AppTheme.goldColor : AppTheme.lightTextColor;
+      GymTokens.of(context).inkAccent;
 
   static Color labelAccent(BuildContext context) =>
-      isDark(context) ? AppTheme.goldColor : AppTheme.lightTextColor;
+      GymTokens.of(context).inkAccent;
 
   static Color chipText(BuildContext context, {required bool selected}) {
-    if (!isDark(context)) return AppTheme.lightTextColor;
-    return selected ? accent(context) : primaryText(context);
+    final t = GymTokens.of(context);
+    return selected ? t.inkAccent : t.textPrimary;
   }
 
-  static Color sectionBackground(BuildContext context) => context.cardColor;
+  static Color sectionBackground(BuildContext context) =>
+      GymTokens.of(context).surface;
 
-  static Color panelBackground(BuildContext context) => context.surfaceElevated;
+  static Color panelBackground(BuildContext context) =>
+      GymTokens.of(context).surfaceElevated;
 
   static Color chipFill(BuildContext context, {required bool selected}) {
-    if (selected) {
-      return isDark(context)
-          ? AppTheme.goldColor.withValues(alpha: 0.24)
-          : AppTheme.goldColor.withValues(alpha: 0.18);
-    }
-    return isDark(context)
-        ? AppTheme.darkSurfaceElevated
-        : AppTheme.lightSurfaceColor;
+    final t = GymTokens.of(context);
+    return selected ? t.accentSoft : t.neutralFill;
   }
 
-  static Color chipBorder(BuildContext context, {required bool selected}) =>
-      selected
-      ? accent(context).withValues(alpha: 0.62)
-      : (isDark(context)
-            ? AppTheme.darkGreySeparator.withValues(alpha: 0.55)
-            : AppTheme.lightDividerColor);
+  static Color chipBorder(BuildContext context, {required bool selected}) {
+    final t = GymTokens.of(context);
+    return selected ? t.accentBorder : t.border;
+  }
 
   static Color noteText(BuildContext context) =>
-      isDark(context) ? const Color(0xFFFFE082) : const Color(0xFF3E2723);
+      GymTokens.of(context).warning.fg;
 
   static Color noteBackground(BuildContext context) =>
-      isDark(context) ? const Color(0xFF2C2618) : const Color(0xFFFFF8E1);
+      GymTokens.of(context).warning.bg;
 
-  static Color noteBorder(BuildContext context) => isDark(context)
-      ? const Color(0xFFFFB74D).withValues(alpha: 0.45)
-      : const Color(0xFFE6A800).withValues(alpha: 0.5);
+  static Color noteBorder(BuildContext context) =>
+      GymTokens.of(context).warning.border;
 
-  static Color inputFill(BuildContext context) => context.surfaceElevated;
+  static Color inputFill(BuildContext context) =>
+      GymTokens.of(context).surfaceElevated;
 
   /// Alias used by sheets/forms that prefer this name.
   static Color inputBackground(BuildContext context) => inputFill(context);
 
-  static Color inputBorder(BuildContext context) => isDark(context)
-      ? AppTheme.darkGreySeparator.withValues(alpha: 0.65)
-      : AppTheme.lightDividerColor;
+  static Color inputBorder(BuildContext context) =>
+      GymTokens.of(context).border;
 
-  static Color inputBorderFocused(BuildContext context) => accent(context);
+  static Color inputBorderFocused(BuildContext context) =>
+      GymTokens.of(context).accentFill;
 
   static Color successSolid(BuildContext context) =>
-      isDark(context) ? AppTheme.successColor : const Color(0xFF2E7D32);
+      GymTokens.of(context).success.fg;
 
   static Color successText(BuildContext context) =>
-      isDark(context) ? const Color(0xFF8BE3AD) : const Color(0xFF1B5E20);
+      GymTokens.of(context).success.fg;
 
   static Color successBackground(BuildContext context) =>
-      isDark(context) ? const Color(0xFF10291A) : const Color(0xFFE8F5E9);
+      GymTokens.of(context).success.bg;
 
-  static Color successBorder(BuildContext context) => isDark(context)
-      ? AppTheme.successColor.withValues(alpha: 0.48)
-      : const Color(0xFF43A047).withValues(alpha: 0.5);
+  static Color successBorder(BuildContext context) =>
+      GymTokens.of(context).success.border;
 
   static Color warningText(BuildContext context) =>
-      isDark(context) ? const Color(0xFFFFCC80) : const Color(0xFFE65100);
+      GymTokens.of(context).warning.fg;
 
   static Color warningBackground(BuildContext context) =>
-      isDark(context) ? const Color(0xFF3E2723) : const Color(0xFFFFF3E0);
+      GymTokens.of(context).warning.bg;
 
-  static Color warningBorder(BuildContext context) => isDark(context)
-      ? const Color(0xFFFFB74D).withValues(alpha: 0.55)
-      : const Color(0xFFFF9800).withValues(alpha: 0.45);
+  static Color warningBorder(BuildContext context) =>
+      GymTokens.of(context).warning.border;
 
   static Color errorText(BuildContext context) =>
-      isDark(context) ? const Color(0xFFFF8A80) : const Color(0xFFB71C1C);
+      GymTokens.of(context).danger.fg;
 
   static Color planAccent(BuildContext context) =>
-      isDark(context) ? const Color(0xFF64B5F6) : const Color(0xFF1565C0);
+      GymTokens.of(context).info.fg;
 
-  static Color emptyHint(BuildContext context) => isDark(context)
-      ? AppTheme.darkTextDisabled
-      : AppTheme.lightTextSecondary.withValues(alpha: 0.72);
+  static Color emptyHint(BuildContext context) =>
+      GymTokens.of(context).textTertiary;
 
-  static Color macroText(BuildContext context, Color macroColor) =>
-      isDark(context)
-      ? macroColor.withValues(alpha: 0.95)
-      : macroColor.withValues(alpha: 0.88);
+  static Color macroText(BuildContext context, Color macroColor) {
+    final t = GymTokens.of(context);
+    if (macroColor == AppTheme.proteinColor) return t.protein;
+    if (macroColor == AppTheme.carbsColor) return t.carbs;
+    if (macroColor == AppTheme.fatColor) return t.fat;
+    return macroColor;
+  }
 
-  static Color onGoldSurface(BuildContext context) => AppTheme.onGoldColor;
+  static Color onGoldSurface(BuildContext context) =>
+      GymTokens.of(context).onAccent;
 }
 
 abstract final class MealLogTypography {
-  static TextStyle sectionTitle(BuildContext context) => TextStyle(
-    fontFamily: AppTheme.fontFamily,
-    fontSize: 14.sp,
-    fontWeight: FontWeight.w700,
-    color: MealLogColors.primaryText(context),
-    height: 1.35,
-  );
+  static TextStyle sectionTitle(BuildContext context) =>
+      GymTypography.heading.copyWith(color: MealLogColors.primaryText(context));
 
-  static TextStyle mealTitle(BuildContext context) => TextStyle(
-    fontFamily: AppTheme.fontFamily,
-    fontSize: 14.sp,
-    fontWeight: FontWeight.w700,
-    color: MealLogColors.primaryText(context),
-    letterSpacing: 0.1,
-  );
+  static TextStyle mealTitle(BuildContext context) =>
+      GymTypography.bodyStrong.copyWith(
+        color: MealLogColors.primaryText(context),
+      );
 
-  static TextStyle foodName(BuildContext context) => TextStyle(
-    fontFamily: AppTheme.fontFamily,
-    fontSize: 11.5.sp,
-    fontWeight: FontWeight.w600,
-    color: MealLogColors.primaryText(context),
-  );
+  static TextStyle foodName(BuildContext context) =>
+      GymTypography.body.copyWith(color: MealLogColors.primaryText(context));
 
   static TextStyle caption(
     BuildContext context, {
     Color? color,
-    FontWeight fontWeight = FontWeight.w600,
-  }) => TextStyle(
-    fontFamily: AppTheme.fontFamily,
-    fontSize: 11.sp,
+    FontWeight fontWeight = GymWeights.regular,
+  }) => GymTypography.meta.copyWith(
     fontWeight: fontWeight,
     color: color ?? MealLogColors.secondaryText(context),
   );
 
   static TextStyle chip(BuildContext context, {required bool selected}) =>
-      TextStyle(
-        fontFamily: AppTheme.fontFamily,
-        fontSize: 12.sp,
-        fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
+      GymTypography.meta.copyWith(
+        fontWeight: selected ? GymWeights.bold : GymWeights.regular,
         color: MealLogColors.chipText(context, selected: selected),
       );
 
-  static TextStyle note(BuildContext context) => TextStyle(
-    fontFamily: AppTheme.fontFamily,
-    fontSize: 11.sp,
-    fontWeight: FontWeight.w600,
+  static TextStyle note(BuildContext context) => GymTypography.meta.copyWith(
     color: MealLogColors.noteText(context),
     height: 1.45,
   );
 
-  static TextStyle statValue(BuildContext context, {Color? color}) => TextStyle(
-    fontFamily: AppTheme.fontFamily,
-    fontSize: 24.sp,
-    fontWeight: FontWeight.w900,
-    color: color ?? MealLogColors.primaryText(context),
-    height: 1.1,
-  );
+  static TextStyle statValue(BuildContext context, {Color? color}) =>
+      GymTypography.metric.copyWith(
+        color: color ?? MealLogColors.primaryText(context),
+      );
 
-  static TextStyle statLabel(BuildContext context) => TextStyle(
-    fontFamily: AppTheme.fontFamily,
-    fontSize: 10.sp,
-    fontWeight: FontWeight.w600,
-    color: MealLogColors.secondaryText(context),
-  );
+  static TextStyle statLabel(BuildContext context) =>
+      GymTypography.meta.copyWith(color: MealLogColors.secondaryText(context));
 }

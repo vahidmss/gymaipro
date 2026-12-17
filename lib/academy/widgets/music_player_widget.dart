@@ -231,14 +231,14 @@ class MusicPlayerWidget extends StatelessWidget {
                             Text(
                               _formatDuration(player.position),
                               style: context.bodyStyle.copyWith(
-                                fontSize: 9.sp,
+                                fontSize: 13,
                               ),
                               textDirection: TextDirection.ltr,
                             ),
                             Text(
                               _formatDuration(player.duration),
                               style: context.bodyStyle.copyWith(
-                                fontSize: 9.sp,
+                                fontSize: 13,
                               ),
                               textDirection: TextDirection.ltr,
                             ),

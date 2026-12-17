@@ -2,21 +2,26 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:gymaipro/auth/services/auth_service.dart';
 import 'package:gymaipro/auth/utils/otp_autofill_helper.dart';
 import 'package:gymaipro/auth/utils/phone_utils.dart';
 import 'package:gymaipro/auth/widgets/auth_gradient_background.dart';
 import 'package:gymaipro/core/backend_client.dart';
+import 'package:gymaipro/core/errors/gym_error_copy.dart';
+import 'package:gymaipro/design_system/components/gym_dialog.dart';
+import 'package:gymaipro/design_system/layout/reading_column.dart';
+import 'package:gymaipro/design_system/theme/gym_radius.dart';
+import 'package:gymaipro/design_system/theme/gym_spacing.dart';
+import 'package:gymaipro/design_system/theme/gym_tokens.dart';
+import 'package:gymaipro/design_system/theme/gym_typography.dart';
 import 'package:gymaipro/screens/otp_verification_screen.dart';
 import 'package:gymaipro/services/connectivity_service.dart';
 import 'package:gymaipro/services/otp_service.dart';
-import 'package:gymaipro/theme/app_theme.dart';
-import 'package:gymaipro/utils/animation_utils.dart';
 import 'package:gymaipro/utils/text_controller_utils.dart';
 import 'package:gymaipro/utils/username_validator.dart';
 import 'package:gymaipro/utils/widget_safety_utils.dart';
 import 'package:gymaipro/widgets/safe_text_field.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 class RegisterScreen extends StatefulWidget {
   const RegisterScreen({super.key});
@@ -25,65 +30,29 @@ class RegisterScreen extends StatefulWidget {
   State<RegisterScreen> createState() => _RegisterScreenState();
 }
 
-class _RegisterScreenState extends State<RegisterScreen>
-    with SingleTickerProviderStateMixin {
+class _RegisterScreenState extends State<RegisterScreen> {
   final _formKey = GlobalKey<FormState>();
   final _usernameController = TextEditingController();
   final _phoneController = TextEditingController();
-  // _otpController removed - not used
   bool _isLoading = false;
   bool _isCheckingUsername = false;
   String? _usernameError;
-  late AnimationController _animationController;
-  late Animation<double> _fadeAnimation;
 
-  // Focus nodes for better field management
   final _usernameFocusNode = FocusNode();
   final _phoneFocusNode = FocusNode();
 
-  // Debounce timer for username check
   Timer? _debounceTimer;
   static const _debounceDuration = Duration(milliseconds: 500);
 
-  /// Message shown when username check times out or fails (user can tap to retry).
   static const String _kUsernameCheckRetryMessage =
       'اتصال طول کشید یا خطا در بررسی. لمس کنید برای تلاش مجدد';
 
   StreamSubscription<bool>? _connectivitySub;
-
-  // Flag to track if controllers are disposed
   bool _isDisposed = false;
 
   @override
   void initState() {
     super.initState();
-    // بهینه‌سازی: کاهش زمان انیمیشن برای سرعت بیشتر
-    _animationController = AnimationController(
-      vsync: this,
-      duration: const Duration(
-        milliseconds: 300,
-      ), // بهینه‌سازی: کاهش از 500ms به 300ms
-    );
-
-    // تنظیم مقدار اولیه به 0.0 برای اطمینان از شروع صحیح
-    _animationController.value = 0.0;
-
-    // بهینه‌سازی: استفاده از curve سریع‌تر
-    _fadeAnimation = Tween<double>(begin: 0, end: 1).animate(
-      CurvedAnimation(
-        parent: _animationController,
-        curve: Curves.easeOut,
-      ),
-    );
-
-    // شروع انیمیشن بدون تأخیر
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) {
-        _animationController.safeForward();
-      }
-    });
-
-    // وقتی نت برمی‌گردد، اگر قبلاً خطای اتصال داشتیم خودکار دوباره بررسی می‌کنیم
     _connectivitySub =
         ConnectivityService.instance.isConnectedStream.listen((online) {
       if (online &&
@@ -104,17 +73,12 @@ class _RegisterScreenState extends State<RegisterScreen>
     _isDisposed = true;
     _debounceTimer?.cancel();
     _connectivitySub?.cancel();
-
-    // فقط AnimationController را dispose می‌کنیم
-    // TextEditingController ها را dispose نمی‌کنیم چون Flutter/TextField ممکن است
-    // هنوز در حال استفاده از آنها باشد و این باعث خطا می‌شود
-    // آنها توسط garbage collector پاک می‌شوند
     try {
-      _animationController.dispose();
+      _usernameFocusNode.dispose();
+      _phoneFocusNode.dispose();
     } catch (e) {
-      debugPrint('Error disposing animation controller: $e');
+      debugPrint('Error disposing focus nodes: $e');
     }
-
     super.dispose();
   }
 
@@ -122,12 +86,11 @@ class _RegisterScreenState extends State<RegisterScreen>
     if (_isDisposed || !mounted || !_usernameController.isSafe) return;
     if (_usernameController.safeText.isEmpty) return;
 
-    // Minimum length check to avoid unnecessary API calls
     final username = _usernameController.safeText;
     if (username.length < 3) {
       if (mounted) {
         WidgetSafetyUtils.safeSetState(this, () {
-          _usernameError = null; // Clear previous error
+          _usernameError = null;
         });
       }
       return;
@@ -179,33 +142,25 @@ class _RegisterScreenState extends State<RegisterScreen>
   }
 
   void _onUsernameChanged(String value) {
-    // Check if disposed first
     if (_isDisposed || !mounted) return;
-
-    // Cancel previous timer
     _debounceTimer?.cancel();
 
-    // بررسی اعتبار فرمت نام کاربری
     final formatError = UsernameValidator.validate(value);
-
     if (formatError != null && mounted && !_isDisposed) {
       WidgetSafetyUtils.safeSetState(this, () {
         _usernameError = formatError;
       });
-      return; // اگر فرمت نامعتبر است، بررسی یکتایی را انجام نده
+      return;
     }
 
-    // Clear previous error if format is valid
     if (_usernameError != null && mounted && !_isDisposed) {
       WidgetSafetyUtils.safeSetState(this, () {
         _usernameError = null;
       });
     }
 
-    // Don't check short usernames
     if (value.length < 3) return;
 
-    // Set a new timer for uniqueness check
     _debounceTimer = Timer(_debounceDuration, () {
       if (!_isDisposed && mounted && _usernameController.isSafe) {
         _checkUsername();
@@ -213,21 +168,17 @@ class _RegisterScreenState extends State<RegisterScreen>
     });
   }
 
-  // Method to handle field focus changes
   void _onPhoneFieldTap() {
     if (_isDisposed || !mounted) return;
-    // Ensure phone field can be focused
     try {
       if (!_phoneFocusNode.hasFocus) {
         _phoneFocusNode.requestFocus();
       }
     } catch (e) {
-      // FocusNode may be disposed
       debugPrint('Error requesting phone focus: $e');
     }
   }
 
-  // Method to handle username field tap
   void _onUsernameFieldTap() {
     if (_isDisposed || !mounted) return;
     try {
@@ -235,7 +186,6 @@ class _RegisterScreenState extends State<RegisterScreen>
         _usernameFocusNode.requestFocus();
       }
     } catch (e) {
-      // FocusNode may be disposed
       debugPrint('Error requesting username focus: $e');
     }
   }
@@ -256,7 +206,6 @@ class _RegisterScreenState extends State<RegisterScreen>
       final normalizedPhone = PhoneUtils.normalize(_phoneController.safeText);
       final username = _usernameController.safeText;
 
-      // بررسی اولیه وجود کاربر با این شماره موبایل
       if (!mounted) return;
       late final bool userExists;
       try {
@@ -271,13 +220,12 @@ class _RegisterScreenState extends State<RegisterScreen>
       if (userExists) {
         WidgetSafetyUtils.safeShowSnackBar(
           context,
-          'کاربر با این شماره موبایل قبلا ثبت‌نام کرده است',
+          'کاربر با این شماره موبایل قبلاً ثبت‌نام کرده است',
         );
         WidgetSafetyUtils.safeSetState(this, () => _isLoading = false);
         return;
       }
 
-      // تولید و ارسال کد OTP
       if (!mounted) return;
       await OtpAutofillHelper.primeNativeListener();
       final success = await OTPService.sendOTP(normalizedPhone);
@@ -286,21 +234,18 @@ class _RegisterScreenState extends State<RegisterScreen>
       if (!success) {
         WidgetSafetyUtils.safeShowSnackBar(
           context,
-          'خطا در ارسال کد تایید. لطفا دوباره تلاش کنید',
+          'خطا در ارسال کد تایید؛ لطفاً دوباره تلاش کنید.',
         );
         WidgetSafetyUtils.safeSetState(this, () => _isLoading = false);
         return;
       }
 
       if (mounted && !_isDisposed) {
-        // ابتدا TextField را از درخت UI حذف می‌کنیم تا controller آزاد شود
         _isDisposed = true;
         WidgetSafetyUtils.safeSetState(this, () {});
 
-        // صبر می‌کنیم تا UI به‌روزرسانی شود و TextField حذف شود
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (mounted) {
-            // بهینه‌سازی: استفاده از transition سریع‌تر
             WidgetSafetyUtils.safeNavigateReplacement(
               context,
               () => OTPVerificationScreen(
@@ -314,7 +259,13 @@ class _RegisterScreenState extends State<RegisterScreen>
     } catch (e) {
       if (!mounted) return;
       debugPrint('RegisterScreen: Error in _sendOTP: $e');
-      WidgetSafetyUtils.safeShowSnackBar(context, 'خطا در ارسال کد تایید: $e');
+      WidgetSafetyUtils.safeShowSnackBar(
+        context,
+        GymErrorCopy.from(
+          e,
+          fallback: 'خطا در ارسال کد تایید؛ لطفاً دوباره تلاش کنید.',
+        ),
+      );
     } finally {
       if (mounted) {
         WidgetSafetyUtils.safeSetState(this, () => _isLoading = false);
@@ -324,6 +275,8 @@ class _RegisterScreenState extends State<RegisterScreen>
 
   @override
   Widget build(BuildContext context) {
+    final t = context.tokens;
+
     return PopScope(
       canPop: false,
       onPopInvokedWithResult: (didPop, _) async {
@@ -340,30 +293,22 @@ class _RegisterScreenState extends State<RegisterScreen>
           return;
         }
 
-        final shouldPop = await WidgetSafetyUtils.safeShowDialog<bool>(
+        final shouldPop = await GymDialog.show<bool>(
           context: context,
-          builder: (context) => AlertDialog(
-            title: const Text('خروج از ثبت نام'),
-            content: const Text(
-              'آیا مطمئن هستید که می‌خواهید از ثبت نام خارج شوید؟',
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.of(context).pop(false),
-                child: const Text('انصراف'),
-              ),
-              TextButton(
-                onPressed: () {
-                  if (_usernameController.isSafe) {
-                    _usernameController.safeClear();
-                  }
-                  if (_phoneController.isSafe) _phoneController.safeClear();
-                  WidgetSafetyUtils.safePop(context, true);
-                },
-                child: const Text('خروج'),
-              ),
-            ],
-          ),
+          title: 'خروج از ثبت‌نام',
+          message: 'آیا مطمئن هستید که می‌خواهید از ثبت‌نام خارج شوید؟',
+          icon: LucideIcons.logOut,
+          accentColor: t.warning.fg,
+          cancelLabel: 'انصراف',
+          onCancel: () => Navigator.of(context).pop(false),
+          primaryLabel: 'خروج',
+          onPrimary: () {
+            if (_usernameController.isSafe) {
+              _usernameController.safeClear();
+            }
+            if (_phoneController.isSafe) _phoneController.safeClear();
+            WidgetSafetyUtils.safePop(context, true);
+          },
         );
 
         if ((shouldPop ?? false) && context.mounted) {
@@ -371,104 +316,118 @@ class _RegisterScreenState extends State<RegisterScreen>
         }
       },
       child: Scaffold(
-        backgroundColor: context.backgroundColor,
+        backgroundColor: t.bg,
         resizeToAvoidBottomInset: true,
-        body: Stack(
-          children: [
-            const AuthGradientBackground(),
-            SafeArea(
-              child: FadeTransition(
-                opacity: _fadeAnimation,
-                child: LayoutBuilder(
-                  builder: (context, constraints) {
-                    final isKeyboardOpen =
-                        MediaQuery.of(context).viewInsets.bottom > 0;
-                    return SingleChildScrollView(
-                      keyboardDismissBehavior:
-                          ScrollViewKeyboardDismissBehavior.onDrag,
-                      physics: const BouncingScrollPhysics(),
-                      padding: EdgeInsets.symmetric(
-                        horizontal: 24.w,
-                        vertical: isKeyboardOpen ? 12.h : 28.h,
-                      ),
-                      child: ConstrainedBox(
-                        constraints: BoxConstraints(
-                          maxWidth: 400.w,
-                          minHeight: constraints.maxHeight -
-                              (isKeyboardOpen ? 24.h : 56.h),
+        body: SafeArea(
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final isKeyboardOpen = MediaQuery.viewInsetsOf(context).bottom > 0;
+              final verticalPad = isKeyboardOpen ? GymSpacing.lg : GymSpacing.xxxl;
+
+              return SingleChildScrollView(
+                keyboardDismissBehavior:
+                    ScrollViewKeyboardDismissBehavior.onDrag,
+                physics: const BouncingScrollPhysics(),
+                padding: EdgeInsets.symmetric(
+                  horizontal: GymSpacing.xxl,
+                  vertical: verticalPad,
+                ),
+                child: ReadingColumn(
+                  maxWidth: 440,
+                  child: ConstrainedBox(
+                    constraints: BoxConstraints(
+                      minHeight: (constraints.maxHeight - (verticalPad * 2))
+                          .clamp(0.0, double.infinity),
+                    ),
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        if (!isKeyboardOpen) ...[
+                          const Align(
+                            alignment: AlignmentDirectional.centerStart,
+                            child: AuthLogo(size: 64),
+                          ),
+                          const SizedBox(height: GymSpacing.xl),
+                        ],
+                        Text(
+                          'ساخت حساب کاربری',
+                          style: GymTypography.heroDisplay.copyWith(
+                            color: t.textPrimary,
+                          ),
                         ),
-                        child: Column(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            if (!isKeyboardOpen) ...[
-                              const AuthLogo(),
-                              SizedBox(height: 28.h),
-                            ],
-                            AuthCard(child: _buildRegisterForm()),
-                            SizedBox(height: 18.h),
-                            TextButton(
-                              onPressed: () {
-                                if (!mounted) return;
-                                Navigator.pushReplacementNamed(
-                                  context,
-                                  '/login',
-                                );
-                              },
-                              child: Text.rich(
-                                TextSpan(
-                                  style: TextStyle(
-                                    fontSize: 13.sp,
-                                    fontFamily: AppTheme.fontFamily,
-                                    color: context.textSecondary,
-                                  ),
-                                  children: [
-                                    const TextSpan(
-                                      text: 'قبلاً ثبت‌نام کرده‌اید؟ ',
-                                    ),
-                                    TextSpan(
-                                      text: 'وارد شوید',
-                                      style: TextStyle(
-                                        color: AppTheme.goldColor,
-                                        fontWeight: FontWeight.w700,
-                                      ),
-                                    ),
-                                  ],
+                        const SizedBox(height: GymSpacing.sm),
+                        Text(
+                          'نام کاربری و شماره موبایل خود را برای ثبت‌نام وارد کنید.',
+                          style: GymTypography.body.copyWith(
+                            color: t.textSecondary,
+                          ),
+                        ),
+                        SizedBox(
+                          height: isKeyboardOpen ? GymSpacing.xl : GymSpacing.xxxl,
+                        ),
+                        AuthCard(child: _buildRegisterForm(t)),
+                        const SizedBox(height: GymSpacing.xl),
+                        Center(
+                          child: TextButton(
+                            style: TextButton.styleFrom(
+                              minimumSize: const Size(0, 44),
+                            ),
+                            onPressed: () {
+                              if (!mounted) return;
+                              Navigator.pushReplacementNamed(context, '/login');
+                            },
+                            child: Text.rich(
+                              TextSpan(
+                                style: GymTypography.meta.copyWith(
+                                  color: t.textSecondary,
                                 ),
+                                children: [
+                                  const TextSpan(
+                                    text: 'قبلاً ثبت‌نام کرده‌اید؟ ',
+                                  ),
+                                  TextSpan(
+                                    text: 'وارد شوید',
+                                    style: GymTypography.metaStrong.copyWith(
+                                      color: t.inkAccent,
+                                    ),
+                                  ),
+                                ],
                               ),
                             ),
-                          ],
+                          ),
                         ),
-                      ),
-                    );
-                  },
+                      ],
+                    ),
+                  ),
                 ),
-              ),
-            ),
-          ],
+              );
+            },
+          ),
         ),
       ),
     );
   }
 
-  Widget _buildRegisterForm() {
+  Widget _buildRegisterForm(GymTokens t) {
     final usernameDeco = authFieldDecoration(
       context,
       label: 'نام کاربری',
       hint: 'نام کاربری خود را وارد کنید',
-      icon: Icons.person_outline,
+      icon: LucideIcons.user,
     ).copyWith(
       errorText: _usernameError == _kUsernameCheckRetryMessage
-          ? 'اتصال طول کشید.'
+          ? 'بررسی نام کاربری زمان‌بر شد.'
           : _usernameError,
       suffixIcon: _isCheckingUsername
           ? Padding(
-              padding: EdgeInsets.all(10.w),
+              padding: const EdgeInsets.all(14),
               child: SizedBox(
-                width: 14.w,
-                height: 14.h,
-                child: const CircularProgressIndicator(
+                width: 16,
+                height: 16,
+                child: CircularProgressIndicator(
                   strokeWidth: 2,
-                  valueColor: AlwaysStoppedAnimation<Color>(AppTheme.goldColor),
+                  valueColor: AlwaysStoppedAnimation<Color>(t.accent),
                 ),
               ),
             )
@@ -486,11 +445,7 @@ class _RegisterScreenState extends State<RegisterScreen>
             child: SafeTextFormField(
               controller: _usernameController,
               focusNode: _usernameFocusNode,
-              style: TextStyle(
-                color: context.textColor,
-                fontSize: 14.sp,
-                fontFamily: AppTheme.fontFamily,
-              ),
+              style: GymTypography.body.copyWith(color: t.textPrimary),
               decoration: usernameDeco,
               inputFormatters: [
                 UsernameInputFormatter(),
@@ -504,51 +459,50 @@ class _RegisterScreenState extends State<RegisterScreen>
           ),
           if (_usernameError == _kUsernameCheckRetryMessage)
             Padding(
-              padding: EdgeInsets.only(top: 6.h, right: 4.w),
-              child: InkWell(
-                onTap: _isCheckingUsername ? null : _checkUsername,
-                borderRadius: BorderRadius.circular(8.r),
-                child: Padding(
-                  padding: EdgeInsets.symmetric(vertical: 6.h, horizontal: 4.w),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(
-                        Icons.refresh_rounded,
-                        size: 16.sp,
-                        color: AppTheme.goldColor,
-                      ),
-                      SizedBox(width: 6.w),
-                      Text(
-                        'تلاش مجدد',
-                        style: TextStyle(
-                          fontFamily: AppTheme.fontFamily,
-                          fontSize: 12.sp,
-                          fontWeight: FontWeight.w600,
-                          color: AppTheme.goldColor,
+              padding: const EdgeInsets.only(top: GymSpacing.xs + 2),
+              child: Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: InkWell(
+                  onTap: _isCheckingUsername ? null : _checkUsername,
+                  borderRadius: GymRadius.radiusSm,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      vertical: GymSpacing.xs + 2,
+                      horizontal: GymSpacing.xs,
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          LucideIcons.refreshCw,
+                          size: 16,
+                          color: t.inkAccent,
                         ),
-                      ),
-                    ],
+                        const SizedBox(width: GymSpacing.xs + 2),
+                        Text(
+                          'تلاش مجدد',
+                          style: GymTypography.metaStrong.copyWith(
+                            color: t.inkAccent,
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               ),
             ),
-          SizedBox(height: 14.h),
+          const SizedBox(height: GymSpacing.lg),
           GestureDetector(
             onTap: _onPhoneFieldTap,
             child: SafeTextFormField(
               controller: _phoneController,
               focusNode: _phoneFocusNode,
-              style: TextStyle(
-                color: context.textColor,
-                fontSize: 14.sp,
-                fontFamily: AppTheme.fontFamily,
-              ),
+              style: GymTypography.body.tabular.copyWith(color: t.textPrimary),
               decoration: authFieldDecoration(
                 context,
                 label: 'شماره موبایل',
                 hint: 'مثلاً ۰۹۱۲۳۴۵۶۷۸۹',
-                icon: Icons.phone_android,
+                icon: LucideIcons.smartphone,
               ),
               keyboardType: TextInputType.phone,
               textInputAction: TextInputAction.done,
@@ -568,7 +522,7 @@ class _RegisterScreenState extends State<RegisterScreen>
               },
             ),
           ),
-          SizedBox(height: 18.h),
+          const SizedBox(height: GymSpacing.xl),
           AuthPrimaryButton(
             label: 'ارسال کد تایید',
             loading: _isLoading || _isCheckingUsername,

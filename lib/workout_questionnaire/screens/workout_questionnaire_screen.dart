@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:gymaipro/ai/services/ai_chat_availability.dart';
 import 'package:gymaipro/ai/services/ai_workout_generator_service.dart';
+import 'package:gymaipro/core/errors/gym_error_copy.dart';
+import 'package:gymaipro/design_system/theme/gym_numbers.dart';
+import 'package:gymaipro/design_system/theme/gym_tokens.dart';
+import 'package:gymaipro/design_system/theme/gym_typography.dart';
 import 'package:gymaipro/services/active_program_service.dart';
 import 'package:gymaipro/services/ai_trainer_service.dart';
-import 'package:gymaipro/theme/app_theme.dart';
 import 'package:gymaipro/utils/auth_helper.dart';
 import 'package:gymaipro/utils/safe_set_state.dart';
 import 'package:gymaipro/utils/widget_safety_utils.dart';
@@ -317,25 +319,17 @@ class _WorkoutQuestionnaireScreenState
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final t = context.tokens;
 
     if (_isLoading) {
       return Directionality(
         textDirection: TextDirection.rtl,
-        child: Theme(
-          data: Theme.of(
-            context,
-          ).copyWith(scaffoldBackgroundColor: context.backgroundColor),
-          child: DecoratedBox(
-            decoration: context.pageDecoration,
-            child: const Scaffold(
-              backgroundColor: Colors.transparent,
-              body: Center(
-                child: CircularProgressIndicator(
-                  color: AppTheme.goldColor,
-                  strokeWidth: 3,
-                ),
-              ),
+        child: Scaffold(
+          backgroundColor: t.bg,
+          body: Center(
+            child: CircularProgressIndicator(
+              color: t.accent,
+              strokeWidth: 2.5,
             ),
           ),
         ),
@@ -345,364 +339,176 @@ class _WorkoutQuestionnaireScreenState
     if (_questions.isEmpty) {
       return Directionality(
         textDirection: TextDirection.rtl,
-        child: Theme(
-          data: Theme.of(context).copyWith(
-            scaffoldBackgroundColor: context.backgroundColor,
-            appBarTheme: AppTheme.pageAppBarTheme(
-              context,
-              backgroundColor:
-                  isDark ? context.backgroundColor : Colors.transparent,
+        child: Scaffold(
+          backgroundColor: t.bg,
+          appBar: AppBar(
+            backgroundColor: t.bg,
+            foregroundColor: t.textPrimary,
+            elevation: 0,
+            scrolledUnderElevation: 0,
+            title: Text(
+              'پرسشنامه برنامه تمرینی',
+              style: GymTypography.heading.copyWith(color: t.textPrimary),
             ),
           ),
-          child: DecoratedBox(
-            decoration: context.pageDecoration,
-            child: Scaffold(
-              backgroundColor: Colors.transparent,
-              appBar: AppBar(
-                backgroundColor: isDark
-                    ? context.backgroundColor
-                    : Colors.transparent,
-                foregroundColor: isDark
-                    ? AppTheme.goldColor
-                    : context.textColor,
-                title: Text(
-                  'پرسشنامه برنامه تمرینی',
-                  style: TextStyle(
-                    fontFamily: AppTheme.fontFamily,
-                    color: isDark ? AppTheme.goldColor : context.textColor,
-                    fontWeight: FontWeight.bold,
-                    fontSize: 18.sp,
-                  ),
-                ),
-              ),
-              body: Center(
-                child: Text(
-                  'سوالی یافت نشد',
-                  style: TextStyle(
-                    fontFamily: AppTheme.fontFamily,
-                    fontSize: 16.sp,
-                    color: context.textSecondary,
-                  ),
-                ),
-              ),
+          body: Center(
+            child: Text(
+              'سوالی یافت نشد',
+              style: GymTypography.body.copyWith(color: t.textSecondary),
             ),
           ),
         ),
       );
     }
 
+    final isLast = _currentQuestionIndex == _questions.length - 1;
+    final stepText = GymNumbers.digits(
+      'سوال ${_currentQuestionIndex + 1} از ${_questions.length}',
+    );
+    final pctText = GymNumbers.digits('${(_progress * 100).toInt()}٪');
+
     return GestureDetector(
-      onTap: () {
-        // مخفی کردن کیبورد هنگام کلیک روی صفحه
-        FocusScope.of(context).unfocus();
-      },
+      onTap: () => FocusScope.of(context).unfocus(),
       child: Directionality(
         textDirection: TextDirection.rtl,
-        child: Theme(
-          data: Theme.of(context).copyWith(
-            scaffoldBackgroundColor: context.backgroundColor,
-            appBarTheme: AppTheme.pageAppBarTheme(
-              context,
-              backgroundColor:
-                  isDark ? context.backgroundColor : Colors.transparent,
+        child: Scaffold(
+          backgroundColor: t.bg,
+          appBar: AppBar(
+            backgroundColor: t.bg,
+            foregroundColor: t.textPrimary,
+            elevation: 0,
+            scrolledUnderElevation: 0,
+            centerTitle: true,
+            title: Text(
+              'پرسشنامه برنامه تمرینی',
+              style: GymTypography.heading.copyWith(color: t.textPrimary),
+            ),
+            leading: IconButton(
+              icon: Icon(LucideIcons.x, color: t.textPrimary, size: 22),
+              tooltip: 'بستن',
+              onPressed: () => WidgetSafetyUtils.safePop(context),
             ),
           ),
-          child: DecoratedBox(
-            decoration: context.pageDecoration,
-            child: Scaffold(
-              backgroundColor: Colors.transparent,
-              appBar: AppBar(
-                backgroundColor: isDark
-                    ? context.backgroundColor
-                    : Colors.transparent,
-                foregroundColor: isDark
-                    ? AppTheme.goldColor
-                    : context.textColor,
-                elevation: 0,
-                title: Column(
-                  children: [
-                    Text(
-                      'جیم‌آی مربی هوشمند',
-                      style: TextStyle(
-                        fontFamily: AppTheme.fontFamily,
-                        color: isDark ? AppTheme.goldColor : context.textColor,
-                        fontWeight: FontWeight.bold,
-                        fontSize: 18.sp,
-                      ),
-                    ),
-                    Text(
-                      'برای طراحی برنامه شخصی‌سازی شده',
-                      style: TextStyle(
-                        fontFamily: AppTheme.fontFamily,
-                        color: isDark
-                            ? AppTheme.goldColor.withValues(alpha: 0.8)
-                            : context.textSecondary,
-                        fontSize: 12.sp,
-                      ),
-                    ),
-                  ],
-                ),
-                leading: IconButton(
-                  icon: Icon(
-                    LucideIcons.x,
-                    color: isDark ? AppTheme.goldColor : context.textColor,
-                    size: 24.sp,
-                  ),
-                  onPressed: () => WidgetSafetyUtils.safePop(context),
-                ),
-              ),
-              body: Column(
-                children: [
-                  // پیام خوش‌آمدگویی از جیم‌آی
-                  Container(
-                    margin: EdgeInsets.all(16.w),
-                    padding: EdgeInsets.all(20.w),
-                    decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        colors: [
-                          AppTheme.goldColor.withValues(alpha: 0.1),
-                          AppTheme.goldColor.withValues(alpha: 0.05),
+          body: SafeArea(
+            child: Column(
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+                  child: Column(
+                    children: [
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Text(
+                            stepText,
+                            style: GymTypography.meta.copyWith(
+                              color: t.textSecondary,
+                            ),
+                          ),
+                          Text(
+                            pctText,
+                            style: GymTypography.metaStrong.copyWith(
+                              color: t.inkAccent,
+                            ),
+                          ),
                         ],
-                        begin: Alignment.topLeft,
-                        end: Alignment.bottomRight,
                       ),
-                      borderRadius: BorderRadius.circular(16.r),
-                      border: Border.all(
-                        color: AppTheme.goldColor.withValues(alpha: 0.3),
-                      ),
-                    ),
-                    child: Column(
-                      children: [
-                        Row(
-                          children: [
-                            Container(
-                              width: 50.w,
-                              height: 50.h,
-                              decoration: BoxDecoration(
-                                gradient: const LinearGradient(
-                                  begin: Alignment.topLeft,
-                                  end: Alignment.bottomRight,
-                                  colors: [
-                                    AppTheme.goldColor,
-                                    AppTheme.darkGold,
-                                  ],
-                                ),
-                                borderRadius: BorderRadius.circular(25.r),
-                                boxShadow: [
-                                  BoxShadow(
-                                    color: AppTheme.goldColor.withValues(
-                                      alpha: 0.3,
-                                    ),
-                                    blurRadius: 8.r,
-                                    offset: Offset(0, 3.h),
-                                  ),
-                                ],
-                              ),
-                              child: Icon(
-                                LucideIcons.bot,
-                                color: Colors.white,
-                                size: 24.sp,
-                              ),
-                            ),
-                            SizedBox(width: 12.w),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    'سلام! من جیم‌آی هستم 🤖',
-                                    style: TextStyle(
-                                      fontFamily: AppTheme.fontFamily,
-                                      fontSize: 16.sp,
-                                      fontWeight: FontWeight.bold,
-                                      color: context.textColor,
-                                    ),
-                                  ),
-                                  SizedBox(height: 4.h),
-                                  Text(
-                                    'برای طراحی بهترین برنامه تمرینی، نیاز دارم اطلاعات شما را بدانم. بیایید شروع کنیم!',
-                                    style: TextStyle(
-                                      fontFamily: AppTheme.fontFamily,
-                                      fontSize: 14.sp,
-                                      color: context.textSecondary,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ],
-                        ),
-                      ],
-                    ),
-                  ),
-
-                  // نوار پیشرفت
-                  Container(
-                    padding: EdgeInsets.symmetric(horizontal: 16.w),
-                    child: Column(
-                      children: [
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            Text(
-                              'سوال ${_currentQuestionIndex + 1} از ${_questions.length}',
-                              style: TextStyle(
-                                fontFamily: AppTheme.fontFamily,
-                                fontSize: 14.sp,
-                                color: context.textSecondary,
-                              ),
-                            ),
-                            Text(
-                              '${(_progress * 100).toInt()}%',
-                              style: TextStyle(
-                                fontFamily: AppTheme.fontFamily,
-                                fontSize: 14.sp,
-                                color: AppTheme.goldColor,
-                                fontWeight: FontWeight.bold,
-                              ),
-                            ),
-                          ],
-                        ),
-                        SizedBox(height: 8.h),
-                        LinearProgressIndicator(
+                      const SizedBox(height: 8),
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(999),
+                        child: LinearProgressIndicator(
                           value: _progress,
-                          backgroundColor: isDark
-                              ? AppTheme.darkGreySeparator
-                              : AppTheme.lightDividerColor,
-                          valueColor: const AlwaysStoppedAnimation<Color>(
-                            AppTheme.goldColor,
-                          ),
+                          minHeight: 5,
+                          backgroundColor: t.neutralFill,
+                          valueColor: AlwaysStoppedAnimation<Color>(t.accent),
                         ),
-                      ],
-                    ),
+                      ),
+                    ],
                   ),
+                ),
+                Expanded(
+                  child: PageView.builder(
+                    controller: _pageController,
+                    onPageChanged: (index) {
+                      SafeSetState.call(this, () {
+                        _currentQuestionIndex = index;
+                      });
+                    },
+                    itemCount: _questions.length,
+                    itemBuilder: (context, index) {
+                      final question = _questions[index];
+                      final response = _responses[question.id];
 
-                  // سوالات
-                  Expanded(
-                    child: PageView.builder(
-                      controller: _pageController,
-                      onPageChanged: (index) {
-                        SafeSetState.call(this, () {
-                          _currentQuestionIndex = index;
-                        });
-                      },
-                      itemCount: _questions.length,
-                      itemBuilder: (context, index) {
-                        final question = _questions[index];
-                        final response = _responses[question.id];
-
-                        return Padding(
-                          padding: EdgeInsets.all(16.w),
-                          child: QuestionWidget(
-                            question: question,
-                            initialAnswer: _getInitialAnswer(
-                              question,
-                              response,
-                            ),
-                            onAnswerChanged: (answer) =>
-                                _updateLocalResponse(question, answer),
-                          ),
-                        );
-                      },
-                    ),
+                      return Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
+                        child: QuestionWidget(
+                          question: question,
+                          initialAnswer: _getInitialAnswer(question, response),
+                          onAnswerChanged: (answer) =>
+                              _updateLocalResponse(question, answer),
+                        ),
+                      );
+                    },
                   ),
-
-                  // دکمه‌های نویگیشن
-                  Container(
-                    padding: EdgeInsets.all(16.w),
-                    child: Row(
-                      children: [
-                        if (_currentQuestionIndex > 0)
-                          Expanded(
+                ),
+                Container(
+                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+                  decoration: BoxDecoration(
+                    color: t.bg,
+                    border: Border(top: BorderSide(color: t.borderSubtle)),
+                  ),
+                  child: Row(
+                    children: [
+                      if (_currentQuestionIndex > 0) ...[
+                        Expanded(
+                          child: SizedBox(
+                            height: 48,
                             child: OutlinedButton(
                               onPressed: _previousQuestion,
                               style: OutlinedButton.styleFrom(
-                                backgroundColor: Colors.transparent,
-                                foregroundColor: AppTheme.goldColor,
-                                side: const BorderSide(
-                                  color: AppTheme.goldColor,
-                                ),
-                                padding: EdgeInsets.symmetric(vertical: 16.h),
+                                foregroundColor: t.textPrimary,
+                                side: BorderSide(color: t.border),
                                 shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(12.r),
+                                  borderRadius: BorderRadius.circular(12),
                                 ),
+                                textStyle: GymTypography.control,
                               ),
-                              child: Text(
-                                'قبلی',
-                                style: TextStyle(
-                                  fontFamily: AppTheme.fontFamily,
-                                  fontWeight: FontWeight.bold,
-                                  fontSize: 14.sp,
-                                ),
-                              ),
-                            ),
-                          ),
-                        if (_currentQuestionIndex > 0) SizedBox(width: 16.w),
-                        Expanded(
-                          child: DecoratedBox(
-                            decoration: BoxDecoration(
-                              gradient: const LinearGradient(
-                                begin: Alignment.topLeft,
-                                end: Alignment.bottomRight,
-                                colors: [AppTheme.goldColor, AppTheme.darkGold],
-                              ),
-                              borderRadius: BorderRadius.circular(12.r),
-                              boxShadow: [
-                                BoxShadow(
-                                  color: AppTheme.goldColor.withValues(
-                                    alpha: 0.4,
-                                  ),
-                                  blurRadius: 12.r,
-                                  offset: Offset(0, 6.h),
-                                ),
-                              ],
-                            ),
-                            child: ElevatedButton(
-                              onPressed: _nextQuestion,
-                              style: ElevatedButton.styleFrom(
-                                backgroundColor: Colors.transparent,
-                                foregroundColor: Colors.white,
-                                elevation: 0,
-                                padding: EdgeInsets.symmetric(vertical: 16.h),
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(12.r),
-                                ),
-                              ),
-                              child: Row(
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  if (_currentQuestionIndex ==
-                                      _questions.length - 1) ...[
-                                    Icon(LucideIcons.sparkles, size: 18.sp),
-                                    SizedBox(width: 6.w),
-                                  ],
-                                  Flexible(
-                                    child: Text(
-                                      _currentQuestionIndex ==
-                                              _questions.length - 1
-                                          ? 'تولید برنامه توسط جیم‌آی'
-                                          : 'بعدی',
-                                      style: TextStyle(
-                                        fontFamily: AppTheme.fontFamily,
-                                        fontWeight: FontWeight.bold,
-                                        fontSize: 12.sp,
-                                      ),
-                                      textAlign: TextAlign.center,
-                                      overflow: TextOverflow.ellipsis,
-                                      maxLines: 1,
-                                    ),
-                                  ),
-                                ],
-                              ),
+                              child: const Text('قبلی'),
                             ),
                           ),
                         ),
+                        const SizedBox(width: 12),
                       ],
-                    ),
+                      Expanded(
+                        flex: 2,
+                        child: SizedBox(
+                          height: 48,
+                          child: FilledButton.icon(
+                            onPressed: _nextQuestion,
+                            style: FilledButton.styleFrom(
+                              backgroundColor: t.accent,
+                              foregroundColor: t.onAccent,
+                              elevation: 0,
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                              textStyle: GymTypography.control,
+                            ),
+                            icon: isLast
+                                ? const Icon(LucideIcons.sparkles, size: 17)
+                                : const SizedBox.shrink(),
+                            label: Text(
+                              isLast ? 'ساخت برنامه تمرینی' : 'بعدی',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
-                ],
-              ),
+                ),
+              ],
             ),
           ),
         ),
@@ -826,7 +632,7 @@ class _WorkoutGenerationDialogState extends State<_WorkoutGenerationDialog> {
       SafeSetState.call(this, () {
         _isGenerating = false;
         _statusMessage = program != null
-            ? 'برنامه تمرینی شما آماده است! 🎉'
+            ? 'برنامه تمرینی شما آماده است.'
             : gymAiModelsUnavailableMessage;
       });
 
@@ -847,7 +653,7 @@ class _WorkoutGenerationDialogState extends State<_WorkoutGenerationDialog> {
       debugPrint('خطا در تولید برنامه: $e');
       SafeSetState.call(this, () {
         _isGenerating = false;
-        _statusMessage = 'خطا در تولید برنامه: $e';
+        _statusMessage = GymErrorCopy.from(e);
       });
 
       // فراخوانی callback با null
@@ -860,132 +666,84 @@ class _WorkoutGenerationDialogState extends State<_WorkoutGenerationDialog> {
 
   @override
   Widget build(BuildContext context) {
+    final t = context.tokens;
+
     return Dialog(
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20.r)),
-      backgroundColor: Colors.transparent,
-      child: Container(
-        decoration: BoxDecoration(
-          color: context.cardColor,
-          borderRadius: BorderRadius.circular(20.r),
-          border: Border.all(
-            color: AppTheme.goldColor.withValues(alpha: 0.3),
-            width: 1.5,
-          ),
-        ),
-        padding: EdgeInsets.all(24.w),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(18),
+        side: BorderSide(color: t.border),
+      ),
+      backgroundColor: t.surface,
+      elevation: 0,
+      child: Padding(
+        padding: const EdgeInsets.all(24),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            // آیکون جیم‌آی
             Container(
-              width: 80.w,
-              height: 80.h,
+              width: 60,
+              height: 60,
               decoration: BoxDecoration(
-                gradient: const LinearGradient(
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                  colors: [AppTheme.goldColor, AppTheme.darkGold],
-                ),
-                borderRadius: BorderRadius.circular(40.r),
-                boxShadow: [
-                  BoxShadow(
-                    color: AppTheme.goldColor.withValues(alpha: 0.3),
-                    blurRadius: 12.r,
-                    offset: Offset(0, 4.h),
-                  ),
-                ],
+                shape: BoxShape.circle,
+                color: t.accentSoft,
+                border: Border.all(color: t.accentBorder),
               ),
-              child: const Icon(LucideIcons.bot, color: Colors.white, size: 40),
-            ),
-
-            SizedBox(height: 20.h),
-
-            // عنوان
-            Text(
-              'جیم‌آی در حال کار است',
-              style: TextStyle(
-                fontFamily: AppTheme.fontFamily,
-                fontSize: 20.sp,
-                fontWeight: FontWeight.bold,
-                color: context.textColor,
+              child: Icon(
+                LucideIcons.sparkles,
+                color: t.inkAccent,
+                size: 26,
               ),
             ),
-
-            SizedBox(height: 16.h),
-
-            // پیام وضعیت
+            const SizedBox(height: 18),
             Text(
-              _statusMessage,
-              style: TextStyle(
-                fontFamily: AppTheme.fontFamily,
-                fontSize: 16.sp,
-                color: context.textSecondary,
-              ),
+              _isGenerating ? 'در حال طراحی برنامه' : 'نتیجه طراحی برنامه',
+              style: GymTypography.heading.copyWith(color: t.textPrimary),
               textAlign: TextAlign.center,
             ),
-
-            SizedBox(height: 20.h),
-
-            // انیمیشن لودینگ یا دکمه
+            const SizedBox(height: 10),
+            Text(
+              _statusMessage,
+              style: GymTypography.body.copyWith(color: t.textSecondary),
+              textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: 20),
             if (_isGenerating) ...[
-              const CircularProgressIndicator(
-                valueColor: AlwaysStoppedAnimation<Color>(AppTheme.goldColor),
+              SizedBox(
+                width: 30,
+                height: 30,
+                child: CircularProgressIndicator(
+                  strokeWidth: 2.5,
+                  color: t.accent,
+                ),
               ),
             ] else ...[
               Row(
-                mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                mainAxisAlignment: MainAxisAlignment.end,
                 children: [
-                  if (_generatedProgram != null) ...[
-                    DecoratedBox(
-                      decoration: BoxDecoration(
-                        gradient: const LinearGradient(
-                          begin: Alignment.topLeft,
-                          end: Alignment.bottomRight,
-                          colors: [AppTheme.goldColor, AppTheme.darkGold],
-                        ),
-                        borderRadius: BorderRadius.circular(12.r),
-                        boxShadow: [
-                          BoxShadow(
-                            color: AppTheme.goldColor.withValues(alpha: 0.3),
-                            blurRadius: 8.r,
-                            offset: Offset(0, 4.h),
-                          ),
-                        ],
-                      ),
-                      child: ElevatedButton(
-                        onPressed: () => widget.onComplete(_generatedProgram),
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: Colors.transparent,
-                          foregroundColor: Colors.white,
-                          elevation: 0,
-                          padding: EdgeInsets.symmetric(
-                            horizontal: 24.w,
-                            vertical: 12.h,
-                          ),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(12.r),
-                          ),
-                        ),
-                        child: const Text(
-                          'مشاهده برنامه',
-                          style: TextStyle(
-                            fontFamily: AppTheme.fontFamily,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
                   TextButton(
                     onPressed: () => widget.onComplete(null),
-                    child: Text(
-                      'بستن',
-                      style: TextStyle(
-                        fontFamily: AppTheme.fontFamily,
-                        color: context.textSecondary,
-                      ),
+                    style: TextButton.styleFrom(
+                      foregroundColor: t.textSecondary,
+                      textStyle: GymTypography.control,
                     ),
+                    child: const Text('بستن'),
                   ),
+                  if (_generatedProgram != null) ...[
+                    const SizedBox(width: 8),
+                    FilledButton(
+                      onPressed: () => widget.onComplete(_generatedProgram),
+                      style: FilledButton.styleFrom(
+                        backgroundColor: t.accent,
+                        foregroundColor: t.onAccent,
+                        elevation: 0,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        textStyle: GymTypography.control,
+                      ),
+                      child: const Text('مشاهده برنامه'),
+                    ),
+                  ],
                 ],
               ),
             ],

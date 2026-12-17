@@ -1,11 +1,16 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter_screenutil/flutter_screenutil.dart';
-import 'package:gymaipro/theme/app_theme.dart';
-import 'package:responsive_framework/responsive_framework.dart';
+import 'package:gymaipro/design_system/layout/reading_column.dart';
+import 'package:gymaipro/design_system/theme/gym_motion.dart';
+import 'package:gymaipro/design_system/theme/gym_numbers.dart';
+import 'package:gymaipro/design_system/theme/gym_radius.dart';
+import 'package:gymaipro/design_system/theme/gym_spacing.dart';
+import 'package:gymaipro/design_system/theme/gym_tokens.dart';
+import 'package:gymaipro/design_system/theme/gym_typography.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:shamsi_date/shamsi_date.dart';
 
-// کارت wrapper برای مراحل تکمیل پروفایل
+/// ظرف تخت و بدون قاب اضافی برای مراحل تکمیل پروفایل.
 class ProfileCardWrapper extends StatelessWidget {
   const ProfileCardWrapper({
     required this.child,
@@ -18,68 +23,30 @@ class ProfileCardWrapper extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final keyboardHeight = MediaQuery.of(context).viewInsets.bottom;
-    return Align(
-      alignment: Alignment.topCenter,
+    final keyboardHeight = MediaQuery.viewInsetsOf(context).bottom;
+    return GestureDetector(
+      onTap: () => FocusScope.of(context).unfocus(),
+      behavior: HitTestBehavior.translucent,
       child: SingleChildScrollView(
         keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
         physics: const BouncingScrollPhysics(),
-        padding: EdgeInsets.only(
-          left: 20.w,
-          right: 20.w,
-          top: 10.h,
-          bottom: 4.h + keyboardHeight,
-        ),
-        child: ConstrainedBox(
-          constraints: BoxConstraints(maxWidth: 360.w),
-          child: RepaintBoundary(
-            child: GestureDetector(
-              onTap: () => FocusScope.of(context).unfocus(),
-              behavior: HitTestBehavior.translucent,
-              child: Container(
-                padding: padding ?? EdgeInsets.all(20.w),
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                  colors: [
-                    AppTheme.lightCardColor,
-                    AppTheme.lightGradientStart.withValues(alpha: 0.2),
-                    AppTheme.lightCardColor,
-                  ],
-                  stops: const [0.0, 0.5, 1.0],
-                ),
-                borderRadius: BorderRadius.circular(28.r),
-                border: Border.all(
-                  color: AppTheme.goldColor.withValues(alpha: 0.5),
-                  width: 2.5.w,
-                ),
-                boxShadow: [
-                  BoxShadow(
-                    color: AppTheme.goldColor.withValues(alpha: 0.35),
-                    blurRadius: 32.r,
-                    offset: Offset(0.w, 12.h),
-                    spreadRadius: 3.r,
-                  ),
-                  BoxShadow(
-                    color: AppTheme.lightTextColor.withValues(alpha: 0.08),
-                    blurRadius: 20.r,
-                    offset: Offset(0.w, 6.h),
-                    spreadRadius: 1.r,
-                  ),
-                ],
-              ),
-                child: child,
-              ),
+        padding: padding ??
+            EdgeInsets.fromLTRB(
+              GymSpacing.xxl,
+              GymSpacing.lg,
+              GymSpacing.xxl,
+              GymSpacing.xxl + keyboardHeight,
             ),
-          ),
+        child: ReadingColumn(
+          maxWidth: 440,
+          child: child,
         ),
       ),
     );
   }
 }
 
-// گزینه انتخاب جنسیت
+/// ردیف تک‌لایهٔ انتخاب جنسیت بر پایهٔ توکن‌های طراحی.
 class GenderOption extends StatelessWidget {
   const GenderOption({
     required this.value,
@@ -98,151 +65,87 @@ class GenderOption extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return RepaintBoundary(
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 250),
-        curve: Curves.easeOutCubic,
-        child: Material(
-          color: Colors.transparent,
-          child: InkWell(
-            onTap: onTap,
-            borderRadius: BorderRadius.circular(20.r),
-            child: Container(
-              padding: EdgeInsets.symmetric(horizontal: 20.w, vertical: 20.h),
-              decoration: BoxDecoration(
-                gradient: isSelected
-                    ? LinearGradient(
-                        begin: Alignment.topLeft,
-                        end: Alignment.bottomRight,
-                        colors: [
-                          AppTheme.lightGradientStart.withValues(alpha: 0.4),
-                          AppTheme.lightCardColor,
-                          AppTheme.lightGradientStart.withValues(alpha: 0.3),
-                        ],
-                        stops: const [0.0, 0.5, 1.0],
-                      )
-                    : null,
-                color: isSelected ? null : AppTheme.lightCardColor,
-                border: Border.all(
-                  color: isSelected
-                      ? AppTheme.goldColor.withValues(alpha: 0.6)
-                      : AppTheme.lightDividerColor,
-                  width: isSelected ? 2 : 1.5,
-                ),
-                borderRadius: BorderRadius.circular(20.r),
-                boxShadow: isSelected
-                    ? [
-                        BoxShadow(
-                          color: AppTheme.goldColor.withValues(alpha: 0.25),
-                          blurRadius: 12.r,
-                          spreadRadius: 1.r,
-                          offset: Offset(0.w, 4.h),
-                        ),
-                        BoxShadow(
-                          color: AppTheme.lightTextColor.withValues(alpha: 0.05),
-                          blurRadius: 8.r,
-                          offset: Offset(0.w, 2.h),
-                        ),
-                      ]
-                    : [
-                        BoxShadow(
-                          color: AppTheme.lightTextColor.withValues(alpha: 0.06),
-                          blurRadius: 6.r,
-                          offset: Offset(0.w, 2.h),
-                        ),
-                      ],
+    final t = context.tokens;
+    final duration = GymMotion.durationOf(context, GymMotion.interactive);
+    final curve = GymMotion.curveOf(context);
+
+    return Semantics(
+      button: true,
+      selected: isSelected,
+      label: label,
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: GymRadius.radiusMd,
+          child: AnimatedContainer(
+            duration: duration,
+            curve: curve,
+            constraints: const BoxConstraints(minHeight: 68),
+            padding: const EdgeInsets.symmetric(
+              horizontal: GymSpacing.lg,
+              vertical: GymSpacing.lg,
+            ),
+            decoration: BoxDecoration(
+              color: isSelected ? t.accentSoft : t.surface,
+              borderRadius: GymRadius.radiusMd,
+              border: Border.all(
+                color: isSelected ? t.accentBorder : t.border,
+                width: isSelected ? 1.5 : 1,
               ),
-              child: Row(
-                children: [
-                  AnimatedContainer(
-                    duration: const Duration(milliseconds: 250),
-                    padding: EdgeInsets.all(14.w),
+            ),
+            child: Row(
+              children: [
+                AnimatedContainer(
+                  duration: duration,
+                  curve: curve,
+                  width: 44,
+                  height: 44,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: isSelected ? t.surface : t.neutralFill,
+                    borderRadius: GymRadius.radiusSm,
+                    border: Border.all(
+                      color: isSelected ? t.accentBorder : t.borderSubtle,
+                    ),
+                  ),
+                  child: Icon(
+                    icon,
+                    size: 22,
+                    color: isSelected ? t.inkAccent : t.textSecondary,
+                  ),
+                ),
+                const SizedBox(width: GymSpacing.lg),
+                Expanded(
+                  child: Text(
+                    label,
+                    style: (isSelected
+                            ? GymTypography.heading
+                            : GymTypography.bodyStrong)
+                        .copyWith(
+                          color: isSelected ? t.inkAccent : t.textPrimary,
+                        ),
+                  ),
+                ),
+                AnimatedScale(
+                  scale: isSelected ? 1.0 : 0.0,
+                  duration: duration,
+                  curve: curve,
+                  child: Container(
+                    width: 24,
+                    height: 24,
                     decoration: BoxDecoration(
-                      gradient: isSelected
-                          ? LinearGradient(
-                              begin: Alignment.topLeft,
-                              end: Alignment.bottomRight,
-                              colors: [
-                                AppTheme.goldColor.withValues(alpha: 0.15),
-                                AppTheme.goldColor.withValues(alpha: 0.25),
-                              ],
-                            )
-                          : null,
-                      color: isSelected
-                          ? null
-                          : AppTheme.lightDividerColor.withValues(alpha: 0.2),
-                      borderRadius: BorderRadius.circular(14.r),
-                      border: isSelected
-                          ? Border.all(
-                              color: AppTheme.goldColor.withValues(alpha: 0.3),
-                            )
-                          : null,
+                      color: t.accent,
+                      shape: BoxShape.circle,
                     ),
                     child: Icon(
-                      icon,
-                      size: 32.sp,
-                      color: isSelected
-                          ? AppTheme.goldColor
-                          : AppTheme.lightTextSecondary,
+                      LucideIcons.check,
+                      color: t.onAccent,
+                      size: 14,
                     ),
                   ),
-                  SizedBox(width: 20.w),
-                  Expanded(
-                    child: Text(
-                      label,
-                      style: TextStyle(
-                        fontSize: ResponsiveValue(
-                          context,
-                          defaultValue: 18.sp,
-                          conditionalValues: [
-                            Condition.smallerThan(name: MOBILE, value: 16.sp),
-                            Condition.largerThan(name: TABLET, value: 20.sp),
-                          ],
-                        ).value,
-                        fontWeight:
-                            isSelected ? FontWeight.bold : FontWeight.w600,
-                        color: isSelected
-                            ? AppTheme.goldColor
-                            : AppTheme.lightTextColor,
-                        fontFamily: AppTheme.fontFamily,
-                      ),
-                    ),
-                  ),
-                  if (isSelected)
-                    AnimatedScale(
-                      scale: isSelected ? 1.0 : 0.0,
-                      duration: const Duration(milliseconds: 200),
-                      curve: Curves.elasticOut,
-                      child: Container(
-                        width: 28.w,
-                        height: 28.h,
-                        decoration: BoxDecoration(
-                          gradient: const LinearGradient(
-                            begin: Alignment.topLeft,
-                            end: Alignment.bottomRight,
-                            colors: [
-                              AppTheme.goldColor,
-                              AppTheme.darkGold,
-                            ],
-                          ),
-                          shape: BoxShape.circle,
-                          boxShadow: [
-                            BoxShadow(
-                              color: AppTheme.goldColor.withValues(alpha: 0.4),
-                              blurRadius: 8.r,
-                              spreadRadius: 1.r,
-                            ),
-                          ],
-                        ),
-                        child: Icon(
-                          Icons.check_rounded,
-                          color: AppTheme.darkTextColor,
-                          size: 18.sp,
-                        ),
-                      ),
-                    ),
-                ],
-              ),
+                ),
+              ],
             ),
           ),
         ),
@@ -251,7 +154,7 @@ class GenderOption extends StatelessWidget {
   }
 }
 
-// Dropdown برای تاریخ
+/// منوی کشویی تاریخ بر پایهٔ توکن‌های طراحی.
 class DateDropdown<T> extends StatelessWidget {
   const DateDropdown({
     required this.label,
@@ -268,51 +171,39 @@ class DateDropdown<T> extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final t = context.tokens;
+
     return Container(
-      padding: EdgeInsets.symmetric(horizontal: 14.w),
+      padding: const EdgeInsets.symmetric(horizontal: 14),
       decoration: BoxDecoration(
+        color: t.surface,
+        borderRadius: GymRadius.radiusSm,
         border: Border.all(
-          color: value != null
-              ? AppTheme.goldColor.withValues(alpha: 0.5)
-              : AppTheme.lightDividerColor,
+          color: value != null ? t.accentBorder : t.border,
         ),
-        borderRadius: BorderRadius.circular(12.r),
-        color: AppTheme.lightCardColor,
       ),
       child: DropdownButtonHideUnderline(
         child: DropdownButton<T>(
           value: value,
           isExpanded: true,
-          dropdownColor: AppTheme.lightCardColor,
-          style: TextStyle(
-            color: AppTheme.lightTextColor,
-            fontSize: 14.sp,
-            fontFamily: AppTheme.fontFamily,
-          ),
+          dropdownColor: t.surfaceElevated,
+          style: GymTypography.body.tabular.copyWith(color: t.textPrimary),
           icon: Icon(
-            Icons.keyboard_arrow_down,
-            color: value != null
-                ? AppTheme.goldColor
-                : AppTheme.lightTextSecondary,
-            size: 20.sp,
+            LucideIcons.chevronDown,
+            color: value != null ? t.inkAccent : t.textSecondary,
+            size: 18,
           ),
           hint: Text(
             label,
-            style: TextStyle(
-              color: AppTheme.lightTextSecondary,
-              fontSize: 14.sp,
-              fontFamily: AppTheme.fontFamily,
-            ),
+            style: GymTypography.body.copyWith(color: t.textTertiary),
           ),
           items: items.map((T item) {
             return DropdownMenuItem<T>(
               value: item,
               child: Text(
-                item.toString(),
-                style: TextStyle(
-                  color: AppTheme.lightTextColor,
-                  fontSize: 14.sp,
-                  fontFamily: AppTheme.fontFamily,
+                GymNumbers.digits(item.toString()),
+                style: GymTypography.body.tabular.copyWith(
+                  color: t.textPrimary,
                 ),
               ),
             );
@@ -324,7 +215,7 @@ class DateDropdown<T> extends StatelessWidget {
   }
 }
 
-// Dropdown برای ماه‌های شمسی
+/// منوی کشویی ماه‌های شمسی.
 class MonthDropdown extends StatelessWidget {
   const MonthDropdown({
     required this.value,
@@ -335,73 +226,40 @@ class MonthDropdown extends StatelessWidget {
   final int? value;
   final void Function(int?) onChanged;
 
-  String _getPersianMonthName(int month) {
-    const months = [
-      '',
-      'فروردین',
-      'اردیبهشت',
-      'خرداد',
-      'تیر',
-      'مرداد',
-      'شهریور',
-      'مهر',
-      'آبان',
-      'آذر',
-      'دی',
-      'بهمن',
-      'اسفند',
-    ];
-    return months[month];
-  }
-
   @override
   Widget build(BuildContext context) {
+    final t = context.tokens;
+
     return Container(
-      padding: EdgeInsets.symmetric(horizontal: 14.w),
+      padding: const EdgeInsets.symmetric(horizontal: 14),
       decoration: BoxDecoration(
+        color: t.surface,
+        borderRadius: GymRadius.radiusSm,
         border: Border.all(
-          color: value != null
-              ? AppTheme.goldColor.withValues(alpha: 0.5)
-              : AppTheme.lightDividerColor,
+          color: value != null ? t.accentBorder : t.border,
         ),
-        borderRadius: BorderRadius.circular(12.r),
-        color: AppTheme.lightCardColor,
       ),
       child: DropdownButtonHideUnderline(
         child: DropdownButton<int>(
           value: value,
           isExpanded: true,
-          dropdownColor: AppTheme.lightCardColor,
-          style: TextStyle(
-            color: AppTheme.lightTextColor,
-            fontSize: 14.sp,
-            fontFamily: AppTheme.fontFamily,
-          ),
+          dropdownColor: t.surfaceElevated,
+          style: GymTypography.body.copyWith(color: t.textPrimary),
           icon: Icon(
-            Icons.keyboard_arrow_down,
-            color: value != null
-                ? AppTheme.goldColor
-                : AppTheme.lightTextSecondary,
-            size: 20.sp,
+            LucideIcons.chevronDown,
+            color: value != null ? t.inkAccent : t.textSecondary,
+            size: 18,
           ),
           hint: Text(
             'ماه',
-            style: TextStyle(
-              color: AppTheme.lightTextSecondary,
-              fontSize: 14.sp,
-              fontFamily: AppTheme.fontFamily,
-            ),
+            style: GymTypography.body.copyWith(color: t.textTertiary),
           ),
           items: List.generate(12, (i) => i + 1).map((int month) {
             return DropdownMenuItem<int>(
               value: month,
               child: Text(
-                _getPersianMonthName(month),
-                style: TextStyle(
-                  color: AppTheme.lightTextColor,
-                  fontSize: 14.sp,
-                  fontFamily: AppTheme.fontFamily,
-                ),
+                _persianMonthNames[month],
+                style: GymTypography.body.copyWith(color: t.textPrimary),
               ),
             );
           }).toList(),
@@ -412,7 +270,7 @@ class MonthDropdown extends StatelessWidget {
   }
 }
 
-// ─── انتخاب تاریخ تولد به سبک چرخ (مثل اپ‌های درجه‌یک) ───
+// ─── انتخاب تاریخ تولد به سبک چرخ ───
 
 const List<String> _persianMonthNames = [
   '',
@@ -439,7 +297,7 @@ int _daysInJalaliMonth(int year, int month) {
 const double _kWheelItemExtent = 48;
 const int _kWheelVisibleCount = 5;
 
-/// فیلد قابل لمس برای انتخاب تاریخ تولد — با یک لمس، bottom sheet چرخ‌دار باز می‌شود.
+/// فیلد قابل لمس برای انتخاب تاریخ تولد — با یک لمس، شیت چرخ‌دار باز می‌شود.
 class BirthDateTapField extends StatelessWidget {
   const BirthDateTapField({
     required this.selectedYear,
@@ -456,12 +314,14 @@ class BirthDateTapField extends StatelessWidget {
 
   static String _formatDate(int? y, int? m, int? d) {
     if (y == null || m == null || d == null) return '';
-    return '$d ${_persianMonthNames[m]} $y';
+    return '${GymNumbers.digits(d)} ${_persianMonthNames[m]} ${GymNumbers.digits(y)}';
   }
 
   @override
   Widget build(BuildContext context) {
-    final hasValue = selectedYear != null && selectedMonth != null && selectedDay != null;
+    final t = context.tokens;
+    final hasValue =
+        selectedYear != null && selectedMonth != null && selectedDay != null;
     final label = hasValue
         ? _formatDate(selectedYear, selectedMonth, selectedDay)
         : 'انتخاب تاریخ تولد';
@@ -470,44 +330,43 @@ class BirthDateTapField extends StatelessWidget {
       color: Colors.transparent,
       child: InkWell(
         onTap: () => _openBirthDateSheet(context),
-        borderRadius: BorderRadius.circular(12.r),
+        borderRadius: GymRadius.radiusSm,
         child: Container(
           width: double.infinity,
-          padding: EdgeInsets.symmetric(horizontal: 16.w, vertical: 16.h),
+          constraints: const BoxConstraints(minHeight: 54),
+          padding: const EdgeInsets.symmetric(
+            horizontal: GymSpacing.lg,
+            vertical: 15,
+          ),
           decoration: BoxDecoration(
+            color: t.surface,
+            borderRadius: GymRadius.radiusSm,
             border: Border.all(
-              color: hasValue
-                  ? AppTheme.goldColor.withValues(alpha: 0.5)
-                  : AppTheme.lightDividerColor,
+              color: hasValue ? t.accentBorder : t.border,
+              width: hasValue ? 1.5 : 1,
             ),
-            borderRadius: BorderRadius.circular(12.r),
-            color: AppTheme.lightCardColor,
           ),
           child: Row(
             children: [
               Icon(
-                Icons.calendar_today_rounded,
-                size: 22.sp,
-                color: hasValue ? AppTheme.goldColor : AppTheme.lightTextSecondary,
+                LucideIcons.calendar,
+                size: 20,
+                color: hasValue ? t.inkAccent : t.textSecondary,
               ),
-              SizedBox(width: 12.w),
+              const SizedBox(width: GymSpacing.md),
               Expanded(
                 child: Text(
                   label,
-                  style: TextStyle(
-                    fontFamily: AppTheme.fontFamily,
-                    fontSize: 15.sp,
-                    fontWeight: FontWeight.w500,
-                    color: hasValue
-                        ? AppTheme.lightTextColor
-                        : AppTheme.lightTextSecondary,
+                  style: GymTypography.body.tabular.copyWith(
+                    fontWeight: hasValue ? GymWeights.bold : GymWeights.regular,
+                    color: hasValue ? t.textPrimary : t.textTertiary,
                   ),
                 ),
               ),
               Icon(
-                Icons.keyboard_arrow_down_rounded,
-                size: 24.sp,
-                color: hasValue ? AppTheme.goldColor : AppTheme.lightTextSecondary,
+                LucideIcons.chevronDown,
+                size: 20,
+                color: hasValue ? t.inkAccent : t.textSecondary,
               ),
             ],
           ),
@@ -623,11 +482,14 @@ class _BirthDateWheelSheetState extends State<_BirthDateWheelSheet> {
       final year = _selectedYear;
       final month = _selectedMonth;
       final newDays = _buildDays(year, month);
-      final oldDayIndex = _dayController.hasClients ? _dayController.selectedItem : 0;
+      final oldDayIndex =
+          _dayController.hasClients ? _dayController.selectedItem : 0;
       final newDayIndex = (oldDayIndex + 1).clamp(1, newDays.length) - 1;
       setState(() => _days = newDays);
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted && _dayController.hasClients && _dayController.positions.isNotEmpty) {
+        if (mounted &&
+            _dayController.hasClients &&
+            _dayController.positions.isNotEmpty) {
           _dayController.jumpToItem(newDayIndex.clamp(0, _days.length - 1));
         }
       });
@@ -638,81 +500,78 @@ class _BirthDateWheelSheetState extends State<_BirthDateWheelSheet> {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final bg = isDark ? const Color(0xFF1C1C1E) : AppTheme.lightCardColor;
-    final textColor = isDark ? AppTheme.darkTextColor : AppTheme.lightTextColor;
-    final secondaryColor = isDark ? Colors.white54 : AppTheme.lightTextSecondary;
-    const gold = AppTheme.goldColor;
+    final t = context.tokens;
 
     return DecoratedBox(
       decoration: BoxDecoration(
-        color: bg,
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24.r)),
-        boxShadow: [
-          BoxShadow(
-            color: AppTheme.veryDarkBackground.withValues(alpha: 0.3),
-            blurRadius: 20,
-            offset: const Offset(0, -4),
-          ),
-        ],
+        color: t.surface,
+        borderRadius: const BorderRadius.vertical(
+          top: Radius.circular(GymRadius.xl),
+        ),
+        border: Border(top: BorderSide(color: t.border)),
       ),
       child: SafeArea(
         top: false,
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            SizedBox(height: 12.h),
+            const SizedBox(height: GymSpacing.md),
             Container(
-              width: 40.w,
-              height: 4.h,
+              width: 36,
+              height: 4,
               decoration: BoxDecoration(
-                color: secondaryColor,
-                borderRadius: BorderRadius.circular(2.r),
+                color: t.border,
+                borderRadius: GymRadius.pill,
               ),
             ),
             Padding(
-              padding: EdgeInsets.symmetric(horizontal: 20.w, vertical: 16.h),
+              padding: const EdgeInsets.symmetric(
+                horizontal: GymSpacing.lg,
+                vertical: GymSpacing.md,
+              ),
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   TextButton(
                     onPressed: widget.onCancel,
+                    style: TextButton.styleFrom(
+                      foregroundColor: t.textSecondary,
+                      minimumSize: const Size(0, 44),
+                    ),
                     child: Text(
                       'انصراف',
-                      style: TextStyle(
-                        fontFamily: AppTheme.fontFamily,
-                        color: secondaryColor,
-                        fontSize: 14.sp,
+                      style: GymTypography.body.copyWith(
+                        color: t.textSecondary,
                       ),
                     ),
                   ),
                   Text(
                     'تاریخ تولد',
-                    style: TextStyle(
-                      fontFamily: AppTheme.fontFamily,
-                      fontSize: 18.sp,
-                      fontWeight: FontWeight.bold,
-                      color: textColor,
-                    ),
+                    style: GymTypography.heading.copyWith(color: t.textPrimary),
                   ),
                   TextButton(
                     onPressed: () {
                       HapticFeedback.lightImpact();
-                      widget.onConfirm(_selectedYear, _selectedMonth, _selectedDay);
+                      widget.onConfirm(
+                        _selectedYear,
+                        _selectedMonth,
+                        _selectedDay,
+                      );
                     },
+                    style: TextButton.styleFrom(
+                      foregroundColor: t.inkAccent,
+                      minimumSize: const Size(0, 44),
+                    ),
                     child: Text(
-                      'تأیید',
-                      style: TextStyle(
-                        fontFamily: AppTheme.fontFamily,
-                        color: gold,
-                        fontSize: 14.sp,
-                        fontWeight: FontWeight.w600,
-                      ),
+                      'تایید',
+                      style: GymTypography.control.copyWith(color: t.inkAccent),
                     ),
                   ),
                 ],
               ),
             ),
+            Divider(height: 1, thickness: 1, color: t.borderSubtle),
+            const SizedBox(height: GymSpacing.md),
             Flexible(
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.center,
@@ -723,10 +582,7 @@ class _BirthDateWheelSheetState extends State<_BirthDateWheelSheet> {
                       items: _years,
                       itemExtent: _itemExtent,
                       label: 'سال',
-                      textColor: textColor,
-                      secondaryColor: secondaryColor,
-                      gold: gold,
-                      formatItem: (v) => v.toString(),
+                      formatItem: (v) => GymNumbers.digits(v),
                       onSelected: (_) => _onYearOrMonthChanged(),
                     ),
                   ),
@@ -736,9 +592,6 @@ class _BirthDateWheelSheetState extends State<_BirthDateWheelSheet> {
                       items: _months,
                       itemExtent: _itemExtent,
                       label: 'ماه',
-                      textColor: textColor,
-                      secondaryColor: secondaryColor,
-                      gold: gold,
                       formatItem: (m) => _persianMonthNames[m],
                       onSelected: (_) => _onYearOrMonthChanged(),
                     ),
@@ -749,17 +602,14 @@ class _BirthDateWheelSheetState extends State<_BirthDateWheelSheet> {
                       items: _days,
                       itemExtent: _itemExtent,
                       label: 'روز',
-                      textColor: textColor,
-                      secondaryColor: secondaryColor,
-                      gold: gold,
-                      formatItem: (d) => d.toString(),
+                      formatItem: (d) => GymNumbers.digits(d),
                       onSelected: (_) {},
                     ),
                   ),
                 ],
               ),
             ),
-            SizedBox(height: 24.h),
+            const SizedBox(height: GymSpacing.xxl),
           ],
         ),
       ),
@@ -773,9 +623,6 @@ class _WheelColumn<T> extends StatelessWidget {
     required this.items,
     required this.itemExtent,
     required this.label,
-    required this.textColor,
-    required this.secondaryColor,
-    required this.gold,
     required this.formatItem,
     this.onSelected,
   });
@@ -784,27 +631,21 @@ class _WheelColumn<T> extends StatelessWidget {
   final List<T> items;
   final double itemExtent;
   final String label;
-  final Color textColor;
-  final Color secondaryColor;
-  final Color gold;
   final String Function(T) formatItem;
   final void Function(T)? onSelected;
 
   @override
   Widget build(BuildContext context) {
+    final t = context.tokens;
+
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
         Text(
           label,
-          style: TextStyle(
-            fontFamily: AppTheme.fontFamily,
-            fontSize: 12.sp,
-            color: secondaryColor,
-            fontWeight: FontWeight.w500,
-          ),
+          style: GymTypography.meta.copyWith(color: t.textSecondary),
         ),
-        SizedBox(height: 8.h),
+        const SizedBox(height: GymSpacing.sm),
         SizedBox(
           height: _kWheelItemExtent * _kWheelVisibleCount,
           child: Stack(
@@ -828,11 +669,8 @@ class _WheelColumn<T> extends StatelessWidget {
                     return Center(
                       child: Text(
                         str,
-                        style: TextStyle(
-                          fontFamily: AppTheme.fontFamily,
-                          fontSize: 18.sp,
-                          fontWeight: FontWeight.w600,
-                          color: textColor,
+                        style: GymTypography.heading.tabular.copyWith(
+                          color: t.textPrimary,
                         ),
                         textAlign: TextAlign.center,
                       ),
@@ -843,12 +681,13 @@ class _WheelColumn<T> extends StatelessWidget {
               IgnorePointer(
                 child: Container(
                   height: _kWheelItemExtent,
-                  margin: EdgeInsets.symmetric(horizontal: 8.w),
+                  margin: const EdgeInsets.symmetric(horizontal: GymSpacing.sm),
                   decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(8.r),
+                    color: t.accentSoft.withValues(alpha: 0.35),
+                    borderRadius: GymRadius.radiusSm,
                     border: Border(
-                      top: BorderSide(color: gold.withValues(alpha: 0.35), width: 1.5),
-                      bottom: BorderSide(color: gold.withValues(alpha: 0.35), width: 1.5),
+                      top: BorderSide(color: t.accentBorder),
+                      bottom: BorderSide(color: t.accentBorder),
                     ),
                   ),
                 ),
@@ -861,7 +700,7 @@ class _WheelColumn<T> extends StatelessWidget {
   }
 }
 
-// گزینه انتخاب سطح فعالیت
+/// ردیف تک‌لایهٔ انتخاب سطح فعالیت بر پایهٔ توکن‌های طراحی.
 class ActivityOption extends StatelessWidget {
   const ActivityOption({
     required this.value,
@@ -882,172 +721,96 @@ class ActivityOption extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return RepaintBoundary(
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 250),
-        curve: Curves.easeOutCubic,
-        child: Material(
-          color: Colors.transparent,
-          child: InkWell(
-            onTap: onTap,
-            borderRadius: BorderRadius.circular(20.r),
-            child: Container(
-              padding: EdgeInsets.symmetric(horizontal: 20.w, vertical: 18.h),
-              decoration: BoxDecoration(
-                gradient: isSelected
-                    ? LinearGradient(
-                        begin: Alignment.topLeft,
-                        end: Alignment.bottomRight,
-                        colors: [
-                          AppTheme.lightGradientStart.withValues(alpha: 0.4),
-                          AppTheme.lightCardColor,
-                          AppTheme.lightGradientStart.withValues(alpha: 0.3),
-                        ],
-                        stops: const [0.0, 0.5, 1.0],
-                      )
-                    : null,
-                color: isSelected ? null : AppTheme.lightCardColor,
-                border: Border.all(
-                  color: isSelected
-                      ? AppTheme.goldColor.withValues(alpha: 0.6)
-                      : AppTheme.lightDividerColor,
-                  width: isSelected ? 2 : 1.5,
-                ),
-                borderRadius: BorderRadius.circular(20.r),
-                boxShadow: isSelected
-                    ? [
-                        BoxShadow(
-                          color: AppTheme.goldColor.withValues(alpha: 0.25),
-                          blurRadius: 12.r,
-                          spreadRadius: 1.r,
-                          offset: Offset(0.w, 4.h),
-                        ),
-                        BoxShadow(
-                          color: AppTheme.lightTextColor.withValues(alpha: 0.05),
-                          blurRadius: 8.r,
-                          offset: Offset(0.w, 2.h),
-                        ),
-                      ]
-                    : [
-                        BoxShadow(
-                          color: AppTheme.lightTextColor.withValues(alpha: 0.06),
-                          blurRadius: 6.r,
-                          offset: Offset(0.w, 2.h),
-                        ),
-                      ],
+    final t = context.tokens;
+    final duration = GymMotion.durationOf(context, GymMotion.interactive);
+    final curve = GymMotion.curveOf(context);
+
+    return Semantics(
+      button: true,
+      selected: isSelected,
+      label: '$label — $description',
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: GymRadius.radiusMd,
+          child: AnimatedContainer(
+            duration: duration,
+            curve: curve,
+            padding: const EdgeInsets.symmetric(
+              horizontal: GymSpacing.lg,
+              vertical: GymSpacing.md + 2,
+            ),
+            decoration: BoxDecoration(
+              color: isSelected ? t.accentSoft : t.surface,
+              borderRadius: GymRadius.radiusMd,
+              border: Border.all(
+                color: isSelected ? t.accentBorder : t.border,
+                width: isSelected ? 1.5 : 1,
               ),
-              child: Row(
-                children: [
-                  AnimatedContainer(
-                    duration: const Duration(milliseconds: 250),
-                    padding: EdgeInsets.all(12.w),
-                    decoration: BoxDecoration(
-                      gradient: isSelected
-                          ? LinearGradient(
-                              begin: Alignment.topLeft,
-                              end: Alignment.bottomRight,
-                              colors: [
-                                AppTheme.goldColor.withValues(alpha: 0.15),
-                                AppTheme.goldColor.withValues(alpha: 0.25),
-                              ],
-                            )
-                          : null,
-                      color: isSelected
-                          ? null
-                          : AppTheme.lightDividerColor.withValues(alpha: 0.2),
-                      borderRadius: BorderRadius.circular(12.r),
-                      border: isSelected
-                          ? Border.all(
-                              color: AppTheme.goldColor.withValues(alpha: 0.3),
-                            )
-                          : null,
-                    ),
-                    child: Icon(
-                      icon,
-                      size: 28.sp,
-                      color: isSelected
-                          ? AppTheme.goldColor
-                          : AppTheme.lightTextSecondary,
+            ),
+            child: Row(
+              children: [
+                AnimatedContainer(
+                  duration: duration,
+                  curve: curve,
+                  width: 42,
+                  height: 42,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: isSelected ? t.surface : t.neutralFill,
+                    borderRadius: GymRadius.radiusSm,
+                    border: Border.all(
+                      color: isSelected ? t.accentBorder : t.borderSubtle,
                     ),
                   ),
-                  SizedBox(width: 16.w),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          label,
-                          style: TextStyle(
-                            fontSize: ResponsiveValue(
-                              context,
-                              defaultValue: 18.sp,
-                              conditionalValues: [
-                                Condition.smallerThan(name: MOBILE, value: 16.sp),
-                                Condition.largerThan(name: TABLET, value: 20.sp),
-                              ],
-                            ).value,
-                            fontWeight:
-                                isSelected ? FontWeight.bold : FontWeight.w600,
-                            color: isSelected
-                                ? AppTheme.goldColor
-                                : AppTheme.lightTextColor,
-                            fontFamily: AppTheme.fontFamily,
-                          ),
-                        ),
-                        SizedBox(height: 6.h),
-                        Text(
-                          description,
-                          style: TextStyle(
-                            fontSize: ResponsiveValue(
-                              context,
-                              defaultValue: 13.sp,
-                              conditionalValues: [
-                                Condition.smallerThan(name: MOBILE, value: 11.sp),
-                                Condition.largerThan(name: TABLET, value: 15.sp),
-                              ],
-                            ).value,
-                            color: AppTheme.lightTextSecondary,
-                            fontFamily: AppTheme.fontFamily,
-                          ),
-                        ),
-                      ],
-                    ),
+                  child: Icon(
+                    icon,
+                    size: 20,
+                    color: isSelected ? t.inkAccent : t.textSecondary,
                   ),
-                  if (isSelected)
-                    AnimatedScale(
-                      scale: isSelected ? 1.0 : 0.0,
-                      duration: const Duration(milliseconds: 200),
-                      curve: Curves.elasticOut,
-                      child: Container(
-                        width: 28.w,
-                        height: 28.h,
-                        decoration: BoxDecoration(
-                          gradient: const LinearGradient(
-                            begin: Alignment.topLeft,
-                            end: Alignment.bottomRight,
-                            colors: [
-                              AppTheme.goldColor,
-                              AppTheme.darkGold,
-                            ],
-                          ),
-                          shape: BoxShape.circle,
-                          boxShadow: [
-                            BoxShadow(
-                              color: AppTheme.goldColor.withValues(alpha: 0.4),
-                              blurRadius: 8.r,
-                              spreadRadius: 1.r,
-                            ),
-                          ],
-                        ),
-                        child: Icon(
-                          Icons.check_rounded,
-                          color: AppTheme.darkTextColor,
-                          size: 18.sp,
+                ),
+                const SizedBox(width: GymSpacing.md + 2),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        label,
+                        style: GymTypography.bodyStrong.copyWith(
+                          color: isSelected ? t.inkAccent : t.textPrimary,
                         ),
                       ),
+                      const SizedBox(height: 2),
+                      Text(
+                        description,
+                        style: GymTypography.meta.tabular.copyWith(
+                          color: t.textSecondary,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: GymSpacing.sm),
+                AnimatedScale(
+                  scale: isSelected ? 1.0 : 0.0,
+                  duration: duration,
+                  curve: curve,
+                  child: Container(
+                    width: 24,
+                    height: 24,
+                    decoration: BoxDecoration(
+                      color: t.accent,
+                      shape: BoxShape.circle,
                     ),
-                ],
-              ),
+                    child: Icon(
+                      LucideIcons.check,
+                      color: t.onAccent,
+                      size: 14,
+                    ),
+                  ),
+                ),
+              ],
             ),
           ),
         ),
@@ -1055,4 +818,3 @@ class ActivityOption extends StatelessWidget {
     );
   }
 }
-

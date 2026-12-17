@@ -11,6 +11,10 @@ import 'package:gymaipro/academy/widgets/article_image.dart';
 import 'package:gymaipro/academy/widgets/comment_card.dart';
 import 'package:gymaipro/academy/widgets/comment_form.dart';
 import 'package:gymaipro/academy/widgets/rating_stars.dart';
+import 'package:gymaipro/design_system/layout/reading_column.dart';
+import 'package:gymaipro/design_system/theme/gym_numbers.dart';
+import 'package:gymaipro/design_system/theme/gym_tokens.dart';
+import 'package:gymaipro/design_system/theme/gym_typography.dart';
 import 'package:gymaipro/profile/repositories/profile_repository.dart';
 import 'package:gymaipro/ranking/services/ranking_service.dart';
 import 'package:gymaipro/theme/app_theme.dart';
@@ -220,7 +224,7 @@ class _ArticleDetailScreenState extends State<ArticleDetailScreen> {
         return;
       }
       final displayName =
-          user.userMetadata?['username'] ??
+          user.userMetadata['username'] ??
           user.email?.split('@').first ??
           'کاربر';
       await ArticleCommentService.addComment(
@@ -330,125 +334,150 @@ class _ArticleDetailScreenState extends State<ArticleDetailScreen> {
                             ),
                           ),
                           SizedBox(height: 12.h),
-                          Row(
-                            children: [
-                              Icon(
-                                LucideIcons.calendar,
-                                size: 15.sp,
-                                color: context.textSecondary,
-                              ),
-                              SizedBox(width: 6.w),
-                              Text(
-                                _formatJalali(widget.article.date),
-                                style: context.bodyStyle.copyWith(
-                                  fontSize: 12.5.sp,
-                                  color: context.textSecondary,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
-                              const Spacer(),
-                              InkWell(
-                                onTap: _toggleLike,
-                                borderRadius: BorderRadius.circular(20.r),
-                                child: Padding(
-                                  padding: EdgeInsets.symmetric(
-                                    horizontal: 8.w,
-                                    vertical: 4.h,
-                                  ),
-                                  child: Row(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      Icon(
-                                        LucideIcons.heart,
-                                        size: 18.sp,
-                                        color: _liked
-                                            ? Colors.pinkAccent
-                                            : context.textSecondary,
+                          ReadingColumn(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                Row(
+                                  children: [
+                                    Icon(
+                                      LucideIcons.calendar,
+                                      size: 16,
+                                      color: context.tokens.textSecondary,
+                                    ),
+                                    const SizedBox(width: 6),
+                                    Text(
+                                      GymNumbers.digits(
+                                        _formatJalali(widget.article.date),
                                       ),
-                                      if (_likeCount > 0) ...[
-                                        SizedBox(width: 4.w),
-                                        Text(
-                                          _likeCount.toString(),
-                                          style: context.bodyStyle.copyWith(
-                                            fontSize: 12.sp,
-                                            color: _liked
-                                                ? Colors.pinkAccent
-                                                : context.textSecondary,
-                                            fontWeight: FontWeight.w600,
-                                          ),
+                                      style: GymTypography.meta.tabular.copyWith(
+                                        color: context.tokens.textSecondary,
+                                      ),
+                                    ),
+                                    const Spacer(),
+                                    InkWell(
+                                      onTap: _toggleLike,
+                                      borderRadius: BorderRadius.circular(20),
+                                      child: Padding(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 8,
+                                          vertical: 6,
                                         ),
-                                      ],
-                                    ],
+                                        child: Row(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            Icon(
+                                              LucideIcons.heart,
+                                              size: 18,
+                                              color: _liked
+                                                  ? context.tokens.danger.fg
+                                                  : context.tokens.textSecondary,
+                                            ),
+                                            if (_likeCount > 0) ...[
+                                              const SizedBox(width: 4),
+                                              Text(
+                                                GymNumbers.integer(_likeCount),
+                                                style: GymTypography
+                                                    .metaStrong
+                                                    .tabular
+                                                    .copyWith(
+                                                      color: _liked
+                                                          ? context
+                                                                .tokens
+                                                                .danger
+                                                                .fg
+                                                          : context
+                                                                .tokens
+                                                                .textSecondary,
+                                                    ),
+                                              ),
+                                            ],
+                                          ],
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                    vertical: 16,
+                                  ),
+                                  child: Divider(
+                                    height: 1,
+                                    thickness: 1,
+                                    color: context.tokens.borderSubtle,
                                   ),
                                 ),
-                              ),
-                            ],
-                          ),
-                          SizedBox(height: 14.h),
-                          RatingStars(
-                            average: _avgRating,
-                            count: _ratingCount,
-                            myRating: _myRating,
-                            onRate: (v) async {
-                              try {
-                                final out =
-                                    await ArticleRatingService.upsert(
-                                      widget.article.id,
-                                      v,
-                                    );
-                                if (mounted) {
-                                  setState(() {
-                                    _avgRating = out.avg;
-                                    _ratingCount = out.count;
-                                    _myRating = v;
-                                  });
-                                  _syncStatsCache();
-                                }
-                              } catch (_) {}
-                            },
-                          ),
-                          SizedBox(height: 16.h),
-                          SizedBox(
-                            width: double.infinity,
-                            child: FilledButton.icon(
-                              onPressed: _isRead ? null : _markAsRead,
-                              style: AppTheme.primaryButtonStyle.copyWith(
-                                padding: WidgetStateProperty.all(
-                                  EdgeInsets.symmetric(vertical: 13.h),
+                                ArticleContent(
+                                  contentHtml: widget.article.contentHtml,
+                                  stripDuplicateTitle: widget.article.title,
                                 ),
-                              ),
-                              icon: Icon(
-                                _isRead
-                                    ? LucideIcons.checkCircle2
-                                    : LucideIcons.check,
-                                size: 18.sp,
-                              ),
-                              label: Text(
-                                _isRead ? 'مطالعه شده' : 'مطالعه کردم',
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                              ),
+                                Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                    vertical: 20,
+                                  ),
+                                  child: Divider(
+                                    height: 1,
+                                    thickness: 1,
+                                    color: context.tokens.borderSubtle,
+                                  ),
+                                ),
+                                SizedBox(
+                                  height: 48,
+                                  child: FilledButton.icon(
+                                    onPressed: _isRead ? null : _markAsRead,
+                                    style: FilledButton.styleFrom(
+                                      backgroundColor: context.tokens.accent,
+                                      foregroundColor: context.tokens.onAccent,
+                                      elevation: 0,
+                                      shape: RoundedRectangleBorder(
+                                        borderRadius: BorderRadius.circular(12),
+                                      ),
+                                      textStyle: GymTypography.control,
+                                    ),
+                                    icon: Icon(
+                                      _isRead
+                                          ? LucideIcons.circleCheck
+                                          : LucideIcons.check,
+                                      size: 18,
+                                    ),
+                                    label: Text(
+                                      _isRead ? 'مطالعه شده' : 'مطالعه کردم',
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(height: 16),
+                                RatingStars(
+                                  average: _avgRating,
+                                  count: _ratingCount,
+                                  myRating: _myRating,
+                                  onRate: (v) async {
+                                    try {
+                                      final out =
+                                          await ArticleRatingService.upsert(
+                                            widget.article.id,
+                                            v,
+                                          );
+                                      if (mounted) {
+                                        setState(() {
+                                          _avgRating = out.avg;
+                                          _ratingCount = out.count;
+                                          _myRating = v;
+                                        });
+                                        _syncStatsCache();
+                                      }
+                                    } catch (_) {}
+                                  },
+                                ),
+                                const SizedBox(height: 20),
+                                CommentForm(onSubmit: _submitComment),
+                                const SizedBox(height: 16),
+                                _buildCommentsSection(),
+                              ],
                             ),
                           ),
-                          SizedBox(height: 20.h),
-                          DecoratedBox(
-                            decoration: BoxDecoration(
-                              color: context.cardColor,
-                              borderRadius: BorderRadius.circular(16.r),
-                              border: Border.all(color: context.separatorColor),
-                            ),
-                            child: Padding(
-                              padding: EdgeInsets.all(16.w),
-                              child: ArticleContent(
-                                contentHtml: widget.article.contentHtml,
-                                stripDuplicateTitle: widget.article.title,
-                              ),
-                            ),
-                          ),
-                          SizedBox(height: 20.h),
-                          CommentForm(onSubmit: _submitComment),
-                          SizedBox(height: 16.h),
-                          _buildCommentsSection(),
                         ],
                       ),
                     ),

@@ -269,7 +269,7 @@ class _EditAmountDialogState extends State<EditAmountDialog> {
                     child: ElevatedButton(
                       style: ElevatedButton.styleFrom(
                         backgroundColor: AppTheme.goldColor,
-                        foregroundColor: Colors.black,
+                        foregroundColor: AppTheme.onGoldColor,
                         padding: EdgeInsets.symmetric(vertical: 12.h),
                       ),
                       onPressed: () {

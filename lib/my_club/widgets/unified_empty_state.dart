@@ -1,10 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
-import 'package:gymaipro/theme/app_theme.dart';
+import 'package:gymaipro/design_system/theme/gym_radius.dart';
+import 'package:gymaipro/design_system/theme/gym_tokens.dart';
+import 'package:gymaipro/design_system/theme/gym_typography.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 /// ویجت یکپارچه برای نمایش وضعیت خالی در بخش باشگاه من
-/// طراحی حرفه‌ای و سازگار با تم لایت و دارک
 class UnifiedEmptyState extends StatelessWidget {
   const UnifiedEmptyState({
     required this.icon,
@@ -25,144 +26,57 @@ class UnifiedEmptyState extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    
+    final t = context.tokens;
+
     return Center(
       child: Padding(
-        padding: EdgeInsets.all(32.w),
+        padding: EdgeInsets.all(28.w),
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
+          mainAxisSize: MainAxisSize.min,
           children: [
-            // آیکون با دکوریشن حرفه‌ای
             Container(
-              width: 90.w,
-              height: 90.h,
+              width: 64,
+              height: 64,
               decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                gradient: LinearGradient(
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                  colors: isDark
-                      ? [
-                          AppTheme.goldColor.withValues(alpha: 0.2),
-                          AppTheme.goldColor.withValues(alpha: 0.1),
-                        ]
-                      : [
-                          AppTheme.lightGradientStart.withValues(alpha: 0.3),
-                          AppTheme.lightGradientEnd.withValues(alpha: 0.15),
-                        ],
-                ),
-                boxShadow: [
-                  BoxShadow(
-                    color: AppTheme.goldColor.withValues(alpha: isDark ? 0.2 : 0.15),
-                    blurRadius: 20.r,
-                    spreadRadius: 2,
-                    offset: Offset(0, 4.h),
-                  ),
-                ],
+                color: t.accentSoft,
+                borderRadius: GymRadius.radiusLg,
+                border: Border.all(color: t.accentBorder),
               ),
-              child: Stack(
-                alignment: Alignment.center,
-                children: [
-                  Container(
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      border: Border.all(
-                        color: AppTheme.goldColor.withValues(alpha: 0.3),
-                        width: 2,
-                      ),
-                    ),
-                  ),
-                  Icon(
-                    icon,
-                    size: 40.sp,
-                    color: AppTheme.goldColor.withValues(alpha: 0.85),
-                  ),
-                ],
-              ),
+              child: Icon(icon, size: 28, color: t.inkAccent),
             ),
-            
-            SizedBox(height: 24.h),
-            
-            // عنوان
+            SizedBox(height: 18.h),
             Text(
               title,
-              style: TextStyle(
-                fontSize: 22.sp,
-                fontWeight: FontWeight.w700,
-                color: context.textColor,
-                fontFamily: AppTheme.fontFamily,
-                letterSpacing: 0.2,
-              ),
+              style: GymTypography.heading.copyWith(color: t.textPrimary),
               textAlign: TextAlign.center,
             ),
-            
-            SizedBox(height: 12.h),
-            
-            // توضیحات
+            SizedBox(height: 8.h),
             Padding(
-              padding: EdgeInsets.symmetric(horizontal: 16.w),
+              padding: EdgeInsets.symmetric(horizontal: 12.w),
               child: Text(
                 subtitle,
-                style: TextStyle(
-                  fontSize: 15.sp,
-                  fontWeight: FontWeight.w400,
-                  color: context.textSecondary,
-                  fontFamily: AppTheme.fontFamily,
-                  height: 1.6,
-                ),
+                style: GymTypography.body.copyWith(color: t.textSecondary),
                 textAlign: TextAlign.center,
               ),
             ),
-            
-            // دکمه اختیاری
             if (actionText != null && onAction != null) ...[
-              SizedBox(height: 28.h),
-              DecoratedBox(
-                decoration: BoxDecoration(
-                  gradient: const LinearGradient(
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                    colors: [
-                      AppTheme.goldColor,
-                      AppTheme.darkGold,
-                    ],
-                  ),
-                  borderRadius: BorderRadius.circular(16.r),
-                  boxShadow: [
-                    BoxShadow(
-                      color: AppTheme.goldColor.withValues(alpha: 0.4),
-                      blurRadius: 12.r,
-                      offset: Offset(0, 4.h),
-                    ),
-                  ],
+              SizedBox(height: 22.h),
+              FilledButton.icon(
+                onPressed: onAction,
+                icon: Icon(actionIcon ?? LucideIcons.plus, size: 18),
+                label: Text(
+                  actionText!,
+                  style: GymTypography.control.copyWith(color: t.onAccent),
                 ),
-                child: ElevatedButton.icon(
-                  onPressed: onAction,
-                  icon: Icon(
-                    actionIcon ?? LucideIcons.plus,
-                    size: 20.sp,
-                  ),
-                  label: Text(
-                    actionText!,
-                    style: TextStyle(
-                      fontSize: 15.sp,
-                      fontWeight: FontWeight.w700,
-                      fontFamily: AppTheme.fontFamily,
-                      letterSpacing: 0.3,
-                    ),
-                  ),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: Colors.transparent,
-                    foregroundColor: AppTheme.onGoldColor,
-                    shadowColor: Colors.transparent,
-                    padding: EdgeInsets.symmetric(
-                      horizontal: 28.w,
-                      vertical: 14.h,
-                    ),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(16.r),
-                    ),
+                style: FilledButton.styleFrom(
+                  backgroundColor: t.accent,
+                  foregroundColor: t.onAccent,
+                  elevation: 0,
+                  minimumSize: const Size(0, 48),
+                  padding: EdgeInsets.symmetric(horizontal: 24.w, vertical: 12.h),
+                  shape: const RoundedRectangleBorder(
+                    borderRadius: GymRadius.radiusMd,
                   ),
                 ),
               ),

@@ -1,11 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter_screenutil/flutter_screenutil.dart';
-import 'package:gymaipro/design_system/theme/gym_spacing.dart';
-import 'package:gymaipro/design_system/theme/gym_theme_context.dart';
+import 'package:gymaipro/design_system/theme/gym_numbers.dart';
+import 'package:gymaipro/design_system/theme/gym_tokens.dart';
+import 'package:gymaipro/design_system/theme/gym_typography.dart';
 import 'package:gymaipro/features/product_experience/active_program_catalog_service.dart';
 import 'package:gymaipro/features/product_experience/product_copy.dart';
-import 'package:gymaipro/theme/app_theme.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 /// What the user chose after we blocked a duplicate program request.
@@ -46,99 +45,75 @@ class WorkoutProgramExistingGuideSheet extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final t = context.tokens;
     final title = activeAiProgram?.title;
     final body = title != null && title.isNotEmpty
-        ? 'برنامه «$title» برات آماده است. دیگه لازم نیست از اول درخواست بدی — '
-            'می‌تونی اصلاحش کنی، تمرین امروزت رو ببینی، یا اگر واقعاً لازم شد برنامهٔ جدید بسازی.'
-        : 'برنامه مربی هوشمندت آماده‌ست. دیگه لازم نیست از اول درخواست بدی — '
-            'می‌تونی اصلاحش کنی، تمرین امروزت رو ببینی، یا اگر واقعاً لازم شد برنامهٔ جدید بسازی.';
+        ? 'برنامه «$title» برای شما آماده است. می‌توانید همین برنامه را اصلاح کنید، تمرین امروز را ببینید یا در صورت نیاز برنامه جدیدی بسازید.'
+        : 'برنامه مربی هوشمند شما آماده است. می‌توانید آن را اصلاح کنید، تمرین امروز را ببینید یا در صورت نیاز برنامه جدیدی بسازید.';
 
     return Padding(
       padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
       child: DecoratedBox(
         decoration: BoxDecoration(
-          color: context.gymCard,
-          borderRadius: BorderRadius.vertical(top: Radius.circular(28.r)),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withValues(alpha: 0.18),
-              blurRadius: 24,
-              offset: const Offset(0, -8),
-            ),
-          ],
+          color: t.surface,
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+          border: Border(top: BorderSide(color: t.border)),
         ),
         child: SafeArea(
           top: false,
           child: SingleChildScrollView(
-            padding: EdgeInsets.fromLTRB(22.w, 12.h, 22.w, 22.h),
+            padding: const EdgeInsets.fromLTRB(20, 12, 20, 22),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Center(
                   child: Container(
-                    width: 42.w,
-                    height: 4.h,
+                    width: 40,
+                    height: 4,
                     decoration: BoxDecoration(
-                      color: context.gymTextSecondary.withValues(alpha: 0.35),
-                      borderRadius: BorderRadius.circular(2.r),
+                      color: t.border,
+                      borderRadius: BorderRadius.circular(2),
                     ),
                   ),
                 ),
-                SizedBox(height: 20.h),
+                const SizedBox(height: 18),
                 Center(
                   child: Container(
-                    width: 72.w,
-                    height: 72.w,
+                    width: 56,
+                    height: 56,
                     decoration: BoxDecoration(
                       shape: BoxShape.circle,
-                      gradient: LinearGradient(
-                        begin: Alignment.topLeft,
-                        end: Alignment.bottomRight,
-                        colors: [
-                          context.gymPrimary.withValues(alpha: 0.9),
-                          AppTheme.goldColor.withValues(alpha: 0.75),
-                        ],
-                      ),
+                      color: t.accentSoft,
+                      border: Border.all(color: t.accentBorder),
                     ),
                     child: Icon(
                       LucideIcons.circleCheck,
-                      color: Colors.white,
-                      size: 32.sp,
+                      color: t.inkAccent,
+                      size: 26,
                     ),
                   ),
                 ),
-                SizedBox(height: 18.h),
+                const SizedBox(height: 16),
                 Text(
                   ProductCopy.existingAiProgramTitle,
                   textAlign: TextAlign.center,
-                  style: context.gymTextStyle(
-                    fontSize: 20,
-                    fontWeight: FontWeight.w800,
-                    color: context.gymTextPrimary,
-                  ),
+                  style: GymTypography.heading.copyWith(color: t.textPrimary),
                 ),
-                SizedBox(height: 10.h),
+                const SizedBox(height: 8),
                 Text(
                   body,
                   textAlign: TextAlign.center,
-                  style: context.gymTextStyle(
-                    fontSize: 14,
-                    height: 1.65,
-                    color: context.gymTextSecondary,
-                  ),
+                  style: GymTypography.body.copyWith(color: t.textSecondary),
                 ),
                 if (aiProgramCount > 1) ...[
-                  SizedBox(height: 10.h),
+                  const SizedBox(height: 8),
                   Text(
-                    '$aiProgramCount برنامه هوش مصنوعی داری — می‌تونی بینشون جابه‌جا شی.',
+                    '${GymNumbers.digits(aiProgramCount)} برنامه هوشمند دارید و می‌توانید بین آن‌ها جابه‌جا شوید.',
                     textAlign: TextAlign.center,
-                    style: context.gymTextStyle(
-                      fontSize: 13,
-                      color: context.gymTextSecondary,
-                    ),
+                    style: GymTypography.meta.copyWith(color: t.textSecondary),
                   ),
                 ],
-                SizedBox(height: 22.h),
+                const SizedBox(height: 20),
                 _GuideActionTile(
                   icon: LucideIcons.pencil,
                   title: ProductCopy.modifyProgramTitle,
@@ -146,14 +121,14 @@ class WorkoutProgramExistingGuideSheet extends StatelessWidget {
                   emphasized: true,
                   onTap: () => _pop(context, WorkoutProgramExistingAction.modify),
                 ),
-                SizedBox(height: 10.h),
+                const SizedBox(height: 10),
                 _GuideActionTile(
                   icon: LucideIcons.calendarDays,
                   title: ProductCopy.goToTodayWorkout,
                   subtitle: ProductCopy.existingAiProgramTodayHint,
                   onTap: () => _pop(context, WorkoutProgramExistingAction.today),
                 ),
-                SizedBox(height: 10.h),
+                const SizedBox(height: 10),
                 _GuideActionTile(
                   icon: LucideIcons.layoutList,
                   title: ProductCopy.existingAiProgramProgramsCta,
@@ -161,29 +136,24 @@ class WorkoutProgramExistingGuideSheet extends StatelessWidget {
                   onTap: () =>
                       _pop(context, WorkoutProgramExistingAction.programs),
                 ),
-                SizedBox(height: 16.h),
+                const SizedBox(height: 14),
                 TextButton(
                   onPressed: () =>
                       _pop(context, WorkoutProgramExistingAction.buildNew),
-                  child: Text(
-                    ProductCopy.existingAiProgramBuildNewCta,
-                    style: context.gymTextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w600,
-                      color: context.gymTextSecondary,
-                    ),
+                  style: TextButton.styleFrom(
+                    foregroundColor: t.textSecondary,
+                    textStyle: GymTypography.control,
                   ),
+                  child: Text(ProductCopy.existingAiProgramBuildNewCta),
                 ),
                 TextButton(
                   onPressed: () =>
                       _pop(context, WorkoutProgramExistingAction.dismiss),
-                  child: Text(
-                    'باشه',
-                    style: context.gymTextStyle(
-                      fontSize: 14,
-                      color: context.gymTextSecondary,
-                    ),
+                  style: TextButton.styleFrom(
+                    foregroundColor: t.textSecondary,
+                    textStyle: GymTypography.control,
                   ),
+                  child: const Text('بستن'),
                 ),
               ],
             ),
@@ -216,57 +186,56 @@ class _GuideActionTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final t = context.tokens;
+
     return Material(
-      color: emphasized
-          ? context.gymPrimary.withValues(alpha: 0.1)
-          : context.gymIsDark
-          ? context.gymElevated
-          : Colors.white.withValues(alpha: 0.96),
-      borderRadius: BorderRadius.circular(16.r),
+      color: emphasized ? t.accentSoft : t.neutralFill,
+      borderRadius: BorderRadius.circular(14),
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(16.r),
+        borderRadius: BorderRadius.circular(14),
         child: Container(
-          padding: EdgeInsets.symmetric(horizontal: 14.w, vertical: 14.h),
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(16.r),
+            borderRadius: BorderRadius.circular(14),
             border: Border.all(
-              color: emphasized
-                  ? context.gymPrimary.withValues(alpha: 0.35)
-                  : context.gymBorderSubtle,
+              color: emphasized ? t.accentBorder : t.borderSubtle,
             ),
           ),
           child: Row(
             children: [
               Container(
-                width: 44.w,
-                height: 44.w,
+                width: 40,
+                height: 40,
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
-                  color: context.gymPrimary.withValues(alpha: 0.14),
+                  color: emphasized ? t.accent : t.surface,
+                  border: Border.all(
+                    color: emphasized ? t.accent : t.border,
+                  ),
                 ),
-                child: Icon(icon, color: context.gymPrimary, size: 20.sp),
+                child: Icon(
+                  icon,
+                  color: emphasized ? t.onAccent : t.inkAccent,
+                  size: 18,
+                ),
               ),
-              SizedBox(width: GymSpacing.md),
+              const SizedBox(width: 12),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
                       title,
-                      style: context.gymTextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w700,
-                        color: context.gymTextPrimary,
+                      style: GymTypography.bodyStrong.copyWith(
+                        color: t.textPrimary,
                       ),
                     ),
-                    SizedBox(height: 4.h),
+                    const SizedBox(height: 2),
                     Text(
                       subtitle,
-                      style: context.gymTextStyle(
-                        fontSize: 12.5,
-                        height: 1.4,
-                        color: context.gymTextSecondary,
+                      style: GymTypography.meta.copyWith(
+                        color: t.textSecondary,
                       ),
                     ),
                   ],
@@ -274,8 +243,8 @@ class _GuideActionTile extends StatelessWidget {
               ),
               Icon(
                 LucideIcons.chevronLeft,
-                size: 18.sp,
-                color: context.gymTextSecondary,
+                size: 18,
+                color: t.textTertiary,
               ),
             ],
           ),

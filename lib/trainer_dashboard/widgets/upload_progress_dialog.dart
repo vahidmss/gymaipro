@@ -1,17 +1,20 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_screenutil/flutter_screenutil.dart';
-import 'package:gymaipro/theme/app_theme.dart';
+import 'package:gymaipro/design_system/theme/gym_numbers.dart';
+import 'package:gymaipro/design_system/theme/gym_tokens.dart';
+import 'package:gymaipro/design_system/theme/gym_typography.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
-/// دیالوگ جذاب برای نمایش پیشرفت آپلود
-class UploadProgressDialog extends StatefulWidget {
-
+/// دیالوگ نمایش پیشرفت آپلود (بدون انیمیشن پالس چرخه‌ای، سازگار با هر دو تم).
+class UploadProgressDialog extends StatelessWidget {
   const UploadProgressDialog({
-    required this.title, required this.progress, super.key,
+    required this.title,
+    required this.progress,
+    super.key,
     this.fileName,
     this.statusText,
     this.isIndeterminate = false,
   });
+
   final String title;
   final String? fileName;
   final double progress;
@@ -19,178 +22,96 @@ class UploadProgressDialog extends StatefulWidget {
   final bool isIndeterminate;
 
   @override
-  State<UploadProgressDialog> createState() => _UploadProgressDialogState();
-}
-
-class _UploadProgressDialogState extends State<UploadProgressDialog>
-    with SingleTickerProviderStateMixin {
-  late AnimationController _animationController;
-  late Animation<double> _pulseAnimation;
-
-  @override
-  void initState() {
-    super.initState();
-    _animationController = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 1500),
-    )..repeat(reverse: true);
-
-    _pulseAnimation = Tween<double>(begin: 0.8, end: 1).animate(
-      CurvedAnimation(
-        parent: _animationController,
-        curve: Curves.easeInOut,
-      ),
-    );
-  }
-
-  @override
-  void dispose() {
-    _animationController.dispose();
-    super.dispose();
-  }
-
-  @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final progressPercent = (widget.progress * 100).clamp(0.0, 100.0).toInt();
+    final t = context.tokens;
+    final progressPercent = (progress * 100).clamp(0.0, 100.0).toInt();
 
     return PopScope(
-      canPop: false, // جلوگیری از بستن با back button
+      canPop: false,
       child: Dialog(
         backgroundColor: Colors.transparent,
         elevation: 0,
-        child: Container(
-          padding: EdgeInsets.all(24.w),
-          decoration: BoxDecoration(
-            color: isDark ? const Color(0xFF2A2A2A) : Colors.white,
-            borderRadius: BorderRadius.circular(24.r),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withValues(alpha: 0.3),
-                blurRadius: 20,
-                spreadRadius: 5,
-              ),
-            ],
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              // آیکون انیمیشن دار
-              AnimatedBuilder(
-                animation: _pulseAnimation,
-                builder: (context, child) {
-                  return Transform.scale(
-                    scale: _pulseAnimation.value,
-                    child: Container(
-                      width: 80.w,
-                      height: 80.w,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        gradient: LinearGradient(
-                          colors: [
-                            AppTheme.goldColor,
-                            AppTheme.goldColor.withValues(alpha: 0.7),
-                          ],
-                          begin: Alignment.topLeft,
-                          end: Alignment.bottomRight,
-                        ),
-                        boxShadow: [
-                          BoxShadow(
-                            color: AppTheme.goldColor.withValues(alpha: 0.4),
-                            blurRadius: 20,
-                            spreadRadius: 5,
-                          ),
-                        ],
-                      ),
-                      child: Icon(
-                        LucideIcons.upload,
-                        color: Colors.black,
-                        size: 40.sp,
-                      ),
-                    ),
-                  );
-                },
-              ),
-              SizedBox(height: 24.h),
-
-              // عنوان
-              Text(
-                widget.title,
-                style: TextStyle(
-                  fontFamily: AppTheme.fontFamily,
-                  fontSize: 20.sp,
-                  fontWeight: FontWeight.bold,
-                  color: isDark ? Colors.white : Colors.black,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 380),
+          child: Container(
+            padding: const EdgeInsets.all(24),
+            decoration: BoxDecoration(
+              color: t.surface,
+              borderRadius: BorderRadius.circular(20),
+              border: Border.all(color: t.border),
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  width: 56,
+                  height: 56,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: t.accentSoft,
+                    border: Border.all(color: t.accentBorder),
+                  ),
+                  child: Icon(
+                    LucideIcons.upload,
+                    color: t.inkAccent,
+                    size: 24,
+                  ),
                 ),
-                textAlign: TextAlign.center,
-              ),
-              SizedBox(height: 8.h),
-
-              // نام فایل
-              if (widget.fileName != null) ...[
+                const SizedBox(height: 18),
                 Text(
-                  widget.fileName!,
-                  style: TextStyle(
-                    fontFamily: AppTheme.fontFamily,
-                    fontSize: 14.sp,
-                    color: isDark ? Colors.grey[400] : Colors.grey[600],
-                  ),
+                  title,
+                  style: GymTypography.heading.copyWith(color: t.textPrimary),
                   textAlign: TextAlign.center,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
                 ),
-                SizedBox(height: 24.h),
-              ] else
-                SizedBox(height: 16.h),
-
-              // Progress bar
-              ClipRRect(
-                borderRadius: BorderRadius.circular(12.r),
-                child: LinearProgressIndicator(
-                  value: widget.isIndeterminate ? null : widget.progress,
-                  minHeight: 8.h,
-                  backgroundColor: isDark
-                      ? Colors.grey[800]
-                      : Colors.grey[200],
-                  valueColor: const AlwaysStoppedAnimation<Color>(
-                    AppTheme.goldColor,
-                  ),
-                ),
-              ),
-              SizedBox(height: 12.h),
-
-              // درصد و وضعیت
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
+                const SizedBox(height: 8),
+                if (fileName != null) ...[
                   Text(
-                    widget.isIndeterminate
-                        ? 'در حال آماده‌سازی...'
-                        : '$progressPercent%',
-                    style: TextStyle(
-                      fontFamily: AppTheme.fontFamily,
-                      fontSize: 16.sp,
-                      fontWeight: FontWeight.bold,
-                      color: AppTheme.goldColor,
-                    ),
+                    fileName!,
+                    style: GymTypography.meta.copyWith(color: t.textSecondary),
+                    textAlign: TextAlign.center,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                   ),
-                  if (widget.statusText != null)
-                    Expanded(
-                      child: Text(
-                        widget.statusText!,
-                        style: TextStyle(
-                          fontFamily: AppTheme.fontFamily,
-                          fontSize: 12.sp,
-                          color: isDark ? Colors.grey[400] : Colors.grey[600],
-                        ),
-                        textAlign: TextAlign.end,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
+                  const SizedBox(height: 20),
+                ] else
+                  const SizedBox(height: 14),
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(999),
+                  child: LinearProgressIndicator(
+                    value: isIndeterminate ? null : progress.clamp(0.0, 1.0),
+                    minHeight: 6,
+                    backgroundColor: t.neutralFill,
+                    valueColor: AlwaysStoppedAnimation<Color>(t.accent),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text(
+                      isIndeterminate
+                          ? 'در حال آماده‌سازی...'
+                          : GymNumbers.percent(progressPercent),
+                      style: GymTypography.bodyStrong.copyWith(
+                        color: t.inkAccent,
                       ),
                     ),
-                ],
-              ),
-            ],
+                    if (statusText != null)
+                      Expanded(
+                        child: Text(
+                          statusText!,
+                          style: GymTypography.meta.copyWith(
+                            color: t.textSecondary,
+                          ),
+                          textAlign: TextAlign.end,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                  ],
+                ),
+              ],
+            ),
           ),
         ),
       ),
@@ -208,7 +129,7 @@ class UploadProgressHelper {
   static String? _statusText;
   static bool _isIndeterminate = false;
 
-  /// نمایش دیالوگ آپلود
+  /// نمایش دیالوگ آپلود (ایمن در برابر فراخوانی‌های تکراری و نشت Overlay)
   static void show({
     required BuildContext context,
     required String title,
@@ -217,6 +138,8 @@ class UploadProgressHelper {
     String? statusText,
     bool isIndeterminate = false,
   }) {
+    hide();
+    if (!context.mounted) return;
     _context = context;
     _title = title;
     _fileName = fileName;
@@ -224,8 +147,9 @@ class UploadProgressHelper {
     _statusText = statusText;
     _isIndeterminate = isIndeterminate;
 
-    final overlay = Overlay.of(context);
-    
+    final overlay = Overlay.maybeOf(context, rootOverlay: true);
+    if (overlay == null) return;
+
     _overlayEntry = OverlayEntry(
       builder: (context) => Material(
         color: Colors.black.withValues(alpha: 0.5),
@@ -251,23 +175,27 @@ class UploadProgressHelper {
     String? fileName,
     bool? isIndeterminate,
   }) {
-    if (_overlayEntry == null || _context == null) return;
+    final entry = _overlayEntry;
+    if (entry == null || !entry.mounted || _context == null) return;
 
     if (progress != null) _progress = progress;
     if (statusText != null) _statusText = statusText;
     if (fileName != null) _fileName = fileName;
     if (isIndeterminate != null) _isIndeterminate = isIndeterminate;
 
-    _overlayEntry!.markNeedsBuild();
+    entry.markNeedsBuild();
   }
 
   /// بستن دیالوگ
   static void hide() {
-    _overlayEntry?.remove();
+    try {
+      if (_overlayEntry?.mounted == true) {
+        _overlayEntry?.remove();
+      }
+    } on Object catch (_) {}
     _overlayEntry = null;
     _context = null;
     _progress = 0.0;
     _statusText = null;
   }
 }
-

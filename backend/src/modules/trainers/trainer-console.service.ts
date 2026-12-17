@@ -416,33 +416,48 @@ export class TrainerConsoleService {
     const athleteIds = relations.map((r) => r.athleteId);
     if (!athleteIds.length) {
       return {
-        counts: { all: 0, active: 0, pending: 0, attention: 0, expiring: 0, ended: 0 },
+        counts: {
+          all: 0,
+          active: 0,
+          pending: 0,
+          attention: 0,
+          expiring: 0,
+          ended: 0,
+          blocked: 0,
+        },
         items: [],
       };
     }
 
-    const [workoutLogs, foodLogs, purchases, pinnedNotes, pendingCheckIns] = await Promise.all([
-      this.prisma.workoutDailyLog.findMany({
-        where: { userId: { in: athleteIds }, logDate: { gte: sevenDaysAgo } },
-        select: { userId: true, logDate: true },
-      }),
-      this.prisma.foodDailyLog.findMany({
-        where: { userId: { in: athleteIds }, logDate: { gte: sevenDaysAgo } },
-        select: { userId: true, logDate: true },
-      }),
-      this.prisma.trainerPurchase.findMany({
-        where: { trainerId, userId: { in: athleteIds }, order: { status: 'completed' } },
-        orderBy: { expiryDate: 'desc' },
-      }),
-      this.prisma.trainerClientNote.findMany({
-        where: { trainerId, athleteId: { in: athleteIds }, isPinned: true },
-        orderBy: { updatedAt: 'desc' },
-      }),
-      this.prisma.trainerCheckIn.findMany({
-        where: { trainerId, athleteId: { in: athleteIds }, status: 'pending' },
-        select: { athleteId: true },
-      }),
-    ]);
+    const [workoutLogs, foodLogs, purchases, pinnedNotes, pendingCheckIns, trainerBlocks] =
+      await Promise.all([
+        this.prisma.workoutDailyLog.findMany({
+          where: { userId: { in: athleteIds }, logDate: { gte: sevenDaysAgo } },
+          select: { userId: true, logDate: true },
+        }),
+        this.prisma.foodDailyLog.findMany({
+          where: { userId: { in: athleteIds }, logDate: { gte: sevenDaysAgo } },
+          select: { userId: true, logDate: true },
+        }),
+        this.prisma.trainerPurchase.findMany({
+          where: { trainerId, userId: { in: athleteIds }, order: { status: 'completed' } },
+          orderBy: { expiryDate: 'desc' },
+        }),
+        this.prisma.trainerClientNote.findMany({
+          where: { trainerId, athleteId: { in: athleteIds }, isPinned: true },
+          orderBy: { updatedAt: 'desc' },
+        }),
+        this.prisma.trainerCheckIn.findMany({
+          where: { trainerId, athleteId: { in: athleteIds }, status: 'pending' },
+          select: { athleteId: true },
+        }),
+        this.prisma.userBlock.findMany({
+          where: { blockerId: trainerId, blockedId: { in: athleteIds } },
+          select: { blockedId: true },
+        }),
+      ]);
+
+    const blockedSet = new Set(trainerBlocks.map((b) => b.blockedId));
 
     const workoutDaysMap = new Map<string, Set<string>>();
     const foodDaysMap = new Map<string, Set<string>>();
@@ -481,8 +496,9 @@ export class TrainerConsoleService {
     }
 
     const enriched = relations.map((rel) => {
-      const status =
-        rel.status === 'ACCEPTED'
+      const status = blockedSet.has(rel.athleteId)
+        ? 'blocked'
+        : rel.status === 'ACCEPTED'
           ? 'active'
           : rel.status === 'TERMINATED'
             ? 'ended'
@@ -557,6 +573,7 @@ export class TrainerConsoleService {
       attention: enriched.filter((e) => e.telemetry.needs_attention).length,
       expiring: enriched.filter((e) => e.telemetry.is_expiring_soon).length,
       ended: enriched.filter((e) => e.status === 'ended' || e.status === 'rejected').length,
+      blocked: enriched.filter((e) => e.status === 'blocked').length,
     };
 
     const seg = (query.segment || 'all').toLowerCase();
@@ -568,6 +585,7 @@ export class TrainerConsoleService {
       if (seg === 'attention' && !item.telemetry.needs_attention) return false;
       if (seg === 'expiring' && !item.telemetry.is_expiring_soon) return false;
       if (seg === 'ended' && !['ended', 'rejected'].includes(item.status)) return false;
+      if (seg === 'blocked' && item.status !== 'blocked') return false;
 
       if (search) {
         const hay = [
@@ -1063,7 +1081,38 @@ export class TrainerConsoleService {
         data: { usageCount: { increment: 1 } },
       });
 
+      const linkPurchase = async (createdProgramId: string) => {
+        if (!dto.subscriptionId) return;
+        const purchase = await tx.trainerPurchase.findFirst({
+          where: {
+            id: dto.subscriptionId,
+            trainerId,
+            userId: dto.athleteId,
+            status: 'paid',
+          },
+        });
+        if (!purchase) return;
+        const editableUntil = new Date(now.getTime() + (purchase.editWindowDays || 3) * DAY_MS);
+        const releaseAt = new Date(now.getTime() + (purchase.holdDays || 7) * DAY_MS);
+        await tx.trainerPurchase.update({
+          where: { id: purchase.id },
+          data: {
+            programId: createdProgramId,
+            programStatus: 'sent',
+            programSentAt: now,
+            editableUntil,
+            releaseAt,
+            escrowStatus: purchase.escrowStatus === 'in_platform' ? 'hold' : purchase.escrowStatus,
+          },
+        });
+      };
+
       if (template.kind === 'workout') {
+        const rawSessions = Array.isArray(payloadObj.sessions)
+          ? payloadObj.sessions
+          : Array.isArray((payloadObj.data as any)?.sessions)
+            ? (payloadObj.data as any).sessions
+            : [];
         const created = await tx.workoutProgram.create({
           data: {
             title,
@@ -1075,18 +1124,30 @@ export class TrainerConsoleService {
             isActive: true,
             clientDocument: {
               ...payloadObj,
+              data: {
+                sessions: rawSessions,
+                ...(payloadObj.notes ? { notes: payloadObj.notes } : {}),
+              },
+              sessions: rawSessions,
               program_name: title,
               trainer_id: trainerId,
               user_id: dto.athleteId,
               source_template_id: template.id,
               sent_at: now.toISOString(),
               expiry_date: endDate.toISOString(),
+              is_deleted: false,
             },
           },
         });
-        return { kind: 'workout', id: created.id, title: created.title };
+        await linkPurchase(created.id);
+        return { kind: 'workout', id: created.id, title: created.title, fulfilledSubscriptionId: dto.subscriptionId || null };
       }
 
+      const rawDays = Array.isArray(payloadObj.days)
+        ? payloadObj.days
+        : Array.isArray((payloadObj.data as any)?.days)
+          ? (payloadObj.data as any).days
+          : [];
       const created = await tx.mealPlan.create({
         data: {
           title,
@@ -1101,16 +1162,23 @@ export class TrainerConsoleService {
           targetFat: Number(payloadObj.target_fat || 0) || null,
           clientDocument: {
             ...payloadObj,
+            data: {
+              days: rawDays,
+              ...(payloadObj.notes ? { notes: payloadObj.notes } : {}),
+            },
+            days: rawDays,
             plan_name: title,
             trainer_id: trainerId,
             user_id: dto.athleteId,
             source_template_id: template.id,
             sent_at: now.toISOString(),
             expiry_date: endDate.toISOString(),
+            is_deleted: false,
           },
         },
       });
-      return { kind: 'meal', id: created.id, title: created.title };
+      await linkPurchase(created.id);
+      return { kind: 'meal', id: created.id, title: created.title, fulfilledSubscriptionId: dto.subscriptionId || null };
     });
 
     this.events.user(dto.athleteId, 'trainer_changed', { refresh: true });

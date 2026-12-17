@@ -3,6 +3,9 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
+import 'package:gymaipro/core/errors/gym_error_copy.dart';
+import 'package:gymaipro/design_system/theme/gym_tokens.dart';
+import 'package:gymaipro/design_system/theme/gym_typography.dart';
 import 'package:gymaipro/payment/services/pending_direct_payment_tracker.dart';
 import 'package:gymaipro/payment/services/program_renewal_service.dart';
 import 'package:gymaipro/payment/services/trainer_payment_service.dart';
@@ -100,7 +103,7 @@ class _ProgramRenewalSheetState extends State<_ProgramRenewalSheet> {
         setState(() {
           _loading = false;
           _error =
-              'امکان تمدید این برنامه نیست. اگر مربی دارد با پشتیبانی تماس بگیر.';
+              'امکان تمدید این برنامه وجود ندارد. در صورت نیاز با پشتیبانی تماس بگیرید.';
         });
         return;
       }
@@ -110,11 +113,11 @@ class _ProgramRenewalSheetState extends State<_ProgramRenewalSheet> {
         _walletBalance = wallet?.availableBalance ?? 0;
         _loading = false;
       });
-    } catch (e) {
+    } on Object catch (e) {
       if (!mounted) return;
       setState(() {
         _loading = false;
-        _error = 'خطا در محاسبه تمدید: $e';
+        _error = GymErrorCopy.from(e);
       });
     }
   }
@@ -234,29 +237,27 @@ class _ProgramRenewalSheetState extends State<_ProgramRenewalSheet> {
                       ),
                       SizedBox(height: 6.h),
                       Text(
-                        'همان برنامه، همان مربی — فقط دسترسی را برای یک دورهٔ جدید باز می‌کنیم.',
+                        'همان برنامه و همان مربی؛ دسترسی شما برای یک دوره جدید فعال می‌شود.',
                         textAlign: TextAlign.center,
-                        style: TextStyle(
-                          fontFamily: AppTheme.fontFamily,
-                          fontSize: 12.5.sp,
-                          color: context.textSecondary,
-                          height: 1.4,
+                        style: GymTypography.meta.copyWith(
+                          color: context.tokens.textSecondary,
                         ),
                       ),
                       if (_error != null) ...[
                         SizedBox(height: 14.h),
                         Container(
-                          padding: EdgeInsets.all(12.w),
+                          padding: const EdgeInsets.all(12),
                           decoration: BoxDecoration(
-                            color: AppTheme.fatColor.withValues(alpha: 0.12),
-                            borderRadius: BorderRadius.circular(12.r),
+                            color: context.tokens.danger.bg,
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(
+                              color: context.tokens.danger.border,
+                            ),
                           ),
                           child: Text(
                             _error!,
-                            style: TextStyle(
-                              fontFamily: AppTheme.fontFamily,
-                              color: AppTheme.fatColor,
-                              fontSize: 13.sp,
+                            style: GymTypography.meta.copyWith(
+                              color: context.tokens.danger.fg,
                             ),
                           ),
                         ),

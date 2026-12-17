@@ -1,12 +1,13 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_screenutil/flutter_screenutil.dart';
+import 'package:gymaipro/core/backend_client.dart';
 import 'package:gymaipro/dashboard/widgets/dashboard_rank_chip.dart';
-import 'package:gymaipro/theme/app_theme.dart';
+import 'package:gymaipro/design_system/theme/gym_numbers.dart';
+import 'package:gymaipro/design_system/theme/gym_tokens.dart';
+import 'package:gymaipro/design_system/theme/gym_typography.dart';
 import 'package:gymaipro/widgets/gymai_network_image.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
-import 'package:gymaipro/core/backend_client.dart';
 
-/// هویت یکپارچه: آواتار + سلام + نام + متای ساکت.
+/// هویت یکپارچه بالای خانه: آواتار + سلام و نام + متای فشرده جدولی.
 class WelcomeCard extends StatelessWidget {
   const WelcomeCard({
     required this.username,
@@ -34,7 +35,7 @@ class WelcomeCard extends StatelessWidget {
         return userUsername;
       }
     }
-    return username.isNotEmpty ? username : 'کاربر عزیز';
+    return username.isNotEmpty ? username : 'کاربر گرامی';
   }
 
   String? get _avatarUrl {
@@ -45,12 +46,13 @@ class WelcomeCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final t = context.tokens;
     final name = _getDisplayName();
     final streakDays = (streak != null && streak! > 0) ? streak! : 0;
     final userId = GymBackend.instance.client.auth.currentUser?.id ?? '';
 
     return Padding(
-      padding: EdgeInsets.only(top: 6.h, bottom: 6.h),
+      padding: const EdgeInsets.symmetric(vertical: 4),
       child: Row(
         textDirection: TextDirection.rtl,
         crossAxisAlignment: CrossAxisAlignment.center,
@@ -63,39 +65,19 @@ class WelcomeCard extends StatelessWidget {
             },
             child: _WelcomeAvatar(avatarUrl: _avatarUrl, name: name),
           ),
-          SizedBox(width: 14.w),
+          const SizedBox(width: 12),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  welcomeMessage,
-                  style: TextStyle(
-                    color: context.textSecondary,
-                    fontSize: 12.5.sp,
-                    fontWeight: FontWeight.w500,
-                    fontFamily: AppTheme.fontFamily,
-                    height: 1.2,
-                  ),
+                  '$welcomeMessage، $name',
+                  style: GymTypography.heading.copyWith(color: t.textPrimary),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   textDirection: TextDirection.rtl,
                 ),
-                SizedBox(height: 3.h),
-                Text(
-                  name,
-                  style: TextStyle(
-                    color: context.textColor,
-                    fontSize: 21.sp,
-                    fontWeight: FontWeight.w900,
-                    fontFamily: AppTheme.fontFamily,
-                    height: 1.15,
-                  ),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  textDirection: TextDirection.rtl,
-                ),
-                SizedBox(height: 7.h),
+                const SizedBox(height: 4),
                 _WelcomeMetaRow(streakDays: streakDays),
               ],
             ),
@@ -114,45 +96,36 @@ class _WelcomeAvatar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final size = 56.w;
-    final initial = name.isNotEmpty ? name.substring(0, 1) : 'U';
+    final t = context.tokens;
+    final initial = name.isNotEmpty ? name.substring(0, 1) : 'ج';
 
     return Container(
-      width: size,
-      height: size,
+      width: 48,
+      height: 48,
+      padding: const EdgeInsets.all(2),
       decoration: BoxDecoration(
         shape: BoxShape.circle,
-        border: Border.all(
-          color: context.isDark
-              ? AppTheme.goldColor.withValues(alpha: 0.42)
-              : context.separatorColor,
-          width: 1.2.w,
-        ),
+        border: Border.all(color: t.accentBorder, width: 1.5),
       ),
       child: ClipOval(
         child: avatarUrl != null
             ? GymaiNetworkImage(
                 imageUrl: avatarUrl!,
-                placeholder: _fallback(context, initial),
-                errorWidget: _fallback(context, initial),
+                placeholder: _fallback(t, initial),
+                errorWidget: _fallback(t, initial),
               )
-            : _fallback(context, initial),
+            : _fallback(t, initial),
       ),
     );
   }
 
-  Widget _fallback(BuildContext context, String initial) {
+  Widget _fallback(GymTokens t, String initial) {
     return ColoredBox(
-      color: context.cardColor,
+      color: t.accentSoft,
       child: Center(
         child: Text(
           initial,
-          style: TextStyle(
-            fontFamily: AppTheme.fontFamily,
-            fontWeight: FontWeight.w700,
-            fontSize: 18.sp,
-            color: context.textSecondary,
-          ),
+          style: GymTypography.heading.copyWith(color: t.inkAccent),
         ),
       ),
     );
@@ -166,31 +139,26 @@ class _WelcomeMetaRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final t = context.tokens;
     final hasStreak = streakDays > 0;
 
     return Row(
       textDirection: TextDirection.rtl,
       children: [
         if (hasStreak) ...[
-          Icon(LucideIcons.flame, size: 13.sp, color: context.textSecondary),
-          SizedBox(width: 4.w),
+          Icon(LucideIcons.flame, size: 15, color: t.inkAccent),
+          const SizedBox(width: 4),
           Text(
-            streakDays == 1 ? 'روز اول' : '$streakDays روز',
-            style: TextStyle(
-              fontFamily: AppTheme.fontFamily,
-              fontWeight: FontWeight.w500,
-              fontSize: 12.sp,
-              color: context.textSecondary,
-            ),
+            streakDays == 1
+                ? 'روز اول'
+                : '${GymNumbers.integer(streakDays)} روز پیاپی',
+            style: GymTypography.meta.tabular.copyWith(color: t.textSecondary),
           ),
           Padding(
-            padding: EdgeInsets.symmetric(horizontal: 8.w),
-            child: Text(
-              '·',
-              style: TextStyle(
-                color: context.textSecondary.withValues(alpha: 0.45),
-                fontSize: 12.sp,
-              ),
+            padding: const EdgeInsets.symmetric(horizontal: 8),
+            child: SizedBox(
+              height: 12,
+              child: VerticalDivider(width: 1, thickness: 1, color: t.border),
             ),
           ),
         ],

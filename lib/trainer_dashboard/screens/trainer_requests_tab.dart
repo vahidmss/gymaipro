@@ -5,6 +5,7 @@ import 'package:gymaipro/trainer_dashboard/console/trainer_console_tokens.dart';
 import 'package:gymaipro/trainer_dashboard/console/trainer_module_hero.dart';
 import 'package:gymaipro/trainer_dashboard/models/trainer_console_models.dart';
 import 'package:gymaipro/trainer_dashboard/services/trainer_console_service.dart';
+import 'package:gymaipro/trainer_dashboard/widgets/trainer_template_editor_sheet.dart';
 import 'package:gymaipro/utils/safe_set_state.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
@@ -119,6 +120,20 @@ class _TrainerRequestsTabState extends State<TrainerRequestsTab> {
     }
   }
 
+  Future<void> _assignTemplateForOrder(TrainerOrderDeskItem order) async {
+    final assigned = await TrainerAssignTemplateSheet.showForClient(
+      context,
+      athleteId: order.userId,
+      athleteName: order.athlete.displayName,
+      preferredKind: order.serviceType == 'diet' ? 'meal' : 'workout',
+      subscriptionId: order.id,
+    );
+    if (assigned == true && mounted) {
+      await _load();
+      widget.onDataChanged?.call();
+    }
+  }
+
   void _openChat(TrainerAthleteBrief athlete) {
     Navigator.of(context).pushNamed(
       '/chat',
@@ -213,7 +228,9 @@ class _TrainerRequestsTabState extends State<TrainerRequestsTab> {
           else if (_error != null && _data == null)
             TrainerErrorPanel(message: _error!, onRetry: _load)
           else ...[
-            if ((_filter == 'client_requests' || _filter == 'pending') &&
+            if ((_filter == 'client_requests' ||
+                    _filter == 'pending' ||
+                    _filter == 'all') &&
                 (_data?.clientRequests.isNotEmpty ?? false)) ...[
               const TrainerSectionHeader(
                 title: 'درخواست‌های شاگردی جدید',
@@ -226,6 +243,13 @@ class _TrainerRequestsTabState extends State<TrainerRequestsTab> {
                   busy: _busyIds.contains(req.id),
                   onAccept: () => _respondClientRequest(req, accept: true),
                   onReject: () => _respondClientRequest(req, accept: false),
+                  onOpenChat: () => _openChat(req.athlete),
+                  onOpenClient: widget.onOpenClient360 == null
+                      ? null
+                      : () => widget.onOpenClient360!(
+                            req.athlete.id,
+                            req.athlete.displayName,
+                          ),
                 ),
                 const SizedBox(height: 10),
               ],
@@ -253,6 +277,7 @@ class _TrainerRequestsTabState extends State<TrainerRequestsTab> {
                     order: order,
                     onOpenWorkout: () => _openBuilder(order: order, isDiet: false),
                     onOpenDiet: () => _openBuilder(order: order, isDiet: true),
+                    onAssignTemplate: () => _assignTemplateForOrder(order),
                     onOpenChat: () => _openChat(order.athlete),
                     onOpenClient: widget.onOpenClient360 == null
                         ? null
@@ -277,12 +302,16 @@ class _ClientRequestCard extends StatelessWidget {
     required this.busy,
     required this.onAccept,
     required this.onReject,
+    required this.onOpenChat,
+    this.onOpenClient,
   });
 
   final TrainerPendingClientRequest request;
   final bool busy;
   final VoidCallback onAccept;
   final VoidCallback onReject;
+  final VoidCallback onOpenChat;
+  final VoidCallback? onOpenClient;
 
   @override
   Widget build(BuildContext context) {
@@ -290,77 +319,120 @@ class _ClientRequestCard extends StatelessWidget {
     return TrainerPanel(
       borderColor: p.tone(TrainerTone.info).border,
       padding: const EdgeInsets.all(13),
-      child: Row(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          TrainerAvatar(
-            name: request.athlete.displayName,
-            imageUrl: request.athlete.avatarUrl,
-            size: 42,
-          ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  request.athlete.displayName,
-                  style: TextStyle(
-                    fontFamily: AppTheme.fontFamily,
-                    fontSize: 13.5,
-                    fontWeight: FontWeight.w800,
-                    color: p.textPrimary,
-                  ),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
+          Row(
+            children: [
+              InkWell(
+                onTap: onOpenClient,
+                borderRadius: BorderRadius.circular(99),
+                child: TrainerAvatar(
+                  name: request.athlete.displayName,
+                  imageUrl: request.athlete.avatarUrl,
+                  size: 42,
                 ),
-                const SizedBox(height: 3),
-                Text(
-                  'درخواست شاگردی · ${TrainerConsoleFormat.relativeTime(request.createdAt)}',
-                  style: TextStyle(
-                    fontFamily: AppTheme.fontFamily,
-                    fontSize: 11.5,
-                    color: p.textSecondary,
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: InkWell(
+                  onTap: onOpenClient,
+                  borderRadius: BorderRadius.circular(8),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        request.athlete.displayName,
+                        style: TextStyle(
+                          fontFamily: AppTheme.fontFamily,
+                          fontSize: 13.5,
+                          fontWeight: FontWeight.w800,
+                          color: p.textPrimary,
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      const SizedBox(height: 3),
+                      Text(
+                        'درخواست شاگردی · ${TrainerConsoleFormat.relativeTime(request.createdAt)}',
+                        style: TextStyle(
+                          fontFamily: AppTheme.fontFamily,
+                          fontSize: 11.5,
+                          color: p.textSecondary,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              IconButton(
+                tooltip: 'گفتگو قبل از تأیید',
+                onPressed: onOpenChat,
+                icon: Icon(LucideIcons.messageCircle, size: 18, color: p.accent),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              Expanded(
+                child: FilledButton.icon(
+                  onPressed: busy ? null : onAccept,
+                  style: FilledButton.styleFrom(
+                    backgroundColor: p.tone(TrainerTone.success).fg,
+                    foregroundColor: Colors.white,
+                    elevation: 0,
+                    padding: const EdgeInsets.symmetric(vertical: 9),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                  ),
+                  icon: const Icon(LucideIcons.check, size: 15),
+                  label: const Text(
+                    'تأیید شاگردی',
+                    style: TextStyle(
+                      fontFamily: AppTheme.fontFamily,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              OutlinedButton(
+                onPressed: busy ? null : onReject,
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: p.tone(TrainerTone.danger).fg,
+                  side: BorderSide(color: p.tone(TrainerTone.danger).border),
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                ),
+                child: const Text(
+                  'رد',
+                  style: TextStyle(fontFamily: AppTheme.fontFamily, fontSize: 12),
+                ),
+              ),
+              if (onOpenClient != null) ...[
+                const SizedBox(width: 6),
+                OutlinedButton(
+                  onPressed: onOpenClient,
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: p.textPrimary,
+                    side: BorderSide(color: p.border),
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                  ),
+                  child: const Text(
+                    'پرونده',
+                    style: TextStyle(fontFamily: AppTheme.fontFamily, fontSize: 12),
                   ),
                 ),
               ],
-            ),
-          ),
-          const SizedBox(width: 8),
-          FilledButton(
-            onPressed: busy ? null : onAccept,
-            style: FilledButton.styleFrom(
-              backgroundColor: p.tone(TrainerTone.success).fg,
-              foregroundColor: Colors.white,
-              elevation: 0,
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(10),
-              ),
-            ),
-            child: const Text(
-              'تأیید',
-              style: TextStyle(
-                fontFamily: AppTheme.fontFamily,
-                fontSize: 12,
-                fontWeight: FontWeight.w800,
-              ),
-            ),
-          ),
-          const SizedBox(width: 6),
-          OutlinedButton(
-            onPressed: busy ? null : onReject,
-            style: OutlinedButton.styleFrom(
-              foregroundColor: p.tone(TrainerTone.danger).fg,
-              side: BorderSide(color: p.tone(TrainerTone.danger).border),
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(10),
-              ),
-            ),
-            child: const Text(
-              'رد',
-              style: TextStyle(fontFamily: AppTheme.fontFamily, fontSize: 12),
-            ),
+            ],
           ),
         ],
       ),
@@ -373,6 +445,7 @@ class _OrderDeskCard extends StatelessWidget {
     required this.order,
     required this.onOpenWorkout,
     required this.onOpenDiet,
+    required this.onAssignTemplate,
     required this.onOpenChat,
     this.onOpenClient,
   });
@@ -380,6 +453,7 @@ class _OrderDeskCard extends StatelessWidget {
   final TrainerOrderDeskItem order;
   final VoidCallback onOpenWorkout;
   final VoidCallback onOpenDiet;
+  final VoidCallback onAssignTemplate;
   final VoidCallback onOpenChat;
   final VoidCallback? onOpenClient;
 
@@ -507,6 +581,29 @@ class _OrderDeskCard extends StatelessWidget {
                         ),
                       ),
                     ),
+                    if (onOpenClient != null) ...[
+                      const SizedBox(width: 6),
+                      TextButton(
+                        onPressed: onOpenClient,
+                        style: TextButton.styleFrom(
+                          foregroundColor: p.accent,
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 4,
+                          ),
+                          minimumSize: Size.zero,
+                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                        ),
+                        child: const Text(
+                          'پرونده',
+                          style: TextStyle(
+                            fontFamily: AppTheme.fontFamily,
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                      ),
+                    ],
                   ],
                 ),
               ),
@@ -533,72 +630,102 @@ class _OrderDeskCard extends StatelessWidget {
               ),
             )
           else
-            Row(
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                if (!isDietOnly)
-                  Expanded(
-                    child: FilledButton.icon(
-                      onPressed: onOpenWorkout,
-                      style: FilledButton.styleFrom(
-                        backgroundColor: p.accent,
-                        foregroundColor: p.onAccent,
-                        elevation: 0,
-                        padding: const EdgeInsets.symmetric(vertical: 10),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(10),
+                Row(
+                  children: [
+                    if (!isDietOnly)
+                      Expanded(
+                        child: FilledButton.icon(
+                          onPressed: onOpenWorkout,
+                          style: FilledButton.styleFrom(
+                            backgroundColor: p.accent,
+                            foregroundColor: p.onAccent,
+                            elevation: 0,
+                            padding: const EdgeInsets.symmetric(vertical: 10),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(10),
+                            ),
+                          ),
+                          icon: Icon(
+                            order.workoutProgramId != null
+                                ? LucideIcons.pencil
+                                : LucideIcons.dumbbell,
+                            size: 15,
+                          ),
+                          label: Text(
+                            order.workoutProgramId != null
+                                ? 'ویرایش تمرینی'
+                                : 'ساخت تمرینی',
+                            style: const TextStyle(
+                              fontFamily: AppTheme.fontFamily,
+                              fontSize: 12,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
                         ),
                       ),
-                      icon: Icon(
-                        order.workoutProgramId != null
-                            ? LucideIcons.pencil
-                            : LucideIcons.dumbbell,
-                        size: 15,
-                      ),
-                      label: Text(
-                        order.workoutProgramId != null
-                            ? 'ویرایش تمرینی'
-                            : 'ساخت تمرینی',
-                        style: const TextStyle(
-                          fontFamily: AppTheme.fontFamily,
-                          fontSize: 12,
-                          fontWeight: FontWeight.w800,
+                    if (isPackage) const SizedBox(width: 8),
+                    if (isDietOnly || isPackage)
+                      Expanded(
+                        child: FilledButton.icon(
+                          onPressed: onOpenDiet,
+                          style: FilledButton.styleFrom(
+                            backgroundColor: p.tone(TrainerTone.success).bg,
+                            foregroundColor: p.tone(TrainerTone.success).fg,
+                            elevation: 0,
+                            side: BorderSide(
+                              color: p.tone(TrainerTone.success).border,
+                            ),
+                            padding: const EdgeInsets.symmetric(vertical: 10),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(10),
+                            ),
+                          ),
+                          icon: Icon(
+                            order.mealPlanId != null
+                                ? LucideIcons.pencil
+                                : LucideIcons.utensils,
+                            size: 15,
+                          ),
+                          label: Text(
+                            order.mealPlanId != null
+                                ? 'ویرایش غذایی'
+                                : 'ساخت غذایی',
+                            style: const TextStyle(
+                              fontFamily: AppTheme.fontFamily,
+                              fontSize: 12,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
                         ),
+                      ),
+                  ],
+                ),
+                if (order.programStatus != 'completed') ...[
+                  const SizedBox(height: 8),
+                  OutlinedButton.icon(
+                    onPressed: onAssignTemplate,
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: p.tone(TrainerTone.violet).fg,
+                      side: BorderSide(color: p.tone(TrainerTone.violet).border),
+                      padding: const EdgeInsets.symmetric(vertical: 9),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                    ),
+                    icon: const Icon(LucideIcons.copyCheck, size: 15),
+                    label: const Text(
+                      'تخصیص یک‌کلیکی از قالب آماده',
+                      style: TextStyle(
+                        fontFamily: AppTheme.fontFamily,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
                       ),
                     ),
                   ),
-                if (isPackage) const SizedBox(width: 8),
-                if (isDietOnly || isPackage)
-                  Expanded(
-                    child: FilledButton.icon(
-                      onPressed: onOpenDiet,
-                      style: FilledButton.styleFrom(
-                        backgroundColor: p.tone(TrainerTone.success).bg,
-                        foregroundColor: p.tone(TrainerTone.success).fg,
-                        elevation: 0,
-                        side: BorderSide(
-                          color: p.tone(TrainerTone.success).border,
-                        ),
-                        padding: const EdgeInsets.symmetric(vertical: 10),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(10),
-                        ),
-                      ),
-                      icon: Icon(
-                        order.mealPlanId != null
-                            ? LucideIcons.pencil
-                            : LucideIcons.utensils,
-                        size: 15,
-                      ),
-                      label: Text(
-                        order.mealPlanId != null ? 'ویرایش غذایی' : 'ساخت غذایی',
-                        style: const TextStyle(
-                          fontFamily: AppTheme.fontFamily,
-                          fontSize: 12,
-                          fontWeight: FontWeight.w800,
-                        ),
-                      ),
-                    ),
-                  ),
+                ],
               ],
             ),
         ],

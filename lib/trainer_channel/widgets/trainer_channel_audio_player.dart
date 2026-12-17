@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
+import 'package:gymaipro/design_system/theme/gym_tokens.dart';
 import 'package:gymaipro/theme/app_theme.dart';
 import 'package:gymaipro/trainer_channel/utils/trainer_channel_format.dart';
 
@@ -201,14 +202,14 @@ class _TrainerChannelAudioPlayerState
                           padding: EdgeInsets.all(12.w),
                           child: CircularProgressIndicator(
                             strokeWidth: 2,
-                            color: _playing ? Colors.white : accent,
+                            color: _playing ? context.tokens.onAccent : accent,
                           ),
                         )
                       : Icon(
                           _playing
                               ? Icons.pause_rounded
                               : Icons.play_arrow_rounded,
-                          color: _playing ? Colors.white : accent,
+                          color: _playing ? context.tokens.onAccent : accent,
                           size: 26.sp,
                         ),
                 ),

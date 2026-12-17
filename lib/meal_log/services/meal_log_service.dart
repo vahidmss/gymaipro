@@ -4,9 +4,11 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:gymaipro/achievements/achievement_hooks.dart';
 import 'package:gymaipro/meal_log/models/food_log.dart';
+import 'package:gymaipro/meal_log/utils/meal_log_utils.dart';
 import 'package:gymaipro/ranking/services/ranking_service.dart';
 import 'package:gymaipro/ranking/services/ranking_tracker_helper.dart';
 import 'package:gymaipro/services/connectivity_service.dart';
+import 'package:gymaipro/services/food_service.dart';
 import 'package:gymaipro/services/simple_profile_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:gymaipro/core/backend_client.dart';
@@ -26,7 +28,8 @@ class MealLogService {
   static const Duration _rankingScoreDebounce = Duration(seconds: 25);
 
   bool _logHasFoodEntries(FoodLog log) {
-    return log.meals.any((meal) => meal.foods.isNotEmpty);
+    return log.meals.any((meal) => meal.foods.isNotEmpty) ||
+        log.supplements.any((s) => s.followedPlan);
   }
 
   void _scheduleRankingSideEffects(String userId) {
@@ -93,10 +96,17 @@ class MealLogService {
 
       final dateString = date.toIso8601String().substring(0, 10);
 
-      // If offline, skip network and return local
+      final localCached = await loadLogLocal(date);
+      final localDirty = await _isDirty(date);
+
+      // If offline or local has unsynced edits, protect local work first
       final isOnline = await ConnectivityService.instance.checkNow();
       if (!isOnline) {
-        return await loadLogLocal(date);
+        return localCached;
+      }
+      if (localDirty && localCached != null) {
+        unawaited(saveLog(localCached, trackRanking: false).catchError((_) {}));
+        return localCached;
       }
 
       // Get log for specific date
@@ -108,10 +118,12 @@ class MealLogService {
           .maybeSingle();
 
       if (response != null) {
-        return FoodLog.fromJson(response);
+        final remoteLog = FoodLog.fromJson(response);
+        await saveLogLocal(remoteLog, markDirty: false);
+        return remoteLog;
       }
       // Remote miss — still try local draft/cache (common for same-day logging).
-      return await loadLogLocal(date);
+      return localCached;
     } catch (e) {
       debugPrint('Error getting food log for date: $e');
       try {
@@ -191,26 +203,26 @@ class MealLogService {
 
       while (!success && retryCount < maxRetries) {
         try {
+          final payload = <String, dynamic>{
+            'meals': logJson['meals'],
+            'supplements': logJson['supplements'] ?? <dynamic>[],
+            'updated_at': DateTime.now().toIso8601String(),
+          };
           if (existing != null) {
-            // Update existing log
             await client
                 .from(_tableName)
-                .update({
-                  'meals': logJson['meals'],
-                  'updated_at': DateTime.now().toIso8601String(),
-                })
+                .update(payload)
                 .eq('id', existing['id'] as String);
           } else {
-            // Insert new log
             await client.from(_tableName).insert({
               'user_id': userId,
               'log_date': dateString,
-              'meals': logJson['meals'],
+              ...payload,
               'created_at': DateTime.now().toIso8601String(),
-              'updated_at': DateTime.now().toIso8601String(),
             });
           }
           success = true;
+          await saveLogLocal(log, markDirty: false);
           if (trackRanking && _logHasFoodEntries(log)) {
             _scheduleRankingSideEffects(userId);
           }
@@ -229,18 +241,16 @@ class MealLogService {
             );
             await Future<void>.delayed(Duration(seconds: retryCount * 2));
           } else {
-            // If it's not a network error or max retries reached, save locally and rethrow
             debugPrint('Error saving food log: $e');
-            await saveLogLocal(log);
+            await saveLogLocal(log, markDirty: true);
             rethrow;
           }
         }
       }
     } catch (e) {
       debugPrint('Error saving food log: $e');
-      // Save locally as fallback
       try {
-        await saveLogLocal(log);
+        await saveLogLocal(log, markDirty: true);
       } catch (localError) {
         debugPrint('Error saving log locally: $localError');
       }
@@ -253,21 +263,42 @@ class MealLogService {
     return (uid == null || uid.isEmpty) ? 'anon' : uid;
   }
 
+  String _localPrefix() => 'food_log_${_localScope()}_';
+  String _dirtyKey(DateTime date) {
+    final d = date.toIso8601String().substring(0, 10);
+    return 'food_log_dirty_${_localScope()}_$d';
+  }
+
+  Future<bool> _isDirty(DateTime date) async {
+    final prefs = await SharedPreferences.getInstance();
+    return prefs.getBool(_dirtyKey(date)) ?? false;
+  }
+
+  Future<void> _setDirty(DateTime date, bool dirty) async {
+    final prefs = await SharedPreferences.getInstance();
+    if (dirty) {
+      await prefs.setBool(_dirtyKey(date), true);
+    } else {
+      await prefs.remove(_dirtyKey(date));
+    }
+  }
+
   /// Save food log locally for a specific date (scoped per userId)
-  Future<void> saveLogLocal(FoodLog log) async {
+  Future<void> saveLogLocal(FoodLog log, {bool markDirty = true}) async {
     final prefs = await SharedPreferences.getInstance();
     final dateString = log.logDate.toIso8601String().substring(0, 10);
     await prefs.setString(
-      'food_log_${_localScope()}_$dateString',
+      '${_localPrefix()}$dateString',
       jsonEncode(log.toJson()),
     );
+    await _setDirty(log.logDate, markDirty && _logHasFoodEntries(log));
   }
 
   /// Load food log locally for a specific date (scoped per userId)
   Future<FoodLog?> loadLogLocal(DateTime date) async {
     final prefs = await SharedPreferences.getInstance();
     final dateString = date.toIso8601String().substring(0, 10);
-    final jsonStr = prefs.getString('food_log_${_localScope()}_$dateString');
+    final jsonStr = prefs.getString('${_localPrefix()}$dateString');
     if (jsonStr == null) return null;
     final jsonMap = jsonDecode(jsonStr);
     return FoodLog.fromJson(jsonMap as Map<String, dynamic>);
@@ -352,7 +383,7 @@ class MealLogService {
     }
   }
 
-  /// Delete food log for a specific date
+  /// Delete food log for a specific date (both local cache & server)
   Future<void> deleteLogForDate(DateTime date) async {
     try {
       final client = GymBackend.instance.client;
@@ -360,14 +391,12 @@ class MealLogService {
       if (userId == null) throw Exception('User not authenticated');
 
       final dateString = date.toIso8601String().substring(0, 10);
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.remove('${_localPrefix()}$dateString');
+      await _setDirty(date, false);
 
-      // If offline, remove local copy and return
       final isOnline = await ConnectivityService.instance.checkNow();
-      if (!isOnline) {
-        final prefs = await SharedPreferences.getInstance();
-        await prefs.remove('food_log_ $dateString');
-        return;
-      }
+      if (!isOnline) return;
 
       await client
           .from(_tableName)
@@ -400,13 +429,18 @@ class MealLogService {
     }
   }
 
-  /// Get nutrition summary for a date range
+  /// Get real nutrition summary for a date range (unit-accurate O(N))
   Future<Map<String, double>> getNutritionSummary(
     DateTime startDate,
     DateTime endDate,
   ) async {
     try {
       final logs = await getLogsForDateRange(startDate, endDate);
+      if (logs.isEmpty) {
+        return {'calories': 0, 'protein': 0, 'carbs': 0, 'fat': 0};
+      }
+      final allFoods = await FoodService().getFoods();
+      final foodsById = MealLogUtils.indexFoods(allFoods);
 
       double totalCalories = 0;
       double totalProtein = 0;
@@ -414,16 +448,15 @@ class MealLogService {
       double totalFat = 0;
 
       for (final log in logs) {
-        for (final meal in log.meals) {
-          for (final foodItem in meal.foods) {
-            // Note: This would need food data to calculate nutrition
-            // For now, return placeholder values
-            totalCalories += foodItem.amount * 0.1; // Placeholder calculation
-            totalProtein += foodItem.amount * 0.02; // Placeholder calculation
-            totalCarbs += foodItem.amount * 0.05; // Placeholder calculation
-            totalFat += foodItem.amount * 0.01; // Placeholder calculation
-          }
-        }
+        final dayTotals = MealLogUtils.calculateTotals(
+          log.meals,
+          allFoods,
+          foodsById: foodsById,
+        );
+        totalCalories += dayTotals['calories'] ?? 0;
+        totalProtein += dayTotals['protein'] ?? 0;
+        totalCarbs += dayTotals['carbs'] ?? 0;
+        totalFat += dayTotals['fat'] ?? 0;
       }
 
       return {
@@ -438,32 +471,55 @@ class MealLogService {
     }
   }
 
-  /// List all locally saved food log dates
+  /// List all locally saved food log dates for current user
   Future<List<DateTime>> listLocalLogDates() async {
     final prefs = await SharedPreferences.getInstance();
+    final prefix = _localPrefix();
     final keys = prefs.getKeys();
-    final logKeys = keys.where((k) => k.startsWith('food_log_ ')).toList();
+    final logKeys = keys
+        .where(
+          (k) =>
+              k.startsWith(prefix) &&
+              !k.startsWith('food_log_dirty_') &&
+              !k.startsWith('food_log_last_'),
+        )
+        .toList();
     return logKeys
         .map((k) {
-          final dateStr = k.substring('food_log_ '.length);
+          final dateStr = k.substring(prefix.length);
           return DateTime.tryParse(dateStr) ?? DateTime(2000);
         })
         .where((d) => d.year > 2000)
         .toList();
   }
 
-  /// Sync all local logs to database and remove them from local
+  /// Sync only dirty (unsynced offline) local logs to database
   Future<void> syncAllLocalLogsToDatabase() async {
+    final isOnline = await ConnectivityService.instance.checkNow();
+    if (!isOnline) return;
+
     final prefs = await SharedPreferences.getInstance();
-    final keys = prefs.getKeys();
-    final logKeys = keys.where((k) => k.startsWith('food_log_ ')).toList();
-    for (final key in logKeys) {
-      final jsonStr = prefs.getString(key);
-      if (jsonStr != null) {
-        final jsonMap = jsonDecode(jsonStr);
-        final log = FoodLog.fromJson(jsonMap as Map<String, dynamic>);
-        await saveLog(log);
-        await prefs.remove(key);
+    final dirtyPrefix = 'food_log_dirty_${_localScope()}_';
+    final dirtyKeys = prefs
+        .getKeys()
+        .where((k) => k.startsWith(dirtyPrefix))
+        .toList();
+    for (final dKey in dirtyKeys) {
+      final dateStr = dKey.substring(dirtyPrefix.length);
+      final parsed = DateTime.tryParse(dateStr);
+      if (parsed == null) {
+        await prefs.remove(dKey);
+        continue;
+      }
+      final log = await loadLogLocal(parsed);
+      if (log != null && _logHasFoodEntries(log)) {
+        try {
+          await saveLog(log, trackRanking: false);
+        } catch (_) {
+          // Still offline/failed — keep dirty flag for next sync
+        }
+      } else {
+        await prefs.remove(dKey);
       }
     }
   }

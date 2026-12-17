@@ -670,8 +670,8 @@ class _AdminIdentityHeader extends StatelessWidget {
                   'کنسول مدیریت جیم‌آی',
                   style: TextStyle(
                     fontFamily: AppTheme.fontFamily,
-                    fontSize: 14,
-                    fontWeight: FontWeight.w900,
+                    fontSize: 16.5,
+                    fontWeight: FontWeight.w700,
                     color: p.textPrimary,
                   ),
                 ),
@@ -682,7 +682,7 @@ class _AdminIdentityHeader extends StatelessWidget {
                       : 'پلتفرم عملیاتی و ممیزی',
                   style: TextStyle(
                     fontFamily: AppTheme.fontFamily,
-                    fontSize: 11,
+                    fontSize: 12,
                     color: health?.databaseOk == false
                         ? p.tone(TrainerTone.danger).fg
                         : p.textSecondary,
@@ -718,7 +718,7 @@ List<Widget> _buildGroupedItems({
             group.label,
             style: TextStyle(
               fontFamily: AppTheme.fontFamily,
-              fontSize: 11,
+              fontSize: 12,
               fontWeight: FontWeight.w700,
               color: p.textTertiary,
             ),

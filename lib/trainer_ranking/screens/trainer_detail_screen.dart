@@ -7,6 +7,7 @@ import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:gymaipro/chat/screens/chat_screen.dart';
+import 'package:gymaipro/design_system/theme/gym_tokens.dart';
 import 'package:gymaipro/payment/models/trainer_subscription.dart';
 import 'package:gymaipro/payment/services/pending_direct_payment_tracker.dart';
 import 'package:gymaipro/payment/services/trainer_payment_service.dart';
@@ -789,12 +790,20 @@ class _TrainerDetailScreenState extends State<TrainerDetailScreen>
           if (_showChannelEntry)
             IconButton(
               onPressed: _openTrainerChannel,
-              icon: Icon(LucideIcons.radio, color: AppTheme.goldColor, size: 20.sp),
+              icon: Icon(
+                LucideIcons.radio,
+                color: context.tokens.inkAccent,
+                size: 20.sp,
+              ),
               tooltip: _isChannelOwner ? 'کانال من' : 'کانال',
             ),
           IconButton(
             onPressed: _messageTrainer,
-            icon: Icon(LucideIcons.messageCircle, color: AppTheme.goldColor, size: 20.sp),
+            icon: Icon(
+              LucideIcons.messageCircle,
+              color: context.tokens.inkAccent,
+              size: 20.sp,
+            ),
             tooltip: 'پیام',
           ),
         ],
@@ -813,10 +822,10 @@ class _TrainerDetailScreenState extends State<TrainerDetailScreen>
             ),
             child: TabBar(
               controller: _tabController,
-              indicatorColor: AppTheme.goldColor,
+              indicatorColor: context.tokens.accent,
               indicatorWeight: 2.5,
               indicatorSize: TabBarIndicatorSize.tab,
-              labelColor: AppTheme.goldColor,
+              labelColor: context.tokens.inkAccent,
               unselectedLabelColor: context.textSecondary,
               labelStyle: TextStyle(fontFamily: AppTheme.fontFamily, fontSize: 12.sp, fontWeight: FontWeight.w700),
               unselectedLabelStyle: TextStyle(fontFamily: AppTheme.fontFamily, fontSize: 12.sp, fontWeight: FontWeight.w500),
@@ -1488,12 +1497,12 @@ class _TrainerDetailScreenState extends State<TrainerDetailScreen>
         mainAxisSize: MainAxisSize.min,
         children: [
           AnimatedSize(
-            duration: const Duration(milliseconds: 280),
-            curve: Curves.easeOut,
+            duration: const Duration(milliseconds: 200),
+            curve: Curves.easeOutCubic,
             child: AnimatedSwitcher(
-              duration: const Duration(milliseconds: 280),
-              switchInCurve: Curves.easeOut,
-              switchOutCurve: Curves.easeIn,
+              duration: const Duration(milliseconds: 200),
+              switchInCurve: Curves.easeOutCubic,
+              switchOutCurve: Curves.easeOutCubic,
               child: isLoading || value == null
                   ? Center(
                       key: const ValueKey('stat_loading'),
@@ -1544,7 +1553,7 @@ class _TrainerDetailScreenState extends State<TrainerDetailScreen>
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           if (widget.trainer.bio != null && widget.trainer.bio!.isNotEmpty) ...[
-            _buildSectionTitle('خود نوشته'),
+            _buildSectionTitle('درباره مربی'),
             SizedBox(height: 6.h),
             Container(
               padding: EdgeInsets.symmetric(horizontal: 12.w, vertical: 10.h),
@@ -1563,7 +1572,7 @@ class _TrainerDetailScreenState extends State<TrainerDetailScreen>
                   fontSize: 13.sp,
                   height: 1.5,
                 ),
-                textAlign: TextAlign.justify,
+                textAlign: TextAlign.start,
               ),
             ),
             SizedBox(height: 16.h),
@@ -2383,11 +2392,11 @@ class _PaymentBottomSheetState extends State<_PaymentBottomSheet>
     _discountController = TextEditingController(text: widget.initialDiscountCode ?? '');
     _successAnimController = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 600),
+      duration: const Duration(milliseconds: 220),
     );
     _successScale = CurvedAnimation(
       parent: _successAnimController,
-      curve: Curves.elasticOut,
+      curve: Curves.easeOutCubic,
     );
   }
 

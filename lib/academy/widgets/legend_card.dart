@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:gymaipro/academy/models/fitness_legend.dart';
 import 'package:gymaipro/academy/screens/legend_detail_screen.dart';
+import 'package:gymaipro/design_system/theme/gym_tokens.dart';
 import 'package:gymaipro/theme/app_theme.dart';
 import 'package:gymaipro/widgets/gymai_network_image.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -85,7 +86,7 @@ class LegendCard extends StatelessWidget {
                             legend.nickname!,
                             style: context.bodyStyle.copyWith(
                               fontSize: 12.sp,
-                              color: AppTheme.goldColor,
+                              color: context.tokens.inkAccent,
                               fontWeight: FontWeight.w600,
                             ),
                             maxLines: 1,
@@ -123,7 +124,7 @@ class LegendCard extends StatelessWidget {
                               Icon(
                                 LucideIcons.trophy,
                                 size: 13.sp,
-                                color: AppTheme.goldColor,
+                                color: context.tokens.inkAccent,
                               ),
                               SizedBox(width: 4.w),
                               Flexible(
@@ -131,7 +132,7 @@ class LegendCard extends StatelessWidget {
                                   '${legend.olympiaTitles} قهرمانی مستر المپیا',
                                   style: context.bodyStyle.copyWith(
                                     fontSize: 11.5.sp,
-                                    color: AppTheme.goldColor,
+                                    color: context.tokens.inkAccent,
                                     fontWeight: FontWeight.w700,
                                   ),
                                   maxLines: 1,

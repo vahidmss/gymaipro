@@ -1,20 +1,20 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:gymaipro/chat/services/chat_unread_notifier.dart';
 import 'package:gymaipro/core/app_navigator.dart';
 import 'package:gymaipro/dashboard/services/dashboard_cache_service.dart';
+import 'package:gymaipro/design_system/theme/gym_numbers.dart';
+import 'package:gymaipro/design_system/theme/gym_tokens.dart';
+import 'package:gymaipro/design_system/theme/gym_typography.dart';
 import 'package:gymaipro/navigation/constants/navigation_constants.dart';
 import 'package:gymaipro/navigation/screens/main_navigation_screen.dart';
 import 'package:gymaipro/profile/widgets/weight_widgets.dart';
 import 'package:gymaipro/services/simple_profile_service.dart';
 import 'package:gymaipro/services/weekly_weight_service.dart';
-import 'package:gymaipro/theme/app_theme.dart';
 import 'package:gymaipro/trainer_ranking/screens/trainer_ranking_screen.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:provider/provider.dart';
 
-/// میانبرهایی که روی هیروهای خانه نیستند.
-/// ثبت تمرین / وعده / مربی AI اینجا نمی‌آیند — آن‌ها هیرو دارند؛ پیام‌ها تب است.
+/// میانبرهای باز و لمسی ورزشی — بدون کادر بانکی و خط‌کشی تکراری.
 class DashboardQuickAccess extends StatelessWidget {
   const DashboardQuickAccess({super.key});
 
@@ -26,8 +26,8 @@ class DashboardQuickAccess extends StatelessWidget {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
             content: Text(
-              'وزن واردشده معتبر نیست (مثلاً ۷۵.۵)',
-              style: TextStyle(fontFamily: AppTheme.fontFamily),
+              'وزن واردشده معتبر نیست (مثلاً ۷۵٫۵)',
+              style: GymTypography.body,
             ),
           ),
         );
@@ -46,8 +46,8 @@ class DashboardQuickAccess extends StatelessWidget {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
             content: Text(
-              'وزن با موفقیت ثبت شد',
-              style: TextStyle(fontFamily: AppTheme.fontFamily),
+              'وزن شما با موفقیت ثبت شد',
+              style: GymTypography.body,
             ),
           ),
         );
@@ -55,8 +55,8 @@ class DashboardQuickAccess extends StatelessWidget {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
-              result.message ?? 'ثبت وزن انجام نشد. دوباره تلاش کنید.',
-              style: const TextStyle(fontFamily: AppTheme.fontFamily),
+              result.message ?? 'ثبت وزن انجام نشد. لطفاً دوباره تلاش کنید.',
+              style: GymTypography.body,
             ),
           ),
         );
@@ -66,6 +66,7 @@ class DashboardQuickAccess extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final t = context.tokens;
     final unread = context.watch<ChatUnreadNotifier>().unreadCount;
 
     final items = <_QuickItem>[
@@ -95,7 +96,7 @@ class DashboardQuickAccess extends StatelessWidget {
         _QuickItem(
           icon: LucideIcons.messageCircle,
           label: 'پیام‌ها',
-          badge: unread > 99 ? '99+' : unread.toString(),
+          badge: unread > 99 ? '+۹۹' : GymNumbers.integer(unread),
           onTap: () => MainNavigationScreen.navigateToSocial(),
         )
       else
@@ -114,38 +115,31 @@ class DashboardQuickAccess extends StatelessWidget {
             Expanded(
               child: Text(
                 'دسترسی سریع',
-                style: TextStyle(
-                  fontFamily: AppTheme.fontFamily,
-                  fontWeight: FontWeight.w800,
-                  fontSize: 14.sp,
-                  color: context.textColor,
-                ),
+                style: GymTypography.bodyStrong.copyWith(color: t.textPrimary),
               ),
             ),
-            GestureDetector(
+            InkWell(
               onTap: () => MainNavigationScreen.navigateToTab(
                 NavigationConstants.moreIndex,
               ),
-              behavior: HitTestBehavior.opaque,
+              borderRadius: BorderRadius.circular(8),
               child: Padding(
-                padding: EdgeInsets.symmetric(vertical: 4.h, horizontal: 2.w),
+                padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 4),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   textDirection: TextDirection.rtl,
                   children: [
                     Text(
                       'همه',
-                      style: TextStyle(
-                        fontFamily: AppTheme.fontFamily,
-                        fontWeight: FontWeight.w600,
-                        fontSize: 12.sp,
-                        color: context.textSecondary,
+                      style: GymTypography.metaStrong.copyWith(
+                        color: t.inkAccent,
                       ),
                     ),
+                    const SizedBox(width: 2),
                     Icon(
                       LucideIcons.chevronLeft,
-                      size: 14.sp,
-                      color: context.textSecondary,
+                      size: 15,
+                      color: t.inkAccent,
                     ),
                   ],
                 ),
@@ -153,12 +147,12 @@ class DashboardQuickAccess extends StatelessWidget {
             ),
           ],
         ),
-        SizedBox(height: 10.h),
+        const SizedBox(height: 10),
         Row(
           textDirection: TextDirection.rtl,
           children: [
             for (var i = 0; i < items.length; i++) ...[
-              if (i > 0) SizedBox(width: 8.w),
+              if (i > 0) const SizedBox(width: 10),
               Expanded(child: _QuickTile(item: items[i])),
             ],
           ],
@@ -189,67 +183,74 @@ class _QuickTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final t = context.tokens;
+    final hasBadge = item.badge != null;
+
     return Material(
       color: Colors.transparent,
+      borderRadius: BorderRadius.circular(14),
+      clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: item.onTap,
-        borderRadius: BorderRadius.circular(14.r),
-        child: Ink(
-          height: 72.h,
-          padding: EdgeInsets.symmetric(vertical: 10.h, horizontal: 4.w),
-          decoration: BoxDecoration(
-            color: context.cardColor,
-            borderRadius: BorderRadius.circular(14.r),
-            border: Border.all(color: context.separatorColor),
-          ),
+        borderRadius: BorderRadius.circular(14),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 4),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
               Stack(
                 clipBehavior: Clip.none,
                 children: [
-                  Icon(
-                    item.icon,
-                    size: 20.sp,
-                    color: context.isDark
-                        ? AppTheme.darkTextColor
-                        : context.textColor,
+                  Container(
+                    width: 54,
+                    height: 54,
+                    decoration: BoxDecoration(
+                      color: hasBadge ? t.accentSoft : t.surface,
+                      borderRadius: BorderRadius.circular(16),
+                      border: Border.all(
+                        color: hasBadge ? t.accentBorder : t.borderSubtle,
+                      ),
+                    ),
+                    alignment: Alignment.center,
+                    child: Icon(
+                      item.icon,
+                      size: 21,
+                      color: t.inkAccent,
+                    ),
                   ),
-                  if (item.badge != null)
+                  if (hasBadge)
                     Positioned(
-                      right: -10.w,
-                      top: -6.h,
+                      right: -6,
+                      top: -5,
                       child: Container(
-                        padding: EdgeInsets.symmetric(
-                          horizontal: 4.w,
-                          vertical: 1.h,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 6,
+                          vertical: 2,
                         ),
                         decoration: BoxDecoration(
-                          color: const Color(0xFFE53E3E),
-                          borderRadius: BorderRadius.circular(8.r),
+                          color: t.danger.fg,
+                          borderRadius: BorderRadius.circular(10),
+                          border: Border.all(color: t.bg, width: 1.5),
                         ),
                         child: Text(
                           item.badge!,
-                          style: TextStyle(
-                            fontFamily: AppTheme.fontFamily,
-                            color: Colors.white,
-                            fontSize: 8.sp,
-                            fontWeight: FontWeight.w700,
-                          ),
+                          style: GymTypography.consoleDenseStrong.tabular
+                              .copyWith(
+                                fontSize: 10.5,
+                                height: 1,
+                                color: Colors.white,
+                              ),
                         ),
                       ),
                     ),
                 ],
               ),
-              SizedBox(height: 7.h),
+              const SizedBox(height: 8),
               Text(
                 item.label,
-                style: TextStyle(
-                  fontFamily: AppTheme.fontFamily,
-                  fontWeight: FontWeight.w700,
-                  fontSize: 10.5.sp,
-                  color: context.textColor,
-                  height: 1.1,
+                style: GymTypography.metaStrong.copyWith(
+                  fontSize: 12.5,
+                  color: t.textPrimary,
                 ),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,

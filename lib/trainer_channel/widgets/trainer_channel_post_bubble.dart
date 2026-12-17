@@ -1,6 +1,7 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
+import 'package:gymaipro/design_system/theme/gym_tokens.dart';
 import 'package:gymaipro/theme/app_theme.dart';
 import 'package:gymaipro/trainer_channel/models/trainer_channel_post.dart';
 import 'package:gymaipro/trainer_channel/theme/trainer_channel_theme.dart';
@@ -378,11 +379,11 @@ class _SendingAudioPlaceholder extends StatelessWidget {
               ),
               SizedBox(height: 4.h),
               Text(
-                'در حال آپلود…',
+                'در حال آپلود...',
                 style: TextStyle(
                   fontFamily: AppTheme.fontFamily,
-                  fontSize: 10.sp,
-                  color: AppTheme.lightTextSecondary,
+                  fontSize: 13,
+                  color: context.tokens.textSecondary,
                 ),
               ),
             ],

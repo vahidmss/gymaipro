@@ -77,65 +77,39 @@ class _LegendDetailScreenState extends State<LegendDetailScreen> {
                       ),
                     ),
                   ],
-                  SizedBox(height: 14.h),
-                  Wrap(
-                    spacing: 8.w,
-                    runSpacing: 8.h,
-                    children: [
+                  SizedBox(height: 10.h),
+                  Text(
+                    [
                       if (widget.legend.nationality != null)
-                        _StatChip(
-                          icon: LucideIcons.mapPin,
-                          label: widget.legend.nationality!,
-                        ),
+                        widget.legend.nationality!,
                       if (widget.legend.olympiaTitles != null)
-                        _StatChip(
-                          icon: LucideIcons.trophy,
-                          label: '${widget.legend.olympiaTitles} مستر المپیا',
-                          accent: true,
-                        ),
+                        '${widget.legend.olympiaTitles} قهرمانی مستر المپیا',
                       if (widget.legend.heightCm != null)
-                        _StatChip(
-                          icon: LucideIcons.ruler,
-                          label: '${widget.legend.heightCm} cm',
-                        ),
+                        'قد ${widget.legend.heightCm} سانتی‌متر',
                       if (widget.legend.weightStage != null)
-                        _StatChip(
-                          icon: LucideIcons.scale,
-                          label: '${widget.legend.weightStage} kg',
-                        ),
-                    ],
-                  ),
-                  SizedBox(height: 12.h),
-                  Row(
-                    children: [
-                      Icon(
-                        LucideIcons.calendar,
-                        size: 14.sp,
-                        color: context.textSecondary,
-                      ),
-                      SizedBox(width: 6.w),
-                      Text(
-                        _formatJalali(widget.legend.date),
-                        style: context.bodyStyle.copyWith(
-                          fontSize: 12.sp,
-                          color: context.textSecondary,
-                        ),
-                      ),
-                    ],
-                  ),
-                  SizedBox(height: 20.h),
-                  DecoratedBox(
-                    decoration: BoxDecoration(
-                      color: context.cardColor,
-                      borderRadius: BorderRadius.circular(16.r),
-                      border: Border.all(color: context.separatorColor),
+                        'وزن ${widget.legend.weightStage} کیلوگرم',
+                      _formatJalali(widget.legend.date),
+                    ].join(' · '),
+                    style: context.bodyStyle.copyWith(
+                      fontSize: 13,
+                      height: 1.5,
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                      color: context.textSecondary,
                     ),
-                    child: Padding(
-                      padding: EdgeInsets.all(16.w),
-                      child: ArticleContent(
-                        contentHtml: widget.legend.contentHtml,
-                        stripDuplicateTitle: widget.legend.fullName,
-                      ),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 16),
+                    child: Divider(
+                      height: 1,
+                      thickness: 1,
+                      color: context.separatorColor,
+                    ),
+                  ),
+                  ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 660),
+                    child: ArticleContent(
+                      contentHtml: widget.legend.contentHtml,
+                      stripDuplicateTitle: widget.legend.fullName,
                     ),
                   ),
                 ],
@@ -151,54 +125,5 @@ class _LegendDetailScreenState extends State<LegendDetailScreen> {
     final j = Jalali.fromDateTime(dt);
     final f = j.formatter;
     return '${j.day} ${f.mN} ${j.year}';
-  }
-}
-
-class _StatChip extends StatelessWidget {
-  const _StatChip({
-    required this.icon,
-    required this.label,
-    this.accent = false,
-  });
-
-  final IconData icon;
-  final String label;
-  final bool accent;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: EdgeInsets.symmetric(horizontal: 10.w, vertical: 7.h),
-      decoration: BoxDecoration(
-        color: accent
-            ? AppTheme.goldColor.withValues(alpha: 0.12)
-            : context.surfaceElevated,
-        borderRadius: BorderRadius.circular(999),
-        border: Border.all(
-          color: accent
-              ? AppTheme.goldColor.withValues(alpha: 0.35)
-              : context.separatorColor,
-        ),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(
-            icon,
-            size: 14.sp,
-            color: accent ? AppTheme.goldColor : context.textSecondary,
-          ),
-          SizedBox(width: 6.w),
-          Text(
-            label,
-            style: context.bodyStyle.copyWith(
-              fontSize: 12.sp,
-              fontWeight: FontWeight.w600,
-              color: accent ? AppTheme.goldColor : context.textColor,
-            ),
-          ),
-        ],
-      ),
-    );
   }
 }

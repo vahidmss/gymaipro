@@ -44,7 +44,7 @@ class DebugAccountLoginService {
     checkCurrent();
     if (status.data?['debugAccountsEnabled'] != true) {
       throw BackendException(
-        'ورود آزمایشی روی این سرور فعال نیست؛ محیط توسعه و پیامک console را بررسی کن',
+        'ورود آزمایشی روی سرور محلی فعال نیست؛ اجرای بک‌اند در حالت development را بررسی کن',
       );
     }
     final exists = await api.get<Map<String, dynamic>>(

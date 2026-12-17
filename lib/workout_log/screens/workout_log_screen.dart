@@ -7,10 +7,17 @@ import 'package:flutter/services.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:gymaipro/config/app_config.dart';
 import 'package:gymaipro/design_system/components/gym_button.dart';
+import 'package:gymaipro/design_system/theme/gym_motion.dart';
+import 'package:gymaipro/design_system/theme/gym_numbers.dart';
+import 'package:gymaipro/design_system/theme/gym_radius.dart';
+import 'package:gymaipro/design_system/theme/gym_tokens.dart';
+import 'package:gymaipro/design_system/theme/gym_typography.dart';
 import 'package:gymaipro/features/product_experience/product_copy.dart';
 import 'package:gymaipro/features/session_analysis/domain/session_analysis_snapshot.dart';
 import 'package:gymaipro/features/session_analysis/presentation/widgets/session_analysis_sections.dart';
+import 'package:gymaipro/my_club/services/athlete_hub_service.dart';
 import 'package:gymaipro/theme/app_theme.dart';
+import 'package:gymaipro/trainer_dashboard/console/trainer_console_tokens.dart';
 import 'package:gymaipro/utils/widget_safety_utils.dart';
 import 'package:gymaipro/workout_log/services/beginner_starter_program_service.dart';
 import 'package:gymaipro/workout_log/utils/workout_exit_guard.dart';
@@ -18,6 +25,7 @@ import 'package:gymaipro/workout_log/utils/workout_log_keyboard.dart';
 import 'package:gymaipro/workout_log/viewmodels/workout_log_viewmodel.dart';
 import 'package:gymaipro/workout_log/widgets/workout_log_widgets.dart';
 import 'package:gymaipro/workout_log/widgets/workout_log_colors.dart';
+import 'package:gymaipro/workout_log/widgets/workout_pro_modals.dart';
 import 'package:gymaipro/workout_plan_builder/models/workout_program.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:shamsi_date/shamsi_date.dart';
@@ -25,13 +33,17 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:vibration/vibration.dart';
 
 class WorkoutLogScreen extends StatefulWidget {
-  const WorkoutLogScreen({super.key});
+  const WorkoutLogScreen({super.key, this.initialFreeMode = false});
+
+  /// ورود مستقیم به حالت تمرین آزاد (بدون نیاز به برنامه فعال)
+  final bool initialFreeMode;
 
   @override
   State<WorkoutLogScreen> createState() => _WorkoutLogScreenState();
 }
 
-class _WorkoutLogScreenState extends State<WorkoutLogScreen> {
+class _WorkoutLogScreenState extends State<WorkoutLogScreen>
+    with WidgetsBindingObserver {
   static const _kRestPrefKey = 'workout_log_rest_seconds';
 
   late final WorkoutLogViewModel _viewModel;
@@ -44,7 +56,11 @@ class _WorkoutLogScreenState extends State<WorkoutLogScreen> {
   final ValueNotifier<bool> _setupExpanded = ValueNotifier<bool>(true);
   final WorkoutSetNumpadController _numpad = WorkoutSetNumpadController();
   Timer? _restCountdownTimer;
+  DateTime? _restEndTime;
   AudioPlayer? _restDonePlayer;
+  late final DateTime _workoutStartedAt;
+  Timer? _elapsedTicker;
+  final ValueNotifier<int> _elapsedSeconds = ValueNotifier<int>(0);
 
   /// ۰ = تایمر خاموش؛ پیش‌فرض ۹۰ث مثل Hevy/Strong
   int _restDurationSeconds = 90;
@@ -61,12 +77,28 @@ class _WorkoutLogScreenState extends State<WorkoutLogScreen> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _workoutStartedAt = DateTime.now();
+    _elapsedTicker = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (!mounted) return;
+      _elapsedSeconds.value =
+          DateTime.now().difference(_workoutStartedAt).inSeconds;
+    });
     _viewModel = WorkoutLogViewModel();
     _viewModel.addListener(_onViewModelChanged);
     _numpad.addListener(_onNumpadChanged);
-    _viewModel.initialize();
+    _viewModel.initialize(startFreeMode: widget.initialFreeMode);
     unawaited(_loadRestPreference());
     _checkStarterProgram();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      _syncRestTimerFromClock();
+      _elapsedSeconds.value =
+          DateTime.now().difference(_workoutStartedAt).inSeconds;
+    }
   }
 
   Future<void> _loadRestPreference() async {
@@ -217,6 +249,9 @@ class _WorkoutLogScreenState extends State<WorkoutLogScreen> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _elapsedTicker?.cancel();
+    _elapsedSeconds.dispose();
     _restCountdownTimer?.cancel();
     _restRemaining.dispose();
     _restRunning.dispose();
@@ -232,33 +267,43 @@ class _WorkoutLogScreenState extends State<WorkoutLogScreen> {
     super.dispose();
   }
 
+  void _syncRestTimerFromClock() {
+    if (!_restRunning.value || _restEndTime == null) return;
+    final msLeft = _restEndTime!.difference(DateTime.now()).inMilliseconds;
+    if (msLeft <= 0) {
+      _restCountdownTimer?.cancel();
+      _restEndTime = null;
+      _restRemaining.value = 0;
+      _restRunning.value = false;
+      _restSessionActive.value = false;
+      unawaited(_notifyRestCompleted());
+      return;
+    }
+    _restRemaining.value = (msLeft / 1000).ceil();
+  }
+
   void _startRestTimer() {
     if (_restRunning.value) return;
     if (_restRemaining.value <= 0) return;
 
+    _restEndTime = DateTime.now().add(Duration(seconds: _restRemaining.value));
     _restRunning.value = true;
     _restCountdownTimer?.cancel();
-    _restCountdownTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
+    _restCountdownTimer = Timer.periodic(const Duration(milliseconds: 500), (
+      timer,
+    ) {
       if (!mounted) {
         timer.cancel();
         return;
       }
-
-      if (_restRemaining.value <= 1) {
-        timer.cancel();
-        _restRemaining.value = 0;
-        _restRunning.value = false;
-        _restSessionActive.value = false;
-        unawaited(_notifyRestCompleted());
-        return;
-      }
-
-      _restRemaining.value -= 1;
+      _syncRestTimerFromClock();
     });
   }
 
   void _pauseRestTimer() {
+    _syncRestTimerFromClock();
     _restCountdownTimer?.cancel();
+    _restEndTime = null;
     if (!_restRunning.value) return;
     _restRunning.value = false;
   }
@@ -273,6 +318,7 @@ class _WorkoutLogScreenState extends State<WorkoutLogScreen> {
 
   void _skipRestTimer() {
     _restCountdownTimer?.cancel();
+    _restEndTime = null;
     _restRemaining.value = 0;
     _restRunning.value = false;
     _restSessionActive.value = false;
@@ -280,8 +326,14 @@ class _WorkoutLogScreenState extends State<WorkoutLogScreen> {
 
   void _adjustRestBy(int delta) {
     if (!_restSessionActive.value) return;
+    if (_restRunning.value && _restEndTime != null) {
+      _syncRestTimerFromClock();
+    }
     final next = (_restRemaining.value + delta).clamp(0, 3600);
     _restRemaining.value = next;
+    if (_restRunning.value) {
+      _restEndTime = DateTime.now().add(Duration(seconds: next));
+    }
     if (next > _restSessionTotal) {
       _restSessionTotal = next;
     }
@@ -392,6 +444,45 @@ class _WorkoutLogScreenState extends State<WorkoutLogScreen> {
     );
     if (result == WorkoutBackResult.consumed) return;
     if (!mounted) return;
+
+    await _viewModel.flushPendingSaves();
+    if (!mounted) return;
+
+    if (_viewModel.hasUncommittedSetEdits()) {
+      final leave = await WidgetSafetyUtils.safeShowDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          backgroundColor: WorkoutLogColors.sectionBackground(context),
+          title: Text(
+            'ست‌های ثبت‌نشده دارید',
+            style: WorkoutLogTypography.dialogTitle(context),
+          ),
+          content: Text(
+            'مقادیر برخی ست‌ها وارد شده اما هنوز تیک ثبت نخورده‌اند. اگر خارج شوید این مقادیر ذخیره نمی‌شوند.',
+            style: WorkoutLogTypography.dialogBody(context),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('بمان و ثبت کن'),
+            ),
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              child: Text(
+                'خروج بدون ثبت',
+                style: TextStyle(
+                  fontFamily: AppTheme.fontFamily,
+                  color: WorkoutLogColors.warningText(context),
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+            ),
+          ],
+        ),
+      );
+      if (leave != true || !mounted) return;
+    }
+
     Navigator.of(context).pop();
   }
 
@@ -423,13 +514,42 @@ class _WorkoutLogScreenState extends State<WorkoutLogScreen> {
     }
 
     final hadAny = _viewModel.hasAnySavedSet;
+    final catalogId = int.tryParse(exerciseId.split('_').last) ?? 0;
+    final wasAlreadyPr =
+        catalogId > 0 &&
+        (_viewModel.evaluateExerciseBestInSession(exerciseId, catalogId)?.isNewPr ??
+            false);
+
     await _viewModel.saveSet(exerciseId, setIndex);
     if (!mounted) return false;
     final status = _viewModel.setSavedStatus[exerciseId];
     final isSaved =
         status != null && status.length > setIndex && status[setIndex];
     if (!isSaved) return false;
-    HapticFeedback.lightImpact();
+
+    final afterPr = catalogId > 0
+        ? _viewModel.evaluateExerciseBestInSession(exerciseId, catalogId)
+        : null;
+    if (!wasAlreadyPr && afterPr != null && afterPr.isNewPr) {
+      unawaited(HapticFeedback.heavyImpact());
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            '🏆 رکورد شخصی جدید! 1RM تخمینی: ${TrainerConsoleFormat.digits(afterPr.est1Rm.round())} کیلوگرم',
+            textDirection: TextDirection.rtl,
+            style: const TextStyle(
+              fontFamily: AppTheme.fontFamily,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+          backgroundColor: AppTheme.goldColor,
+          duration: const Duration(seconds: 3),
+        ),
+      );
+    } else {
+      HapticFeedback.lightImpact();
+    }
+
     if (!hadAny && _setupExpanded.value) {
       _setupExpanded.value = false;
     }
@@ -438,6 +558,144 @@ class _WorkoutLogScreenState extends State<WorkoutLogScreen> {
       _startFreshRest();
     }
     return true;
+  }
+
+  Future<void> _startFreeWorkout() async {
+    _dismissKeyboard();
+    await _viewModel.startFreeWorkout();
+  }
+
+  Future<void> _addExerciseToWorkout() async {
+    _dismissKeyboard();
+    final picked = await FreeWorkoutExercisePickerSheet.show(context);
+    if (picked == null || !mounted) return;
+    await _viewModel.addExerciseToSession(picked);
+  }
+
+  Future<void> _editExerciseNote(
+    String exerciseId,
+    String exerciseName,
+    String? currentNote,
+  ) async {
+    _dismissKeyboard();
+    final updated = await showWorkoutExerciseNoteDialog(
+      context,
+      exerciseName: exerciseName,
+      initialNote: currentNote,
+    );
+    if (updated == null || !mounted) return;
+    _viewModel.setExerciseNote(exerciseId, updated);
+  }
+
+  Future<void> _finishWorkoutAndCelebrate() async {
+    _dismissKeyboard();
+    _skipRestTimer();
+    await _viewModel.flushPendingSaves();
+    AthleteHubService.instance.invalidatePrCache();
+    if (!mounted) return;
+    final (completed, total) = _viewModel.sessionSetCounts;
+    final shouldExit = await WorkoutFinishCelebrationSheet.show(
+      context,
+      sessionTitle:
+          _viewModel.selectedSession?.day ??
+          _viewModel.selectedProgram?.name ??
+          'تمرین امروز',
+      elapsedSeconds: _elapsedSeconds.value,
+      completedSets: completed,
+      totalSets: total,
+      completedExercises: _viewModel.completedExercisesCount,
+      totalVolumeKg: _viewModel.sessionTotalVolumeKg,
+      brokenPrs: _viewModel.sessionBrokenPrs,
+    );
+    if (shouldExit == true && mounted) {
+      Navigator.of(context).pop();
+    }
+  }
+
+  String _formatClock(int seconds) {
+    final s = seconds.clamp(0, 86400);
+    final h = s ~/ 3600;
+    final m = (s % 3600) ~/ 60;
+    final rem = s % 60;
+    if (h > 0) {
+      return '${TrainerConsoleFormat.digits(h)}:${TrainerConsoleFormat.digits(m.toString().padLeft(2, '0'))}:${TrainerConsoleFormat.digits(rem.toString().padLeft(2, '0'))}';
+    }
+    return '${TrainerConsoleFormat.digits(m.toString().padLeft(2, '0'))}:${TrainerConsoleFormat.digits(rem.toString().padLeft(2, '0'))}';
+  }
+
+  Widget _buildWorkoutProBar(BuildContext context) {
+    final t = context.tokens;
+    return ListenableBuilder(
+      listenable: Listenable.merge([
+        _elapsedSeconds,
+        _viewModel.sessionProgressTick,
+      ]),
+      builder: (context, _) {
+        final vol = _viewModel.sessionTotalVolumeKg;
+        final prs = _viewModel.sessionBrokenPrs.length;
+        final canFinish = _viewModel.hasAnySavedSet;
+
+        return Container(
+          padding: EdgeInsets.symmetric(horizontal: 14.w, vertical: 6.h),
+          decoration: BoxDecoration(
+            color: t.surface,
+            border: Border(bottom: BorderSide(color: t.borderSubtle)),
+          ),
+          child: Row(
+            children: [
+              Icon(LucideIcons.timer, size: 15, color: t.inkAccent),
+              SizedBox(width: 5.w),
+              Text(
+                GymNumbers.digits(_formatClock(_elapsedSeconds.value)),
+                textDirection: TextDirection.ltr,
+                style: GymTypography.metaStrong
+                    .copyWith(color: t.textPrimary)
+                    .tabular,
+              ),
+              SizedBox(width: 12.w),
+              Text(
+                'حجم ${GymNumbers.integer(vol.round())} کیلوگرم',
+                style: GymTypography.meta
+                    .copyWith(color: t.textSecondary)
+                    .tabular,
+              ),
+              if (prs > 0) ...[
+                SizedBox(width: 10.w),
+                Icon(LucideIcons.trophy, size: 14, color: t.inkAccent),
+                SizedBox(width: 4.w),
+                Text(
+                  '${GymNumbers.integer(prs)} رکورد',
+                  style: GymTypography.metaStrong
+                      .copyWith(color: t.inkAccent)
+                      .tabular,
+                ),
+              ],
+              const Spacer(),
+              FilledButton.tonalIcon(
+                onPressed: canFinish ? _finishWorkoutAndCelebrate : null,
+                style: FilledButton.styleFrom(
+                  backgroundColor: canFinish ? t.accent : t.neutralFill,
+                  foregroundColor: canFinish ? t.onAccent : t.textDisabled,
+                  padding: EdgeInsets.symmetric(horizontal: 12.w, vertical: 6.h),
+                  minimumSize: const Size(0, 38),
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  shape: const RoundedRectangleBorder(
+                    borderRadius: GymRadius.radiusSm,
+                  ),
+                ),
+                icon: const Icon(LucideIcons.flag, size: 14),
+                label: Text(
+                  'پایان تمرین',
+                  style: GymTypography.metaStrong.copyWith(
+                    color: canFinish ? t.onAccent : t.textDisabled,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        );
+      },
+    );
   }
 
   Future<void> _handleUnsaveSet(String exerciseId, int setIndex) async {
@@ -465,7 +723,8 @@ class _WorkoutLogScreenState extends State<WorkoutLogScreen> {
 
   Future<void> _onSessionSelected(WorkoutSession? session) async {
     _dismissKeyboard();
-    if (_viewModel.isLoadingDayLog) return;
+    await _viewModel.flushPendingSaves();
+    if (!mounted || _viewModel.isLoadingDayLog) return;
 
     if (session == null) {
       await _viewModel.onSessionSelected(null);
@@ -528,12 +787,8 @@ class _WorkoutLogScreenState extends State<WorkoutLogScreen> {
             _restRemaining,
           ]),
           builder: (context, _) {
-            final restActive =
-                _restSessionActive.value && _restRemaining.value > 0;
-            final overlayOpen = _numpad.isOpen || restActive;
-
             return PopScope(
-              canPop: !overlayOpen,
+              canPop: false,
               onPopInvokedWithResult: (didPop, _) {
                 if (didPop) return;
                 unawaited(_handleBackPressed());
@@ -558,6 +813,7 @@ class _WorkoutLogScreenState extends State<WorkoutLogScreen> {
                     ? EmptyStateWidgets.noActiveProgram(
                         context,
                         onStarterProgramTap: _onStarterProgramTap,
+                        onFreeWorkoutTap: () => unawaited(_startFreeWorkout()),
                         isInstallingStarter: _isInstallingStarter,
                         hasStarterProgram: _hasStarterProgram,
                         needsStarterUpgrade: _needsStarterUpgrade,
@@ -584,16 +840,8 @@ class _WorkoutLogScreenState extends State<WorkoutLogScreen> {
                             );
                           },
                         ),
-                      if (_viewModel.selectedProgram != null)
-                        WorkoutWeekDateStrip(
-                          selectedDate: _viewModel.selectedDate,
-                          enabled: !_viewModel.isLoadingDayLog,
-                          isDateEnabled: _viewModel.isLogDateAllowed,
-                          onDateSelected: (day) {
-                            unawaited(_applySelectedJalali(day));
-                          },
-                          onOpenCalendar: _showDatePicker,
-                        ),
+                      if (hasSession && !_viewModel.isAnalysisMode)
+                        _buildWorkoutProBar(context),
                       Expanded(
                         child: ListenableBuilder(
                           listenable: _setupExpanded,
@@ -612,8 +860,21 @@ class _WorkoutLogScreenState extends State<WorkoutLogScreen> {
                                 keyboardDismissBehavior:
                                     ScrollViewKeyboardDismissBehavior.onDrag,
                                 slivers: [
+                                  if (_viewModel.selectedProgram != null)
+                                    SliverToBoxAdapter(
+                                      child: WorkoutWeekDateStrip(
+                                        selectedDate: _viewModel.selectedDate,
+                                        enabled: !_viewModel.isLoadingDayLog,
+                                        isDateEnabled:
+                                            _viewModel.isLogDateAllowed,
+                                        onDateSelected: (day) {
+                                          unawaited(_applySelectedJalali(day));
+                                        },
+                                        onOpenCalendar: _showDatePicker,
+                                      ),
+                                    ),
                                   SliverToBoxAdapter(
-                                    child: SizedBox(height: 6.h),
+                                    child: SizedBox(height: 4.h),
                                   ),
                                   if (!hasSession || _setupExpanded.value)
                                     SliverToBoxAdapter(
@@ -691,19 +952,12 @@ class _WorkoutLogScreenState extends State<WorkoutLogScreen> {
                                                     ProductCopy
                                                         .finishWorkoutAndAnalyzeHint,
                                                     textAlign: TextAlign.center,
-                                                    style: TextStyle(
-                                                      fontFamily:
-                                                          AppTheme.fontFamily,
-                                                      fontSize: 12.sp,
-                                                      height: 1.4,
-                                                      color: isDark
-                                                          ? Colors.white60
-                                                          : AppTheme
-                                                                .backgroundColor
-                                                                .withValues(
-                                                                  alpha: 0.65,
-                                                                ),
-                                                    ),
+                                                    style: GymTypography.meta
+                                                        .copyWith(
+                                                          color: context
+                                                              .tokens
+                                                              .textSecondary,
+                                                        ),
                                                   ),
                                                 ],
                                               ],
@@ -735,8 +989,11 @@ class _WorkoutLogScreenState extends State<WorkoutLogScreen> {
                             final active = _restSessionActive.value &&
                                 _restRemaining.value > 0;
                             return AnimatedSize(
-                              duration: const Duration(milliseconds: 240),
-                              curve: Curves.easeOutCubic,
+                              duration: GymMotion.durationOf(
+                                context,
+                                GymMotion.standardDuration,
+                              ),
+                              curve: GymMotion.curveOf(context),
                               alignment: Alignment.bottomCenter,
                               child: active
                                   ? WorkoutRestTimerBar(
@@ -775,7 +1032,33 @@ class _WorkoutLogScreenState extends State<WorkoutLogScreen> {
 
     if (_viewModel.selectedSession!.exercises.isEmpty) {
       return [
-        SliverToBoxAdapter(child: EmptyStateWidgets.noExercisesInSession()),
+        SliverToBoxAdapter(
+          child: Padding(
+            padding: EdgeInsets.fromLTRB(16.w, 16.h, 16.w, 8.h),
+            child: Column(
+              children: [
+                EmptyStateWidgets.noExercisesInSession(),
+                SizedBox(height: 12.h),
+                FilledButton.icon(
+                  onPressed: _addExerciseToWorkout,
+                  style: FilledButton.styleFrom(
+                    backgroundColor: AppTheme.goldColor,
+                    foregroundColor: AppTheme.onGoldColor,
+                    padding: EdgeInsets.symmetric(
+                      horizontal: 20.w,
+                      vertical: 12.h,
+                    ),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12.r),
+                    ),
+                  ),
+                  icon: const Icon(LucideIcons.plus, size: 18),
+                  label: const Text('افزودن اولین حرکت'),
+                ),
+              ],
+            ),
+          ),
+        ),
       ];
     }
 
@@ -804,6 +1087,14 @@ class _WorkoutLogScreenState extends State<WorkoutLogScreen> {
                           _viewModel.exerciseCoachFeedback,
                       previousSetsByExerciseId:
                           _viewModel.previousSetsByExerciseId,
+                      historicalPrs: _viewModel.historicalPrs,
+                      setTypesByExercise: _viewModel.setTypes,
+                      exerciseNotes: _viewModel.exerciseNotes,
+                      onCycleSetType: _viewModel.cycleSetType,
+                      onEditNote: _editExerciseNote,
+                      onAddSet: _viewModel.isFreeWorkoutMode
+                          ? _viewModel.addSetToNormalExercise
+                          : null,
                       onToggleCollapse: _toggleExerciseCollapse,
                       onNavigateToTutorial: _navigateToExerciseTutorial,
                       onSaveSet: _handleSaveSet,
@@ -820,6 +1111,27 @@ class _WorkoutLogScreenState extends State<WorkoutLogScreen> {
           ),
         ),
       ),
+      if (_viewModel.isFreeWorkoutMode)
+        SliverToBoxAdapter(
+          child: Padding(
+            padding: EdgeInsets.fromLTRB(14.w, 8.h, 14.w, 4.h),
+            child: OutlinedButton.icon(
+              onPressed: _addExerciseToWorkout,
+              style: OutlinedButton.styleFrom(
+                foregroundColor: AppTheme.goldColor,
+                side: BorderSide(
+                  color: AppTheme.goldColor.withValues(alpha: 0.45),
+                ),
+                padding: EdgeInsets.symmetric(vertical: 11.h),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12.r),
+                ),
+              ),
+              icon: const Icon(LucideIcons.plusCircle, size: 17),
+              label: const Text('افزودن حرکت به تمرین آزاد'),
+            ),
+          ),
+        ),
     ];
   }
 
@@ -947,6 +1259,8 @@ class _WorkoutLogScreenState extends State<WorkoutLogScreen> {
     }
 
     _dismissKeyboard();
+    await _viewModel.flushPendingSaves();
+    if (!mounted) return;
     final ok = await _viewModel.changeSelectedDate(jalali);
     if (!ok && mounted) {
       ScaffoldMessenger.of(context).showSnackBar(

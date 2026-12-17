@@ -2,23 +2,30 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter_screenutil/flutter_screenutil.dart';
-import 'package:gymaipro/auth/services/auth_state_service.dart';
-import 'package:gymaipro/core/app_navigator.dart';
 import 'package:gymaipro/auth/services/auth_service.dart' as auth_backend;
+import 'package:gymaipro/auth/services/auth_state_service.dart';
 import 'package:gymaipro/auth/widgets/profile_completion_widgets.dart';
-import 'package:gymaipro/profile/repositories/profile_repository.dart';
+import 'package:gymaipro/core/app_navigator.dart';
+import 'package:gymaipro/core/backend_client.dart';
+import 'package:gymaipro/core/errors/gym_error_copy.dart';
 import 'package:gymaipro/dashboard/services/dashboard_cache_service.dart';
 import 'package:gymaipro/dashboard/services/dashboard_profile_mapper.dart';
+import 'package:gymaipro/design_system/components/gym_progress_bar.dart';
+import 'package:gymaipro/design_system/icons/gym_icons.dart';
+import 'package:gymaipro/design_system/layout/reading_column.dart';
+import 'package:gymaipro/design_system/theme/gym_motion.dart';
+import 'package:gymaipro/design_system/theme/gym_numbers.dart';
+import 'package:gymaipro/design_system/theme/gym_radius.dart';
+import 'package:gymaipro/design_system/theme/gym_spacing.dart';
+import 'package:gymaipro/design_system/theme/gym_tokens.dart';
+import 'package:gymaipro/design_system/theme/gym_typography.dart';
+import 'package:gymaipro/profile/repositories/profile_repository.dart';
 import 'package:gymaipro/services/connectivity_service.dart';
 import 'package:gymaipro/services/referral_service.dart';
 import 'package:gymaipro/services/simple_profile_service.dart';
 import 'package:gymaipro/services/weekly_weight_service.dart';
-import 'package:gymaipro/theme/app_theme.dart';
-import 'package:gymaipro/utils/animation_utils.dart';
-import 'package:responsive_framework/responsive_framework.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:shamsi_date/shamsi_date.dart';
-import 'package:gymaipro/core/backend_client.dart';
 
 class ProfileCompletionScreen extends StatefulWidget {
   const ProfileCompletionScreen({
@@ -26,6 +33,7 @@ class ProfileCompletionScreen extends StatefulWidget {
     required this.username,
     super.key,
   });
+
   final String phoneNumber;
   final String username;
 
@@ -34,11 +42,11 @@ class ProfileCompletionScreen extends StatefulWidget {
       _ProfileCompletionScreenState();
 }
 
-class _ProfileCompletionScreenState extends State<ProfileCompletionScreen>
-    with TickerProviderStateMixin {
+class _ProfileCompletionScreenState extends State<ProfileCompletionScreen> {
+  static const int _totalSteps = 6;
+
   int _currentStep = 0;
   final PageController _pageController = PageController();
-  late AnimationController _progressAnimationController;
 
   // Step 1: Name and referral code
   final _firstNameController = TextEditingController();
@@ -64,8 +72,6 @@ class _ProfileCompletionScreenState extends State<ProfileCompletionScreen>
   int? _selectedYear;
   int? _selectedMonth;
   int? _selectedDay;
-  final List<int> _years = [];
-  final List<int> _days = [];
 
   // Step 4: Height
   final _heightController = TextEditingController();
@@ -87,15 +93,6 @@ class _ProfileCompletionScreenState extends State<ProfileCompletionScreen>
   @override
   void initState() {
     super.initState();
-    _initializeYears();
-    _updateDays();
-    _progressAnimationController = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 300),
-    );
-    _progressAnimationController.safeForward();
-
-    // Clear errors when user types
     _firstNameController.addListener(_clearFirstNameError);
     _lastNameController.addListener(_clearLastNameError);
     _heightController.addListener(_clearHeightError);
@@ -139,33 +136,6 @@ class _ProfileCompletionScreenState extends State<ProfileCompletionScreen>
     });
   }
 
-  void _initializeYears() {
-    final now = Jalali.now();
-    for (int year = now.year - 100; year <= now.year; year++) {
-      _years.add(year);
-    }
-    _years.sort((a, b) => b.compareTo(a));
-  }
-
-  void _updateDays() {
-    if (_selectedYear != null && _selectedMonth != null) {
-      _days.clear();
-      final daysInMonth = _getDaysInMonth(_selectedYear!, _selectedMonth!);
-      for (int day = 1; day <= daysInMonth; day++) {
-        _days.add(day);
-      }
-      if (_selectedDay != null && _selectedDay! > daysInMonth) {
-        _selectedDay = null;
-      }
-    }
-  }
-
-  int _getDaysInMonth(int year, int month) {
-    if (month <= 6) return 31;
-    if (month <= 11) return 30;
-    return Jalali(year).isLeapYear() ? 30 : 29;
-  }
-
   @override
   void dispose() {
     _firstNameController.dispose();
@@ -179,30 +149,25 @@ class _ProfileCompletionScreenState extends State<ProfileCompletionScreen>
     _heightFocusNode.dispose();
     _weightFocusNode.dispose();
     _pageController.dispose();
-    _progressAnimationController.dispose();
     super.dispose();
   }
 
   void _nextStep() {
     if (_currentStep == 0) {
-      // بررسی فیلدها و انتقال فوکوس به فیلد بعدی به جای نمایش ارور
       final firstName = _firstNameController.text.trim();
       final lastName = _lastNameController.text.trim();
 
       if (firstName.isEmpty) {
-        // اگر نام خالی است، فوکوس به فیلد نام
         _firstNameFocusNode.requestFocus();
         setState(() {
           _firstNameError = 'لطفاً نام خود را وارد کنید';
         });
       } else if (lastName.isEmpty) {
-        // اگر نام خانوادگی خالی است، فوکوس به فیلد نام خانوادگی
         _lastNameFocusNode.requestFocus();
         setState(() {
           _lastNameError = 'لطفاً نام خانوادگی خود را وارد کنید';
         });
       } else {
-        // هر دو فیلد پر هستند، به step بعدی برو
         _goToStep(1);
       }
     } else if (_currentStep == 1) {
@@ -220,27 +185,39 @@ class _ProfileCompletionScreenState extends State<ProfileCompletionScreen>
         _goToStep(3);
       } else {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('لطفاً تاریخ تولد خود را کامل کنید')),
+          const SnackBar(content: Text('لطفاً تاریخ تولد خود را انتخاب کنید')),
         );
       }
     } else if (_currentStep == 3) {
-      // بررسی فیلد قد و انتقال فوکوس به جای نمایش ارور
-      final height = _heightController.text.trim();
-      if (height.isEmpty) {
+      final raw = _heightController.text.trim();
+      final height = double.tryParse(raw);
+      if (raw.isEmpty) {
         _heightFocusNode.requestFocus();
         setState(() {
           _heightError = 'لطفاً قد خود را وارد کنید';
+        });
+      } else if (height == null || height < 50 || height > 250) {
+        _heightFocusNode.requestFocus();
+        setState(() {
+          _heightError =
+              'قد باید بین ${GymNumbers.digits(50)} تا ${GymNumbers.digits(250)} سانتی‌متر باشد';
         });
       } else {
         _goToStep(4);
       }
     } else if (_currentStep == 4) {
-      // بررسی فیلد وزن و انتقال فوکوس به جای نمایش ارور
-      final weight = _weightController.text.trim();
-      if (weight.isEmpty) {
+      final raw = _weightController.text.trim();
+      final weight = double.tryParse(raw);
+      if (raw.isEmpty) {
         _weightFocusNode.requestFocus();
         setState(() {
           _weightError = 'لطفاً وزن خود را وارد کنید';
+        });
+      } else if (weight == null || weight < 20 || weight > 300) {
+        _weightFocusNode.requestFocus();
+        setState(() {
+          _weightError =
+              'وزن باید بین ${GymNumbers.digits(20)} تا ${GymNumbers.digits(300)} کیلوگرم باشد';
         });
       } else {
         _goToStep(5);
@@ -260,21 +237,27 @@ class _ProfileCompletionScreenState extends State<ProfileCompletionScreen>
 
   void _goToStep(int step) {
     final nextStepNeedsKeyboard = step == 0 || step == 3 || step == 4;
+    final duration = GymMotion.durationOf(
+      context,
+      GymMotion.emphasizedDuration,
+    );
 
     setState(() {
       _currentStep = step;
     });
-    _progressAnimationController.safeReset();
-    _pageController.animateToPage(
-      step,
-      duration: const Duration(milliseconds: 250),
-      curve: Curves.easeOut,
-    );
-    _progressAnimationController.safeForward();
 
-    // در مراحل بدون ورودی متنی کیبورد را ببند؛ در مراحل متنی فوکوس خودکار نگذار، کاربر خودش تپ می‌کند
+    if (duration == Duration.zero) {
+      _pageController.jumpToPage(step);
+    } else {
+      _pageController.animateToPage(
+        step,
+        duration: duration,
+        curve: GymMotion.curveOf(context),
+      );
+    }
+
     if (!nextStepNeedsKeyboard) {
-      Future.delayed(const Duration(milliseconds: 280), () {
+      Future.delayed(const Duration(milliseconds: 220), () {
         if (mounted && _currentStep == step) {
           FocusScope.of(context).unfocus();
         }
@@ -313,82 +296,56 @@ class _ProfileCompletionScreenState extends State<ProfileCompletionScreen>
 
   @override
   Widget build(BuildContext context) {
+    final t = context.tokens;
+
     return Scaffold(
-      backgroundColor: AppTheme.lightBackgroundColor,
+      backgroundColor: t.bg,
       // ui-health: keyboard-inset-ok — PageView steps + manual scroll per step
       resizeToAvoidBottomInset: false,
       appBar: AppBar(
-        title: Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(
-              Icons.person_add_alt_1_rounded,
-              color: AppTheme.goldColor,
-              size: 24.sp,
-            ),
-            SizedBox(width: 8.w),
-            Text(
-              'راه‌اندازی پروفایل',
-              style: TextStyle(
-                fontSize: ResponsiveValue(
-                  context,
-                  defaultValue: 20.sp,
-                  conditionalValues: [
-                    Condition.smallerThan(name: MOBILE, value: 18.sp),
-                    Condition.largerThan(name: TABLET, value: 22.sp),
-                  ],
-                ).value,
-                fontWeight: FontWeight.bold,
-                color: AppTheme.goldColor,
-                fontFamily: AppTheme.fontFamily,
-              ),
-            ),
-          ],
-        ),
-        centerTitle: true,
-        backgroundColor: AppTheme.lightBackgroundColor,
+        backgroundColor: t.bg,
+        surfaceTintColor: Colors.transparent,
         elevation: 0,
+        scrolledUnderElevation: 0,
+        centerTitle: false,
+        title: Text(
+          'راه‌اندازی پروفایل',
+          style: GymTypography.heading.copyWith(color: t.textPrimary),
+        ),
         leading: IconButton(
-          icon: const Icon(
-            Icons.arrow_back_ios_new_rounded,
-            color: AppTheme.goldColor,
-          ),
-          onPressed: () => Navigator.of(context).pop(),
+          tooltip: 'بازگشت',
+          icon: Icon(GymIcons.back, color: t.textPrimary, size: 22),
+          onPressed: () {
+            if (_currentStep > 0) {
+              _goToStep(_currentStep - 1);
+            } else {
+              Navigator.of(context).pop();
+            }
+          },
         ),
       ),
       body: GestureDetector(
         onTap: () => FocusScope.of(context).unfocus(),
         behavior: HitTestBehavior.translucent,
-        child: RepaintBoundary(
-          child: Stack(
+        child: SafeArea(
+          child: Column(
             children: [
-              Positioned.fill(
-                child: ColoredBox(color: context.backgroundColor),
-              ),
-              SafeArea(
-                child: Column(
+              _buildProgressIndicator(t),
+              Expanded(
+                child: PageView(
+                  controller: _pageController,
+                  physics: const NeverScrollableScrollPhysics(),
                   children: [
-                    _buildProgressIndicator(),
-                    Expanded(
-                      child: RepaintBoundary(
-                        child: PageView(
-                          controller: _pageController,
-                          physics: const NeverScrollableScrollPhysics(),
-                          children: [
-                            _buildNameStep(),
-                            _buildGenderStep(),
-                            _buildBirthDateStep(),
-                            _buildHeightStep(),
-                            _buildWeightStep(),
-                            _buildActivityLevelStep(),
-                          ],
-                        ),
-                      ),
-                    ),
-                    _buildNavigationButtons(),
+                    _buildNameStep(t),
+                    _buildGenderStep(t),
+                    _buildBirthDateStep(t),
+                    _buildHeightStep(t),
+                    _buildWeightStep(t),
+                    _buildActivityLevelStep(t),
                   ],
                 ),
               ),
+              _buildNavigationButtons(t),
             ],
           ),
         ),
@@ -396,170 +353,128 @@ class _ProfileCompletionScreenState extends State<ProfileCompletionScreen>
     );
   }
 
-  Widget _buildProgressIndicator() {
+  Widget _buildProgressIndicator(GymTokens t) {
+    final stepNumber = GymNumbers.integer(_currentStep + 1);
+    final totalNumber = GymNumbers.integer(_totalSteps);
+
     return Padding(
-      padding: EdgeInsets.symmetric(horizontal: 20.w, vertical: 6.h),
-      child: Column(
-        children: [
-          Row(
-            children: List.generate(6, (index) {
-              final isActive = index <= _currentStep;
-              return Expanded(
-                child: AnimatedContainer(
-                  duration: const Duration(milliseconds: 300),
-                  margin: EdgeInsets.symmetric(horizontal: 3.w),
-                  height: 5.h,
-                  decoration: BoxDecoration(
-                    color: isActive
-                        ? AppTheme.goldColor
-                        : AppTheme.lightDividerColor,
-                    borderRadius: BorderRadius.circular(3.r),
-                    boxShadow: isActive
-                        ? [
-                            BoxShadow(
-                              color: AppTheme.goldColor.withValues(alpha: 0.5),
-                              blurRadius: 4.r,
-                              spreadRadius: 1.r,
-                            ),
-                          ]
-                        : null,
-                  ),
-                ),
-              );
-            }),
-          ),
-          SizedBox(height: 8.h),
-          Text(
-            'مرحله ${_currentStep + 1} از 6',
-            style: TextStyle(
-              fontSize: 12.sp,
-              color: AppTheme.lightTextSecondary,
-              fontWeight: FontWeight.w500,
-              fontFamily: AppTheme.fontFamily,
+      padding: const EdgeInsets.fromLTRB(
+        GymSpacing.xxl,
+        GymSpacing.xs,
+        GymSpacing.xxl,
+        GymSpacing.sm,
+      ),
+      child: ReadingColumn(
+        maxWidth: 440,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            GymProgressBar(
+              value: (_currentStep + 1) / _totalSteps,
+              height: 4,
+              color: t.accent,
+              backgroundColor: t.neutralFill,
             ),
-          ),
-        ],
+            const SizedBox(height: GymSpacing.sm),
+            Text(
+              'گام $stepNumber از $totalNumber',
+              style: GymTypography.meta.tabular.copyWith(
+                color: t.textSecondary,
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
 
-  Widget _buildNavigationButtons() {
-    return Padding(
-      padding: EdgeInsets.fromLTRB(16.w, 4.h, 16.w, 12.h),
-      child: Row(
-        children: [
-          if (_currentStep > 0)
-            Expanded(
-              child: OutlinedButton(
-                onPressed: _isLoading
-                    ? null
-                    : () {
-                        _goToStep(_currentStep - 1);
-                      },
-                style: OutlinedButton.styleFrom(
-                  padding: EdgeInsets.symmetric(vertical: 14.h),
-                  side: const BorderSide(color: AppTheme.goldColor, width: 1.5),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(16.r),
+  Widget _buildNavigationButtons(GymTokens t) {
+    return Container(
+      decoration: BoxDecoration(
+        color: t.bg,
+        border: Border(top: BorderSide(color: t.borderSubtle)),
+      ),
+      padding: const EdgeInsets.fromLTRB(
+        GymSpacing.xxl,
+        GymSpacing.md,
+        GymSpacing.xxl,
+        GymSpacing.lg,
+      ),
+      child: ReadingColumn(
+        maxWidth: 440,
+        child: Row(
+          children: [
+            if (_currentStep > 0) ...[
+              Expanded(
+                child: SizedBox(
+                  height: 50,
+                  child: OutlinedButton(
+                    onPressed: _isLoading
+                        ? null
+                        : () => _goToStep(_currentStep - 1),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: t.textPrimary,
+                      side: BorderSide(color: t.border),
+                      shape: const RoundedRectangleBorder(
+                        borderRadius: GymRadius.radiusSm,
+                      ),
+                    ),
+                    child: Text(
+                      'قبلی',
+                      style: GymTypography.control.copyWith(
+                        color: t.textPrimary,
+                      ),
+                    ),
                   ),
                 ),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Icon(
-                      Icons.arrow_back_ios_rounded,
-                      size: 16.sp,
-                      color: AppTheme.goldColor,
-                    ),
-                    SizedBox(width: 8.w),
-                    Text(
-                      'قبلی',
-                      style: TextStyle(
-                        fontSize: ResponsiveValue(
-                          context,
-                          defaultValue: 16.sp,
-                          conditionalValues: [
-                            Condition.smallerThan(name: MOBILE, value: 14.sp),
-                            Condition.largerThan(name: TABLET, value: 18.sp),
-                          ],
-                        ).value,
-                        color: AppTheme.goldColor,
-                        fontWeight: FontWeight.bold,
-                        fontFamily: AppTheme.fontFamily,
-                      ),
-                    ),
-                  ],
-                ),
               ),
-            ),
-          if (_currentStep > 0) SizedBox(width: 16.w),
-          Expanded(
-            flex: _currentStep == 0 ? 1 : 2,
-            child: ElevatedButton(
-              onPressed: _isLoading
-                  ? null
-                  : _currentStep == 5
-                  ? _completeRegistration
-                  : _nextStep,
-              style: ElevatedButton.styleFrom(
-                padding: EdgeInsets.symmetric(vertical: 14.h),
-                backgroundColor: AppTheme.goldColor,
-                foregroundColor: AppTheme.veryDarkBackground,
-                elevation: 4,
-                shadowColor: AppTheme.goldColor.withValues(alpha: 0.4),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(16.r),
-                ),
-              ),
-              child: _isLoading
-                  ? SizedBox(
-                      width: 24.w,
-                      height: 24.h,
-                      child: const CircularProgressIndicator(
-                        strokeWidth: 2.5,
-                        valueColor: AlwaysStoppedAnimation<Color>(
-                          AppTheme.veryDarkBackground,
-                        ),
-                      ),
-                    )
-                  : Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Text(
-                          _currentStep == 5 ? 'تکمیل ثبت نام' : 'بعدی',
-                          style: TextStyle(
-                            fontSize: ResponsiveValue(
-                              context,
-                              defaultValue: 16.sp,
-                              conditionalValues: [
-                                Condition.smallerThan(
-                                  name: MOBILE,
-                                  value: 14.sp,
-                                ),
-                                Condition.largerThan(
-                                  name: TABLET,
-                                  value: 18.sp,
-                                ),
-                              ],
-                            ).value,
-                            fontWeight: FontWeight.bold,
-                            fontFamily: AppTheme.fontFamily,
+              const SizedBox(width: GymSpacing.md),
+            ],
+            Expanded(
+              flex: _currentStep == 0 ? 1 : 2,
+              child: SizedBox(
+                height: 50,
+                child: FilledButton(
+                  onPressed: _isLoading ? null : _nextStep,
+                  style: FilledButton.styleFrom(
+                    backgroundColor: t.accent,
+                    disabledBackgroundColor: t.accent.withValues(alpha: 0.45),
+                    foregroundColor: t.onAccent,
+                    elevation: 0,
+                    shadowColor: Colors.transparent,
+                    shape: const RoundedRectangleBorder(
+                      borderRadius: GymRadius.radiusSm,
+                    ),
+                  ),
+                  child: _isLoading
+                      ? SizedBox(
+                          width: 20,
+                          height: 20,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2.2,
+                            valueColor: AlwaysStoppedAnimation<Color>(
+                              t.onAccent,
+                            ),
+                          ),
+                        )
+                      : Text(
+                          _currentStep == _totalSteps - 1
+                              ? 'تکمیل ثبت‌نام'
+                              : 'ادامه',
+                          style: GymTypography.control.copyWith(
+                            color: t.onAccent,
                           ),
                         ),
-                        if (_currentStep != 5) ...[
-                          SizedBox(width: 8.w),
-                          Icon(Icons.arrow_forward_ios_rounded, size: 16.sp),
-                        ],
-                      ],
-                    ),
+                ),
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
 
-  Widget _buildNameStep() {
+  Widget _buildNameStep(GymTokens t) {
     return ProfileCardWrapper(
       child: Form(
         key: _formKey1,
@@ -567,19 +482,19 @@ class _ProfileCompletionScreenState extends State<ProfileCompletionScreen>
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            SizedBox(height: 8.h),
             _buildStepHeader(
-              Icons.person_add_alt_1_rounded,
+              t,
               'نام و نام خانوادگی',
-              'لطفاً نام و نام خانوادگی خود را وارد کنید',
+              'نام خود را وارد کنید تا برنامه‌ها شخصی‌سازی شوند.',
             ),
-            SizedBox(height: 24.h),
+            const SizedBox(height: GymSpacing.xxl),
             _buildTextField(
+              t: t,
               controller: _firstNameController,
               focusNode: _firstNameFocusNode,
               label: 'نام',
               hint: 'نام خود را وارد کنید',
-              icon: Icons.person_outline,
+              icon: LucideIcons.user,
               errorText: _firstNameError,
               textInputAction: TextInputAction.next,
               onFieldSubmitted: (_) => _lastNameFocusNode.requestFocus(),
@@ -593,13 +508,14 @@ class _ProfileCompletionScreenState extends State<ProfileCompletionScreen>
                 return null;
               },
             ),
-            SizedBox(height: 16.h),
+            const SizedBox(height: GymSpacing.lg),
             _buildTextField(
+              t: t,
               controller: _lastNameController,
               focusNode: _lastNameFocusNode,
               label: 'نام خانوادگی',
               hint: 'نام خانوادگی خود را وارد کنید',
-              icon: Icons.person_outline,
+              icon: LucideIcons.user,
               errorText: _lastNameError,
               textInputAction: TextInputAction.next,
               onFieldSubmitted: (_) => _referralCodeFocusNode.requestFocus(),
@@ -614,26 +530,23 @@ class _ProfileCompletionScreenState extends State<ProfileCompletionScreen>
                 return null;
               },
             ),
-            SizedBox(height: 16.h),
-            _buildReferralCodeField(),
+            const SizedBox(height: GymSpacing.lg),
+            _buildReferralCodeField(t),
             if (_referrerFirstName != null && _referrerLastName != null)
               Padding(
-                padding: EdgeInsets.only(top: 8.h),
+                padding: const EdgeInsets.only(top: GymSpacing.sm),
                 child: Row(
                   children: [
                     Icon(
-                      Icons.check_circle,
-                      color: AppTheme.successColor,
-                      size: 16.sp,
+                      LucideIcons.circleCheck,
+                      color: t.success.fg,
+                      size: 16,
                     ),
-                    SizedBox(width: 6.w),
-                    Text(
-                      'معرف شما: $_referrerFirstName $_referrerLastName',
-                      style: TextStyle(
-                        fontSize: 12.sp,
-                        color: AppTheme.successColor,
-                        fontFamily: AppTheme.fontFamily,
-                        fontWeight: FontWeight.w500,
+                    const SizedBox(width: GymSpacing.xs + 2),
+                    Expanded(
+                      child: Text(
+                        'معرف شما: $_referrerFirstName $_referrerLastName',
+                        style: GymTypography.meta.copyWith(color: t.success.fg),
                       ),
                     ),
                   ],
@@ -641,14 +554,10 @@ class _ProfileCompletionScreenState extends State<ProfileCompletionScreen>
               ),
             if (_referralCodeError != null)
               Padding(
-                padding: EdgeInsets.only(top: 4.h),
+                padding: const EdgeInsets.only(top: GymSpacing.sm),
                 child: Text(
                   _referralCodeError!,
-                  style: TextStyle(
-                    fontSize: 11.sp,
-                    color: AppTheme.errorColor,
-                    fontFamily: AppTheme.fontFamily,
-                  ),
+                  style: GymTypography.meta.copyWith(color: t.danger.fg),
                 ),
               ),
           ],
@@ -657,19 +566,18 @@ class _ProfileCompletionScreenState extends State<ProfileCompletionScreen>
     );
   }
 
-  Widget _buildGenderStep() {
+  Widget _buildGenderStep(GymTokens t) {
     return ProfileCardWrapper(
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          SizedBox(height: 8.h),
           _buildStepHeader(
-            Icons.people_rounded,
+            t,
             'جنسیت',
-            'لطفاً جنسیت خود را انتخاب کنید',
+            'برای محاسبه دقیق‌تر نیاز کالری و ساختار تمرین استفاده می‌شود.',
           ),
-          SizedBox(height: 32.h),
+          const SizedBox(height: GymSpacing.xxl),
           GenderOption(
             value: 'male',
             label: 'مرد',
@@ -677,7 +585,7 @@ class _ProfileCompletionScreenState extends State<ProfileCompletionScreen>
             isSelected: _selectedGender == 'male',
             onTap: () => setState(() => _selectedGender = 'male'),
           ),
-          SizedBox(height: 20.h),
+          const SizedBox(height: GymSpacing.md),
           GenderOption(
             value: 'female',
             label: 'زن',
@@ -690,19 +598,18 @@ class _ProfileCompletionScreenState extends State<ProfileCompletionScreen>
     );
   }
 
-  Widget _buildBirthDateStep() {
+  Widget _buildBirthDateStep(GymTokens t) {
     return ProfileCardWrapper(
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          SizedBox(height: 8.h),
           _buildStepHeader(
-            Icons.cake_rounded,
+            t,
             'تاریخ تولد',
-            'لطفاً تاریخ تولد خود را انتخاب کنید',
+            'تاریخ تولد شمسی خود را انتخاب کنید.',
           ),
-          SizedBox(height: 32.h),
+          const SizedBox(height: GymSpacing.xxl),
           BirthDateTapField(
             selectedYear: _selectedYear,
             selectedMonth: _selectedMonth,
@@ -712,7 +619,6 @@ class _ProfileCompletionScreenState extends State<ProfileCompletionScreen>
                 _selectedYear = year;
                 _selectedMonth = month;
                 _selectedDay = day;
-                _updateDays();
               });
             },
           ),
@@ -721,7 +627,7 @@ class _ProfileCompletionScreenState extends State<ProfileCompletionScreen>
     );
   }
 
-  Widget _buildHeightStep() {
+  Widget _buildHeightStep(GymTokens t) {
     return ProfileCardWrapper(
       child: Form(
         key: _formKey4,
@@ -729,27 +635,27 @@ class _ProfileCompletionScreenState extends State<ProfileCompletionScreen>
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            SizedBox(height: 8.h),
             _buildStepHeader(
-              Icons.height_rounded,
+              t,
               'قد',
-              'لطفاً قد خود را به سانتی‌متر وارد کنید',
+              'قد خود را به سانتی‌متر وارد کنید.',
             ),
-            SizedBox(height: 24.h),
+            const SizedBox(height: GymSpacing.xxl),
             _buildTextField(
+              t: t,
               controller: _heightController,
               focusNode: _heightFocusNode,
               label: 'قد (سانتی‌متر)',
-              hint: 'مثال: 175',
-              icon: Icons.height,
+              hint: 'مثال: ${GymNumbers.digits(175)}',
+              icon: LucideIcons.ruler,
               suffixText: 'سانتی‌متر',
               errorText: _heightError,
+              isNumeric: true,
               keyboardType: TextInputType.number,
               textInputAction: TextInputAction.done,
+              onFieldSubmitted: (_) => _nextStep(),
               inputFormatters: [
-                // فقط اعداد انگلیسی مجاز
                 FilteringTextInputFormatter.digitsOnly,
-                // محدود کردن طول
                 LengthLimitingTextInputFormatter(3),
               ],
               validator: (value) {
@@ -757,11 +663,11 @@ class _ProfileCompletionScreenState extends State<ProfileCompletionScreen>
                   setState(() => _heightError = 'لطفاً قد خود را وارد کنید');
                   return _heightError;
                 }
-                // تبدیل به double برای هماهنگی با ذخیره‌سازی
                 final height = double.tryParse(value.trim());
                 if (height == null || height < 50 || height > 250) {
                   setState(
-                    () => _heightError = 'قد باید بین 50 تا 250 سانتی‌متر باشد',
+                    () => _heightError =
+                        'قد باید بین ${GymNumbers.digits(50)} تا ${GymNumbers.digits(250)} سانتی‌متر باشد',
                   );
                   return _heightError;
                 }
@@ -774,7 +680,7 @@ class _ProfileCompletionScreenState extends State<ProfileCompletionScreen>
     );
   }
 
-  Widget _buildWeightStep() {
+  Widget _buildWeightStep(GymTokens t) {
     return ProfileCardWrapper(
       child: Form(
         key: _formKey5,
@@ -782,29 +688,29 @@ class _ProfileCompletionScreenState extends State<ProfileCompletionScreen>
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            SizedBox(height: 8.h),
             _buildStepHeader(
-              Icons.monitor_weight_rounded,
-              'وزن',
-              'لطفاً وزن خود را به کیلوگرم وارد کنید',
+              t,
+              'وزن فعلی',
+              'وزن خود را به کیلوگرم وارد کنید.',
             ),
-            SizedBox(height: 24.h),
+            const SizedBox(height: GymSpacing.xxl),
             _buildTextField(
+              t: t,
               controller: _weightController,
               focusNode: _weightFocusNode,
               label: 'وزن (کیلوگرم)',
-              hint: 'مثال: 70.5',
-              icon: Icons.monitor_weight,
+              hint: 'مثال: ${GymNumbers.decimal(70.5)}',
+              icon: LucideIcons.scale,
               suffixText: 'کیلوگرم',
               errorText: _weightError,
+              isNumeric: true,
               keyboardType: const TextInputType.numberWithOptions(
                 decimal: true,
               ),
               textInputAction: TextInputAction.done,
+              onFieldSubmitted: (_) => _nextStep(),
               inputFormatters: [
-                // فقط اعداد انگلیسی و نقطه اعشار مجاز
                 FilteringTextInputFormatter.allow(RegExp('[0-9.]')),
-                // محدود کردن طول
                 LengthLimitingTextInputFormatter(6),
               ],
               validator: (value) {
@@ -815,7 +721,8 @@ class _ProfileCompletionScreenState extends State<ProfileCompletionScreen>
                 final weight = double.tryParse(value.trim());
                 if (weight == null || weight < 20 || weight > 300) {
                   setState(
-                    () => _weightError = 'وزن باید بین 20 تا 300 کیلوگرم باشد',
+                    () => _weightError =
+                        'وزن باید بین ${GymNumbers.digits(20)} تا ${GymNumbers.digits(300)} کیلوگرم باشد',
                   );
                   return _weightError;
                 }
@@ -828,60 +735,63 @@ class _ProfileCompletionScreenState extends State<ProfileCompletionScreen>
     );
   }
 
-  Widget _buildActivityLevelStep() {
+  Widget _buildActivityLevelStep(GymTokens t) {
     return ProfileCardWrapper(
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          SizedBox(height: 8.h),
           _buildStepHeader(
-            Icons.fitness_center_rounded,
-            'میزان فعالیت',
-            'لطفاً میزان فعالیت روزانه خود را انتخاب کنید',
+            t,
+            'میزان فعالیت روزانه',
+            'گزینه‌ای را انتخاب کنید که به سبک زندگی فعلی شما نزدیک‌تر است.',
           ),
-          SizedBox(height: 32.h),
+          const SizedBox(height: GymSpacing.xxl),
           ActivityOption(
             value: 'sedentary',
             label: 'بی‌تحرک',
-            description: 'کمتر از 30 دقیقه فعالیت در روز',
-            icon: Icons.chair_rounded,
+            description: 'کمتر از ${GymNumbers.digits(30)} دقیقه فعالیت در روز',
+            icon: LucideIcons.armchair,
             isSelected: _selectedActivityLevel == 'sedentary',
             onTap: () => setState(() => _selectedActivityLevel = 'sedentary'),
           ),
-          SizedBox(height: 16.h),
+          const SizedBox(height: GymSpacing.md),
           ActivityOption(
             value: 'light',
             label: 'کم',
-            description: '30 دقیقه تا 1 ساعت فعالیت سبک در روز',
-            icon: Icons.directions_walk_rounded,
+            description:
+                '${GymNumbers.digits(30)} دقیقه تا ${GymNumbers.digits(1)} ساعت فعالیت سبک در روز',
+            icon: LucideIcons.footprints,
             isSelected: _selectedActivityLevel == 'light',
             onTap: () => setState(() => _selectedActivityLevel = 'light'),
           ),
-          SizedBox(height: 16.h),
+          const SizedBox(height: GymSpacing.md),
           ActivityOption(
             value: 'moderate',
             label: 'متوسط',
-            description: '1 تا 2 ساعت فعالیت متوسط در روز',
-            icon: Icons.directions_run_rounded,
+            description:
+                '${GymNumbers.digits(1)} تا ${GymNumbers.digits(2)} ساعت فعالیت متوسط در روز',
+            icon: LucideIcons.activity,
             isSelected: _selectedActivityLevel == 'moderate',
             onTap: () => setState(() => _selectedActivityLevel = 'moderate'),
           ),
-          SizedBox(height: 16.h),
+          const SizedBox(height: GymSpacing.md),
           ActivityOption(
             value: 'active',
             label: 'فعال',
-            description: '2 تا 3 ساعت فعالیت شدید در روز',
-            icon: Icons.fitness_center_rounded,
+            description:
+                '${GymNumbers.digits(2)} تا ${GymNumbers.digits(3)} ساعت فعالیت شدید در روز',
+            icon: LucideIcons.dumbbell,
             isSelected: _selectedActivityLevel == 'active',
             onTap: () => setState(() => _selectedActivityLevel = 'active'),
           ),
-          SizedBox(height: 16.h),
+          const SizedBox(height: GymSpacing.md),
           ActivityOption(
             value: 'very_active',
             label: 'خیلی فعال',
-            description: 'بیش از 3 ساعت فعالیت شدید در روز',
-            icon: Icons.sports_gymnastics_rounded,
+            description:
+                'بیش از ${GymNumbers.digits(3)} ساعت فعالیت شدید در روز',
+            icon: LucideIcons.flame,
             isSelected: _selectedActivityLevel == 'very_active',
             onTap: () => setState(() => _selectedActivityLevel = 'very_active'),
           ),
@@ -890,57 +800,25 @@ class _ProfileCompletionScreenState extends State<ProfileCompletionScreen>
     );
   }
 
-  Widget _buildStepHeader(IconData icon, String title, String subtitle) {
+  Widget _buildStepHeader(GymTokens t, String title, String subtitle) {
     return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Container(
-          padding: EdgeInsets.all(10.w),
-          decoration: BoxDecoration(
-            color: AppTheme.goldColor.withValues(alpha: 0.1),
-            shape: BoxShape.circle,
-          ),
-          child: Icon(icon, size: 22.sp, color: AppTheme.goldColor),
-        ),
-        SizedBox(height: 10.h),
         Text(
           title,
-          style: TextStyle(
-            fontSize: ResponsiveValue(
-              context,
-              defaultValue: 17.sp,
-              conditionalValues: [
-                Condition.smallerThan(name: MOBILE, value: 16.sp),
-                Condition.largerThan(name: TABLET, value: 19.sp),
-              ],
-            ).value,
-            fontWeight: FontWeight.w600,
-            color: AppTheme.lightTextColor,
-            fontFamily: AppTheme.fontFamily,
-          ),
-          textAlign: TextAlign.center,
+          style: GymTypography.heroDisplay.copyWith(color: t.textPrimary),
         ),
-        SizedBox(height: 4.h),
+        const SizedBox(height: GymSpacing.sm),
         Text(
           subtitle,
-          style: TextStyle(
-            fontSize: ResponsiveValue(
-              context,
-              defaultValue: 12.sp,
-              conditionalValues: [
-                Condition.smallerThan(name: MOBILE, value: 11.sp),
-                Condition.largerThan(name: TABLET, value: 13.sp),
-              ],
-            ).value,
-            color: AppTheme.lightTextSecondary,
-            fontFamily: AppTheme.fontFamily,
-          ),
-          textAlign: TextAlign.center,
+          style: GymTypography.body.copyWith(color: t.textSecondary),
         ),
       ],
     );
   }
 
   Widget _buildTextField({
+    required GymTokens t,
     required TextEditingController controller,
     required FocusNode focusNode,
     required String label,
@@ -952,7 +830,7 @@ class _ProfileCompletionScreenState extends State<ProfileCompletionScreen>
     TextInputAction? textInputAction,
     void Function(String)? onFieldSubmitted,
     String? Function(String?)? validator,
-    bool isOptional = false,
+    bool isNumeric = false,
     List<TextInputFormatter>? inputFormatters,
   }) {
     return GestureDetector(
@@ -966,70 +844,45 @@ class _ProfileCompletionScreenState extends State<ProfileCompletionScreen>
         focusNode: focusNode,
         keyboardType: keyboardType,
         inputFormatters: inputFormatters,
-        style: TextStyle(
-          color: AppTheme.lightTextColor,
-          fontSize: 14.sp,
-          fontFamily: AppTheme.fontFamily,
-        ),
+        style: (isNumeric ? GymTypography.body.tabular : GymTypography.body)
+            .copyWith(color: t.textPrimary),
         decoration: InputDecoration(
           labelText: label,
           hintText: hint,
-          labelStyle: TextStyle(
-            color: AppTheme.lightTextSecondary,
-            fontSize: 14.sp,
-            fontFamily: AppTheme.fontFamily,
+          labelStyle: GymTypography.meta.copyWith(color: t.textSecondary),
+          floatingLabelStyle: GymTypography.metaStrong.copyWith(
+            color: t.inkAccent,
           ),
-          hintStyle: TextStyle(
-            color: AppTheme.lightTextSecondary.withValues(alpha: 0.6),
-            fontSize: 14.sp,
-            fontFamily: AppTheme.fontFamily,
-          ),
-          prefixIcon: Icon(
-            icon,
-            color: isOptional
-                ? AppTheme.goldColor.withValues(alpha: 0.7)
-                : AppTheme.goldColor,
-            size: 20.sp,
-          ),
+          hintStyle: (isNumeric
+                  ? GymTypography.body.tabular
+                  : GymTypography.body)
+              .copyWith(color: t.textTertiary),
+          prefixIcon: Icon(icon, color: t.textSecondary, size: 20),
           suffixText: suffixText,
-          suffixStyle: TextStyle(
-            color: AppTheme.lightTextSecondary,
-            fontSize: 12.sp,
-            fontFamily: AppTheme.fontFamily,
-            fontWeight: FontWeight.w500,
-          ),
+          suffixStyle: GymTypography.meta.copyWith(color: t.textSecondary),
           filled: true,
-          fillColor: AppTheme.lightCardColor,
+          fillColor: t.surface,
           enabledBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(12.r),
-            borderSide: const BorderSide(color: AppTheme.lightDividerColor),
+            borderRadius: GymRadius.radiusSm,
+            borderSide: BorderSide(color: t.border),
           ),
           focusedBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(12.r),
-            borderSide: BorderSide(
-              color: isOptional
-                  ? AppTheme.goldColor.withValues(alpha: 0.7)
-                  : AppTheme.goldColor,
-              width: 2,
-            ),
+            borderRadius: GymRadius.radiusSm,
+            borderSide: BorderSide(color: t.accent, width: 1.5),
           ),
           errorBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(12.r),
-            borderSide: const BorderSide(color: AppTheme.errorColor),
+            borderRadius: GymRadius.radiusSm,
+            borderSide: BorderSide(color: t.danger.fg),
           ),
           focusedErrorBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(12.r),
-            borderSide: const BorderSide(color: AppTheme.errorColor, width: 2),
+            borderRadius: GymRadius.radiusSm,
+            borderSide: BorderSide(color: t.danger.fg, width: 1.5),
           ),
           errorText: errorText,
-          errorStyle: TextStyle(
-            color: AppTheme.errorColor,
-            fontSize: 11.sp,
-            fontFamily: AppTheme.fontFamily,
-          ),
-          contentPadding: EdgeInsets.symmetric(
-            horizontal: 14.w,
-            vertical: 16.h,
+          errorStyle: GymTypography.meta.copyWith(color: t.danger.fg),
+          contentPadding: const EdgeInsets.symmetric(
+            horizontal: 14,
+            vertical: 15,
           ),
         ),
         validator: validator,
@@ -1039,63 +892,57 @@ class _ProfileCompletionScreenState extends State<ProfileCompletionScreen>
     );
   }
 
-  Widget _buildReferralCodeField() {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
+  Widget _buildReferralCodeField(GymTokens t) {
+    final canCheck =
+        !_isCheckingReferral && _referralCodeController.text.trim().isNotEmpty;
+
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Row(
-          children: [
-            Expanded(
-              child: _buildTextField(
-                controller: _referralCodeController,
-                focusNode: _referralCodeFocusNode,
-                label: 'کد معرف (اختیاری)',
-                hint: 'در صورت داشتن کد معرف وارد کنید',
-                icon: Icons.card_giftcard,
-                textInputAction: TextInputAction.done,
-                isOptional: true,
+        Expanded(
+          child: _buildTextField(
+            t: t,
+            controller: _referralCodeController,
+            focusNode: _referralCodeFocusNode,
+            label: 'کد معرف (اختیاری)',
+            hint: 'در صورت داشتن کد معرف وارد کنید',
+            icon: LucideIcons.gift,
+            textInputAction: TextInputAction.done,
+          ),
+        ),
+        const SizedBox(width: GymSpacing.sm),
+        SizedBox(
+          width: 96,
+          height: 54,
+          child: OutlinedButton(
+            onPressed: canCheck ? _checkReferralCode : null,
+            style: OutlinedButton.styleFrom(
+              foregroundColor: t.inkAccent,
+              disabledForegroundColor: t.textDisabled,
+              side: BorderSide(
+                color: canCheck ? t.accentBorder : t.borderSubtle,
+              ),
+              backgroundColor: canCheck ? t.accentSoft : t.neutralFill,
+              shape: const RoundedRectangleBorder(
+                borderRadius: GymRadius.radiusSm,
               ),
             ),
-            SizedBox(width: 8.w),
-            SizedBox(
-              width: 100.w,
-              child: ElevatedButton(
-                onPressed:
-                    _isCheckingReferral ||
-                        _referralCodeController.text.trim().isEmpty
-                    ? null
-                    : _checkReferralCode,
-                style: ElevatedButton.styleFrom(
-                  padding: EdgeInsets.symmetric(vertical: 16.h),
-                  backgroundColor: AppTheme.goldColor,
-                  foregroundColor: AppTheme.veryDarkBackground,
-                  elevation: 2,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12.r),
+            child: _isCheckingReferral
+                ? SizedBox(
+                    width: 18,
+                    height: 18,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      valueColor: AlwaysStoppedAnimation<Color>(t.inkAccent),
+                    ),
+                  )
+                : Text(
+                    'بررسی',
+                    style: GymTypography.metaStrong.copyWith(
+                      color: canCheck ? t.inkAccent : t.textDisabled,
+                    ),
                   ),
-                ),
-                child: _isCheckingReferral
-                    ? SizedBox(
-                        width: 18.w,
-                        height: 18.h,
-                        child: const CircularProgressIndicator(
-                          strokeWidth: 2,
-                          valueColor: AlwaysStoppedAnimation<Color>(
-                            AppTheme.veryDarkBackground,
-                          ),
-                        ),
-                      )
-                    : Text(
-                        'بررسی',
-                        style: TextStyle(
-                          fontSize: 13.sp,
-                          fontWeight: FontWeight.bold,
-                          fontFamily: AppTheme.fontFamily,
-                        ),
-                      ),
-              ),
-            ),
-          ],
+          ),
         ),
       ],
     );
@@ -1124,6 +971,7 @@ class _ProfileCompletionScreenState extends State<ProfileCompletionScreen>
         code,
       );
 
+      if (!mounted) return;
       if (response == null) {
         setState(() {
           _referralCodeError = 'کد معرف معتبر نیست';
@@ -1153,15 +1001,19 @@ class _ProfileCompletionScreenState extends State<ProfileCompletionScreen>
         _isCheckingReferral = false;
       });
     } catch (e) {
+      if (!mounted) return;
       setState(() {
-        _referralCodeError = 'خطا در بررسی کد معرف';
+        _referralCodeError = GymErrorCopy.from(
+          e,
+          fallback: 'خطا در بررسی کد معرف؛ لطفاً دوباره تلاش کنید.',
+        );
         _isCheckingReferral = false;
       });
     }
   }
 }
 
-// صفحه لودینگ بعد از تکمیل ثبت نام
+/// صفحه وضعیت تکمیل ثبت‌نام (بدون چک‌مارک جعلی در حالت لودینگ/خطا).
 class RegistrationLoadingScreen extends StatefulWidget {
   const RegistrationLoadingScreen({
     required this.phoneNumber,
@@ -1197,15 +1049,11 @@ class RegistrationLoadingScreen extends StatefulWidget {
       _RegistrationLoadingScreenState();
 }
 
-class _RegistrationLoadingScreenState extends State<RegistrationLoadingScreen>
-    with SingleTickerProviderStateMixin {
+class _RegistrationLoadingScreenState extends State<RegistrationLoadingScreen> {
   static const Duration _pipelineTimeout = Duration(seconds: 40);
   static const Duration _authStepTimeout = Duration(seconds: 18);
   static const Duration _stallWatchdogDelay = Duration(seconds: 18);
 
-  late AnimationController _animationController;
-  late Animation<double> _fadeAnimation;
-  late Animation<double> _scaleAnimation;
   bool _isLoading = true;
   bool _isSuccess = false;
   bool _showRetryActions = false;
@@ -1221,20 +1069,6 @@ class _RegistrationLoadingScreenState extends State<RegistrationLoadingScreen>
   @override
   void initState() {
     super.initState();
-    _animationController = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 1500),
-    );
-
-    _fadeAnimation = Tween<double>(begin: 0, end: 1).animate(
-      CurvedAnimation(parent: _animationController, curve: Curves.easeIn),
-    );
-
-    _scaleAnimation = Tween<double>(begin: 0.8, end: 1).animate(
-      CurvedAnimation(parent: _animationController, curve: Curves.easeOut),
-    );
-
-    _animationController.safeForward();
     _listenConnectivity();
     unawaited(_completeRegistration());
   }
@@ -1299,7 +1133,10 @@ class _RegistrationLoadingScreenState extends State<RegistrationLoadingScreen>
     } catch (e) {
       debugPrint('Error completing registration: $e');
       await _handleStall(
-        message: 'خطا در تکمیل ثبت‌نام. دوباره تلاش کنید یا وارد اپ شوید.',
+        message: GymErrorCopy.from(
+          e,
+          fallback: 'خطا در تکمیل ثبت‌نام. دوباره تلاش کنید یا وارد اپ شوید.',
+        ),
       );
     } finally {
       _cancelStallWatchdog();
@@ -1530,7 +1367,7 @@ class _RegistrationLoadingScreenState extends State<RegistrationLoadingScreen>
           _isLoading = false;
           _showRetryActions = true;
           _errorMessage =
-              'هنوز نتوانستیم حساب را پیدا کنیم. اتصال را چک کنید و دوباره تلاش کنید.';
+              'هنوز نتوانستیم حساب را پیدا کنیم. اتصال را بررسی و دوباره تلاش کنید.';
         });
       }
     } finally {
@@ -1638,189 +1475,142 @@ class _RegistrationLoadingScreenState extends State<RegistrationLoadingScreen>
   void dispose() {
     _cancelStallWatchdog();
     _connectivitySub?.cancel();
-    _animationController.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
+    final t = context.tokens;
+
+    Widget statusVisual;
+    String title;
+    String subtitle;
+    Color subtitleColor = t.textSecondary;
+
+    if (_isLoading) {
+      statusVisual = SizedBox(
+        width: 44,
+        height: 44,
+        child: CircularProgressIndicator(
+          strokeWidth: 3,
+          color: t.accent,
+        ),
+      );
+      title = 'در حال تکمیل ثبت‌نام...';
+      subtitle = 'در حال ساخت حساب و ذخیره اطلاعات پروفایل شما هستیم.';
+    } else if (_isSuccess) {
+      statusVisual = Container(
+        width: 72,
+        height: 72,
+        decoration: BoxDecoration(
+          color: t.success.bg,
+          shape: BoxShape.circle,
+          border: Border.all(color: t.success.border),
+        ),
+        child: Icon(
+          LucideIcons.circleCheck,
+          color: t.success.fg,
+          size: 36,
+        ),
+      );
+      title = 'ثبت‌نام با موفقیت انجام شد';
+      subtitle = 'در حال انتقال به صفحه اصلی...';
+    } else {
+      statusVisual = Container(
+        width: 72,
+        height: 72,
+        decoration: BoxDecoration(
+          color: t.danger.bg,
+          shape: BoxShape.circle,
+          border: Border.all(color: t.danger.border),
+        ),
+        child: Icon(
+          LucideIcons.circleAlert,
+          color: t.danger.fg,
+          size: 36,
+        ),
+      );
+      title = 'خطا در تکمیل ثبت‌نام';
+      subtitle = _errorMessage ?? GymErrorCopy.defaultFallback;
+      subtitleColor = t.danger.fg;
+    }
+
     return Scaffold(
-      backgroundColor: AppTheme.lightBackgroundColor,
-      body: Center(
-        child: FadeTransition(
-          opacity: _fadeAnimation,
-          child: ScaleTransition(
-            scale: _scaleAnimation,
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Container(
-                  width: 120.w,
-                  height: 120.h,
-                  decoration: BoxDecoration(
-                    color: AppTheme.goldColor.withValues(alpha: 0.1),
-                    shape: BoxShape.circle,
-                  ),
-                  child: Icon(
-                    Icons.check_circle,
-                    color: AppTheme.goldColor,
-                    size: 80.sp,
-                  ),
-                ),
-                SizedBox(height: 32.h),
-                Text(
-                  _isLoading
-                      ? 'در حال تکمیل ثبت نام...'
-                      : _isSuccess
-                      ? 'ثبت نام با موفقیت انجام شد!'
-                      : 'خطا در ثبت نام',
-                  style: TextStyle(
-                    fontSize: ResponsiveValue(
-                      context,
-                      defaultValue: 24.sp,
-                      conditionalValues: [
-                        Condition.smallerThan(name: MOBILE, value: 20.sp),
-                        Condition.largerThan(name: TABLET, value: 28.sp),
-                      ],
-                    ).value,
-                    fontWeight: FontWeight.bold,
-                    color: _isSuccess
-                        ? AppTheme.goldColor
-                        : _isLoading
-                        ? AppTheme.goldColor
-                        : AppTheme.errorColor,
-                    fontFamily: AppTheme.fontFamily,
-                  ),
-                ),
-                SizedBox(height: 16.h),
-                if (_isLoading)
+      backgroundColor: t.bg,
+      body: SafeArea(
+        child: Center(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(GymSpacing.xxl),
+            child: ReadingColumn(
+              maxWidth: 400,
+              alignment: AlignmentDirectional.center,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  statusVisual,
+                  const SizedBox(height: GymSpacing.xxl),
                   Text(
-                    'لطفاً صبر کنید...',
-                    style: TextStyle(
-                      fontSize: ResponsiveValue(
-                        context,
-                        defaultValue: 16.sp,
-                        conditionalValues: [
-                          Condition.smallerThan(name: MOBILE, value: 14.sp),
-                          Condition.largerThan(name: TABLET, value: 18.sp),
-                        ],
-                      ).value,
-                      color: AppTheme.lightTextSecondary,
-                      fontFamily: AppTheme.fontFamily,
-                    ),
-                  )
-                else if (_isSuccess)
+                    title,
+                    textAlign: TextAlign.center,
+                    style: GymTypography.heading.copyWith(color: t.textPrimary),
+                  ),
+                  const SizedBox(height: GymSpacing.sm),
                   Text(
-                    'در حال ورود به داشبورد...',
-                    style: TextStyle(
-                      fontSize: ResponsiveValue(
-                        context,
-                        defaultValue: 16.sp,
-                        conditionalValues: [
-                          Condition.smallerThan(name: MOBILE, value: 14.sp),
-                          Condition.largerThan(name: TABLET, value: 18.sp),
-                        ],
-                      ).value,
-                      color: AppTheme.lightTextSecondary,
-                      fontFamily: AppTheme.fontFamily,
-                    ),
-                  )
-                else if (_errorMessage != null)
-                  Padding(
-                    padding: EdgeInsets.symmetric(horizontal: 24.w),
-                    child: Text(
-                      _errorMessage!,
-                      style: TextStyle(
-                        fontSize: ResponsiveValue(
-                          context,
-                          defaultValue: 16.sp,
-                          conditionalValues: [
-                            Condition.smallerThan(name: MOBILE, value: 14.sp),
-                            Condition.largerThan(name: TABLET, value: 18.sp),
-                          ],
-                        ).value,
-                        color: AppTheme.errorColor,
-                        fontFamily: AppTheme.fontFamily,
+                    subtitle,
+                    textAlign: TextAlign.center,
+                    style: GymTypography.body.copyWith(color: subtitleColor),
+                  ),
+                  if (!_isLoading && !_isSuccess) ...[
+                    const SizedBox(height: GymSpacing.xxl),
+                    if (_showRetryActions) ...[
+                      SizedBox(
+                        width: double.infinity,
+                        height: 50,
+                        child: FilledButton(
+                          onPressed: _attemptInFlight
+                              ? null
+                              : _onVerifyAndEnterApp,
+                          style: FilledButton.styleFrom(
+                            backgroundColor: t.accent,
+                            foregroundColor: t.onAccent,
+                            elevation: 0,
+                            shape: const RoundedRectangleBorder(
+                              borderRadius: GymRadius.radiusSm,
+                            ),
+                          ),
+                          child: Text(
+                            'ورود به اپ',
+                            style: GymTypography.control.copyWith(
+                              color: t.onAccent,
+                            ),
+                          ),
+                        ),
                       ),
-                      textAlign: TextAlign.center,
-                    ),
-                  ),
-                if (_showRetryActions) ...[
-                  SizedBox(height: 24.h),
-                  Padding(
-                    padding: EdgeInsets.symmetric(horizontal: 28.w),
-                    child: Column(
-                      children: [
-                        SizedBox(
-                          width: double.infinity,
-                          child: FilledButton(
-                            onPressed: _attemptInFlight
-                                ? null
-                                : _onVerifyAndEnterApp,
-                            style: FilledButton.styleFrom(
-                              backgroundColor: AppTheme.goldColor,
-                              foregroundColor: AppTheme.onGoldColor,
-                              padding: EdgeInsets.symmetric(vertical: 14.h),
-                            ),
-                            child: Text(
-                              'ورود به اپ',
-                              style: TextStyle(
-                                fontFamily: AppTheme.fontFamily,
-                                fontWeight: FontWeight.w700,
-                                fontSize: 15.sp,
-                              ),
-                            ),
+                      const SizedBox(height: GymSpacing.md),
+                    ],
+                    SizedBox(
+                      width: double.infinity,
+                      height: 50,
+                      child: OutlinedButton(
+                        onPressed: _attemptInFlight ? null : _onRetryPressed,
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: t.inkAccent,
+                          side: BorderSide(color: t.accentBorder),
+                          shape: const RoundedRectangleBorder(
+                            borderRadius: GymRadius.radiusSm,
                           ),
                         ),
-                        SizedBox(height: 10.h),
-                        SizedBox(
-                          width: double.infinity,
-                          child: OutlinedButton(
-                            onPressed: _attemptInFlight
-                                ? null
-                                : _onRetryPressed,
-                            style: OutlinedButton.styleFrom(
-                              foregroundColor: AppTheme.goldColor,
-                              side: BorderSide(
-                                color: AppTheme.goldColor.withValues(
-                                  alpha: 0.6,
-                                ),
-                              ),
-                              padding: EdgeInsets.symmetric(vertical: 14.h),
-                            ),
-                            child: Text(
-                              'تلاش مجدد',
-                              style: TextStyle(
-                                fontFamily: AppTheme.fontFamily,
-                                fontWeight: FontWeight.w600,
-                                fontSize: 15.sp,
-                              ),
-                            ),
+                        child: Text(
+                          'تلاش مجدد',
+                          style: GymTypography.control.copyWith(
+                            color: t.inkAccent,
                           ),
                         ),
-                      ],
+                      ),
                     ),
-                  ),
+                  ],
                 ],
-                SizedBox(height: 32.h),
-                if (_isLoading || _isSuccess)
-                  SizedBox(
-                    width: 40.w,
-                    height: 40.h,
-                    child: const CircularProgressIndicator(
-                      strokeWidth: 3,
-                      valueColor: AlwaysStoppedAnimation<Color>(
-                        AppTheme.goldColor,
-                      ),
-                    ),
-                  )
-                else if (!_showRetryActions)
-                  Icon(
-                    Icons.error_outline,
-                    color: AppTheme.errorColor,
-                    size: 40.sp,
-                  ),
-              ],
+              ),
             ),
           ),
         ),

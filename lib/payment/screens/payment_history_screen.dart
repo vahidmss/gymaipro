@@ -202,22 +202,22 @@ class _PaymentHistoryScreenState extends State<PaymentHistoryScreen> {
             'تاریخچه تراکنش‌ها',
             style: TextStyle(
               fontFamily: AppTheme.fontFamily,
-              fontSize: 20.sp,
+              fontSize: 18.sp,
               fontWeight: FontWeight.bold,
-              color: AppTheme.goldColor,
+              color: context.textColor,
             ),
           ),
           backgroundColor: Colors.transparent,
           elevation: 0,
           leading: IconButton(
-            icon: const Icon(LucideIcons.arrowRight, color: AppTheme.goldColor),
+            icon: Icon(LucideIcons.arrowRight, color: context.textColor),
             onPressed: () => Navigator.pop(context),
           ),
           actions: [
             IconButton(
-              icon: const Icon(
+              icon: Icon(
                 LucideIcons.refreshCw,
-                color: AppTheme.goldColor,
+                color: context.textColor,
               ),
               onPressed: _loadTransactionHistory,
             ),

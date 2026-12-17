@@ -1,13 +1,12 @@
 import 'package:flutter/material.dart';
-import 'package:gymaipro/design_system/theme/gym_theme_context.dart';
+import 'package:gymaipro/design_system/theme/gym_tokens.dart';
+import 'package:gymaipro/design_system/theme/gym_typography.dart';
 import 'package:gymaipro/features/coach_chat/domain/coach_chat_models.dart';
 import 'package:gymaipro/features/coach_chat/presentation/cards/coach_chat_cards.dart';
 import 'package:gymaipro/features/product_experience/navigation/workout_program_request_navigation.dart';
-import 'package:gymaipro/features/product_experience/product_copy.dart';
-import 'package:gymaipro/theme/app_theme.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
-/// Message bubble styled like private chat — gold user / card coach.
+/// Message bubble styled on flat unified tokens — zero neon shadows, zero 3rd monospace font.
 class CoachChatMessageBubble extends StatelessWidget {
   const CoachChatMessageBubble({required this.message, super.key});
 
@@ -15,14 +14,10 @@ class CoachChatMessageBubble extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final t = context.tokens;
     final isUser = message.role == CoachChatMessageRole.user;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final textStyle = TextStyle(
-      fontFamily: AppTheme.fontFamily,
-      fontSize: 15,
-      height: 1.55,
-      fontWeight: FontWeight.w600,
-      color: isUser ? AppTheme.onGoldColor : context.textColor,
+    final textStyle = GymTypography.body.copyWith(
+      color: isUser ? t.onAccent : t.textPrimary,
     );
 
     return Align(
@@ -35,53 +30,23 @@ class CoachChatMessageBubble extends StatelessWidget {
           bottom: 8,
         ),
         constraints: BoxConstraints(
-          maxWidth: MediaQuery.sizeOf(context).width * 0.78,
+          maxWidth: MediaQuery.sizeOf(context).width * 0.8,
         ),
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
         decoration: BoxDecoration(
-          gradient: isUser
-              ? LinearGradient(colors: context.goldGradientColors)
-              : null,
-          color: isUser ? null : context.cardColor,
+          color: isUser ? t.accent : t.surface,
           borderRadius: BorderRadius.only(
-            topLeft: const Radius.circular(20),
-            topRight: const Radius.circular(20),
-            bottomLeft: Radius.circular(isUser ? 20 : 4),
-            bottomRight: Radius.circular(isUser ? 4 : 20),
+            topLeft: const Radius.circular(18),
+            topRight: const Radius.circular(18),
+            bottomLeft: Radius.circular(isUser ? 18 : 4),
+            bottomRight: Radius.circular(isUser ? 4 : 18),
           ),
-          border: isUser
-              ? null
-              : Border.all(
-                  color: AppTheme.goldColor.withValues(
-                    alpha: isDark ? 0.22 : 0.3,
-                  ),
-                ),
-          boxShadow: <BoxShadow>[
-            BoxShadow(
-              color: AppTheme.goldColor.withValues(
-                alpha: isDark ? 0.1 : 0.14,
-              ),
-              blurRadius: 6,
-              offset: const Offset(0, 2),
-            ),
-          ],
+          border: isUser ? null : Border.all(color: t.border),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisSize: MainAxisSize.min,
           children: <Widget>[
-            if (!isUser) ...<Widget>[
-              Text(
-                ProductCopy.coachName,
-                style: TextStyle(
-                  fontFamily: AppTheme.fontFamily,
-                  fontSize: 11,
-                  fontWeight: FontWeight.w700,
-                  color: context.gymPrimary,
-                ),
-              ),
-              const SizedBox(height: 6),
-            ],
             Text.rich(
               TextSpan(
                 children: _parseInlineMarkdown(
@@ -100,28 +65,21 @@ class CoachChatMessageBubble extends StatelessWidget {
               const SizedBox(height: 10),
               SizedBox(
                 width: double.infinity,
+                height: 44,
                 child: FilledButton.icon(
                   onPressed: () => WorkoutProgramRequestNavigation.open(context),
                   style: FilledButton.styleFrom(
-                    backgroundColor: AppTheme.goldColor,
-                    foregroundColor: AppTheme.onGoldColor,
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 10,
-                    ),
+                    backgroundColor: t.accent,
+                    foregroundColor: t.onAccent,
+                    elevation: 0,
+                    padding: const EdgeInsets.symmetric(horizontal: 12),
                     shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
+                      borderRadius: BorderRadius.circular(10),
                     ),
+                    textStyle: GymTypography.metaStrong,
                   ),
                   icon: const Icon(LucideIcons.sparkles, size: 16),
-                  label: Text(
-                    'ساخت برنامه اختصاصی من',
-                    style: TextStyle(
-                      fontFamily: AppTheme.fontFamily,
-                      fontSize: 13,
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
+                  label: const Text('ساخت برنامه اختصاصی من'),
                 ),
               ),
             ],
@@ -134,15 +92,12 @@ class CoachChatMessageBubble extends StatelessWidget {
 
 /// Clean Persian-safe markdown renderer for headings, bullets, `code`, and `**bold**`.
 List<InlineSpan> _parseInlineMarkdown(String input, TextStyle base) {
-  final boldStyle = base.copyWith(fontWeight: FontWeight.w800);
+  final boldStyle = base.copyWith(fontWeight: GymWeights.bold);
   final headingStyle = base.copyWith(
-    fontWeight: FontWeight.w800,
-    fontSize: (base.fontSize ?? 15) + 1,
+    fontWeight: GymWeights.bold,
+    fontSize: 18,
   );
-  final codeStyle = base.copyWith(
-    fontFamily: 'monospace',
-    fontWeight: FontWeight.w700,
-  );
+  final codeStyle = base.tabular.copyWith(fontWeight: GymWeights.bold);
 
   final lines = input.split('\n');
   final spans = <InlineSpan>[];

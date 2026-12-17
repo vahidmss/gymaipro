@@ -1,15 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter_screenutil/flutter_screenutil.dart';
-import 'package:gymaipro/design_system/theme/gym_spacing.dart';
-import 'package:gymaipro/design_system/theme/gym_theme_context.dart';
+import 'package:gymaipro/design_system/theme/gym_numbers.dart';
+import 'package:gymaipro/design_system/theme/gym_tokens.dart';
+import 'package:gymaipro/design_system/theme/gym_typography.dart';
 import 'package:gymaipro/features/coach/presentation/widgets/coach_plan_purchase_sheet.dart';
 import 'package:gymaipro/features/workout_program_request/application/workout_program_token_service.dart';
 import 'package:gymaipro/payment/models/coach_plan_catalog.dart';
-import 'package:gymaipro/theme/app_theme.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
-/// شیت خرید وقتی کاربر بدون پاس فعال روی ساخت برنامه می‌زند.
+/// شیت خرید وقتی کاربر بدون دسترسی فعال روی ساخت برنامه می‌زند.
 Future<bool?> showWorkoutProgramAccessSheet(
   BuildContext context, {
   required WorkoutProgramAccess access,
@@ -42,164 +41,136 @@ class WorkoutProgramAccessSheet extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final t = context.tokens;
+
     return Padding(
       padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
       child: DecoratedBox(
         decoration: BoxDecoration(
-          color: context.gymCard,
-          borderRadius: BorderRadius.vertical(top: Radius.circular(28.r)),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withValues(alpha: 0.18),
-              blurRadius: 24,
-              offset: const Offset(0, -8),
-            ),
-          ],
+          color: t.surface,
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+          border: Border(top: BorderSide(color: t.border)),
         ),
         child: SafeArea(
           top: false,
           child: SingleChildScrollView(
-            padding: EdgeInsets.fromLTRB(22.w, 12.h, 22.w, 22.h),
+            padding: const EdgeInsets.fromLTRB(20, 12, 20, 22),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Center(
                   child: Container(
-                    width: 42.w,
-                    height: 4.h,
+                    width: 40,
+                    height: 4,
                     decoration: BoxDecoration(
-                      color: context.gymTextSecondary.withValues(alpha: 0.35),
-                      borderRadius: BorderRadius.circular(2.r),
+                      color: t.border,
+                      borderRadius: BorderRadius.circular(2),
                     ),
                   ),
                 ),
-                SizedBox(height: 20.h),
+                const SizedBox(height: 18),
                 Center(
                   child: Container(
-                    width: 72.w,
-                    height: 72.w,
+                    width: 56,
+                    height: 56,
                     decoration: BoxDecoration(
                       shape: BoxShape.circle,
-                      gradient: LinearGradient(
-                        begin: Alignment.topLeft,
-                        end: Alignment.bottomRight,
-                        colors: [
-                          context.gymPrimary.withValues(alpha: 0.9),
-                          AppTheme.goldColor.withValues(alpha: 0.75),
-                        ],
-                      ),
+                      color: t.accentSoft,
+                      border: Border.all(color: t.accentBorder),
                     ),
                     child: Icon(
                       LucideIcons.clipboardList,
-                      color: Colors.white,
-                      size: 32.sp,
+                      color: t.inkAccent,
+                      size: 26,
                     ),
                   ),
                 ),
-                SizedBox(height: 18.h),
+                const SizedBox(height: 16),
                 Text(
-                  'پرداخت کن، بعد بساز',
+                  'فعال‌سازی برنامه تمرینی هوشمند',
                   textAlign: TextAlign.center,
-                  style: context.gymTextStyle(
-                    fontSize: 20,
-                    fontWeight: FontWeight.w800,
-                    color: context.gymTextPrimary,
-                  ),
+                  style: GymTypography.heading.copyWith(color: t.textPrimary),
                 ),
-                SizedBox(height: 10.h),
+                const SizedBox(height: 8),
                 Text(
                   access.message ?? CoachPlanCatalog.productDescription,
                   textAlign: TextAlign.center,
-                  style: context.gymTextStyle(
-                    fontSize: 14,
-                    height: 1.65,
-                    color: context.gymTextSecondary,
-                  ),
+                  style: GymTypography.body.copyWith(color: t.textSecondary),
                 ),
-                SizedBox(height: 22.h),
+                const SizedBox(height: 20),
                 Text(
-                  'با خرید چه چیزی می‌گیری؟',
-                  style: context.gymTextStyle(
-                    fontSize: 15,
-                    fontWeight: FontWeight.w700,
-                    color: context.gymTextPrimary,
+                  'امکانات این بسته',
+                  style: GymTypography.bodyStrong.copyWith(
+                    color: t.textPrimary,
                   ),
                 ),
-                SizedBox(height: 12.h),
+                const SizedBox(height: 10),
                 ...CoachPlanCatalog.productFeatures.map(
                   (b) => _BenefitRow(text: b),
                 ),
-                SizedBox(height: 12.h),
+                const SizedBox(height: 10),
                 Container(
-                  padding: EdgeInsets.all(14.w),
+                  padding: const EdgeInsets.all(14),
                   decoration: BoxDecoration(
-                    color: context.gymPrimary.withValues(alpha: 0.08),
-                    borderRadius: BorderRadius.circular(14.r),
-                    border: Border.all(
-                      color: context.gymPrimary.withValues(alpha: 0.22),
-                    ),
+                    color: t.accentSoft,
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: t.accentBorder),
                   ),
                   child: Row(
                     children: [
                       Icon(
                         LucideIcons.calendarDays,
-                        size: 18.sp,
-                        color: context.gymPrimary,
+                        size: 18,
+                        color: t.inkAccent,
                       ),
-                      SizedBox(width: GymSpacing.sm),
+                      const SizedBox(width: 10),
                       Expanded(
                         child: Text(
-                          '${CoachPlanCatalog.defaultValidityDays} روز دسترسی منعطف '
-                          '— مثل خرید برنامه از مربی',
-                          style: context.gymTextStyle(
-                            fontSize: 13,
-                            color: context.gymTextPrimary,
+                          '${GymNumbers.digits(CoachPlanCatalog.defaultValidityDays)} روز دسترسی کامل و قابل ویرایش به برنامه اختصاصی شما.',
+                          style: GymTypography.meta.copyWith(
+                            color: t.textPrimary,
                           ),
                         ),
                       ),
                     ],
                   ),
                 ),
-                SizedBox(height: 20.h),
-                ElevatedButton(
-                  onPressed: () async {
-                    await HapticFeedback.selectionClick();
-                    final purchased = await showCoachPlanPurchaseSheet(
-                      context,
-                      currentPlan: access.plan,
-                      openProgramBuilderOnSuccess: openProgramBuilderOnSuccess,
-                      returnTarget: returnTarget,
-                    );
-                    if (!context.mounted) return;
-                    Navigator.of(context).pop(purchased ?? false);
-                  },
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: AppTheme.goldColor,
-                    foregroundColor: Colors.black,
-                    padding: EdgeInsets.symmetric(vertical: 14.h),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(14.r),
+                const SizedBox(height: 18),
+                SizedBox(
+                  height: 48,
+                  child: FilledButton(
+                    onPressed: () async {
+                      await HapticFeedback.selectionClick();
+                      final purchased = await showCoachPlanPurchaseSheet(
+                        context,
+                        currentPlan: access.plan,
+                        openProgramBuilderOnSuccess:
+                            openProgramBuilderOnSuccess,
+                        returnTarget: returnTarget,
+                      );
+                      if (!context.mounted) return;
+                      Navigator.of(context).pop(purchased ?? false);
+                    },
+                    style: FilledButton.styleFrom(
+                      backgroundColor: t.accent,
+                      foregroundColor: t.onAccent,
+                      elevation: 0,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      textStyle: GymTypography.control,
                     ),
-                  ),
-                  child: Text(
-                    'خرید برنامه',
-                    style: TextStyle(
-                      fontFamily: AppTheme.fontFamily,
-                      fontWeight: FontWeight.w800,
-                      fontSize: 15.sp,
-                    ),
+                    child: const Text('خرید برنامه'),
                   ),
                 ),
-                SizedBox(height: 10.h),
+                const SizedBox(height: 8),
                 TextButton(
                   onPressed: () => Navigator.of(context).pop(false),
-                  child: Text(
-                    'بعداً',
-                    style: context.gymTextStyle(
-                      fontSize: 14,
-                      color: context.gymTextSecondary,
-                    ),
+                  style: TextButton.styleFrom(
+                    foregroundColor: t.textSecondary,
+                    textStyle: GymTypography.control,
                   ),
+                  child: const Text('بعداً'),
                 ),
               ],
             ),
@@ -217,21 +188,18 @@ class _BenefitRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final t = context.tokens;
     return Padding(
-      padding: EdgeInsets.only(bottom: 10.h),
+      padding: const EdgeInsets.only(bottom: 10),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(LucideIcons.check, size: 18.sp, color: context.gymPrimary),
-          SizedBox(width: 10.w),
+          Icon(LucideIcons.check, size: 17, color: t.inkAccent),
+          const SizedBox(width: 10),
           Expanded(
             child: Text(
               text,
-              style: context.gymTextStyle(
-                fontSize: 13.5,
-                color: context.gymTextPrimary,
-                height: 1.45,
-              ),
+              style: GymTypography.meta.copyWith(color: t.textPrimary),
             ),
           ),
         ],

@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_screenutil/flutter_screenutil.dart';
-import 'package:gymaipro/theme/app_theme.dart';
+import 'package:gymaipro/design_system/theme/gym_numbers.dart';
+import 'package:gymaipro/design_system/theme/gym_radius.dart';
+import 'package:gymaipro/design_system/theme/gym_spacing.dart';
+import 'package:gymaipro/design_system/theme/gym_tokens.dart';
+import 'package:gymaipro/design_system/theme/gym_typography.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 class ProfileFormWidgets {
@@ -27,30 +30,62 @@ class ProfileFormWidgets {
     }
   }
 
+  static InputDecoration _fieldDecoration(
+    GymTokens t, {
+    required String label,
+    required IconData icon,
+  }) {
+    return InputDecoration(
+      labelText: label,
+      labelStyle: GymTypography.meta.copyWith(color: t.textSecondary),
+      floatingLabelStyle: GymTypography.metaStrong.copyWith(color: t.inkAccent),
+      prefixIcon: Icon(icon, color: t.textSecondary, size: 20),
+      filled: true,
+      fillColor: t.bg,
+      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+      border: OutlineInputBorder(
+        borderRadius: GymRadius.radiusSm,
+        borderSide: BorderSide(color: t.border),
+      ),
+      enabledBorder: OutlineInputBorder(
+        borderRadius: GymRadius.radiusSm,
+        borderSide: BorderSide(color: t.border),
+      ),
+      focusedBorder: OutlineInputBorder(
+        borderRadius: GymRadius.radiusSm,
+        borderSide: BorderSide(color: t.accent, width: 1.5),
+      ),
+    );
+  }
+
   static Widget buildFormSection(String title, List<Widget> children) {
     return Builder(
       builder: (context) {
+        final t = context.tokens;
         return Container(
-          margin: EdgeInsets.symmetric(horizontal: 16.w, vertical: 6.h),
-          padding: EdgeInsets.fromLTRB(14.w, 12.h, 14.w, 8.h),
+          margin: const EdgeInsets.symmetric(
+            horizontal: GymSpacing.lg,
+            vertical: GymSpacing.sm,
+          ),
+          padding: const EdgeInsets.fromLTRB(
+            GymSpacing.lg,
+            GymSpacing.lg,
+            GymSpacing.lg,
+            GymSpacing.xs,
+          ),
           decoration: BoxDecoration(
-            color: context.cardColor,
-            borderRadius: BorderRadius.circular(16.r),
-            border: Border.all(color: context.separatorColor),
+            color: t.surface,
+            borderRadius: GymRadius.radiusMd,
+            border: Border.all(color: t.border),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
                 title,
-                style: TextStyle(
-                  fontFamily: AppTheme.fontFamily,
-                  color: context.textColor,
-                  fontSize: 14.sp,
-                  fontWeight: FontWeight.w700,
-                ),
+                style: GymTypography.heading.copyWith(color: t.textPrimary),
               ),
-              SizedBox(height: 10.h),
+              const SizedBox(height: GymSpacing.lg),
               ...children,
             ],
           ),
@@ -68,42 +103,14 @@ class ProfileFormWidgets {
   ) {
     return Builder(
       builder: (context) {
+        final t = context.tokens;
         return Padding(
-          padding: EdgeInsets.only(bottom: 16.h),
+          padding: const EdgeInsets.only(bottom: GymSpacing.md + 2),
           child: TextFormField(
             initialValue: profileData[key]?.toString() ?? '',
             onChanged: onChanged,
-            style: TextStyle(
-              fontFamily: AppTheme.fontFamily,
-              color: context.textColor,
-              fontSize: 14.sp,
-            ),
-            decoration: InputDecoration(
-              labelText: label,
-              labelStyle: TextStyle(
-                fontFamily: AppTheme.fontFamily,
-                color: context.textSecondary,
-                fontSize: 12.sp,
-              ),
-              prefixIcon: Icon(icon, color: AppTheme.goldColor),
-              filled: true,
-              fillColor: context.veryDarkBackground,
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(12.r),
-                borderSide: BorderSide(color: context.separatorColor),
-              ),
-              enabledBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(12.r),
-                borderSide: BorderSide(color: context.separatorColor),
-              ),
-              focusedBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(12.r),
-                borderSide: const BorderSide(
-                  color: AppTheme.goldColor,
-                  width: 2,
-                ),
-              ),
-            ),
+            style: GymTypography.body.copyWith(color: t.textPrimary),
+            decoration: _fieldDecoration(t, label: label, icon: icon),
           ),
         );
       },
@@ -119,43 +126,15 @@ class ProfileFormWidgets {
   ) {
     return Builder(
       builder: (context) {
+        final t = context.tokens;
         return Padding(
-          padding: EdgeInsets.only(bottom: 16.h),
+          padding: const EdgeInsets.only(bottom: GymSpacing.md + 2),
           child: TextFormField(
             initialValue: profileData[key]?.toString() ?? '',
             onChanged: onChanged,
             maxLines: 3,
-            style: TextStyle(
-              fontFamily: AppTheme.fontFamily,
-              color: context.textColor,
-              fontSize: 14.sp,
-            ),
-            decoration: InputDecoration(
-              labelText: label,
-              labelStyle: TextStyle(
-                fontFamily: AppTheme.fontFamily,
-                color: context.textSecondary,
-                fontSize: 12.sp,
-              ),
-              prefixIcon: Icon(icon, color: AppTheme.goldColor),
-              filled: true,
-              fillColor: context.veryDarkBackground,
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(12.r),
-                borderSide: BorderSide(color: context.separatorColor),
-              ),
-              enabledBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(12.r),
-                borderSide: BorderSide(color: context.separatorColor),
-              ),
-              focusedBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(12.r),
-                borderSide: const BorderSide(
-                  color: AppTheme.goldColor,
-                  width: 2,
-                ),
-              ),
-            ),
+            style: GymTypography.body.copyWith(color: t.textPrimary),
+            decoration: _fieldDecoration(t, label: label, icon: icon),
           ),
         );
       },
@@ -171,47 +150,18 @@ class ProfileFormWidgets {
   ) {
     return Builder(
       builder: (context) {
+        final t = context.tokens;
         return Padding(
-          padding: EdgeInsets.only(bottom: 16.h),
+          padding: const EdgeInsets.only(bottom: GymSpacing.md + 2),
           child: TextFormField(
             initialValue: profileData[key]?.toString() ?? '',
             onChanged: (value) {
-              // فقط اعداد و نقطه مجاز
               final cleanValue = value.replaceAll(RegExp('[^0-9.]'), '');
               onChanged(cleanValue);
             },
-            keyboardType: TextInputType.number,
-            style: TextStyle(
-              fontFamily: AppTheme.fontFamily,
-              color: context.textColor,
-              fontSize: 14.sp,
-            ),
-            decoration: InputDecoration(
-              labelText: label,
-              labelStyle: TextStyle(
-                fontFamily: AppTheme.fontFamily,
-                color: context.textSecondary,
-                fontSize: 12.sp,
-              ),
-              prefixIcon: Icon(icon, color: AppTheme.goldColor),
-              filled: true,
-              fillColor: context.veryDarkBackground,
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(12.r),
-                borderSide: BorderSide(color: context.separatorColor),
-              ),
-              enabledBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(12.r),
-                borderSide: BorderSide(color: context.separatorColor),
-              ),
-              focusedBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(12.r),
-                borderSide: const BorderSide(
-                  color: AppTheme.goldColor,
-                  width: 2,
-                ),
-              ),
-            ),
+            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+            style: GymTypography.body.tabular.copyWith(color: t.textPrimary),
+            decoration: _fieldDecoration(t, label: label, icon: icon),
           ),
         );
       },
@@ -231,55 +181,23 @@ class ProfileFormWidgets {
 
     return Builder(
       builder: (context) {
+        final t = context.tokens;
         return Padding(
-          padding: EdgeInsets.only(bottom: 16.h),
+          padding: const EdgeInsets.only(bottom: GymSpacing.md + 2),
           child: DropdownButtonFormField<String>(
             initialValue: validOptions.contains(currentValue)
                 ? currentValue
                 : null,
             onChanged: onChanged,
-            style: TextStyle(
-              fontFamily: AppTheme.fontFamily,
-              color: context.textColor,
-              fontSize: 14.sp,
-            ),
-            dropdownColor: context.cardColor,
-            decoration: InputDecoration(
-              labelText: label,
-              labelStyle: TextStyle(
-                fontFamily: AppTheme.fontFamily,
-                color: context.textSecondary,
-                fontSize: 12.sp,
-              ),
-              prefixIcon: Icon(icon, color: AppTheme.goldColor),
-              filled: true,
-              fillColor: context.veryDarkBackground,
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(12.r),
-                borderSide: BorderSide(color: context.separatorColor),
-              ),
-              enabledBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(12.r),
-                borderSide: BorderSide(color: context.separatorColor),
-              ),
-              focusedBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(12.r),
-                borderSide: const BorderSide(
-                  color: AppTheme.goldColor,
-                  width: 2,
-                ),
-              ),
-            ),
+            style: GymTypography.body.copyWith(color: t.textPrimary),
+            dropdownColor: t.surfaceElevated,
+            decoration: _fieldDecoration(t, label: label, icon: icon),
             items: validOptions.map((String option) {
               return DropdownMenuItem<String>(
                 value: option,
                 child: Text(
                   _getDisplayName(option),
-                  style: TextStyle(
-                    fontFamily: AppTheme.fontFamily,
-                    color: context.textColor,
-                    fontSize: 14.sp,
-                  ),
+                  style: GymTypography.body.copyWith(color: t.textPrimary),
                 ),
               );
             }).toList(),
@@ -296,79 +214,69 @@ class ProfileFormWidgets {
     Map<String, dynamic> profileData,
     VoidCallback onTap,
   ) {
-    // ابتدا از وزن پروفایل استفاده کن، اگر نبود از آخرین وزن ثبت شده استفاده کن
     double? weightValue;
 
-    // اگر وزن در پروفایل موجود است
     if (profileData[key] != null && profileData[key].toString().isNotEmpty) {
       weightValue = double.tryParse(profileData[key].toString());
     }
 
-    // اگر وزن در پروفایل نبود، از آخرین وزن ثبت شده استفاده کن
     if (weightValue == null && profileData['latest_weight'] != null) {
       weightValue = double.tryParse(profileData['latest_weight'].toString());
     }
 
     final displayValue = weightValue != null
-        ? '${weightValue.toStringAsFixed(1)} کیلوگرم'
+        ? GymNumbers.kg(weightValue)
         : 'ثبت نشده';
 
     return Builder(
       builder: (context) {
+        final t = context.tokens;
         return Padding(
-          padding: EdgeInsets.only(bottom: 16.h),
-          child: InkWell(
-            onTap: onTap,
-            borderRadius: BorderRadius.circular(12.r),
-            child: Container(
-              padding: EdgeInsets.all(16.w),
-              decoration: BoxDecoration(
-                color: context.cardColor,
-                borderRadius: BorderRadius.circular(12.r),
-                border: Border.all(
-                  color: AppTheme.goldColor.withValues(alpha: 0.3),
+          padding: const EdgeInsets.only(bottom: GymSpacing.md + 2),
+          child: Material(
+            color: t.bg,
+            borderRadius: GymRadius.radiusSm,
+            child: InkWell(
+              onTap: onTap,
+              borderRadius: GymRadius.radiusSm,
+              child: Container(
+                padding: const EdgeInsets.all(GymSpacing.md + 2),
+                decoration: BoxDecoration(
+                  borderRadius: GymRadius.radiusSm,
+                  border: Border.all(color: t.border),
                 ),
-              ),
-              child: Row(
-                textDirection: TextDirection.rtl,
-                children: [
-                  Icon(icon, color: AppTheme.goldColor),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          label,
-                          style: TextStyle(
-                            fontFamily: AppTheme.fontFamily,
-                            color: context.textSecondary,
-                            fontSize: 12.sp,
+                child: Row(
+                  children: [
+                    Icon(icon, color: t.textSecondary, size: 20),
+                    const SizedBox(width: GymSpacing.md),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            label,
+                            style: GymTypography.meta.copyWith(
+                              color: t.textSecondary,
+                            ),
                           ),
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          displayValue,
-                          style: TextStyle(
-                            fontFamily: AppTheme.fontFamily,
-                            color: weightValue != null
-                                ? context.textColor
-                                : context.textSecondary,
-                            fontSize: 16.sp,
-                            fontWeight: weightValue != null
-                                ? FontWeight.bold
-                                : FontWeight.normal,
+                          const SizedBox(height: 2),
+                          Text(
+                            displayValue,
+                            style: GymTypography.body.tabular.copyWith(
+                              fontWeight: weightValue != null
+                                  ? GymWeights.bold
+                                  : GymWeights.regular,
+                              color: weightValue != null
+                                  ? t.textPrimary
+                                  : t.textTertiary,
+                            ),
                           ),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
-                  ),
-                  Icon(
-                    LucideIcons.edit3,
-                    color: AppTheme.goldColor,
-                    size: 20.sp,
-                  ),
-                ],
+                    Icon(LucideIcons.pencil, color: t.inkAccent, size: 18),
+                  ],
+                ),
               ),
             ),
           ),
@@ -405,6 +313,7 @@ class _MultiSelectField extends StatefulWidget {
     required this.profileData,
     required this.onChanged,
   });
+
   final String fieldKey;
   final String label;
   final IconData icon;
@@ -440,32 +349,30 @@ class _MultiSelectFieldState extends State<_MultiSelectField> {
 
   @override
   Widget build(BuildContext context) {
+    final t = context.tokens;
     final validOptions = widget.options
         .where((option) => option.isNotEmpty)
         .toList();
 
     return Padding(
-      padding: const EdgeInsets.only(bottom: 16),
+      padding: const EdgeInsets.only(bottom: GymSpacing.md + 2),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
             widget.label,
-            style: TextStyle(
-              fontFamily: AppTheme.fontFamily,
-              color: context.textSecondary,
-              fontSize: 14.sp,
-            ),
+            style: GymTypography.meta.copyWith(color: t.textSecondary),
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: GymSpacing.sm),
           Container(
-            padding: EdgeInsets.all(12.w),
+            padding: const EdgeInsets.symmetric(
+              horizontal: GymSpacing.md,
+              vertical: GymSpacing.xs,
+            ),
             decoration: BoxDecoration(
-              color: context.cardColor,
-              borderRadius: BorderRadius.circular(12.r),
-              border: Border.all(
-                color: AppTheme.goldColor.withValues(alpha: 0.3),
-              ),
+              color: t.bg,
+              borderRadius: GymRadius.radiusSm,
+              border: Border.all(color: t.border),
             ),
             child: Column(
               children: validOptions.map((option) {
@@ -473,11 +380,7 @@ class _MultiSelectFieldState extends State<_MultiSelectField> {
                 return CheckboxListTile(
                   title: Text(
                     option,
-                    style: TextStyle(
-                      fontFamily: AppTheme.fontFamily,
-                      color: context.textColor,
-                      fontSize: 14.sp,
-                    ),
+                    style: GymTypography.body.copyWith(color: t.textPrimary),
                   ),
                   value: isSelected,
                   onChanged: (bool? value) {
@@ -491,14 +394,13 @@ class _MultiSelectFieldState extends State<_MultiSelectField> {
                       }
                     });
 
-                    // به‌روزرسانی profileData
                     widget.profileData[widget.fieldKey] = List<String>.from(
                       currentValues,
                     );
                     widget.onChanged(List<String>.from(currentValues));
                   },
-                  activeColor: AppTheme.goldColor,
-                  checkColor: Colors.white,
+                  activeColor: t.accent,
+                  checkColor: t.onAccent,
                   contentPadding: EdgeInsets.zero,
                 );
               }).toList(),

@@ -1,4 +1,4 @@
-﻿class MealPlan {
+class MealPlan {
   const MealPlan({
     required this.id,
     required this.userId,
@@ -230,6 +230,7 @@ class MealFood {
             (e) => <String, dynamic>{
               'food_id': (e as Map<String, dynamic>)['food_id'] as int,
               'amount': (e['amount'] as num).toDouble(),
+              if (e['unit'] != null) 'unit': e['unit'].toString(),
             },
           )
           .toList(),

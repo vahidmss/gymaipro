@@ -2,6 +2,8 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
+import 'package:gymaipro/design_system/theme/gym_tokens.dart';
+import 'package:gymaipro/design_system/theme/gym_typography.dart';
 import 'package:gymaipro/payment/services/payment_resume_tracker.dart';
 import 'package:gymaipro/payment/services/payment_session_service.dart';
 import 'package:gymaipro/payment/utils/payment_constants.dart';
@@ -119,7 +121,7 @@ class _WalletTopUpSheetState extends State<WalletTopUpSheet> {
       final launched = await ExternalUrlLauncher.openPaymentUrl(url);
       if (!launched) {
         await ExternalUrlLauncher.copyToClipboard(url);
-        throw Exception('مرورگر باز نشد — لینک کپی شد.');
+        throw Exception('مرورگر باز نشد؛ لینک پرداخت کپی شد.');
       }
 
       if (mounted) {
@@ -202,15 +204,10 @@ class _WalletTopUpSheetState extends State<WalletTopUpSheet> {
                 Text(
                   PaymentConstants.formatAmount(_selectedAmount),
                   textAlign: TextAlign.center,
-                  style: TextStyle(
-                    fontFamily: AppTheme.fontFamily,
-                    fontSize: 36.sp,
-                    fontWeight: FontWeight.w800,
-                    height: 1.1,
+                  style: GymTypography.kpiHero.copyWith(
                     color: _isValid
-                        ? AppTheme.goldColor
-                        : context.textSecondary,
-                    letterSpacing: -1,
+                        ? context.tokens.inkAccent
+                        : context.tokens.textSecondary,
                   ),
                 ),
                 SizedBox(height: 6.h),

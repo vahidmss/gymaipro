@@ -1,16 +1,16 @@
 import 'package:flutter/material.dart';
 import 'package:gymaipro/design_system/theme/gym_radius.dart';
 import 'package:gymaipro/design_system/theme/gym_spacing.dart';
-import 'package:gymaipro/design_system/theme/gym_theme_context.dart';
+import 'package:gymaipro/design_system/theme/gym_tokens.dart';
 import 'package:gymaipro/design_system/theme/gym_typography.dart';
 
 enum GymButtonVariant { primary, secondary, ghost, danger }
 
 enum GymButtonSize { regular, compact }
 
-/// GymAI button with variants, loading, and disabled states.
+/// GymAI flat token-based button with variants, loading, and disabled states.
 class GymButton extends StatelessWidget {
-  const GymButton({
+  const new({
     required this.label,
     required this.onPressed,
     this.variant = GymButtonVariant.primary,
@@ -29,50 +29,59 @@ class GymButton extends StatelessWidget {
   final bool loading;
   final IconData? icon;
 
-  bool get _enabled => onPressed != null && !loading;
+  bool get _isDisabled => onPressed == null;
+  bool get _canTap => onPressed != null && !loading;
 
   @override
   Widget build(BuildContext context) {
-    final height = size == GymButtonSize.compact ? 40.0 : 48.0;
+    final t = context.tokens;
+    final height = size == GymButtonSize.compact ? 44.0 : 48.0;
     final horizontal = size == GymButtonSize.compact
         ? GymSpacing.lg
-        : GymSpacing.xxl;
+        : GymSpacing.xl;
+    final radius = size == GymButtonSize.compact
+        ? GymRadius.radiusSm
+        : GymRadius.radiusMd;
+    final bg = _backgroundColor(t);
+    final fg = _foregroundColor(t);
+    final border = _border(t);
 
     final child = loading
         ? SizedBox(
             width: 18,
             height: 18,
-            child: CircularProgressIndicator(
-              strokeWidth: 2,
-              color: _foregroundColor(context),
-            ),
+            child: CircularProgressIndicator(strokeWidth: 2, color: fg),
           )
         : Row(
             mainAxisSize: MainAxisSize.min,
             mainAxisAlignment: MainAxisAlignment.center,
             children: <Widget>[
               if (icon != null) ...<Widget>[
-                Icon(icon, size: 18, color: _foregroundColor(context)),
+                Icon(icon, size: 18, color: fg),
                 const SizedBox(width: GymSpacing.sm),
               ],
-              Text(label, style: _textStyle(context)),
+              Flexible(
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: GymTypography.control.copyWith(color: fg),
+                ),
+              ),
             ],
           );
 
     final button = Material(
-      color: _backgroundColor(context),
-      borderRadius: GymRadius.radiusLg,
+      color: bg,
+      borderRadius: radius,
       child: InkWell(
-        onTap: _enabled ? onPressed : null,
-        borderRadius: GymRadius.radiusLg,
+        onTap: _canTap ? onPressed : null,
+        borderRadius: radius,
         child: Container(
           height: height,
           padding: EdgeInsets.symmetric(horizontal: horizontal),
           alignment: Alignment.center,
-          decoration: BoxDecoration(
-            borderRadius: GymRadius.radiusLg,
-            border: _border(context),
-          ),
+          decoration: BoxDecoration(borderRadius: radius, border: border),
           child: child,
         ),
       ),
@@ -84,38 +93,40 @@ class GymButton extends StatelessWidget {
     return button;
   }
 
-  Color _backgroundColor(BuildContext context) {
-    if (!_enabled) return context.gymNeutralFill;
-    return switch (variant) {
-      GymButtonVariant.primary => context.gymGold,
-      GymButtonVariant.secondary => context.gymSurface,
-      GymButtonVariant.ghost => Colors.transparent,
-      GymButtonVariant.danger => context.gymDanger.withValues(alpha: 0.14),
-    };
-  }
-
-  Color _foregroundColor(BuildContext context) {
-    if (!_enabled) return context.gymTextDisabled;
-    return switch (variant) {
-      GymButtonVariant.primary => const Color(0xFF0A0A0A),
-      GymButtonVariant.secondary => context.gymPrimary,
-      GymButtonVariant.ghost => context.gymPrimary,
-      GymButtonVariant.danger => context.gymDanger,
-    };
-  }
-
-  Border? _border(BuildContext context) {
-    if (!_enabled) {
-      return Border.all(color: context.gymBorderSubtle);
+  Color _backgroundColor(GymTokens t) {
+    if (_isDisabled) {
+      return variant == GymButtonVariant.ghost
+          ? Colors.transparent
+          : t.neutralFill;
     }
     return switch (variant) {
-      GymButtonVariant.secondary => Border.all(color: context.gymPrimary),
-      GymButtonVariant.ghost => Border.all(color: context.gymBorder),
-      _ => null,
+      GymButtonVariant.primary => t.accent,
+      GymButtonVariant.secondary => t.surface,
+      GymButtonVariant.ghost => Colors.transparent,
+      GymButtonVariant.danger => t.danger.bg,
     };
   }
 
-  TextStyle _textStyle(BuildContext context) {
-    return GymTypography.button.copyWith(color: _foregroundColor(context));
+  Color _foregroundColor(GymTokens t) {
+    if (_isDisabled) return t.textDisabled;
+    return switch (variant) {
+      GymButtonVariant.primary => t.onAccent,
+      GymButtonVariant.secondary => t.textPrimary,
+      GymButtonVariant.ghost => t.inkAccent,
+      GymButtonVariant.danger => t.danger.fg,
+    };
+  }
+
+  Border? _border(GymTokens t) {
+    if (_isDisabled) {
+      return variant == GymButtonVariant.ghost
+          ? null
+          : Border.all(color: t.borderSubtle);
+    }
+    return switch (variant) {
+      GymButtonVariant.secondary => Border.all(color: t.border),
+      GymButtonVariant.danger => Border.all(color: t.danger.border),
+      GymButtonVariant.primary || GymButtonVariant.ghost => null,
+    };
   }
 }

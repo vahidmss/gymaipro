@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_screenutil/flutter_screenutil.dart';
+import 'package:gymaipro/design_system/theme/gym_numbers.dart';
+import 'package:gymaipro/design_system/theme/gym_tokens.dart';
+import 'package:gymaipro/design_system/theme/gym_typography.dart';
 import 'package:gymaipro/payment/models/discount_code.dart';
 import 'package:gymaipro/payment/utils/payment_constants.dart';
-import 'package:gymaipro/theme/app_theme.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 class PaymentSummary extends StatelessWidget {
   const PaymentSummary({
@@ -13,6 +13,7 @@ class PaymentSummary extends StatelessWidget {
     super.key,
     this.appliedDiscount,
   });
+
   final int originalAmount;
   final int discountAmount;
   final int finalAmount;
@@ -20,167 +21,96 @@ class PaymentSummary extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final t = context.tokens;
+    final pct = originalAmount > 0
+        ? ((discountAmount / originalAmount) * 100).round()
+        : 0;
+
     return Container(
-      padding: EdgeInsets.all(16.w),
+      padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: context.cardColor,
-        borderRadius: BorderRadius.circular(12.r),
-        border: Border.all(color: AppTheme.goldColor.withValues(alpha: 0.1)),
+        color: t.surface,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: t.border),
       ),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Row(
-            children: [
-              Icon(
-                LucideIcons.calculator,
-                color: AppTheme.goldColor,
-                size: 20.sp,
-              ),
-              const SizedBox(width: 8),
-              Text(
-                'خلاصه پرداخت',
-                style: TextStyle(
-    fontFamily: AppTheme.fontFamily,
-                  fontSize: 18.sp,
-                  fontWeight: FontWeight.bold,
-                  color: AppTheme.goldColor,
-                ),
-              ),
-            ],
+          Text(
+            'خلاصه پرداخت',
+            style: GymTypography.bodyStrong.copyWith(color: t.textPrimary),
           ),
-          const SizedBox(height: 16),
-
-          // مبلغ اصلی
-          _buildSummaryRow(
-            context,
-            'مبلغ اصلی:',
-            PaymentConstants.formatAmount(originalAmount),
-            isOriginal: true,
+          const SizedBox(height: 12),
+          _SummaryRow(
+            label: 'مبلغ طرح',
+            amount: PaymentConstants.formatAmount(originalAmount),
           ),
-
-          // تخفیف
           if (discountAmount > 0) ...[
             const SizedBox(height: 8),
-            _buildSummaryRow(
-              context,
-              'تخفیف:',
-              '- ${PaymentConstants.formatAmount(discountAmount)}',
-              isDiscount: true,
+            _SummaryRow(
+              label: appliedDiscount != null
+                  ? 'تخفیف (${appliedDiscount!.code})'
+                  : 'تخفیف',
+              amount: '- ${PaymentConstants.formatAmount(discountAmount)}',
+              amountColor: t.success.fg,
             ),
-            if (appliedDiscount != null) ...[
+            if (pct > 0) ...[
               const SizedBox(height: 4),
-              Container(
-                padding: EdgeInsets.symmetric(horizontal: 8.w, vertical: 4),
-                decoration: BoxDecoration(
-                  color: Colors.green.withValues(alpha: 0.1),
-                  borderRadius: BorderRadius.circular(4.r),
-                ),
-                child: Text(
-                  'کد: ${appliedDiscount!.code}',
-                  style: TextStyle(
-    fontFamily: AppTheme.fontFamily,
-                    fontSize: 12.sp,
-                    color: Colors.green,
-                  ),
-                ),
+              Text(
+                '${GymNumbers.percent(pct)} صرفه‌جویی روی این سفارش',
+                style: GymTypography.meta.tabular.copyWith(color: t.success.fg),
               ),
             ],
-            const SizedBox(height: 8),
-            Divider(color: context.separatorColor),
           ],
-          const SizedBox(height: 8),
-
-          // مبلغ نهایی
-          _buildSummaryRow(
-            context,
-            'مبلغ قابل پرداخت:',
-            PaymentConstants.formatAmount(finalAmount),
-            isFinal: true,
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 12),
+            child: Divider(height: 1, thickness: 1, color: t.borderSubtle),
           ),
-
-          // درصد تخفیف
-          if (discountAmount > 0) ...[
-            const SizedBox(height: 8),
-            Container(
-              padding: EdgeInsets.all(8.w),
-              decoration: BoxDecoration(
-                color: Colors.green.withValues(alpha: 0.1),
-                borderRadius: BorderRadius.circular(8.r),
-              ),
-              child: Row(
-                children: [
-                  Icon(LucideIcons.percent, color: Colors.green, size: 16.sp),
-                  const SizedBox(width: 6),
-                  Text(
-                    'شما ${_calculateDiscountPercentage()}% صرفه‌جویی کرده‌اید',
-                    style: TextStyle(
-    fontFamily: AppTheme.fontFamily,
-                      fontSize: 12.sp,
-                      color: Colors.green,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
+          _SummaryRow(
+            label: 'مبلغ قابل پرداخت',
+            amount: PaymentConstants.formatAmount(finalAmount),
+            emphasized: true,
+          ),
         ],
       ),
     );
   }
+}
 
-  Widget _buildSummaryRow(
-    BuildContext context,
-    String label,
-    String amount, {
-    bool isOriginal = false,
-    bool isDiscount = false,
-    bool isFinal = false,
-  }) {
-    Color textColor = context.textSecondary;
-    FontWeight fontWeight = FontWeight.normal;
-    double fontSize = 14;
+class _SummaryRow extends StatelessWidget {
+  const _SummaryRow({
+    required this.label,
+    required this.amount,
+    this.amountColor,
+    this.emphasized = false,
+  });
 
-    if (isDiscount) {
-      textColor = Colors.green;
-      fontWeight = FontWeight.w500;
-    } else if (isFinal) {
-      textColor = AppTheme.goldColor;
-      fontWeight = FontWeight.bold;
-      fontSize = 16;
-    } else if (isOriginal) {
-      textColor = context.textColor;
-    }
+  final String label;
+  final String amount;
+  final Color? amountColor;
+  final bool emphasized;
 
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
     return Row(
+      textDirection: TextDirection.rtl,
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
         Text(
           label,
-          style: TextStyle(
-            fontFamily: AppTheme.fontFamily,
-            fontSize: fontSize,
-            fontWeight: fontWeight,
-            color: textColor,
-          ),
+          style: (emphasized ? GymTypography.bodyStrong : GymTypography.meta)
+              .copyWith(color: emphasized ? t.textPrimary : t.textSecondary),
         ),
         Text(
           amount,
-          style: TextStyle(
-            fontFamily: AppTheme.fontFamily,
-            fontSize: fontSize,
-            fontWeight: fontWeight,
-            color: textColor,
-          ),
+          style: (emphasized ? GymTypography.heading : GymTypography.bodyStrong)
+              .tabular
+              .copyWith(
+                color: amountColor ?? (emphasized ? t.inkAccent : t.textPrimary),
+              ),
         ),
       ],
     );
-  }
-
-  String _calculateDiscountPercentage() {
-    if (originalAmount == 0) return '0';
-    final percentage = (discountAmount / originalAmount) * 100;
-    return percentage.toStringAsFixed(0);
   }
 }

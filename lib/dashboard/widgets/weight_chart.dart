@@ -2,8 +2,11 @@ import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:gymaipro/dashboard/services/dashboard_cache_service.dart';
+import 'package:gymaipro/design_system/theme/gym_motion.dart';
+import 'package:gymaipro/design_system/theme/gym_numbers.dart';
+import 'package:gymaipro/design_system/theme/gym_tokens.dart';
+import 'package:gymaipro/design_system/theme/gym_typography.dart';
 import 'package:gymaipro/services/weekly_weight_service.dart';
-import 'package:gymaipro/theme/app_theme.dart';
 import 'package:gymaipro/utils/animation_utils.dart';
 import 'package:shamsi_date/shamsi_date.dart';
 
@@ -37,12 +40,12 @@ class _WeightChartState extends State<WeightChart>
     super.initState();
 
     _animationController = AnimationController(
-      duration: const Duration(milliseconds: 1200),
+      duration: GymMotion.emphasizedDuration,
       vsync: this,
     );
 
     _fadeAnimation = Tween<double>(begin: 0, end: 1).animate(
-      CurvedAnimation(parent: _animationController, curve: Curves.easeOut),
+      CurvedAnimation(parent: _animationController, curve: GymMotion.curve),
     );
 
     _loadWeightData();
@@ -229,7 +232,7 @@ class _WeightChartState extends State<WeightChart>
             height: 22.w,
             child: CircularProgressIndicator(
               strokeWidth: 2,
-              color: context.textSecondary,
+              color: context.tokens.textSecondary,
             ),
           ),
         ),
@@ -240,34 +243,33 @@ class _WeightChartState extends State<WeightChart>
       return const SizedBox.shrink();
     }
 
-    return FadeTransition(
-      opacity: _fadeAnimation,
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          color: context.cardColor,
-          borderRadius: BorderRadius.circular(14.r),
-          border: Border.all(color: context.separatorColor),
-        ),
-        child: Padding(
-          padding: EdgeInsets.fromLTRB(14.w, 12.h, 14.w, 14.h),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              _buildHeader(),
-              SizedBox(height: 10.h),
-              SizedBox(
-                height: 110.h,
-                child: _buildChart(),
-              ),
-            ],
-          ),
+    final t = context.tokens;
+    final content = DecoratedBox(
+      decoration: BoxDecoration(
+        color: t.surface,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: t.border),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(14, 12, 14, 14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            _buildHeader(),
+            const SizedBox(height: 10),
+            SizedBox(height: 110.h, child: _buildChart()),
+          ],
         ),
       ),
     );
+
+    if (GymMotion.reduceMotion(context)) return content;
+    return FadeTransition(opacity: _fadeAnimation, child: content);
   }
 
   Widget _buildHeader() {
+    final t = context.tokens;
     final weightChange = _calculateWeightChange();
     final hasChange = weightChange['hasChange'] as bool;
     final isIncrease = weightChange['isIncrease'] as bool;
@@ -277,13 +279,11 @@ class _WeightChartState extends State<WeightChart>
     Color? changeColor;
     if (hasChange) {
       if (isIncrease) {
-        changeText =
-            'افزایش ${_toPersianDigits(change.toStringAsFixed(1))} کیلوگرم';
-        changeColor = AppTheme.successColor;
+        changeText = 'افزایش ${GymNumbers.decimal(change)} کیلوگرم';
+        changeColor = t.success.fg;
       } else {
-        changeText =
-            'کاهش ${_toPersianDigits(change.toStringAsFixed(1))} کیلوگرم';
-        changeColor = AppTheme.errorColor;
+        changeText = 'کاهش ${GymNumbers.decimal(change)} کیلوگرم';
+        changeColor = t.danger.fg;
       }
     }
 
@@ -292,24 +292,14 @@ class _WeightChartState extends State<WeightChart>
       children: [
         Text(
           'روند وزن',
-          style: TextStyle(
-            fontFamily: AppTheme.fontFamily,
-            fontWeight: FontWeight.w800,
-            fontSize: 15.sp,
-            color: context.textColor,
-            height: 1.2,
-          ),
+          style: GymTypography.bodyStrong.copyWith(color: t.textPrimary),
         ),
         if (changeText != null) ...[
-          SizedBox(height: 3.h),
+          const SizedBox(height: 3),
           Text(
             changeText,
-            style: TextStyle(
-              fontFamily: AppTheme.fontFamily,
-              fontWeight: FontWeight.w600,
-              fontSize: 11.sp,
+            style: GymTypography.metaStrong.tabular.copyWith(
               color: changeColor,
-              height: 1.2,
             ),
           ),
         ],
@@ -374,6 +364,7 @@ class _WeightChartState extends State<WeightChart>
       maxXValue = (spots.length - 1).toDouble();
     }
 
+    final t = context.tokens;
     final chartWidget = LineChart(
       LineChartData(
         gridData: const FlGridData(
@@ -390,12 +381,9 @@ class _WeightChartState extends State<WeightChart>
               getTitlesWidget: (value, meta) {
                 if (isSinglePoint) {
                   return Text(
-                    _toPersianDigits(value.toStringAsFixed(1)),
-                    style: context.bodyStyle.copyWith(
-                      color: Theme.of(context).brightness == Brightness.dark
-                          ? Colors.white.withValues(alpha: 0.6)
-                          : context.textSecondary,
-                      fontSize: 10,
+                    GymNumbers.decimal(value),
+                    style: GymTypography.consoleDense.copyWith(
+                      color: t.textSecondary,
                     ),
                   );
                 }
@@ -413,7 +401,6 @@ class _WeightChartState extends State<WeightChart>
                 if (!isSinglePoint) {
                   return const SizedBox.shrink();
                 }
-                // برای یک نقطه، فقط وقتی value برابر 0 باشه تاریخ نمایش بده
                 if (value != 0) {
                   return const SizedBox.shrink();
                 }
@@ -431,11 +418,8 @@ class _WeightChartState extends State<WeightChart>
                     padding: const EdgeInsets.only(top: 8),
                     child: Text(
                       _formatJalaliShort(date),
-                      style: context.bodyStyle.copyWith(
-                        color: Theme.of(context).brightness == Brightness.dark
-                            ? Colors.white.withValues(alpha: 0.6)
-                            : context.textSecondary,
-                        fontSize: 10,
+                      style: GymTypography.consoleDense.copyWith(
+                        color: t.textSecondary,
                       ),
                     ),
                   );
@@ -448,14 +432,8 @@ class _WeightChartState extends State<WeightChart>
           leftTitles: const AxisTitles(),
         ),
         borderData: FlBorderData(
-          show: isSinglePoint, // فقط وقتی یک نقطه هست border نمایش بده
-          border: isSinglePoint
-              ? Border.all(
-                  color: Theme.of(context).brightness == Brightness.dark
-                      ? Colors.white.withValues(alpha: 0.1)
-                      : context.separatorColor,
-                )
-              : null,
+          show: isSinglePoint,
+          border: isSinglePoint ? Border.all(color: t.borderSubtle) : null,
         ),
         minX: minXValue,
         maxX: maxXValue,
@@ -463,23 +441,17 @@ class _WeightChartState extends State<WeightChart>
         maxY: maxYValue,
         lineTouchData: LineTouchData(
           touchTooltipData: LineTouchTooltipData(
+            getTooltipColor: (_) => t.surfaceElevated,
             getTooltipItems: (List<LineBarSpot> touchedSpots) {
               return touchedSpots.map((touched) {
                 final index = touched.x.toInt();
                 final record = filteredData[index];
                 final date = DateTime.parse(record['recorded_at'] as String);
                 final dateFa = _formatJalaliFull(date);
-                final weightFa = _toPersianDigits(touched.y.toStringAsFixed(1));
+                final weightFa = GymNumbers.decimal(touched.y);
                 return LineTooltipItem(
                   '$dateFa\n$weightFa کیلوگرم',
-                  TextStyle(
-                    color: Theme.of(context).brightness == Brightness.dark
-                        ? Colors.white
-                        : context.textColor,
-                    fontSize: 12.sp,
-                    height: 1.6,
-                    fontFamily: AppTheme.fontFamily,
-                  ),
+                  GymTypography.meta.tabular.copyWith(color: t.textPrimary),
                 );
               }).toList();
             },
@@ -489,35 +461,22 @@ class _WeightChartState extends State<WeightChart>
           LineChartBarData(
             spots: spots,
             isCurved: true,
-            gradient: LinearGradient(
-              colors: Theme.of(context).brightness == Brightness.dark
-                  ? [
-                      AppTheme.goldColor.withValues(alpha: 0.8),
-                      AppTheme.goldColor.withValues(alpha: 0.4),
-                    ]
-                  : [
-                      context.textColor.withValues(alpha: 0.8),
-                      context.textColor.withValues(alpha: 0.4),
-                    ],
-            ),
-            barWidth: 3,
+            color: t.inkAccent,
+            barWidth: 2.5,
             isStrokeCapRound: true,
             dotData: FlDotData(
               getDotPainter: (spot, percent, barData, index) {
                 return FlDotCirclePainter(
                   radius: 4,
-                  color: Theme.of(context).brightness == Brightness.dark
-                      ? AppTheme.goldColor
-                      : context.textColor,
+                  color: t.accent,
                   strokeWidth: 2,
-                  strokeColor: Theme.of(context).brightness == Brightness.dark
-                      ? Colors.white
-                      : context.cardColor,
+                  strokeColor: t.surface,
                 );
               },
             ),
             belowBarData: BarAreaData(
-              
+              show: true,
+              color: t.accentSoft.withValues(alpha: 0.45),
             ),
           ),
         ],
@@ -542,30 +501,21 @@ class _WeightChartState extends State<WeightChart>
   }
 
   Widget _buildEmptyState() {
+    final t = context.tokens;
     return Center(
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         mainAxisSize: MainAxisSize.min,
         children: [
           Text(
-            'هنوز وزنی ثبت نشده',
-            style: TextStyle(
-              fontFamily: AppTheme.fontFamily,
-              fontWeight: FontWeight.w700,
-              fontSize: 13.sp,
-              color: context.textColor,
-            ),
+            'هنوز وزنی ثبت نشده است',
+            style: GymTypography.bodyStrong.copyWith(color: t.textPrimary),
             textAlign: TextAlign.center,
           ),
-          SizedBox(height: 4.h),
+          const SizedBox(height: 4),
           Text(
-            'اولین ثبت، شروع روند وزن است',
-            style: TextStyle(
-              fontFamily: AppTheme.fontFamily,
-              fontWeight: FontWeight.w500,
-              fontSize: 11.sp,
-              color: context.textSecondary,
-            ),
+            'اولین ثبت، شروع روند وزن شما است',
+            style: GymTypography.meta.copyWith(color: t.textSecondary),
             textAlign: TextAlign.center,
           ),
         ],

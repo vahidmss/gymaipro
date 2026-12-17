@@ -1,8 +1,13 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_screenutil/flutter_screenutil.dart';
+import 'package:gymaipro/design_system/components/gym_dialog.dart';
+import 'package:gymaipro/design_system/components/gym_progress_bar.dart';
+import 'package:gymaipro/design_system/theme/gym_numbers.dart';
+import 'package:gymaipro/design_system/theme/gym_radius.dart';
+import 'package:gymaipro/design_system/theme/gym_spacing.dart';
+import 'package:gymaipro/design_system/theme/gym_tokens.dart';
+import 'package:gymaipro/design_system/theme/gym_typography.dart';
 import 'package:gymaipro/ranking/models/ranking_score_breakdown.dart';
 import 'package:gymaipro/ranking/utils/score_help_texts.dart';
-import 'package:gymaipro/theme/app_theme.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 /// Widget برای نمایش جزئیات امتیازات (Progress Metrics)
@@ -16,88 +21,86 @@ class ProgressMetricsWidget extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final t = context.tokens;
+
     return Container(
-      padding: EdgeInsets.all(20.w),
+      padding: GymSpacing.card,
       decoration: BoxDecoration(
-        color: context.cardColor,
-        borderRadius: BorderRadius.circular(20.r),
-        border: Border.all(color: context.separatorColor),
+        color: t.surface,
+        borderRadius: GymRadius.radiusMd,
+        border: Border.all(color: t.border),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              Icon(
-                LucideIcons.barChart3,
-                size: 18.sp,
-                color: AppTheme.goldColor,
-              ),
-              SizedBox(width: 8.w),
+              Icon(LucideIcons.barChart3, size: 18, color: t.inkAccent),
+              const SizedBox(width: GymSpacing.sm),
               Text(
                 'جزئیات امتیازات',
-                style: TextStyle(
-                  fontFamily: AppTheme.fontFamily,
-                  fontSize: 16.sp,
-                  fontWeight: FontWeight.bold,
-                  color: context.textColor,
-                ),
+                style: GymTypography.heading.copyWith(color: t.textPrimary),
               ),
             ],
           ),
-          SizedBox(height: 20.h),
+          const SizedBox(height: GymSpacing.xl),
           _buildProgressMetric(
             context,
+            t,
             'فعالیت روزانه',
             breakdown.dailyActivitiesScore,
             RankingScoreBreakdown.maxDailyActivitiesScore,
             LucideIcons.activity,
-            const Color(0xFF00BCD4),
-            'امتیاز ۳۰ روز گذشته',
+            t.inkAccent,
+            'امتیاز ${GymNumbers.integer(30)} روز گذشته',
             ScoreHelpTexts.dailyActivities,
           ),
-          SizedBox(height: 16.h),
+          const SizedBox(height: GymSpacing.lg),
           _buildProgressMetric(
             context,
-            'روزهای فعال (۳۰روز)',
+            t,
+            'روزهای فعال',
             breakdown.activeDaysScore,
             RankingScoreBreakdown.maxActiveDaysScore,
             LucideIcons.calendarCheck,
-            const Color(0xFF9C27B0),
-            '${breakdown.activeDays} روز فعال',
+            t.info.fg,
+            '${GymNumbers.integer(breakdown.activeDays)} روز فعال در ماه',
             ScoreHelpTexts.activeDays,
           ),
-          SizedBox(height: 16.h),
+          const SizedBox(height: GymSpacing.lg),
           _buildProgressMetric(
             context,
+            t,
             'جلسات تمرین',
             breakdown.totalWorkoutsScore,
             RankingScoreBreakdown.maxTotalWorkoutsScore,
             LucideIcons.dumbbell,
-            const Color(0xFF4CAF50),
-            '${breakdown.totalWorkouts} جلسه',
+            t.success.fg,
+            '${GymNumbers.integer(breakdown.totalWorkouts)} جلسه',
             ScoreHelpTexts.workouts,
           ),
-          SizedBox(height: 16.h),
+          const SizedBox(height: GymSpacing.lg),
           _buildProgressMetric(
             context,
-            'وعده با غذا',
+            t,
+            'وعده ثبت‌شده',
             breakdown.totalMealsScore,
             RankingScoreBreakdown.maxTotalMealsScore,
             LucideIcons.utensils,
-            const Color(0xFF2196F3),
-            '${breakdown.totalMeals} وعده',
+            t.info.fg,
+            '${GymNumbers.integer(breakdown.totalMeals)} وعده',
             ScoreHelpTexts.meals,
           ),
-          SizedBox(height: 16.h),
+          const SizedBox(height: GymSpacing.lg),
           _buildProgressMetric(
             context,
+            t,
             'مطالعه مقالات',
             breakdown.articlesReadScore,
             RankingScoreBreakdown.maxArticlesReadScore,
             LucideIcons.bookOpen,
-            const Color(0xFFFF9800),
-            '${breakdown.articlesReadCount} مقاله',
+            t.warning.fg,
+            '${GymNumbers.integer(breakdown.articlesReadCount)} مقاله',
             ScoreHelpTexts.articlesRead,
           ),
         ],
@@ -106,123 +109,98 @@ class ProgressMetricsWidget extends StatelessWidget {
   }
 
   void _showScoreHelp(BuildContext context, String title, String body) {
-    showDialog<void>(
+    GymDialog.show<void>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(title, style: const TextStyle(fontFamily: AppTheme.fontFamily)),
-        content: SingleChildScrollView(
-          child: Text(
-            body,
-            style: TextStyle(
-              fontFamily: AppTheme.fontFamily,
-              fontSize: 13.sp,
-              height: 1.5,
-            ),
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(),
-            child: const Text('متوجه شدم'),
-          ),
-        ],
-      ),
+      title: title,
+      message: body,
+      primaryLabel: 'متوجه شدم',
     );
   }
 
   Widget _buildProgressMetric(
     BuildContext context,
+    GymTokens t,
     String label,
     int score,
     int maxScore,
     IconData icon,
-    Color color,
+    Color tone,
     String subtitle,
     String helpBody,
   ) {
     final progress = maxScore > 0 ? (score / maxScore).clamp(0.0, 1.0) : 0.0;
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Row(
-              children: [
-                Container(
-                  padding: EdgeInsets.all(6.w),
-                  decoration: BoxDecoration(
-                    color: color.withValues(alpha: 0.15),
-                    borderRadius: BorderRadius.circular(8.r),
-                  ),
-                  child: Icon(icon, size: 14.sp, color: color),
-                ),
-                SizedBox(width: 10.w),
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(
-                          label,
-                          style: TextStyle(
-                            fontFamily: AppTheme.fontFamily,
-                            fontSize: 13.sp,
-                            fontWeight: FontWeight.w600,
-                            color: context.textColor,
-                          ),
-                        ),
-                        SizedBox(width: 6.w),
-                        IconButton(
-                          padding: EdgeInsets.zero,
-                          constraints: const BoxConstraints(
-                            minWidth: 28,
-                            minHeight: 28,
-                          ),
-                          icon: Icon(
-                            LucideIcons.helpCircle,
-                            size: 16.sp,
-                            color: context.textSecondary,
-                          ),
-                          onPressed: () =>
-                              _showScoreHelp(context, label, helpBody),
-                          tooltip: 'راهنما',
-                        ),
-                      ],
-                    ),
-                    Text(
-                      subtitle,
-                      style: TextStyle(
-                        fontFamily: AppTheme.fontFamily,
-                        fontSize: 10.sp,
-                        color: context.textSecondary,
-                      ),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-            Text(
-              '$score / $maxScore',
-              style: TextStyle(
-                fontFamily: AppTheme.fontFamily,
-                fontSize: 12.sp,
-                fontWeight: FontWeight.bold,
-                color: color,
+            Container(
+              width: 34,
+              height: 34,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: t.neutralFill,
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: t.borderSubtle),
               ),
+              child: Icon(icon, size: 16, color: tone),
+            ),
+            const SizedBox(width: GymSpacing.md),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Flexible(
+                        child: Text(
+                          label,
+                          style: GymTypography.bodyStrong.copyWith(
+                            color: t.textPrimary,
+                          ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                      const SizedBox(width: GymSpacing.xs),
+                      InkWell(
+                        onTap: () => _showScoreHelp(context, label, helpBody),
+                        borderRadius: GymRadius.pill,
+                        child: Padding(
+                          padding: const EdgeInsets.all(4),
+                          child: Icon(
+                            LucideIcons.helpCircle,
+                            size: 16,
+                            color: t.textSecondary,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  Text(
+                    subtitle,
+                    style: GymTypography.meta.tabular.copyWith(
+                      color: t.textSecondary,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: GymSpacing.sm),
+            Text(
+              GymNumbers.ratio(score, maxScore),
+              style: GymTypography.metaStrong.tabular.copyWith(color: tone),
             ),
           ],
         ),
-        SizedBox(height: 8.h),
-        ClipRRect(
-          borderRadius: BorderRadius.circular(8.r),
-          child: LinearProgressIndicator(
-            value: progress,
-            minHeight: 8.h,
-            backgroundColor: color.withValues(alpha: 0.1),
-            valueColor: AlwaysStoppedAnimation<Color>(color),
-          ),
+        const SizedBox(height: GymSpacing.sm),
+        GymProgressBar(
+          value: progress,
+          height: 6,
+          color: tone,
+          backgroundColor: t.neutralFill,
         ),
       ],
     );

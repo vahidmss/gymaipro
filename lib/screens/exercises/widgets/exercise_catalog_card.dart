@@ -1,9 +1,10 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_screenutil/flutter_screenutil.dart';
+import 'package:gymaipro/design_system/theme/gym_numbers.dart';
+import 'package:gymaipro/design_system/theme/gym_tokens.dart';
+import 'package:gymaipro/design_system/theme/gym_typography.dart';
 import 'package:gymaipro/models/exercise.dart';
 import 'package:gymaipro/models/exercise_display_labels.dart';
-import 'package:gymaipro/theme/app_theme.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 class ExerciseCatalogCard extends StatelessWidget {
@@ -23,171 +24,131 @@ class ExerciseCatalogCard extends StatelessWidget {
   static Color difficultyColor(String difficulty) {
     switch (ExerciseDisplayLabels.difficultyLabel(difficulty)) {
       case 'مبتدی':
-        return Colors.green;
+        return GymTokens.light.success.fg;
       case 'پیشرفته':
       case 'حرفه‌ای':
-        return Colors.red;
+        return GymTokens.light.danger.fg;
       default:
-        return Colors.orange;
+        return GymTokens.light.warning.fg;
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-
+    final t = context.tokens;
     final imageUrl = exercise.imageUrl.trim();
+    final muscleLabel = exercise.mainMuscle.isNotEmpty
+        ? ExerciseDisplayLabels.muscle(exercise.mainMuscle)
+        : '';
+    final difficultyLabel = ExerciseDisplayLabels.difficultyLabel(
+      exercise.difficulty,
+    );
+    final minutes = (exercise.estimatedDuration / 60).clamp(1, 999).round();
 
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: context.cardColor,
-        borderRadius: BorderRadius.circular(16.r),
-        border: Border.all(
-          color: AppTheme.goldColor.withValues(alpha: isDark ? 0.22 : 0.28),
-        ),
-      ),
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(16.r),
+    final metaParts = <String>[
+      if (muscleLabel.isNotEmpty) muscleLabel,
+      if (difficultyLabel.isNotEmpty) difficultyLabel,
+    ];
+
+    return Material(
+      color: t.surface,
+      borderRadius: BorderRadius.circular(14),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Container(
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: t.borderSubtle),
+          ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               AspectRatio(
                 aspectRatio: 16 / 10,
-                child: Stack(
-                  fit: StackFit.expand,
-                  children: [
-                    if (imageUrl.isNotEmpty)
-                      CachedNetworkImage(
-                        key: ValueKey(imageUrl),
-                        imageUrl: imageUrl,
-                        fit: BoxFit.cover,
-                        fadeInDuration: const Duration(milliseconds: 120),
-                        fadeOutDuration: Duration.zero,
-                        memCacheWidth: 360,
-                        memCacheHeight: 240,
-                        placeholder: (_, __) =>
-                            _ImagePlaceholder(isDark: isDark),
-                        errorWidget: (_, __, ___) =>
-                            _ImagePlaceholder(isDark: isDark),
-                      )
-                    else
-                      _ImagePlaceholder(isDark: isDark),
-                    const DecoratedBox(
-                      decoration: BoxDecoration(
-                        gradient: LinearGradient(
-                          begin: Alignment.topCenter,
-                          end: Alignment.bottomCenter,
-                          colors: [
-                            Colors.transparent,
-                            Color(0x8C000000),
-                          ],
-                        ),
-                      ),
-                    ),
-                    Positioned(
-                      top: 8.h,
-                      right: 8.w,
-                      child: _CircleIconButton(
-                        tooltip: exercise.isFavorite
-                            ? 'حذف از علاقه‌مندی‌ها'
-                            : 'افزودن به علاقه‌مندی‌ها',
-                        icon: exercise.isFavorite
-                            ? LucideIcons.bookmark
-                            : LucideIcons.bookmarkPlus,
-                        color: exercise.isFavorite
-                            ? AppTheme.goldColor
-                            : Colors.white,
-                        onTap: onFavorite,
-                      ),
-                    ),
-                    Positioned(
-                      top: 8.h,
-                      left: 8.w,
-                      child: Container(
-                        padding: EdgeInsets.symmetric(
-                          horizontal: 8.w,
-                          vertical: 4.h,
-                        ),
-                        decoration: BoxDecoration(
-                          color: difficultyColor(exercise.difficulty),
-                          borderRadius: BorderRadius.circular(10.r),
-                        ),
-                        child: Text(
-                          ExerciseDisplayLabels.difficultyLabel(
-                            exercise.difficulty,
-                          ),
-                          style: TextStyle(
-                            color: Colors.white,
-                            fontSize: 10.sp,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                      ),
-                    ),
-                    if (exercise.mainMuscle.isNotEmpty)
-                      Positioned(
-                        left: 8.w,
-                        right: 8.w,
-                        bottom: 8.h,
-                        child: Text(
-                          ExerciseDisplayLabels.muscle(exercise.mainMuscle),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          textAlign: TextAlign.center,
-                          style: TextStyle(
-                            color: Colors.white,
-                            fontSize: 11.sp,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                      ),
-                  ],
+                child: ClipRRect(
+                  borderRadius: const BorderRadius.vertical(
+                    top: Radius.circular(13),
+                  ),
+                  child: imageUrl.isNotEmpty
+                      ? CachedNetworkImage(
+                          key: ValueKey(imageUrl),
+                          imageUrl: imageUrl,
+                          fit: BoxFit.cover,
+                          fadeInDuration: const Duration(milliseconds: 120),
+                          fadeOutDuration: Duration.zero,
+                          memCacheWidth: 360,
+                          memCacheHeight: 240,
+                          placeholder: (_, __) => const _ImagePlaceholder(),
+                          errorWidget: (_, __, ___) =>
+                              const _ImagePlaceholder(),
+                        )
+                      : const _ImagePlaceholder(),
                 ),
               ),
-              Padding(
-                padding: EdgeInsets.fromLTRB(10.w, 8.h, 10.w, 10.h),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      exercise.name,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        color: context.textColor,
-                        fontSize: 14.sp,
-                        fontWeight: FontWeight.bold,
-                        height: 1.3,
-                      ),
-                    ),
-                    SizedBox(height: 6.h),
-                    Row(
-                      children: [
-                        Icon(
-                          LucideIcons.clock,
-                          size: 13.sp,
-                          color: context.textSecondary,
+              Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(10, 10, 10, 8),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        exercise.name,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: GymTypography.bodyStrong.copyWith(
+                          color: t.textPrimary,
                         ),
-                        SizedBox(width: 4.w),
+                      ),
+                      if (metaParts.isNotEmpty) ...[
+                        const SizedBox(height: 3),
                         Text(
-                          '${(exercise.estimatedDuration / 60).clamp(1, 999).round()} دقیقه',
-                          style: TextStyle(
-                            color: context.textSecondary,
-                            fontSize: 11.sp,
+                          metaParts.join(' • '),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: GymTypography.meta.copyWith(
+                            color: t.textSecondary,
                           ),
                         ),
-                        const Spacer(),
-                        _LikeButton(
-                          isLiked: exercise.isLikedByUser,
-                          likes: exercise.likes,
-                          onTap: onLike,
-                        ),
                       ],
-                    ),
-                  ],
+                      const Spacer(),
+                      Row(
+                        children: [
+                          Icon(
+                            LucideIcons.clock,
+                            size: 13,
+                            color: t.textTertiary,
+                          ),
+                          const SizedBox(width: 4),
+                          Text(
+                            GymNumbers.digits('$minutes دقیقه'),
+                            style: GymTypography.meta.copyWith(
+                              color: t.textSecondary,
+                            ),
+                          ),
+                          const Spacer(),
+                          _CardIconButton(
+                            tooltip: exercise.isFavorite
+                                ? 'حذف از علاقه‌مندی‌ها'
+                                : 'افزودن به علاقه‌مندی‌ها',
+                            icon: exercise.isFavorite
+                                ? LucideIcons.bookmark
+                                : LucideIcons.bookmarkPlus,
+                            color: exercise.isFavorite
+                                ? t.inkAccent
+                                : t.textSecondary,
+                            onTap: onFavorite,
+                          ),
+                          const SizedBox(width: 4),
+                          _LikeButton(
+                            isLiked: exercise.isLikedByUser,
+                            likes: exercise.likes,
+                            onTap: onLike,
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ],
@@ -198,36 +159,32 @@ class ExerciseCatalogCard extends StatelessWidget {
   }
 }
 
-class _CircleIconButton extends StatelessWidget {
-  const _CircleIconButton({
+class _CardIconButton extends StatelessWidget {
+  const _CardIconButton({
     required this.icon,
     required this.color,
     required this.onTap,
-    this.tooltip,
+    required this.tooltip,
   });
 
   final IconData icon;
   final Color color;
   final VoidCallback onTap;
-  final String? tooltip;
+  final String tooltip;
 
   @override
   Widget build(BuildContext context) {
-    final button = Material(
-      color: Colors.black.withValues(alpha: 0.45),
-      shape: const CircleBorder(),
+    return Tooltip(
+      message: tooltip,
       child: InkWell(
         onTap: onTap,
-        customBorder: const CircleBorder(),
+        borderRadius: BorderRadius.circular(8),
         child: Padding(
-          padding: EdgeInsets.all(7.w),
-          child: Icon(icon, color: color, size: 18.sp),
+          padding: const EdgeInsets.all(4),
+          child: Icon(icon, color: color, size: 15),
         ),
       ),
     );
-    final hint = tooltip;
-    if (hint == null || hint.isEmpty) return button;
-    return Tooltip(message: hint, child: button);
   }
 }
 
@@ -244,34 +201,28 @@ class _LikeButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final t = context.tokens;
+    final color = isLiked ? t.danger.fg : t.textSecondary;
+
     return Tooltip(
-      message: isLiked ? 'حذف لایک' : 'لایک',
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(8.r),
-          child: Padding(
-            padding: EdgeInsets.all(4.w),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(
-                  LucideIcons.heart,
-                  size: 16.sp,
-                  color: isLiked ? Colors.red : context.textSecondary,
-                ),
-                SizedBox(width: 4.w),
+      message: isLiked ? 'حذف پسند' : 'پسندیدن',
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(8),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(LucideIcons.heart, size: 15, color: color),
+              if (likes > 0) ...[
+                const SizedBox(width: 3),
                 Text(
-                  '$likes',
-                  style: TextStyle(
-                    color: isLiked ? Colors.red : context.textSecondary,
-                    fontSize: 12.sp,
-                    fontWeight: FontWeight.w600,
-                  ),
+                  GymNumbers.digits('$likes'),
+                  style: GymTypography.meta.copyWith(color: color),
                 ),
               ],
-            ),
+            ],
           ),
         ),
       ),
@@ -280,19 +231,18 @@ class _LikeButton extends StatelessWidget {
 }
 
 class _ImagePlaceholder extends StatelessWidget {
-  const _ImagePlaceholder({required this.isDark});
-
-  final bool isDark;
+  const _ImagePlaceholder();
 
   @override
   Widget build(BuildContext context) {
+    final t = context.tokens;
     return ColoredBox(
-      color: isDark ? Colors.grey[900]! : Colors.grey[200]!,
+      color: t.neutralFill,
       child: Center(
         child: Icon(
           LucideIcons.dumbbell,
-          color: AppTheme.goldColor.withValues(alpha: 0.35),
-          size: 40.sp,
+          color: t.textTertiary,
+          size: 32,
         ),
       ),
     );

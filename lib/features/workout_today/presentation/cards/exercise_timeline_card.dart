@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:gymaipro/design_system/theme/gym_spacing.dart';
-import 'package:gymaipro/design_system/theme/gym_theme_context.dart';
+import 'package:gymaipro/design_system/theme/gym_tokens.dart';
+import 'package:gymaipro/design_system/theme/gym_typography.dart';
 import 'package:gymaipro/features/product_experience/product_copy.dart';
 import 'package:gymaipro/features/product_experience/product_experience_formatter.dart';
 import 'package:gymaipro/features/workout_today/domain/workout_today_domain_model.dart';
@@ -14,18 +15,19 @@ class ExerciseTimelineCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (exercises.isEmpty) return const SizedBox.shrink();
+    final t = context.tokens;
 
     return CoachSpeechCard(
       title: ProductCopy.exerciseTimeline,
       child: Column(
         children: <Widget>[
           for (var i = 0; i < exercises.length; i++) ...<Widget>[
-            _ScrollableExerciseRow(exercise: exercises[i], index: i),
+            _ExerciseTimelineRow(exercise: exercises[i], index: i),
             if (i < exercises.length - 1)
               Divider(
-                height: 8,
-                thickness: 0.5,
-                color: context.gymBorderSubtle,
+                height: 16,
+                thickness: 1,
+                color: t.borderSubtle,
               ),
           ],
         ],
@@ -34,8 +36,8 @@ class ExerciseTimelineCard extends StatelessWidget {
   }
 }
 
-class _ScrollableExerciseRow extends StatelessWidget {
-  const _ScrollableExerciseRow({
+class _ExerciseTimelineRow extends StatelessWidget {
+  const _ExerciseTimelineRow({
     required this.exercise,
     required this.index,
   });
@@ -45,59 +47,48 @@ class _ScrollableExerciseRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final t = context.tokens;
     final name = ProductExperienceFormatter.displayExerciseName(
       name: exercise.name,
       primaryMuscle: exercise.primaryMuscle,
       orderIndex: index,
     );
     final meta = ProductExperienceFormatter.timelineSubtitle(exercise);
-    final textStyle = context.gymTextStyle(
-      fontSize: 11,
-      fontWeight: FontWeight.w500,
-      height: 1.2,
-      color: context.gymTextPrimary,
-    );
-    final metaStyle = context.gymTextStyle(
-      fontSize: 10,
-      fontWeight: FontWeight.w500,
-      height: 1.2,
-      color: context.gymTextSecondary,
-    );
 
-    return SizedBox(
-      height: 22,
-      child: Row(
-        children: <Widget>[
-          SizedBox(
-            width: 16,
-            child: Text(
-              '${index + 1}',
-              style: context.gymTextStyle(
-                fontSize: 11,
-                fontWeight: FontWeight.w800,
-                color: context.gymPrimary,
-              ),
-            ),
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: <Widget>[
+        SizedBox(
+          width: 24,
+          child: Text(
+            '${index + 1}',
+            style: GymTypography.metaStrong.copyWith(color: t.inkAccent),
           ),
-          GymSpacing.gapXs,
-          Expanded(
-            child: SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              physics: const BouncingScrollPhysics(),
-              child: Row(
-                children: <Widget>[
-                  Text(name, style: textStyle),
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 6),
-                    child: Text('·', style: metaStyle),
-                  ),
-                  Text(meta, style: metaStyle),
-                ],
+        ),
+        GymSpacing.gapXs,
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              Text(
+                name,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: GymTypography.bodyStrong.copyWith(color: t.textPrimary),
               ),
-            ),
+              if (meta.trim().isNotEmpty) ...<Widget>[
+                const SizedBox(height: 2),
+                Text(
+                  meta,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: GymTypography.meta.copyWith(color: t.textSecondary),
+                ),
+              ],
+            ],
           ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 }

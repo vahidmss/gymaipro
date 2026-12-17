@@ -1,8 +1,12 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_screenutil/flutter_screenutil.dart';
+import 'package:gymaipro/core/errors/gym_error_copy.dart';
+import 'package:gymaipro/design_system/components/gym_dialog.dart';
+import 'package:gymaipro/design_system/theme/gym_radius.dart';
+import 'package:gymaipro/design_system/theme/gym_spacing.dart';
+import 'package:gymaipro/design_system/theme/gym_tokens.dart';
+import 'package:gymaipro/design_system/theme/gym_typography.dart';
 import 'package:gymaipro/profile/models/picked_profile_image.dart';
-import 'package:gymaipro/theme/app_theme.dart';
 import 'package:image_cropper/image_cropper.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -15,31 +19,31 @@ class ProfileImageWidgets {
   }) {
     return Builder(
       builder: (context) {
-        return GestureDetector(
-          onTap: onTap,
-          child: Container(
-            padding: EdgeInsets.all(16.w),
-            decoration: BoxDecoration(
-              color: AppTheme.goldColor.withValues(alpha: 0.1),
-              borderRadius: BorderRadius.circular(12.r),
-              border: Border.all(
-                color: AppTheme.goldColor.withValues(alpha: 0.3),
+        final t = context.tokens;
+        return Material(
+          color: t.neutralFill,
+          borderRadius: GymRadius.radiusSm,
+          child: InkWell(
+            onTap: onTap,
+            borderRadius: GymRadius.radiusSm,
+            child: Container(
+              padding: const EdgeInsets.all(GymSpacing.lg),
+              decoration: BoxDecoration(
+                borderRadius: GymRadius.radiusSm,
+                border: Border.all(color: t.border),
               ),
-            ),
-            child: Column(
-              children: [
-                Icon(icon, color: AppTheme.goldColor, size: 32.sp),
-                const SizedBox(height: 8),
-                Text(
-                  title,
-                  style: TextStyle(
-                    fontFamily: AppTheme.fontFamily,
-                    color: context.textColor,
-                    fontWeight: FontWeight.w500,
-                    fontSize: 14.sp,
+              child: Column(
+                children: [
+                  Icon(icon, color: t.inkAccent, size: 28),
+                  const SizedBox(height: GymSpacing.sm),
+                  Text(
+                    title,
+                    style: GymTypography.bodyStrong.copyWith(
+                      color: t.textPrimary,
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         );
@@ -50,33 +54,23 @@ class ProfileImageWidgets {
   static Widget buildDefaultAvatar() {
     return Builder(
       builder: (context) {
+        final t = context.tokens;
         return Container(
-          width: 130.w,
-          height: 130.h,
+          width: 120,
+          height: 120,
           decoration: BoxDecoration(
-            color: AppTheme.goldColor.withValues(alpha: 0.1),
+            color: t.neutralFill,
             shape: BoxShape.circle,
-            border: Border.all(
-              color: AppTheme.goldColor.withValues(alpha: 0.3),
-              width: 2,
-            ),
+            border: Border.all(color: t.border, width: 1.5),
           ),
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Icon(
-                LucideIcons.user,
-                size: 48.sp,
-                color: AppTheme.goldColor.withValues(alpha: 0.6),
-              ),
-              const SizedBox(height: 8),
+              Icon(LucideIcons.user, size: 42, color: t.textSecondary),
+              const SizedBox(height: GymSpacing.xs),
               Text(
                 'تصویر پروفایل',
-                style: TextStyle(
-                  fontFamily: AppTheme.fontFamily,
-                  color: AppTheme.goldColor.withValues(alpha: 0.6),
-                  fontSize: 12.sp,
-                ),
+                style: GymTypography.meta.copyWith(color: t.textSecondary),
               ),
             ],
           ),
@@ -118,22 +112,21 @@ class ProfileImageWidgets {
       );
     } catch (e) {
       if (context.mounted) {
+        final t = context.tokens;
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
-              'خطا در انتخاب تصویر: $e',
-              style: TextStyle(
-                fontFamily: AppTheme.fontFamily,
-                color: context.textColor,
+              GymErrorCopy.from(
+                e,
+                fallback: 'انتخاب تصویر انجام نشد؛ دوباره تلاش کنید.',
               ),
+              style: GymTypography.meta.copyWith(color: t.danger.fg),
             ),
-            backgroundColor: context.cardColor,
+            backgroundColor: t.danger.bg,
             behavior: SnackBarBehavior.floating,
             shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(12.r),
-              side: BorderSide(
-                color: AppTheme.errorColor.withValues(alpha: 0.3),
-              ),
+              borderRadius: GymRadius.radiusSm,
+              side: BorderSide(color: t.danger.border),
             ),
           ),
         );
@@ -145,6 +138,7 @@ class ProfileImageWidgets {
     String imagePath,
     BuildContext context,
   ) async {
+    final t = context.tokens;
     try {
       return await ImageCropper().cropImage(
         sourcePath: imagePath,
@@ -153,12 +147,12 @@ class ProfileImageWidgets {
         uiSettings: [
           AndroidUiSettings(
             toolbarTitle: 'برش تصویر پروفایل',
-            toolbarColor: const Color(0xFF000000),
-            toolbarWidgetColor: const Color(0xFFFFFFFF),
-            backgroundColor: const Color(0xFF000000),
-            activeControlsWidgetColor: const Color(0xFFD4AF37),
-            cropFrameColor: const Color(0xFFD4AF37),
-            dimmedLayerColor: const Color(0xFF000000).withValues(alpha: 0.1),
+            toolbarColor: t.bgDeep,
+            toolbarWidgetColor: t.textPrimary,
+            backgroundColor: t.bgDeep,
+            activeControlsWidgetColor: t.accent,
+            cropFrameColor: t.accent,
+            dimmedLayerColor: Colors.black.withValues(alpha: 0.45),
             cropStyle: CropStyle.circle,
             cropFrameStrokeWidth: 2,
             showCropGrid: false,
@@ -198,19 +192,17 @@ class ProfileImageWidgets {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
-              'خطا در برش تصویر: $e',
-              style: TextStyle(
-                fontFamily: AppTheme.fontFamily,
-                color: context.textColor,
+              GymErrorCopy.from(
+                e,
+                fallback: 'برش تصویر انجام نشد؛ دوباره تلاش کنید.',
               ),
+              style: GymTypography.meta.copyWith(color: t.danger.fg),
             ),
-            backgroundColor: context.cardColor,
+            backgroundColor: t.danger.bg,
             behavior: SnackBarBehavior.floating,
             shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(12.r),
-              side: BorderSide(
-                color: AppTheme.errorColor.withValues(alpha: 0.3),
-              ),
+              borderRadius: GymRadius.radiusSm,
+              side: BorderSide(color: t.danger.border),
             ),
           ),
         );
@@ -225,85 +217,88 @@ class ProfileImageWidgets {
     VoidCallback onRemoveImage,
     bool hasImage,
   ) {
+    final t = context.tokens;
     showModalBottomSheet<void>(
       context: context,
-      backgroundColor: context.cardColor,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20.r)),
+      backgroundColor: t.surface,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(GymRadius.xl)),
       ),
-      builder: (BuildContext context) {
-        return Container(
-          padding: EdgeInsets.all(20.w),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Container(
-                width: 40.w,
-                height: 4.h,
-                decoration: BoxDecoration(
-                  color: context.textSecondary.withValues(alpha: 0.3),
-                  borderRadius: BorderRadius.circular(2.r),
+      builder: (BuildContext sheetContext) {
+        final st = sheetContext.tokens;
+        return SafeArea(
+          top: false,
+          child: Padding(
+            padding: const EdgeInsets.all(GymSpacing.xl),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  width: 36,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: st.border,
+                    borderRadius: GymRadius.pill,
+                  ),
                 ),
-              ),
-              const SizedBox(height: 20),
-              Text(
-                'انتخاب تصویر پروفایل',
-                style: TextStyle(
-                  fontFamily: AppTheme.fontFamily,
-                  color: context.textColor,
-                  fontSize: 18.sp,
-                  fontWeight: FontWeight.bold,
+                const SizedBox(height: GymSpacing.xl),
+                Text(
+                  'انتخاب تصویر پروفایل',
+                  style: GymTypography.heading.copyWith(color: st.textPrimary),
                 ),
-              ),
-              const SizedBox(height: 20),
-              Row(
-                children: [
-                  if (!kIsWeb)
+                const SizedBox(height: GymSpacing.xl),
+                Row(
+                  children: [
+                    if (!kIsWeb)
+                      Expanded(
+                        child: buildImageOption(
+                          icon: LucideIcons.camera,
+                          title: 'دوربین',
+                          onTap: () => onSourceSelected(ImageSource.camera),
+                        ),
+                      ),
+                    if (!kIsWeb) const SizedBox(width: GymSpacing.md),
                     Expanded(
                       child: buildImageOption(
-                        icon: LucideIcons.camera,
-                        title: 'دوربین',
-                        onTap: () => onSourceSelected(ImageSource.camera),
+                        icon: LucideIcons.image,
+                        title: kIsWeb ? 'انتخاب فایل' : 'گالری',
+                        onTap: () => onSourceSelected(ImageSource.gallery),
                       ),
                     ),
-                  if (!kIsWeb) const SizedBox(width: 12),
-                  Expanded(
-                    child: buildImageOption(
-                      icon: LucideIcons.image,
-                      title: kIsWeb ? 'انتخاب فایل' : 'گالری',
-                      onTap: () => onSourceSelected(ImageSource.gallery),
+                  ],
+                ),
+                if (hasImage) ...[
+                  const SizedBox(height: GymSpacing.md),
+                  SizedBox(
+                    width: double.infinity,
+                    height: 48,
+                    child: OutlinedButton.icon(
+                      onPressed: onRemoveImage,
+                      style: OutlinedButton.styleFrom(
+                        backgroundColor: st.danger.bg,
+                        foregroundColor: st.danger.fg,
+                        side: BorderSide(color: st.danger.border),
+                        shape: const RoundedRectangleBorder(
+                          borderRadius: GymRadius.radiusSm,
+                        ),
+                      ),
+                      icon: Icon(
+                        LucideIcons.trash2,
+                        size: 18,
+                        color: st.danger.fg,
+                      ),
+                      label: Text(
+                        'حذف تصویر',
+                        style: GymTypography.control.copyWith(
+                          color: st.danger.fg,
+                        ),
+                      ),
                     ),
                   ),
                 ],
-              ),
-              if (hasImage) ...[
-                const SizedBox(height: 12),
-                SizedBox(
-                  width: double.infinity,
-                  child: ElevatedButton.icon(
-                    onPressed: onRemoveImage,
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: AppTheme.errorColor,
-                      foregroundColor: Colors.white,
-                      padding: EdgeInsets.symmetric(vertical: 12.h),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12.r),
-                      ),
-                    ),
-                    icon: const Icon(LucideIcons.trash2),
-                    label: Text(
-                      'حذف تصویر',
-                      style: TextStyle(
-                        fontFamily: AppTheme.fontFamily,
-                        fontWeight: FontWeight.bold,
-                        fontSize: 14.sp,
-                      ),
-                    ),
-                  ),
-                ),
+                const SizedBox(height: GymSpacing.sm),
               ],
-              const SizedBox(height: 20),
-            ],
+            ),
           ),
         );
       },
@@ -315,75 +310,20 @@ class ProfileImageWidgets {
     VoidCallback onConfirmRemove,
   ) {
     Navigator.pop(context);
+    final t = context.tokens;
 
-    showDialog<void>(
+    GymDialog.show<void>(
       context: context,
       barrierDismissible: false,
-      builder: (BuildContext dialogContext) {
-        final isDark = Theme.of(dialogContext).brightness == Brightness.dark;
-        return AlertDialog(
-          backgroundColor: context.cardColor,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(20.r),
-            side: BorderSide(
-              color: AppTheme.goldColor.withValues(
-                alpha: isDark ? 0.3 : 0.5,
-              ),
-              width: 1.5,
-            ),
-          ),
-          title: Text(
-            'حذف تصویر پروفایل',
-            style: TextStyle(
-              fontFamily: AppTheme.fontFamily,
-              color: context.textColor,
-              fontSize: 18.sp,
-              fontWeight: FontWeight.bold,
-            ),
-          ),
-          content: Text(
-            'آیا مطمئن هستید که می‌خواهید تصویر پروفایل را حذف کنید؟',
-            style: TextStyle(
-              fontFamily: AppTheme.fontFamily,
-              color: context.textSecondary,
-              fontSize: 14.sp,
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(dialogContext),
-              child: Text(
-                'انصراف',
-                style: TextStyle(
-                  fontFamily: AppTheme.fontFamily,
-                  color: context.textSecondary,
-                  fontSize: 14.sp,
-                ),
-              ),
-            ),
-            ElevatedButton(
-              onPressed: () {
-                Navigator.pop(dialogContext);
-                onConfirmRemove();
-              },
-              style: ElevatedButton.styleFrom(
-                backgroundColor: AppTheme.errorColor,
-                foregroundColor: Colors.white,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12.r),
-                ),
-              ),
-              child: Text(
-                'حذف',
-                style: TextStyle(
-                  fontFamily: AppTheme.fontFamily,
-                  fontWeight: FontWeight.bold,
-                  fontSize: 14.sp,
-                ),
-              ),
-            ),
-          ],
-        );
+      title: 'حذف تصویر پروفایل',
+      message: 'آیا مطمئن هستید که می‌خواهید تصویر پروفایل را حذف کنید؟',
+      icon: LucideIcons.trash2,
+      accentColor: t.danger.fg,
+      cancelLabel: 'انصراف',
+      primaryLabel: 'حذف',
+      onPrimary: () {
+        Navigator.of(context, rootNavigator: true).maybePop();
+        onConfirmRemove();
       },
     );
   }

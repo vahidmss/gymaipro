@@ -2,11 +2,12 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
+import 'package:gymaipro/design_system/theme/gym_tokens.dart';
+import 'package:gymaipro/design_system/theme/gym_typography.dart';
 import 'package:gymaipro/profile/models/user_profile.dart';
 import 'package:gymaipro/theme/app_theme.dart';
 import 'package:gymaipro/trainer_ranking/screens/trainer_detail_screen.dart';
 import 'package:gymaipro/trainer_ranking/services/trainer_ranking_service.dart';
-import 'package:gymaipro/trainer_ranking/utils/format_utils.dart';
 import 'package:gymaipro/trainer_ranking/widgets/shimmer.dart';
 import 'package:gymaipro/trainer_ranking/widgets/trainer_card_widget.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -217,19 +218,6 @@ class _TrainerRankingScreenState extends State<TrainerRankingScreen> {
     _recomputeVisible();
   }
 
-  String get _sortHint {
-    switch (_sort) {
-      case _TrainerSort.recommended:
-        return 'مرتب‌سازی: پیشنهادی';
-      case _TrainerSort.students:
-        return 'مرتب‌سازی: بیشترین شاگرد';
-      case _TrainerSort.reviews:
-        return 'مرتب‌سازی: بیشترین نظر';
-      case _TrainerSort.score:
-        return 'مرتب‌سازی: امتیاز کیفیت';
-    }
-  }
-
   bool get _hasActiveFilters =>
       _onlineOnly || (_specialty != null && _specialty!.isNotEmpty);
 
@@ -269,7 +257,7 @@ class _TrainerRankingScreenState extends State<TrainerRankingScreen> {
             onPressed: _toggleSearch,
             icon: Icon(
               _isSearching ? LucideIcons.x : LucideIcons.search,
-              color: AppTheme.goldColor,
+              color: context.tokens.inkAccent,
               size: 20.sp,
             ),
           ),
@@ -277,17 +265,6 @@ class _TrainerRankingScreenState extends State<TrainerRankingScreen> {
       ),
       body: Column(
         children: [
-          if (!_isLoading && _trainers.isNotEmpty)
-            Padding(
-              padding: EdgeInsets.fromLTRB(16.w, 0, 16.w, 6.h),
-              child: _IntroBanner(
-                total: _trainers.length,
-                showing: _visible.length,
-                hint: _sortHint,
-                filtered: _hasActiveFilters ||
-                    _searchController.text.trim().isNotEmpty,
-              ),
-            ),
           if (!_isLoading && _trainers.isNotEmpty) ...[
             _SortChips(selected: _sort, onSelect: _setSort),
             SizedBox(height: 6.h),
@@ -312,6 +289,10 @@ class _TrainerRankingScreenState extends State<TrainerRankingScreen> {
                   if (_isSearching)
                     SliverToBoxAdapter(
                       child: _SearchField(controller: _searchController),
+                    )
+                  else
+                    const SliverToBoxAdapter(
+                      child: _TrainerDiscoveryHero(),
                     ),
                   if (_isLoading)
                     SliverPadding(
@@ -393,71 +374,6 @@ class _TrainerRankingScreenState extends State<TrainerRankingScreen> {
                     ),
                 ],
               ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _IntroBanner extends StatelessWidget {
-  const _IntroBanner({
-    required this.total,
-    required this.showing,
-    required this.hint,
-    required this.filtered,
-  });
-
-  final int total;
-  final int showing;
-  final String hint;
-  final bool filtered;
-
-  @override
-  Widget build(BuildContext context) {
-    final countText = filtered
-        ? '${FormatUtils.toPersianDigits('$showing')} از ${FormatUtils.toPersianDigits('$total')} مربی'
-        : '${FormatUtils.toPersianDigits('$total')} مربی';
-
-    return Container(
-      width: double.infinity,
-      padding: EdgeInsets.symmetric(horizontal: 12.w, vertical: 10.h),
-      decoration: BoxDecoration(
-        color: AppTheme.goldColor.withValues(alpha: 0.1),
-        borderRadius: BorderRadius.circular(12.r),
-        border: Border.all(
-          color: AppTheme.goldColor.withValues(alpha: 0.35),
-        ),
-      ),
-      child: Row(
-        textDirection: TextDirection.rtl,
-        children: [
-          Icon(LucideIcons.users, color: AppTheme.goldColor, size: 20.sp),
-          SizedBox(width: 8.w),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'انتخاب مربی',
-                  style: TextStyle(
-                    fontFamily: AppTheme.fontFamily,
-                    fontWeight: FontWeight.w800,
-                    fontSize: 14.sp,
-                    color: context.textColor,
-                  ),
-                ),
-                SizedBox(height: 2.h),
-                Text(
-                  '$countText · $hint',
-                  style: TextStyle(
-                    fontFamily: AppTheme.fontFamily,
-                    fontSize: 11.sp,
-                    color: context.textSecondary,
-                  ),
-                ),
-              ],
             ),
           ),
         ],
@@ -777,12 +693,130 @@ class _EmptyState extends StatelessWidget {
                 style: TextStyle(
                   fontFamily: AppTheme.fontFamily,
                   fontWeight: FontWeight.w700,
-                  color: AppTheme.goldColor,
+                  color: context.tokens.inkAccent,
                 ),
               ),
             ),
           ],
         ],
+      ),
+    );
+  }
+}
+
+class _TrainerDiscoveryHero extends StatelessWidget {
+  const _TrainerDiscoveryHero();
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+
+    return Padding(
+      padding: EdgeInsets.fromLTRB(16.w, 8.h, 16.w, 12.h),
+      child: Container(
+        height: 152,
+        decoration: BoxDecoration(
+          color: const Color(0xFF0A0B0E),
+          borderRadius: BorderRadius.circular(18),
+          border: Border.all(
+            color: t.isDark
+                ? const Color(0x4DF2B738)
+                : const Color(0x59C79221),
+          ),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: t.isDark ? 0.34 : 0.14),
+              blurRadius: 18,
+              offset: const Offset(0, 6),
+            ),
+          ],
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            Image.asset(
+              'images/trainers_hero_v2.jpg',
+              fit: BoxFit.cover,
+              alignment: Alignment.centerLeft,
+              filterQuality: FilterQuality.high,
+              errorBuilder: (_, _, _) =>
+                  const ColoredBox(color: Color(0xFF0A0B0E)),
+            ),
+            const IgnorePointer(
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.centerRight,
+                    end: Alignment.centerLeft,
+                    colors: [
+                      Color(0xFA0A0B0E),
+                      Color(0xEB0A0B0E),
+                      Color(0x4D0A0B0E),
+                      Color(0x000A0B0E),
+                    ],
+                    stops: [0.0, 0.44, 0.68, 0.85],
+                  ),
+                ),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 16, 18, 16),
+              child: Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: FractionallySizedBox(
+                  widthFactor: 0.62,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        textDirection: TextDirection.rtl,
+                        children: [
+                          const Icon(
+                            LucideIcons.award,
+                            size: 14,
+                            color: Color(0xFFF5C249),
+                          ),
+                          const SizedBox(width: 5),
+                          Text(
+                            'مربیان تأییدشده جیم‌آی',
+                            style: GymTypography.metaStrong.copyWith(
+                              fontSize: 11.5,
+                              color: const Color(0xFFF5C249),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 6),
+                      Text(
+                        'مربی اختصاصی خود را پیدا کنید',
+                        style: GymTypography.heading.copyWith(
+                          fontSize: 18,
+                          height: 1.25,
+                          color: const Color(0xFFF5F4EF),
+                        ),
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      const SizedBox(height: 5),
+                      Text(
+                        'برنامه تمرینی، رژیم و پیگیری مستقیم با مربیان تخصصی',
+                        style: GymTypography.meta.copyWith(
+                          fontSize: 12,
+                          color: const Color(0xFFC9C7BE),
+                        ),
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

@@ -1857,8 +1857,8 @@ class _ExerciseDetailScreenState extends State<ExerciseDetailScreen>
                           style: TextStyle(
                             color: context.textColor,
                             fontSize: 15.sp,
-                            height: 1.7.h,
-                            letterSpacing: 0.2,
+                            height: 1.65,
+                            fontFamily: AppTheme.fontFamily,
                           ),
                         ),
                       ),

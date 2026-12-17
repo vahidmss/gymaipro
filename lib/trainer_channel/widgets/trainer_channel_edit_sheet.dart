@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
+import 'package:gymaipro/design_system/theme/gym_tokens.dart';
 import 'package:gymaipro/theme/app_theme.dart';
 import 'package:gymaipro/trainer_channel/constants/trainer_channel_constants.dart';
 import 'package:gymaipro/trainer_channel/models/trainer_channel_post.dart';
@@ -66,8 +67,8 @@ Future<String?> showTrainerChannelEditSheet({
                 textAlign: TextAlign.right,
                 style: TextStyle(
                   fontFamily: AppTheme.fontFamily,
-                  fontSize: 12.sp,
-                  color: AppTheme.lightTextSecondary,
+                  fontSize: 13,
+                  color: context.tokens.textSecondary,
                 ),
               ),
             ],

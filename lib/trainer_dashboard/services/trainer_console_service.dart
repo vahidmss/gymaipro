@@ -190,6 +190,29 @@ class TrainerConsoleService {
     return TrainerProgramTemplateModel.fromJson(_asMap(res.data));
   }
 
+  Future<TrainerProgramTemplateModel> updateTemplate({
+    required String templateId,
+    String? title,
+    String? description,
+    String? goalTag,
+    String? levelTag,
+    int? durationWeeks,
+    Map<String, dynamic>? payload,
+  }) async {
+    final res = await _dio.patch<Object?>(
+      '/trainers/console/templates/$templateId',
+      data: <String, dynamic>{
+        if (title != null) 'title': title.trim(),
+        if (description != null) 'description': description.trim(),
+        if (goalTag != null) 'goalTag': goalTag.trim(),
+        if (levelTag != null) 'levelTag': levelTag.trim(),
+        if (durationWeeks != null) 'durationWeeks': durationWeeks,
+        if (payload != null) 'payload': payload,
+      },
+    );
+    return TrainerProgramTemplateModel.fromJson(_asMap(res.data));
+  }
+
   Future<void> deleteTemplate(String templateId) async {
     await _dio.delete<Object?>('/trainers/console/templates/$templateId');
   }
@@ -198,6 +221,7 @@ class TrainerConsoleService {
     required String templateId,
     required String athleteId,
     String? customTitle,
+    String? subscriptionId,
   }) async {
     final res = await _dio.post<Object?>(
       '/trainers/console/templates/$templateId/assign',
@@ -205,6 +229,8 @@ class TrainerConsoleService {
         'athleteId': athleteId,
         if (customTitle != null && customTitle.trim().isNotEmpty)
           'customTitle': customTitle.trim(),
+        if (subscriptionId != null && subscriptionId.trim().isNotEmpty)
+          'subscriptionId': subscriptionId.trim(),
       },
     );
     return _asMap(res.data);

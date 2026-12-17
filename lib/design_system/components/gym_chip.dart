@@ -1,13 +1,14 @@
 import 'package:flutter/material.dart';
-import 'package:gymaipro/design_system/theme/gym_theme_context.dart';
 import 'package:gymaipro/design_system/theme/gym_radius.dart';
 import 'package:gymaipro/design_system/theme/gym_spacing.dart';
+import 'package:gymaipro/design_system/theme/gym_tokens.dart';
+import 'package:gymaipro/design_system/theme/gym_typography.dart';
 
 enum GymChipVariant { filled, outline, ghost }
 
-/// Selectable or action chip.
+/// Selectable or action chip using [GymTokens].
 class GymChip extends StatelessWidget {
-  const GymChip({
+  const new({
     required this.label,
     this.onTap,
     this.selected = false,
@@ -24,24 +25,24 @@ class GymChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final primary = context.gymPrimary;
+    final t = context.tokens;
     final background = selected
-        ? primary.withValues(alpha: 0.14)
+        ? t.accentSoft
         : switch (variant) {
-            GymChipVariant.filled => context.gymCard,
-            GymChipVariant.outline => Colors.transparent,
+            GymChipVariant.filled => t.neutralFill,
+            GymChipVariant.outline => t.surface,
             GymChipVariant.ghost => Colors.transparent,
           };
 
     final borderColor = selected
-        ? primary
+        ? t.accentBorder
         : switch (variant) {
-            GymChipVariant.filled => context.gymBorderSubtle,
-            GymChipVariant.outline => context.gymBorder,
+            GymChipVariant.filled => t.borderSubtle,
+            GymChipVariant.outline => t.border,
             GymChipVariant.ghost => Colors.transparent,
           };
 
-    final textColor = selected ? primary : context.gymTextSecondary;
+    final textColor = selected ? t.inkAccent : t.textSecondary;
 
     return Material(
       color: background,
@@ -49,31 +50,31 @@ class GymChip extends StatelessWidget {
       child: InkWell(
         onTap: onTap,
         borderRadius: GymRadius.pill,
-        child: Container(
-          padding: const EdgeInsets.symmetric(
-            horizontal: GymSpacing.lg,
-            vertical: GymSpacing.sm,
-          ),
+        child: DecoratedBox(
           decoration: BoxDecoration(
             borderRadius: GymRadius.pill,
-            border: Border.all(color: borderColor),
+            border: borderColor == Colors.transparent
+                ? null
+                : Border.all(color: borderColor),
           ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: <Widget>[
-              if (icon != null) ...<Widget>[
-                Icon(icon, size: 14, color: textColor),
-                const SizedBox(width: GymSpacing.xs),
-              ],
-              Text(
-                label,
-                style: context.gymTextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w600,
-                  color: textColor,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(
+              horizontal: GymSpacing.lg,
+              vertical: GymSpacing.sm,
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: <Widget>[
+                if (icon != null) ...<Widget>[
+                  Icon(icon, size: 15, color: textColor),
+                  const SizedBox(width: GymSpacing.xs),
+                ],
+                Text(
+                  label,
+                  style: GymTypography.metaStrong.copyWith(color: textColor),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),

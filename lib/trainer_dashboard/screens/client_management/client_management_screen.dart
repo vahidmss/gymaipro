@@ -18,9 +18,13 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 class ClientManagementScreen extends StatefulWidget {
   const ClientManagementScreen({
     super.key,
+    this.initialSegment,
+    this.segmentNonce = 0,
     this.onDataChanged,
   });
 
+  final String? initialSegment;
+  final int segmentNonce;
   final VoidCallback? onDataChanged;
 
   @override
@@ -32,13 +36,27 @@ class _ClientManagementScreenState extends State<ClientManagementScreen> {
   Timer? _debounce;
   bool _loading = true;
   String? _error;
-  String _segment = 'all';
+  late String _segment;
   TrainerClientRosterResponse? _roster;
 
   @override
   void initState() {
     super.initState();
+    _segment = widget.initialSegment ?? 'all';
     _load();
+  }
+
+  @override
+  void didUpdateWidget(covariant ClientManagementScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.initialSegment != null &&
+        (widget.initialSegment != oldWidget.initialSegment ||
+            widget.segmentNonce != oldWidget.segmentNonce)) {
+      if (_segment != widget.initialSegment) {
+        SafeSetState.call(this, () => _segment = widget.initialSegment!);
+        _load();
+      }
+    }
   }
 
   @override
@@ -71,6 +89,7 @@ class _ClientManagementScreenState extends State<ClientManagementScreen> {
   }
 
   void _onSearchChanged(String _) {
+    SafeSetState.call(this, () {});
     _debounce?.cancel();
     _debounce = Timer(const Duration(milliseconds: 300), _load);
   }
@@ -101,14 +120,64 @@ class _ClientManagementScreenState extends State<ClientManagementScreen> {
     );
   }
 
-  void _openBuilder(TrainerAthleteBrief athlete, {required bool isDiet}) {
-    Navigator.of(context).pushNamed(
-      isDiet ? '/meal-plan-builder' : '/workout-program-builder',
-      arguments: <String, dynamic>{
-        'targetUserId': athlete.id,
-        'targetUserName': athlete.displayName,
-      },
+  void _openBuilder(TrainerClientRosterItem item, {required bool isDiet}) {
+    Navigator.of(context)
+        .pushNamed(
+          isDiet ? '/meal-plan-builder' : '/workout-program-builder',
+          arguments: <String, dynamic>{
+            'targetUserId': item.athlete.id,
+            'targetUserName': item.athlete.displayName,
+            if (item.activeSubscription != null)
+              'subscriptionId': item.activeSubscription!.id,
+          },
+        )
+        .then((_) {
+          _load();
+          widget.onDataChanged?.call();
+        });
+  }
+
+  Future<void> _confirmAndUpdateStatus(
+    TrainerClientRosterItem item, {
+    required String nextStatus,
+    required String title,
+    required String message,
+    required String confirmLabel,
+    required String successMessage,
+  }) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(
+          title,
+          style: const TextStyle(
+            fontFamily: AppTheme.fontFamily,
+            fontSize: 15,
+            fontWeight: FontWeight.w800,
+          ),
+        ),
+        content: Text(
+          message,
+          style: const TextStyle(
+            fontFamily: AppTheme.fontFamily,
+            fontSize: 13,
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('انصراف'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            style: TextButton.styleFrom(foregroundColor: AppTheme.errorColor),
+            child: Text(confirmLabel),
+          ),
+        ],
+      ),
     );
+    if (confirmed != true || !mounted) return;
+    await _updateRelationStatus(item, nextStatus, successMessage);
   }
 
   Future<void> _updateRelationStatus(
@@ -320,6 +389,12 @@ class _ClientManagementScreenState extends State<ClientManagementScreen> {
                 count: counts['ended'] ?? 0,
                 tone: TrainerTone.neutral,
               ),
+              TrainerFilterOption(
+                value: 'blocked',
+                label: 'مسدودشده',
+                count: counts['blocked'] ?? 0,
+                tone: TrainerTone.danger,
+              ),
             ],
           ),
           const SizedBox(height: 16),
@@ -349,24 +424,37 @@ class _ClientManagementScreenState extends State<ClientManagementScreen> {
                 item: item,
                 onOpen360: () => _openClient360(item),
                 onChat: () => _openChat(item.athlete),
-                onWorkout: () => _openBuilder(item.athlete, isDiet: false),
-                onMeal: () => _openBuilder(item.athlete, isDiet: true),
+                onWorkout: () => _openBuilder(item, isDiet: false),
+                onMeal: () => _openBuilder(item, isDiet: true),
                 onAccept: () => _respondPending(item, accept: true),
                 onReject: () => _respondPending(item, accept: false),
-                onEndRelation: () => _updateRelationStatus(
+                onEndRelation: () => _confirmAndUpdateStatus(
                   item,
-                  'ended',
-                  'همکاری با شاگرد پایان یافت',
+                  nextStatus: 'ended',
+                  title: 'پایان همکاری با شاگرد',
+                  message:
+                      'آیا مطمئن هستید می‌خواهید همکاری با «${item.athlete.displayName}» را پایان دهید؟',
+                  confirmLabel: 'پایان همکاری',
+                  successMessage: 'همکاری با شاگرد پایان یافت',
                 ),
                 onReactivate: () => _updateRelationStatus(
                   item,
                   'active',
                   'همکاری مجدداً فعال شد',
                 ),
-                onBlock: () => _updateRelationStatus(
+                onBlock: () => _confirmAndUpdateStatus(
                   item,
-                  'blocked',
-                  'شاگرد مسدود شد',
+                  nextStatus: 'blocked',
+                  title: 'مسدودسازی شاگرد',
+                  message:
+                      'آیا از مسدود کردن «${item.athlete.displayName}» اطمینان دارید؟ می‌توانید بعداً از بخش مسدودشده رفع مسدودیت کنید.',
+                  confirmLabel: 'مسدودسازی',
+                  successMessage: 'شاگرد مسدود شد',
+                ),
+                onUnblock: () => _updateRelationStatus(
+                  item,
+                  'active',
+                  'رفع مسدودیت انجام شد و شاگرد فعال شد',
                 ),
               ),
               const SizedBox(height: 10),
@@ -408,6 +496,7 @@ class _ClientRosterCard extends StatelessWidget {
     required this.onEndRelation,
     required this.onReactivate,
     required this.onBlock,
+    required this.onUnblock,
   });
 
   final TrainerClientRosterItem item;
@@ -420,6 +509,7 @@ class _ClientRosterCard extends StatelessWidget {
   final VoidCallback onEndRelation;
   final VoidCallback onReactivate;
   final VoidCallback onBlock;
+  final VoidCallback onUnblock;
 
   @override
   Widget build(BuildContext context) {
@@ -439,6 +529,7 @@ class _ClientRosterCard extends StatelessWidget {
       'pending' => ('در انتظار تأیید', TrainerTone.info),
       'ended' => ('پایان‌یافته', TrainerTone.neutral),
       'rejected' => ('ردشده', TrainerTone.danger),
+      'blocked' => ('مسدودشده', TrainerTone.danger),
       _ => (item.status, TrainerTone.neutral),
     };
 
@@ -526,6 +617,8 @@ class _ClientRosterCard extends StatelessWidget {
                       onReactivate();
                     case 'block':
                       onBlock();
+                    case 'unblock':
+                      onUnblock();
                   }
                 },
                 itemBuilder: (_) => [
@@ -539,15 +632,21 @@ class _ClientRosterCard extends StatelessWidget {
                       value: 'end',
                       child: Text('پایان همکاری'),
                     ),
-                  if (item.status == 'ended')
+                  if (item.status == 'ended' || item.status == 'rejected')
                     const PopupMenuItem(
                       value: 'reactivate',
                       child: Text('فعال‌سازی مجدد'),
                     ),
-                  const PopupMenuItem(
-                    value: 'block',
-                    child: Text('مسدودسازی'),
-                  ),
+                  if (item.status == 'blocked')
+                    const PopupMenuItem(
+                      value: 'unblock',
+                      child: Text('رفع مسدودیت'),
+                    )
+                  else
+                    const PopupMenuItem(
+                      value: 'block',
+                      child: Text('مسدودسازی'),
+                    ),
                 ],
               ),
             ],
@@ -781,8 +880,10 @@ class _AddStudentSheetState extends State<_AddStudentSheet> {
   final TextEditingController _queryCtrl = TextEditingController();
   Timer? _debounce;
   bool _searching = false;
+  String? _searchError;
   String? _addingId;
   List<Map<String, dynamic>> _results = <Map<String, dynamic>>[];
+  Map<String, String> _relationStatuses = <String, String>{};
 
   @override
   void dispose() {
@@ -791,25 +892,56 @@ class _AddStudentSheetState extends State<_AddStudentSheet> {
     super.dispose();
   }
 
+  Future<void> _runSearch(String q) async {
+    SafeSetState.call(this, () {
+      _searching = true;
+      _searchError = null;
+    });
+    try {
+      final found = await UserSearchService().searchAthletes(q);
+      final trainerId = GymBackend.instance.client.auth.currentUser?.id;
+      final statuses = <String, String>{};
+      if (trainerId != null && found.isNotEmpty) {
+        await Future.wait(
+          found.map((ath) async {
+            final cid = (ath['id'] as String?) ?? '';
+            if (cid.isEmpty) return;
+            final rel = await UserSearchService().getAnyRelationship(
+              trainerId: trainerId,
+              clientId: cid,
+            );
+            final st = (rel?['status'] as String?)?.toLowerCase();
+            if (st != null && st.isNotEmpty) {
+              statuses[cid] = st;
+            }
+          }),
+        );
+      }
+      SafeSetState.call(this, () {
+        _results = found;
+        _relationStatuses = statuses;
+        _searching = false;
+      });
+    } catch (e) {
+      SafeSetState.call(this, () {
+        _searching = false;
+        _searchError = 'خطا در جستجوی ورزشکاران. لطفاً دوباره تلاش کنید.';
+      });
+    }
+  }
+
   void _onQueryChanged(String value) {
     _debounce?.cancel();
     final q = value.trim();
     if (q.length < 2) {
-      SafeSetState.call(this, () => _results = <Map<String, dynamic>>[]);
+      SafeSetState.call(this, () {
+        _results = <Map<String, dynamic>>[];
+        _relationStatuses = <String, String>{};
+        _searchError = null;
+      });
       return;
     }
-    _debounce = Timer(const Duration(milliseconds: 300), () async {
-      SafeSetState.call(this, () => _searching = true);
-      try {
-        final found = await UserSearchService().searchAthletes(q);
-        SafeSetState.call(this, () {
-          _results = found;
-          _searching = false;
-        });
-      } catch (_) {
-        SafeSetState.call(this, () => _searching = false);
-      }
-    });
+    _debounce = Timer(const Duration(milliseconds: 300), () => _runSearch(q));
   }
 
   Future<void> _addAthlete(Map<String, dynamic> athlete) async {
@@ -855,7 +987,7 @@ class _AddStudentSheetState extends State<_AddStudentSheet> {
         16,
         16,
         16,
-        MediaQuery.of(context).viewInsets.bottom + 20,
+        MediaQuery.viewInsetsOf(context).bottom + 20,
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -901,6 +1033,28 @@ class _AddStudentSheetState extends State<_AddStudentSheet> {
               padding: EdgeInsets.all(16),
               child: Center(child: CircularProgressIndicator()),
             )
+          else if (_searchError != null)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 12),
+              child: Column(
+                children: [
+                  Text(
+                    _searchError!,
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      fontFamily: AppTheme.fontFamily,
+                      fontSize: 12.5,
+                      color: p.tone(TrainerTone.danger).fg,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  OutlinedButton(
+                    onPressed: () => _runSearch(_queryCtrl.text.trim()),
+                    child: const Text('تلاش مجدد'),
+                  ),
+                ],
+              ),
+            )
           else if (_results.isEmpty && _queryCtrl.text.trim().length >= 2)
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 16),
@@ -932,6 +1086,59 @@ class _AddStudentSheetState extends State<_AddStudentSheet> {
                   final username = (ath['username'] as String?) ?? '';
                   final display =
                       '$first $last'.trim().isNotEmpty ? '$first $last'.trim() : username;
+                  final relStatus = _relationStatuses[id];
+                  final isAlreadyActive =
+                      relStatus == 'active' || relStatus == 'accepted';
+                  final isBlocked = relStatus == 'blocked';
+                  final isPending = relStatus == 'pending';
+
+                  Widget trailingWidget;
+                  if (isAlreadyActive) {
+                    trailingWidget = const TrainerStatusPill(
+                      label: 'شاگرد فعال',
+                      tone: TrainerTone.success,
+                      compact: true,
+                    );
+                  } else if (isBlocked) {
+                    trailingWidget = const TrainerStatusPill(
+                      label: 'مسدودشده',
+                      tone: TrainerTone.danger,
+                      compact: true,
+                    );
+                  } else if (isPending) {
+                    trailingWidget = const TrainerStatusPill(
+                      label: 'در انتظار',
+                      tone: TrainerTone.info,
+                      compact: true,
+                    );
+                  } else {
+                    trailingWidget = FilledButton(
+                      onPressed: _addingId == id ? null : () => _addAthlete(ath),
+                      style: FilledButton.styleFrom(
+                        backgroundColor: p.accent,
+                        foregroundColor: p.onAccent,
+                        elevation: 0,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                      ),
+                      child: _addingId == id
+                          ? const SizedBox(
+                              width: 14,
+                              height: 14,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                          : const Text(
+                              'افزودن',
+                              style: TextStyle(
+                                fontFamily: AppTheme.fontFamily,
+                                fontSize: 12,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                    );
+                  }
+
                   return ListTile(
                     contentPadding: EdgeInsets.zero,
                     leading: TrainerAvatar(
@@ -956,31 +1163,7 @@ class _AddStudentSheetState extends State<_AddStudentSheet> {
                         color: p.textSecondary,
                       ),
                     ),
-                    trailing: FilledButton(
-                      onPressed: _addingId == id ? null : () => _addAthlete(ath),
-                      style: FilledButton.styleFrom(
-                        backgroundColor: p.accent,
-                        foregroundColor: p.onAccent,
-                        elevation: 0,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(10),
-                        ),
-                      ),
-                      child: _addingId == id
-                          ? const SizedBox(
-                              width: 14,
-                              height: 14,
-                              child: CircularProgressIndicator(strokeWidth: 2),
-                            )
-                          : const Text(
-                              'افزودن',
-                              style: TextStyle(
-                                fontFamily: AppTheme.fontFamily,
-                                fontSize: 12,
-                                fontWeight: FontWeight.w800,
-                              ),
-                            ),
-                    ),
+                    trailing: trailingWidget,
                   );
                 },
               ),

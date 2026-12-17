@@ -1,20 +1,28 @@
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
-import 'package:flutter_screenutil/flutter_screenutil.dart';
+import 'package:gymaipro/design_system/components/gym_progress_bar.dart';
+import 'package:gymaipro/design_system/icons/gym_icons.dart';
+import 'package:gymaipro/design_system/theme/gym_numbers.dart';
+import 'package:gymaipro/design_system/theme/gym_radius.dart';
+import 'package:gymaipro/design_system/theme/gym_spacing.dart';
+import 'package:gymaipro/design_system/theme/gym_tokens.dart';
+import 'package:gymaipro/design_system/theme/gym_typography.dart';
+import 'package:gymaipro/ranking/models/league.dart';
 import 'package:gymaipro/ranking/models/ranking_score_breakdown.dart';
 import 'package:gymaipro/ranking/models/user_ranking.dart';
-import 'package:gymaipro/ranking/models/league.dart';
 import 'package:gymaipro/trainer_ranking/services/trainer_kpi_service.dart';
-import 'package:gymaipro/theme/app_theme.dart';
-import 'package:gymaipro/utils/format_utils.dart';
 import 'package:gymaipro/widgets/gymai_network_image.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 class ModernProfileHeader extends StatelessWidget {
-
   const ModernProfileHeader({
-    required this.profileData, required this.onImageTap, required this.onEditTap, required this.onSettingsTap, super.key,
+    required this.profileData,
+    required this.onImageTap,
+    required this.onEditTap,
+    required this.onSettingsTap,
+    super.key,
+    this.onBackTap,
     this.avatarPreviewBytes,
     this.ranking,
     this.avatarUploading = false,
@@ -22,11 +30,13 @@ class ModernProfileHeader extends StatelessWidget {
     this.avatarError,
     this.onRetryAvatar,
   });
+
   final Map<String, dynamic> profileData;
   final Uint8List? avatarPreviewBytes;
   final VoidCallback onImageTap;
   final VoidCallback onEditTap;
   final VoidCallback onSettingsTap;
+  final VoidCallback? onBackTap;
   final UserRanking? ranking;
   final bool avatarUploading;
   final bool avatarSuccess;
@@ -35,7 +45,7 @@ class ModernProfileHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final t = context.tokens;
     final String fullName =
         '${profileData['first_name'] ?? ''} ${profileData['last_name'] ?? ''}'
             .trim();
@@ -44,248 +54,286 @@ class ModernProfileHeader extends StatelessWidget {
     final role = (profileData['role'] ?? 'athlete').toString();
     final isAthlete = role == 'athlete';
 
-    // لیگ فقط برای ورزشکاران
     final totalScore = isAthlete ? (ranking?.totalScore ?? 0) : 0;
     final league = isAthlete ? League.getLeagueByScore(totalScore) : null;
-    final accentColor = isAthlete ? Color(league!.color) : AppTheme.goldColor;
+
+    const goldInk = Color(0xFFF5C249);
+    const heroWhite = Color(0xFFF5F4EF);
+    const heroMuted = Color(0xFFA4A8B0);
 
     return Container(
-      padding: EdgeInsets.fromLTRB(20.w, 50.h, 20.w, 20.h),
-      decoration: BoxDecoration(
+      decoration: const BoxDecoration(
         gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: isDark
-              ? [
-                  AppTheme.goldColor.withValues(alpha: 0.15),
-                  context.backgroundColor,
-                ]
-              : [AppTheme.lightGradientStart, AppTheme.lightCardColor],
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [Color(0xFF14171F), Color(0xFF0A0B0E)],
         ),
-        borderRadius: BorderRadius.only(
-          bottomLeft: Radius.circular(30.r),
-          bottomRight: Radius.circular(30.r),
+        border: Border(
+          bottom: BorderSide(color: Color(0x4DF2B738)),
         ),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.05),
-            blurRadius: 10,
-            offset: const Offset(0, 5),
-          ),
-        ],
       ),
-      child: Column(
-        children: [
-          Row(
-            children: [
-              IconButton(
-                onPressed: onSettingsTap,
-                icon: Icon(
-                  LucideIcons.settings,
-                  color: context.textColor,
-                  size: 24.sp,
-                ),
-              ),
-              const Spacer(),
-              Text(
-                'پروفایل من',
-                style: TextStyle(
-                  fontFamily: AppTheme.fontFamily,
-                  fontSize: 18.sp,
-                  fontWeight: FontWeight.bold,
-                  color: context.textColor,
-                ),
-              ),
-              const Spacer(),
-              IconButton(
-                onPressed: onEditTap,
-                icon: Icon(
-                  LucideIcons.edit3,
-                  color: context.textColor,
-                  size: 24.sp,
-                ),
-              ),
-            ],
+      child: SafeArea(
+        bottom: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(
+            GymSpacing.lg,
+            GymSpacing.sm,
+            GymSpacing.lg,
+            GymSpacing.xl,
           ),
-          SizedBox(height: 20.h),
-          Row(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              // Avatar با وضعیت آپلود / موفقیت / خطا
-              GestureDetector(
-                onTap: avatarUploading ? null : onImageTap,
-                child: Container(
-                  width: 80.w,
-                  height: 80.w,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    border: Border.all(color: accentColor, width: 2.w),
-                    boxShadow: [
-                      BoxShadow(
-                        color: accentColor.withValues(alpha: 0.3),
-                        blurRadius: 10,
-                        spreadRadius: 2,
-                      ),
-                    ],
+              Row(
+                children: [
+                  if (onBackTap != null)
+                    IconButton(
+                      tooltip: 'بازگشت',
+                      onPressed: onBackTap,
+                      icon: const Icon(GymIcons.back, color: heroWhite, size: 22),
+                    ),
+                  Expanded(
+                    child: Text(
+                      'پروفایل من',
+                      style: GymTypography.heading.copyWith(color: heroWhite),
+                    ),
                   ),
-                  child: ClipOval(
-                    child: Stack(
-                      fit: StackFit.expand,
+                  IconButton(
+                    tooltip: 'ویرایش پروفایل',
+                    onPressed: onEditTap,
+                    icon: const Icon(
+                      LucideIcons.pencil,
+                      color: heroWhite,
+                      size: 20,
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: 'تنظیمات',
+                    onPressed: onSettingsTap,
+                    icon: const Icon(
+                      LucideIcons.settings,
+                      color: heroWhite,
+                      size: 20,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: GymSpacing.lg),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: [
+                  GestureDetector(
+                    onTap: avatarUploading ? null : onImageTap,
+                    child: Container(
+                      width: 78,
+                      height: 78,
+                      padding: const EdgeInsets.all(2.5),
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        border: Border.all(
+                          color: avatarError != null && avatarError!.isNotEmpty
+                              ? t.danger.fg
+                              : const Color(0xCCF2B738),
+                          width: 2,
+                        ),
+                      ),
+                      child: ClipOval(
+                        child: Stack(
+                          fit: StackFit.expand,
+                          children: [
+                            if (avatarPreviewBytes != null)
+                              Image.memory(
+                                avatarPreviewBytes!,
+                                fit: BoxFit.cover,
+                              )
+                            else if (avatarUrl != null && avatarUrl.isNotEmpty)
+                              GymaiNetworkImage(
+                                imageUrl: avatarUrl,
+                                errorWidget: _buildPlaceholder(GymTokens.dark),
+                              )
+                            else
+                              _buildPlaceholder(GymTokens.dark),
+                            if (avatarUploading)
+                              _buildAvatarOverlay(t, loading: true),
+                            if (avatarSuccess && !avatarUploading)
+                              _buildAvatarOverlay(t, success: true),
+                            if (avatarError != null &&
+                                avatarError!.isNotEmpty &&
+                                !avatarUploading)
+                              _buildAvatarOverlay(
+                                t,
+                                hasError: true,
+                                onRetry: onRetryAvatar,
+                              ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: GymSpacing.lg),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        if (avatarPreviewBytes != null)
-                          Image.memory(avatarPreviewBytes!, fit: BoxFit.cover)
-                        else if (avatarUrl != null && avatarUrl.isNotEmpty)
-                          GymaiNetworkImage(
-                            imageUrl: avatarUrl,
-                            errorWidget: _buildPlaceholder(context),
+                        Text(
+                          fullName.isNotEmpty ? fullName : username,
+                          style: GymTypography.heading.copyWith(
+                            fontSize: 20,
+                            color: heroWhite,
+                          ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        if (fullName.isNotEmpty) ...[
+                          const SizedBox(height: 2),
+                          Text(
+                            '@$username',
+                            style: GymTypography.meta.copyWith(
+                              color: heroMuted,
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ],
+                        const SizedBox(height: GymSpacing.sm),
+                        if (isAthlete)
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 4,
+                            ),
+                            decoration: BoxDecoration(
+                              color: const Color(0x24F2B738),
+                              borderRadius: BorderRadius.circular(999),
+                              border: Border.all(
+                                color: const Color(0x52F2B738),
+                              ),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                const Icon(
+                                  LucideIcons.trophy,
+                                  size: 14,
+                                  color: goldInk,
+                                ),
+                                const SizedBox(width: 6),
+                                Text(
+                                  league!.nameFa,
+                                  style: GymTypography.metaStrong.copyWith(
+                                    fontSize: 12,
+                                    color: goldInk,
+                                  ),
+                                ),
+                              ],
+                            ),
                           )
                         else
-                          _buildPlaceholder(context),
-                        if (avatarUploading) _buildAvatarOverlay(context, accentColor, loading: true),
-                        if (avatarSuccess && !avatarUploading)
-                          _buildAvatarOverlay(context, accentColor, success: true),
-                        if (avatarError != null && avatarError!.isNotEmpty && !avatarUploading)
-                          _buildAvatarOverlay(
-                            context,
-                            accentColor,
-                            error: avatarError,
-                            onRetry: onRetryAvatar,
-                          ),
+                          _buildTrainerMeta(GymTokens.dark),
                       ],
                     ),
                   ),
-                ),
+                ],
               ),
-              SizedBox(width: 16.w),
-              // Name & League
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      fullName.isNotEmpty ? fullName : username,
-                      style: TextStyle(
-                        fontFamily: AppTheme.fontFamily,
-                        fontSize: 20.sp,
-                        fontWeight: FontWeight.bold,
-                        color: context.textColor,
-                      ),
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                    if (fullName.isNotEmpty)
-                      Text(
-                        '@$username',
-                        style: TextStyle(
-                          fontFamily: AppTheme.fontFamily,
-                          fontSize: 14.sp,
-                          color: context.textSecondary,
-                        ),
-                      ),
-                    SizedBox(height: 8.h),
-                    Container(
-                      padding: EdgeInsets.symmetric(
-                        horizontal: 10.w,
-                        vertical: 4.h,
-                      ),
-                      decoration: BoxDecoration(
-                        color: accentColor.withValues(alpha: 0.1),
-                        borderRadius: BorderRadius.circular(20.r),
-                        border: Border.all(
-                          color: accentColor.withValues(alpha: 0.3),
-                        ),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(
-                            isAthlete
-                                ? LucideIcons.trophy
-                                : LucideIcons.badgeCheck,
-                            size: 14.sp,
-                            color: accentColor,
-                          ),
-                          SizedBox(width: 4.w),
-                          Text(
-                            isAthlete ? league!.nameFa : 'مربی',
-                            style: TextStyle(
-                              fontFamily: AppTheme.fontFamily,
-                              fontSize: 12.sp,
-                              fontWeight: FontWeight.w600,
-                              color: accentColor,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    if (!isAthlete) ...[
-                      SizedBox(height: 8.h),
-                      _buildTrainerMeta(context, accentColor),
-                    ],
-                  ],
-                ),
-              ),
+              if (avatarUploading ||
+                  avatarSuccess ||
+                  (avatarError != null && avatarError!.isNotEmpty)) ...[
+                const SizedBox(height: GymSpacing.md),
+                _buildUploadStatusRow(t),
+              ],
             ],
           ),
-        ],
+        ),
       ),
     );
   }
 
-  Widget _buildTrainerMeta(BuildContext context, Color accentColor) {
+  Widget _buildUploadStatusRow(GymTokens t) {
+    if (avatarUploading) {
+      return Text(
+        'در حال ذخیره تصویر پروفایل...',
+        style: GymTypography.meta.copyWith(color: t.textSecondary),
+      );
+    }
+    if (avatarSuccess) {
+      return Row(
+        children: [
+          Icon(LucideIcons.circleCheck, size: 16, color: t.success.fg),
+          const SizedBox(width: 6),
+          Text(
+            'تصویر پروفایل ذخیره شد',
+            style: GymTypography.metaStrong.copyWith(color: t.success.fg),
+          ),
+        ],
+      );
+    }
+    return Row(
+      children: [
+        Icon(LucideIcons.circleAlert, size: 16, color: t.danger.fg),
+        const SizedBox(width: 6),
+        Expanded(
+          child: Text(
+            avatarError ?? 'خطا در ذخیره تصویر',
+            style: GymTypography.meta.copyWith(color: t.danger.fg),
+          ),
+        ),
+        if (onRetryAvatar != null)
+          TextButton(
+            onPressed: onRetryAvatar,
+            style: TextButton.styleFrom(
+              foregroundColor: t.inkAccent,
+              minimumSize: const Size(0, 36),
+              padding: const EdgeInsets.symmetric(horizontal: GymSpacing.sm),
+            ),
+            child: Text(
+              'تلاش مجدد',
+              style: GymTypography.metaStrong.copyWith(color: t.inkAccent),
+            ),
+          ),
+      ],
+    );
+  }
+
+  Widget _buildTrainerMeta(GymTokens t) {
     final rating = (profileData['rating'] as num?)?.toDouble() ?? 0.0;
     final reviewCount = (profileData['review_count'] as num?)?.toInt() ?? 0;
     final rankingValue = (profileData['ranking'] as num?)?.toInt();
 
-    if (rating <= 0 &&
-        reviewCount <= 0 &&
-        (rankingValue == null || rankingValue <= 0)) {
-      return const SizedBox.shrink();
+    final parts = <String>['مربی'];
+    if (rankingValue != null && rankingValue > 0) {
+      parts.add('رتبه ${GymNumbers.integer(rankingValue)}');
     }
 
     return Wrap(
-      spacing: 10.w,
-      runSpacing: 6.h,
+      spacing: GymSpacing.md,
+      runSpacing: GymSpacing.xs,
+      crossAxisAlignment: WrapCrossAlignment.center,
       children: [
+        Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(LucideIcons.badgeCheck, size: 15, color: t.inkAccent),
+            const SizedBox(width: 6),
+            Text(
+              parts.join(' · '),
+              style: GymTypography.metaStrong.tabular.copyWith(
+                color: t.inkAccent,
+              ),
+            ),
+          ],
+        ),
         if (rating > 0)
           Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(LucideIcons.star, size: 14.sp, color: Colors.amber),
-              SizedBox(width: 4.w),
+              Icon(LucideIcons.star, size: 15, color: t.warning.fg),
+              const SizedBox(width: 4),
               Text(
-                rating.toStringAsFixed(1),
-                style: TextStyle(
-                  fontFamily: AppTheme.fontFamily,
-                  fontSize: 12.sp,
-                  fontWeight: FontWeight.w700,
-                  color: context.textColor,
-                ),
-              ),
-              if (reviewCount > 0) ...[
-                SizedBox(width: 4.w),
-                Text(
-                  '($reviewCount)',
-                  style: TextStyle(
-                    fontFamily: AppTheme.fontFamily,
-                    fontSize: 11.sp,
-                    color: context.textSecondary,
-                  ),
-                ),
-              ],
-            ],
-          ),
-        if (rankingValue != null && rankingValue > 0)
-          Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(LucideIcons.trophy, size: 14.sp, color: accentColor),
-              SizedBox(width: 4.w),
-              Text(
-                '#$rankingValue',
-                style: TextStyle(
-                  fontFamily: AppTheme.fontFamily,
-                  fontSize: 12.sp,
-                  fontWeight: FontWeight.w700,
-                  color: accentColor,
+                reviewCount > 0
+                    ? '${GymNumbers.decimal(rating, fractionDigits: 1)} (${GymNumbers.integer(reviewCount)})'
+                    : GymNumbers.decimal(rating, fractionDigits: 1),
+                style: GymTypography.meta.tabular.copyWith(
+                  color: t.textSecondary,
                 ),
               ),
             ],
@@ -294,116 +342,38 @@ class ModernProfileHeader extends StatelessWidget {
     );
   }
 
-  Widget _buildPlaceholder(BuildContext context) {
+  Widget _buildPlaceholder(GymTokens t) {
     return ColoredBox(
-      color: context.cardColor,
-      child: Icon(LucideIcons.user, size: 40.sp, color: context.textSecondary),
+      color: t.neutralFill,
+      child: Icon(LucideIcons.user, size: 32, color: t.textSecondary),
     );
   }
 
   Widget _buildAvatarOverlay(
-    BuildContext context,
-    Color accentColor, {
+    GymTokens t, {
     bool loading = false,
     bool success = false,
-    String? error,
+    bool hasError = false,
     VoidCallback? onRetry,
   }) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final bg = isDark
-        ? Colors.black.withValues(alpha: 0.65)
-        : Colors.black.withValues(alpha: 0.5);
-
-    return Container(
-      width: double.infinity,
-      height: double.infinity,
-      decoration: BoxDecoration(
-        color: bg,
-        shape: BoxShape.circle,
-      ),
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          onTap: loading ? null : (error != null ? onRetry : null),
-          customBorder: const CircleBorder(),
-          child: Padding(
-            padding: EdgeInsets.all(8.w),
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                if (loading) ...[
-                  SizedBox(
-                    width: 28.w,
-                    height: 28.w,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2.5,
-                      valueColor: AlwaysStoppedAnimation<Color>(
-                        accentColor.withValues(alpha: 0.9),
-                      ),
-                    ),
+    return Material(
+      color: Colors.black.withValues(alpha: 0.55),
+      child: InkWell(
+        onTap: loading ? null : (hasError ? onRetry : null),
+        customBorder: const CircleBorder(),
+        child: Center(
+          child: loading
+              ? SizedBox(
+                  width: 24,
+                  height: 24,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2.4,
+                    valueColor: AlwaysStoppedAnimation<Color>(t.accent),
                   ),
-                  SizedBox(height: 6.h),
-                  Text(
-                    'در حال آپلود...',
-                    style: TextStyle(
-                      fontFamily: AppTheme.fontFamily,
-                      fontSize: 10.sp,
-                      color: Colors.white,
-                      fontWeight: FontWeight.w500,
-                    ),
-                    textAlign: TextAlign.center,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ],
-                if (success && !loading) ...[
-                  Icon(
-                    LucideIcons.checkCircle,
-                    size: 36.sp,
-                    color: Colors.greenAccent,
-                  ),
-                  SizedBox(height: 4.h),
-                  Text(
-                    'ذخیره شد',
-                    style: TextStyle(
-                      fontFamily: AppTheme.fontFamily,
-                      fontSize: 11.sp,
-                      color: Colors.white,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                ],
-                if (error != null && error.isNotEmpty && !loading) ...[
-                  Icon(
-                    LucideIcons.alertCircle,
-                    size: 28.sp,
-                    color: Colors.orangeAccent,
-                  ),
-                  SizedBox(height: 4.h),
-                  Text(
-                    'خطا',
-                    style: TextStyle(
-                      fontFamily: AppTheme.fontFamily,
-                      fontSize: 11.sp,
-                      color: Colors.white,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                  if (onRetry != null) ...[
-                    SizedBox(height: 4.h),
-                    Text(
-                      'برای تلاش مجدد لمس کنید',
-                      style: TextStyle(
-                        fontFamily: AppTheme.fontFamily,
-                        fontSize: 9.sp,
-                        color: Colors.white70,
-                      ),
-                    ),
-                  ],
-                ],
-              ],
-            ),
-          ),
+                )
+              : success
+              ? Icon(LucideIcons.circleCheck, size: 28, color: t.success.fg)
+              : Icon(LucideIcons.rotateCw, size: 24, color: t.warning.fg),
         ),
       ),
     );
@@ -411,33 +381,54 @@ class ModernProfileHeader extends StatelessWidget {
 }
 
 class ModernProfileActions extends StatelessWidget {
-
   const ModernProfileActions({
-    required this.onFriendsTap, required this.onMessagesTap, required this.onRequestsTap, super.key,
+    required this.onFriendsTap,
+    required this.onMessagesTap,
+    required this.onRequestsTap,
+    super.key,
   });
+
   final VoidCallback onFriendsTap;
   final VoidCallback onMessagesTap;
   final VoidCallback onRequestsTap;
 
   @override
   Widget build(BuildContext context) {
+    final t = context.tokens;
     return Padding(
-      padding: EdgeInsets.symmetric(horizontal: 16.w, vertical: 16.h),
+      padding: const EdgeInsets.fromLTRB(
+        GymSpacing.lg,
+        GymSpacing.lg,
+        GymSpacing.lg,
+        GymSpacing.md,
+      ),
       child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceEvenly,
         children: [
-          _buildActionItem(context, LucideIcons.users, 'دوستان', onFriendsTap),
-          _buildActionItem(
-            context,
-            LucideIcons.messageCircle,
-            'پیام‌ها',
-            onMessagesTap,
+          Expanded(
+            child: _buildActionItem(
+              t,
+              LucideIcons.users,
+              'دوستان',
+              onFriendsTap,
+            ),
           ),
-          _buildActionItem(
-            context,
-            LucideIcons.userPlus,
-            'درخواست‌ها',
-            onRequestsTap,
+          const SizedBox(width: GymSpacing.sm),
+          Expanded(
+            child: _buildActionItem(
+              t,
+              LucideIcons.messageCircle,
+              'پیام‌ها',
+              onMessagesTap,
+            ),
+          ),
+          const SizedBox(width: GymSpacing.sm),
+          Expanded(
+            child: _buildActionItem(
+              t,
+              LucideIcons.userPlus,
+              'درخواست‌ها',
+              onRequestsTap,
+            ),
           ),
         ],
       ),
@@ -445,45 +436,39 @@ class ModernProfileActions extends StatelessWidget {
   }
 
   Widget _buildActionItem(
-    BuildContext context,
+    GymTokens t,
     IconData icon,
     String label,
     VoidCallback onTap,
   ) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        width: 100.w,
-        padding: EdgeInsets.symmetric(vertical: 12.h),
-        decoration: BoxDecoration(
-          color: isDark ? context.cardColor : Colors.white,
-          borderRadius: BorderRadius.circular(16.r),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withValues(alpha: 0.03),
-              blurRadius: 8,
-              offset: const Offset(0, 4),
-            ),
-          ],
-          border: Border.all(
-            color: Theme.of(context).dividerColor.withValues(alpha: 0.5),
+    return Material(
+      color: t.surface,
+      borderRadius: GymRadius.radiusMd,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: GymRadius.radiusMd,
+        child: Container(
+          padding: const EdgeInsets.symmetric(
+            vertical: GymSpacing.md,
+            horizontal: GymSpacing.sm,
           ),
-        ),
-        child: Column(
-          children: [
-            Icon(icon, color: AppTheme.goldColor, size: 24.sp),
-            SizedBox(height: 8.h),
-            Text(
-              label,
-              style: TextStyle(
-                fontFamily: AppTheme.fontFamily,
-                fontSize: 12.sp,
-                fontWeight: FontWeight.w600,
-                color: context.textColor,
+          decoration: BoxDecoration(
+            borderRadius: GymRadius.radiusMd,
+            border: Border.all(color: t.border),
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(icon, color: t.inkAccent, size: 20),
+              const SizedBox(height: GymSpacing.xs + 2),
+              Text(
+                label,
+                style: GymTypography.metaStrong.copyWith(color: t.textPrimary),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
@@ -491,30 +476,24 @@ class ModernProfileActions extends StatelessWidget {
 }
 
 class ModernGamificationStats extends StatelessWidget {
-
   const ModernGamificationStats({
-    required this.onViewLeaderboard, super.key,
+    required this.onViewLeaderboard,
+    super.key,
     this.breakdown,
     this.ranking,
   });
+
   final RankingScoreBreakdown? breakdown;
   final UserRanking? ranking;
   final VoidCallback onViewLeaderboard;
 
-  String _formatNumber(int n) {
-    return n.toString().replaceAllMapped(
-      RegExp(r'(\d{1,3})(?=(\d{3})+(?!\d))'),
-      (Match m) => '${m[1]},',
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
-    // اگر داده هنوز نیامده باشد، کارت را با حالت لودینگ ظریف نشان می‌دهیم
+    final t = context.tokens;
     final bool isLoading = breakdown == null;
 
-    // در حالت لودینگ، یک مدل خالی با مقادیر صفر می‌سازیم تا ساختار کارت ثابت بماند
-    final RankingScoreBreakdown effectiveBreakdown = breakdown ??
+    final RankingScoreBreakdown effectiveBreakdown =
+        breakdown ??
         RankingScoreBreakdown(
           totalScore: ranking?.totalScore ?? 0,
           dailyActivitiesScore: 0,
@@ -532,205 +511,135 @@ class ModernGamificationStats extends StatelessWidget {
 
     final totalScore = ranking?.totalScore ?? effectiveBreakdown.totalScore;
     final league = League.getLeagueByScore(totalScore);
+    final progress = league.getProgressToNextLeague(totalScore);
+
+    final metrics = <_ProfileMetric>[
+      _ProfileMetric(
+        icon: LucideIcons.flame,
+        value: isLoading
+            ? '—'
+            : GymNumbers.integer(effectiveBreakdown.currentStreak),
+        label: 'ورود متوالی',
+        tone: t.warning.fg,
+      ),
+      _ProfileMetric(
+        icon: LucideIcons.calendarCheck,
+        value: isLoading
+            ? '—'
+            : GymNumbers.integer(effectiveBreakdown.activeDays),
+        label: 'روز فعال',
+        tone: t.inkAccent,
+      ),
+      _ProfileMetric(
+        icon: LucideIcons.dumbbell,
+        value: isLoading
+            ? '—'
+            : GymNumbers.integer(effectiveBreakdown.totalWorkouts),
+        label: 'جلسات تمرین',
+        tone: t.info.fg,
+      ),
+      _ProfileMetric(
+        icon: LucideIcons.utensilsCrossed,
+        value: isLoading
+            ? '—'
+            : GymNumbers.integer(effectiveBreakdown.totalMeals),
+        label: 'وعده ثبت‌شده',
+        tone: t.success.fg,
+      ),
+      _ProfileMetric(
+        icon: LucideIcons.trophy,
+        value: isLoading
+            ? '—'
+            : GymNumbers.integer(effectiveBreakdown.longestStreak),
+        label: 'رکورد ورود',
+        tone: t.inkAccent,
+      ),
+      _ProfileMetric(
+        icon: LucideIcons.star,
+        value: isLoading ? '—' : GymNumbers.integer(totalScore),
+        label: 'امتیاز کل',
+        tone: t.warning.fg,
+      ),
+    ];
 
     return Container(
-      margin: EdgeInsets.only(bottom: 16.h),
-      padding: EdgeInsets.all(20.w),
+      margin: const EdgeInsets.fromLTRB(
+        GymSpacing.lg,
+        GymSpacing.xs,
+        GymSpacing.lg,
+        GymSpacing.md,
+      ),
+      padding: GymSpacing.card,
       decoration: BoxDecoration(
-        color: context.cardColor,
-        borderRadius: BorderRadius.circular(24.r),
-        border: Border.all(color: Color(league.color).withValues(alpha: 0.3)),
-        boxShadow: [
-          BoxShadow(
-            color: Color(league.color).withValues(alpha: 0.05),
-            blurRadius: 15,
-            offset: const Offset(0, 4),
-          ),
-        ],
+        color: t.surface,
+        borderRadius: GymRadius.radiusMd,
+        border: Border.all(color: t.border),
       ),
       child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               Text(
                 'عملکرد من',
-                style: TextStyle(
-                  fontFamily: AppTheme.fontFamily,
-                  fontSize: 16.sp,
-                  fontWeight: FontWeight.bold,
-                  color: context.textColor,
-                ),
+                style: GymTypography.heading.copyWith(color: t.textPrimary),
               ),
               InkWell(
                 onTap: onViewLeaderboard,
-                child: Row(
-                  children: [
-                    Text(
-                      'رتبه‌بندی',
-                      style: TextStyle(
-                        fontFamily: AppTheme.fontFamily,
-                        fontSize: 12.sp,
-                        color: AppTheme.goldColor,
-                        fontWeight: FontWeight.w600,
+                borderRadius: GymRadius.radiusSm,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: GymSpacing.xs,
+                    vertical: GymSpacing.xs,
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        'رتبه‌بندی',
+                        style: GymTypography.metaStrong.copyWith(
+                          color: t.inkAccent,
+                        ),
                       ),
-                    ),
-                    Icon(
-                      LucideIcons.chevronRight,
-                      size: 16.sp,
-                      color: AppTheme.goldColor,
-                    ),
-                  ],
+                      const SizedBox(width: 2),
+                      Icon(
+                        LucideIcons.chevronLeft,
+                        size: 16,
+                        color: t.inkAccent,
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ],
           ),
-          SizedBox(height: 20.h),
-          Wrap(
-            spacing: 12.w,
-            runSpacing: 20.h,
-            alignment: WrapAlignment.spaceBetween,
+          const SizedBox(height: GymSpacing.lg),
+          _ProfileMetricGrid(metrics: metrics),
+          const SizedBox(height: GymSpacing.xl),
+          Divider(height: 1, thickness: 1, color: t.borderSubtle),
+          const SizedBox(height: GymSpacing.lg),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              _buildStatItem(
-                context,
-                LucideIcons.flame,
-                isLoading ? '—' : '${effectiveBreakdown.currentStreak}',
-                'ورود متوالی',
-                Colors.orange,
-                width: 80.w,
+              Text(
+                'پیشرفت لیگ (${league.nameFa})',
+                style: GymTypography.meta.copyWith(color: t.textSecondary),
               ),
-              _buildStatItem(
-                context,
-                LucideIcons.calendarCheck,
-                isLoading ? '—' : '${effectiveBreakdown.activeDays}',
-                'فعال (۳۰روز)',
-                Colors.purple,
-                width: 80.w,
-              ),
-              _buildStatItem(
-                context,
-                LucideIcons.dumbbell,
-                isLoading ? '—' : '${effectiveBreakdown.totalWorkouts}',
-                'جلسات تمرین',
-                Colors.blue,
-                width: 80.w,
-              ),
-              _buildStatItem(
-                context,
-                LucideIcons.utensilsCrossed,
-                isLoading ? '—' : '${effectiveBreakdown.totalMeals}',
-                'وعده با غذا',
-                Colors.green,
-                width: 80.w,
-              ),
-              _buildStatItem(
-                context,
-                LucideIcons.trophy,
-                isLoading ? '—' : '${effectiveBreakdown.longestStreak}',
-                'رکورد ورود',
-                Colors.red,
-                width: 80.w,
-              ),
-              _buildStatItem(
-                context,
-                LucideIcons.star,
-                isLoading ? '—' : _formatNumber(totalScore),
-                'امتیاز کل',
-                Colors.amber,
-                width: 80.w,
-              ),
-            ],
-          ),
-          SizedBox(height: 24.h),
-          // Progress Bar for League
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Text(
-                    'پیشرفت لیگ',
-                    style: TextStyle(
-                      fontFamily: AppTheme.fontFamily,
-                      fontSize: 12.sp,
-                      color: context.textSecondary,
-                    ),
-                  ),
-                  Text(
-                    isLoading
-                        ? '...'
-                        : '${((league.getProgressToNextLeague(totalScore)) * 100).toInt()}%',
-                    style: TextStyle(
-                      fontFamily: AppTheme.fontFamily,
-                      fontSize: 12.sp,
-                      color: Color(league.color),
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                ],
-              ),
-              SizedBox(height: 8.h),
-              ClipRRect(
-                borderRadius: BorderRadius.circular(4.r),
-                child: LinearProgressIndicator(
-                  value:
-                      isLoading ? null : league.getProgressToNextLeague(totalScore),
-                  backgroundColor: Theme.of(
-                    context,
-                  ).dividerColor.withValues(alpha: 0.3),
-                  valueColor: AlwaysStoppedAnimation(Color(league.color)),
-                  minHeight: 6.h,
+              Text(
+                isLoading ? '—' : GymNumbers.percent(progress, isFraction: true),
+                style: GymTypography.metaStrong.tabular.copyWith(
+                  color: t.inkAccent,
                 ),
               ),
             ],
           ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildStatItem(
-    BuildContext context,
-    IconData icon,
-    String value,
-    String label,
-    Color color, {
-    double? width,
-  }) {
-    return SizedBox(
-      width: width,
-      child: Column(
-        children: [
-          Container(
-            padding: EdgeInsets.all(10.w),
-            decoration: BoxDecoration(
-              color: color.withValues(alpha: 0.1),
-              shape: BoxShape.circle,
-            ),
-            child: Icon(icon, color: color, size: 20.sp),
-          ),
-          SizedBox(height: 8.h),
-          Text(
-            value,
-            style: TextStyle(
-              fontFamily: AppTheme.fontFamily,
-              fontSize: 14.sp,
-              fontWeight: FontWeight.bold,
-              color: context.textColor,
-            ),
-            textAlign: TextAlign.center,
-          ),
-          Text(
-            label,
-            style: TextStyle(
-              fontFamily: AppTheme.fontFamily,
-              fontSize: 10.sp, // Slightly smaller font for labels
-              color: context.textSecondary,
-            ),
-            textAlign: TextAlign.center,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
+          const SizedBox(height: GymSpacing.sm),
+          GymProgressBar(
+            value: isLoading ? 0 : progress,
+            height: 6,
+            color: t.accent,
+            backgroundColor: t.neutralFill,
           ),
         ],
       ),
@@ -739,61 +648,61 @@ class ModernGamificationStats extends StatelessWidget {
 }
 
 class ModernPhysicalStats extends StatelessWidget {
-
   const ModernPhysicalStats({required this.profileData, super.key});
+
   final Map<String, dynamic> profileData;
 
   @override
   Widget build(BuildContext context) {
+    final t = context.tokens;
+    final height = double.tryParse(profileData['height']?.toString() ?? '');
+    final weight =
+        (profileData['latest_weight'] as num?)?.toDouble() ??
+        double.tryParse(profileData['weight']?.toString() ?? '');
+    final bmi = _calculateBMI(height, weight);
+
     return Container(
-      margin: EdgeInsets.all(16.w),
-      padding: EdgeInsets.all(20.w),
+      margin: const EdgeInsets.symmetric(horizontal: GymSpacing.lg),
+      padding: GymSpacing.card,
       decoration: BoxDecoration(
-        color: context.cardColor,
-        borderRadius: BorderRadius.circular(24.r),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.03),
-            blurRadius: 10,
-            offset: const Offset(0, 4),
-          ),
-        ],
+        color: t.surface,
+        borderRadius: GymRadius.radiusMd,
+        border: Border.all(color: t.border),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
             'وضعیت جسمانی',
-            style: TextStyle(
-              fontFamily: AppTheme.fontFamily,
-              fontSize: 16.sp,
-              fontWeight: FontWeight.bold,
-              color: context.textColor,
-            ),
+            style: GymTypography.heading.copyWith(color: t.textPrimary),
           ),
-          SizedBox(height: 16.h),
+          const SizedBox(height: GymSpacing.lg),
           Row(
             children: [
               Expanded(
                 child: _buildInfoCard(
-                  context,
+                  t,
                   'قد',
-                  '${profileData['height'] ?? '--'}',
-                  'cm',
+                  height != null
+                      ? GymNumbers.decimal(height, fractionDigits: 1)
+                      : '—',
+                  height != null ? 'سانتی‌متر' : '',
                 ),
               ),
-              SizedBox(width: 12.w),
+              const SizedBox(width: GymSpacing.sm),
               Expanded(
                 child: _buildInfoCard(
-                  context,
+                  t,
                   'وزن',
-                  '${profileData['weight'] ?? '--'}',
-                  'kg',
+                  weight != null
+                      ? GymNumbers.decimal(weight, fractionDigits: 1)
+                      : '—',
+                  weight != null ? 'کیلوگرم' : '',
                 ),
               ),
-              SizedBox(width: 12.w),
+              const SizedBox(width: GymSpacing.sm),
               Expanded(
-                child: _buildInfoCard(context, 'BMI', _calculateBMI(), ''),
+                child: _buildInfoCard(t, 'شاخص BMI', bmi, ''),
               ),
             ],
           ),
@@ -802,73 +711,61 @@ class ModernPhysicalStats extends StatelessWidget {
     );
   }
 
-  String _calculateBMI() {
-    final height = double.tryParse(profileData['height']?.toString() ?? '');
-    final weight = double.tryParse(profileData['weight']?.toString() ?? '');
+  String _calculateBMI(double? height, double? weight) {
     if (height != null && weight != null && height > 0) {
       final bmi = weight / ((height / 100) * (height / 100));
-      return bmi.toStringAsFixed(1);
+      return GymNumbers.decimal(bmi, fractionDigits: 1);
     }
-    return '--';
+    return '—';
   }
 
   Widget _buildInfoCard(
-    BuildContext context,
+    GymTokens t,
     String title,
     String value,
     String unit,
   ) {
     return Container(
-      padding: EdgeInsets.symmetric(vertical: 12.h, horizontal: 8.w),
+      padding: const EdgeInsets.symmetric(
+        vertical: GymSpacing.md,
+        horizontal: GymSpacing.sm,
+      ),
       decoration: BoxDecoration(
-        color: Theme.of(context).scaffoldBackgroundColor,
-        borderRadius: BorderRadius.circular(16.r),
-        border: Border.all(
-          color: Theme.of(context).dividerColor.withValues(alpha: 0.5),
-        ),
+        color: t.neutralFill,
+        borderRadius: GymRadius.radiusSm,
+        border: Border.all(color: t.borderSubtle),
       ),
       child: Column(
         children: [
           Text(
             title,
-            style: TextStyle(
-              fontFamily: AppTheme.fontFamily,
-              fontSize: 12.sp,
-              color: context.textSecondary,
-            ),
+            style: GymTypography.meta.copyWith(color: t.textSecondary),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
           ),
-          SizedBox(height: 4.h),
-          RichText(
-            text: TextSpan(
-              children: [
-                TextSpan(
-                  text: value,
-                  style: TextStyle(
-                    fontFamily: AppTheme.fontFamily,
-                    fontSize: 16.sp,
-                    fontWeight: FontWeight.bold,
-                    color: context.textColor,
-                  ),
-                ),
-                if (unit.isNotEmpty)
-                  TextSpan(
-                    text: ' $unit',
-                    style: TextStyle(
-                      fontFamily: AppTheme.fontFamily,
-                      fontSize: 10.sp,
-                      color: context.textSecondary,
-                    ),
-                  ),
-              ],
-            ),
+          const SizedBox(height: GymSpacing.xs),
+          Text(
+            value,
+            style: GymTypography.heading.tabular.copyWith(color: t.textPrimary),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
           ),
+          if (unit.isNotEmpty) ...[
+            const SizedBox(height: 2),
+            Text(
+              unit,
+              style: GymTypography.meta.copyWith(color: t.textTertiary),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ],
         ],
       ),
     );
   }
 }
 
-/// داشبورد KPI برای نقش مربی (شبیه ModernGamificationStats ولی برای مربی)
+/// داشبورد KPI برای نقش مربی.
 class ModernTrainerKpiDashboard extends StatelessWidget {
   const ModernTrainerKpiDashboard({
     required this.profileData,
@@ -883,13 +780,11 @@ class ModernTrainerKpiDashboard extends StatelessWidget {
   final TrainerKpis? kpis;
   final VoidCallback? onOpenTrainerRanking;
   final VoidCallback? onOpenTrainerDashboard;
-
-  /// اگر true باشد یعنی این داشبورد در «پروفایل خودم» نمایش داده می‌شود.
-  /// اگر false باشد یعنی در صفحه پروفایل عمومی یک مربی نمایش داده می‌شود.
   final bool isSelfView;
 
   @override
   Widget build(BuildContext context) {
+    final t = context.tokens;
     final role = (profileData['role'] ?? 'athlete').toString();
     if (role != 'trainer') return const SizedBox.shrink();
 
@@ -899,255 +794,240 @@ class ModernTrainerKpiDashboard extends StatelessWidget {
         (profileData['certificates'] as List<dynamic>?)?.cast<String>() ??
         <String>[];
 
-    // عنوان را بسته به اینکه پروفایل خود کاربر است یا پروفایل یک مربی دیگر تنظیم می‌کنیم
     final firstName = (profileData['first_name'] ?? '').toString();
     final lastName = (profileData['last_name'] ?? '').toString();
     final fullName = '$firstName $lastName'.trim();
-    final hasName = fullName.isNotEmpty;
     final titleText = isSelfView
         ? 'عملکرد من'
-        : (hasName ? 'عملکرد $fullName' : 'عملکرد مربی');
+        : (fullName.isNotEmpty ? 'عملکرد $fullName' : 'عملکرد مربی');
+
+    final metrics = <_ProfileMetric>[
+      _ProfileMetric(
+        icon: LucideIcons.users,
+        value: kpis == null ? '—' : GymNumbers.integer(kpis!.totalStudents),
+        label: 'کل شاگردان',
+        tone: t.success.fg,
+      ),
+      _ProfileMetric(
+        icon: LucideIcons.userCheck,
+        value: kpis == null ? '—' : GymNumbers.integer(kpis!.activeStudents),
+        label: 'شاگرد فعال',
+        tone: t.inkAccent,
+      ),
+      _ProfileMetric(
+        icon: LucideIcons.clipboardList,
+        value: kpis == null
+            ? '—'
+            : GymNumbers.integer(kpis!.totalWorkoutPrograms),
+        label: 'کل برنامه‌ها',
+        tone: t.info.fg,
+      ),
+      _ProfileMetric(
+        icon: LucideIcons.dumbbell,
+        value: kpis == null
+            ? '—'
+            : GymNumbers.integer(kpis!.activeWorkoutPrograms),
+        label: 'برنامه فعال',
+        tone: t.info.fg,
+      ),
+      _ProfileMetric(
+        icon: LucideIcons.music,
+        value: kpis == null ? '—' : GymNumbers.integer(kpis!.totalCustomMusics),
+        label: 'موزیک‌ها',
+        tone: t.inkAccent,
+      ),
+      _ProfileMetric(
+        icon: LucideIcons.thumbsUp,
+        value: kpis == null
+            ? '—'
+            : GymNumbers.percent(kpis!.satisfactionPercent),
+        label: 'رضایت',
+        tone: t.warning.fg,
+      ),
+      if (experienceYears > 0)
+        _ProfileMetric(
+          icon: LucideIcons.calendar,
+          value: GymNumbers.integer(experienceYears),
+          label: 'سال تجربه',
+          tone: t.inkAccent,
+        ),
+      if (certificates.isNotEmpty)
+        _ProfileMetric(
+          icon: LucideIcons.award,
+          value: GymNumbers.integer(certificates.length),
+          label: 'گواهینامه',
+          tone: t.warning.fg,
+        ),
+    ];
 
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        // عنوان بخش
-        Padding(
-          padding: EdgeInsets.only(bottom: 16.h),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        Container(
+          margin: const EdgeInsets.only(bottom: GymSpacing.md),
+          padding: GymSpacing.card,
+          decoration: BoxDecoration(
+            color: t.surface,
+            borderRadius: GymRadius.radiusMd,
+            border: Border.all(color: t.border),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Icon(
-                    LucideIcons.trophy,
-                    size: 20.sp,
-                    color: AppTheme.goldColor,
-                  ),
-                  SizedBox(width: 8.w),
-                  Text(
-                    titleText,
-                    style: TextStyle(
-                      fontFamily: AppTheme.fontFamily,
-                      fontSize: 14.sp,
-                      fontWeight: FontWeight.bold,
-                      color: context.textColor,
+                  Expanded(
+                    child: Text(
+                      titleText,
+                      style: GymTypography.heading.copyWith(
+                        color: t.textPrimary,
+                      ),
+                      overflow: TextOverflow.ellipsis,
                     ),
                   ),
+                  if (onOpenTrainerRanking != null)
+                    InkWell(
+                      onTap: onOpenTrainerRanking,
+                      borderRadius: GymRadius.radiusSm,
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: GymSpacing.xs,
+                          vertical: GymSpacing.xs,
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              'رنکینگ مربیان',
+                              style: GymTypography.metaStrong.copyWith(
+                                color: t.inkAccent,
+                              ),
+                            ),
+                            const SizedBox(width: 2),
+                            Icon(
+                              LucideIcons.chevronLeft,
+                              size: 16,
+                              color: t.inkAccent,
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
                 ],
               ),
-              if (onOpenTrainerRanking != null)
-                InkWell(
-                  onTap: onOpenTrainerRanking,
-                  borderRadius: BorderRadius.circular(8.r),
-                  child: Padding(
-                    padding: EdgeInsets.symmetric(
-                      horizontal: 8.w,
-                      vertical: 4.h,
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(
-                          'رنکینگ مربیان',
-                          style: TextStyle(
-                            fontFamily: AppTheme.fontFamily,
-                            fontSize: 12.sp,
-                            color: AppTheme.goldColor,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                        Icon(
-                          LucideIcons.chevronRight,
-                          size: 16.sp,
-                          color: AppTheme.goldColor,
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
+              const SizedBox(height: GymSpacing.lg),
+              _ProfileMetricGrid(metrics: metrics),
             ],
           ),
         ),
-
-        // کارت امتیاز کلی حذف شد - رتبه حالا در هدر نمایش داده می‌شود
-
-        // آمارهای عملکرد (شبیه ورزشکار با Wrap)
-        Center(
-          child: Container(
-            padding: EdgeInsets.all(20.w),
-            margin: EdgeInsets.only(bottom: 16.h),
-            decoration: BoxDecoration(
-              color: context.cardColor,
-              borderRadius: BorderRadius.circular(20.r),
-              border: Border.all(color: context.separatorColor),
-            ),
-            child: Wrap(
-              spacing: 12.w,
-              runSpacing: 20.h,
-              alignment: WrapAlignment.spaceBetween,
-              children: [
-                // کل شاگردان
-                _buildStatItem(
-                  context,
-                  LucideIcons.users,
-                  kpis == null
-                      ? '—'
-                      : FormatUtils.formatNumber(kpis!.totalStudents),
-                  'کل شاگردان',
-                  const Color(0xFF4CAF50),
-                  width: 80.w,
-                ),
-                // شاگردان فعال
-                _buildStatItem(
-                  context,
-                  LucideIcons.userCheck,
-                  kpis == null
-                      ? '—'
-                      : FormatUtils.formatNumber(kpis!.activeStudents),
-                  'شاگرد فعال',
-                  const Color(0xFF4CAF50),
-                  width: 80.w,
-                ),
-                // کل برنامه‌های ارائه شده
-                _buildStatItem(
-                  context,
-                  LucideIcons.clipboardList,
-                  kpis == null
-                      ? '—'
-                      : FormatUtils.formatNumber(kpis!.totalWorkoutPrograms),
-                  'کل برنامه‌ها',
-                  const Color(0xFF2196F3),
-                  width: 80.w,
-                ),
-                // برنامه‌های فعال
-                _buildStatItem(
-                  context,
-                  LucideIcons.dumbbell,
-                  kpis == null
-                      ? '—'
-                      : FormatUtils.formatNumber(kpis!.activeWorkoutPrograms),
-                  'برنامه فعال',
-                  const Color(0xFF2196F3),
-                  width: 80.w,
-                ),
-                _buildStatItem(
-                  context,
-                  LucideIcons.music,
-                  kpis == null
-                      ? '—'
-                      : FormatUtils.formatNumber(kpis!.totalCustomMusics),
-                  'موزیک‌ها',
-                  const Color(0xFF9C27B0),
-                  width: 80.w,
-                ),
-                _buildStatItem(
-                  context,
-                  LucideIcons.thumbsUp,
-                  kpis == null ? '—' : '${kpis!.satisfactionPercent}%',
-                  'رضایت',
-                  const Color(0xFFFF9800),
-                  width: 80.w,
-                ),
-                if (experienceYears > 0)
-                  _buildStatItem(
-                    context,
-                    LucideIcons.calendar,
-                    '$experienceYears',
-                    'سال تجربه',
-                    const Color(0xFF00BCD4),
-                    width: 80.w,
-                  ),
-                if (certificates.isNotEmpty)
-                  _buildStatItem(
-                    context,
-                    LucideIcons.award,
-                    '${certificates.length}',
-                    'گواهینامه',
-                    const Color(0xFFFF9800),
-                    width: 80.w,
-                  ),
-              ],
-            ),
-          ),
-        ),
-
-        // دکمه میز کار (فقط برای خود مربی)
-        if (onOpenTrainerDashboard != null) ...[
+        if (onOpenTrainerDashboard != null)
           SizedBox(
             width: double.infinity,
+            height: 48,
             child: OutlinedButton.icon(
               onPressed: onOpenTrainerDashboard,
-              icon: Icon(LucideIcons.layoutDashboard, size: 18.sp),
+              icon: Icon(
+                LucideIcons.layoutDashboard,
+                size: 18,
+                color: t.inkAccent,
+              ),
               label: Text(
                 'رفتن به میز کار مربی',
-                style: TextStyle(
-                  fontFamily: AppTheme.fontFamily,
-                  fontWeight: FontWeight.w700,
-                  fontSize: 13.sp,
-                ),
+                style: GymTypography.control.copyWith(color: t.inkAccent),
               ),
               style: OutlinedButton.styleFrom(
-                foregroundColor: AppTheme.goldColor,
-                side: BorderSide(
-                  color: AppTheme.goldColor.withValues(alpha: 0.7),
-                ),
-                padding: EdgeInsets.symmetric(vertical: 12.h),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12.r),
+                foregroundColor: t.inkAccent,
+                side: BorderSide(color: t.accentBorder),
+                backgroundColor: t.accentSoft,
+                shape: const RoundedRectangleBorder(
+                  borderRadius: GymRadius.radiusSm,
                 ),
               ),
             ),
           ),
-        ],
       ],
     );
   }
+}
 
-  Widget _buildStatItem(
-    BuildContext context,
-    IconData icon,
-    String value,
-    String label,
-    Color color, {
-    double? width,
-  }) {
-    return SizedBox(
-      width: width,
-      child: Column(
-        children: [
-          Container(
-            padding: EdgeInsets.all(10.w),
-            decoration: BoxDecoration(
-              color: color.withValues(alpha: 0.1),
-              shape: BoxShape.circle,
-            ),
-            child: Icon(icon, color: color, size: 20.sp),
-          ),
-          SizedBox(height: 8.h),
-          Text(
-            value,
-            style: TextStyle(
-              fontFamily: AppTheme.fontFamily,
-              fontSize: 14.sp,
-              fontWeight: FontWeight.bold,
-              color: context.textColor,
-            ),
-            textAlign: TextAlign.center,
-          ),
-          Text(
-            label,
-            style: TextStyle(
-              fontFamily: AppTheme.fontFamily,
-              fontSize: 10.sp,
-              color: context.textSecondary,
-            ),
-            textAlign: TextAlign.center,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-          ),
-        ],
-      ),
+class _ProfileMetric {
+  const _ProfileMetric({
+    required this.icon,
+    required this.value,
+    required this.label,
+    required this.tone,
+  });
+
+  final IconData icon;
+  final String value;
+  final String label;
+  final Color tone;
+}
+
+class _ProfileMetricGrid extends StatelessWidget {
+  const _ProfileMetricGrid({required this.metrics});
+
+  final List<_ProfileMetric> metrics;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final columns = constraints.maxWidth >= 340 ? 3 : 2;
+        const gap = GymSpacing.sm;
+        final itemWidth =
+            (constraints.maxWidth - gap * (columns - 1)) / columns;
+
+        return Wrap(
+          spacing: gap,
+          runSpacing: gap,
+          children: metrics.map((m) {
+            return SizedBox(
+              width: itemWidth,
+              child: Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: GymSpacing.sm,
+                  vertical: GymSpacing.md,
+                ),
+                decoration: BoxDecoration(
+                  color: t.neutralFill,
+                  borderRadius: GymRadius.radiusSm,
+                  border: Border.all(color: t.borderSubtle),
+                ),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(m.icon, color: m.tone, size: 18),
+                    const SizedBox(height: GymSpacing.xs + 2),
+                    Text(
+                      m.value,
+                      style: GymTypography.bodyStrong.tabular.copyWith(
+                        color: t.textPrimary,
+                      ),
+                      textAlign: TextAlign.center,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      m.label,
+                      style: GymTypography.meta.copyWith(
+                        color: t.textSecondary,
+                      ),
+                      textAlign: TextAlign.center,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ],
+                ),
+              ),
+            );
+          }).toList(),
+        );
+      },
     );
   }
 }

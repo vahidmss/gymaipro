@@ -1,26 +1,20 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:gymaipro/theme/app_theme.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// Provider برای مدیریت تم اپلیکیشن
-/// 
+///
 /// این کلاس از SharedPreferences برای ذخیره تنظیمات تم استفاده می‌کند
-/// که روش استاندارد Flutter برای ذخیره تنظیمات محلی کاربر است.
-/// 
-/// **نکته مهم**: تنظیمات تم در دیتابیس ذخیره نمی‌شود و فقط در حافظه محلی
-/// دستگاه (SharedPreferences) نگهداری می‌شود. این روش استاندارد و بهینه است
-/// زیرا:
-/// - تنظیمات تم یک ترجیح محلی کاربر است
-/// - نیازی به همگام‌سازی با سرور ندارد
-/// - سریع و کارآمد است
-/// - در همه دستگاه‌های کاربر یکسان عمل می‌کند
+/// و به صورت پیش‌فرض از تنظیمات سیستم ([ThemeMode.system]) پیروی می‌کند.
 class ThemeProvider extends ChangeNotifier {
-
-  ThemeProvider() {
-    _loadTheme();
+  new() {
+    unawaited(_loadTheme());
   }
-  ThemeMode _themeMode = ThemeMode.light;
+
+  ThemeMode _themeMode = ThemeMode.system;
   static const String _themeModeKey = 'theme_mode';
   bool _isLoading = true;
 
@@ -30,27 +24,25 @@ class ThemeProvider extends ChangeNotifier {
   /// حالت فعلی تم
   ThemeMode get themeMode => _themeMode;
 
-  /// آیا تم تاریک فعال است؟
-  /// 
-  /// **نکته**: اگر themeMode روی system باشد، این متد false برمی‌گرداند
-  /// و MaterialApp خودش بر اساس تنظیمات سیستم تصمیم می‌گیرد.
-  /// برای تشخیص دقیق در حالت system، از `Theme.of(context).brightness` استفاده کنید.
-  bool get isDarkMode {
-    return _themeMode == ThemeMode.dark;
-  }
-
-  /// تم فعلی برای استفاده در MaterialApp
-  ThemeData get currentTheme {
+  Brightness get _effectiveBrightness {
     switch (_themeMode) {
       case ThemeMode.dark:
-        return AppTheme.darkTheme;
+        return Brightness.dark;
       case ThemeMode.light:
-        return AppTheme.lightTheme;
+        return Brightness.light;
       case ThemeMode.system:
-        // MaterialApp خودش این را مدیریت می‌کند
-        return AppTheme.lightTheme;
+        return WidgetsBinding.instance.platformDispatcher.platformBrightness;
     }
   }
+
+  /// آیا تم تاریک فعال است؟
+  ///
+  /// در حالت [ThemeMode.system] روشنایی فعلی پلتفرم را بررسی می‌کند.
+  bool get isDarkMode => _effectiveBrightness == Brightness.dark;
+
+  /// تم فعلی برای استفاده در MaterialApp
+  ThemeData get currentTheme =>
+      isDarkMode ? AppTheme.darkTheme : AppTheme.lightTheme;
 
   /// بارگذاری تنظیمات تم از SharedPreferences
   Future<void> _loadTheme() async {
@@ -70,16 +62,14 @@ class ThemeProvider extends ChangeNotifier {
           case 'system':
             _themeMode = ThemeMode.system;
           default:
-            _themeMode = ThemeMode.light;
+            _themeMode = ThemeMode.system;
         }
       } else {
-        // پیش‌فرض: تم روشن
-        _themeMode = ThemeMode.light;
+        _themeMode = ThemeMode.system;
       }
-    } catch (e) {
+    } on Object catch (e) {
       debugPrint('خطا در بارگذاری تم: $e');
-      // در صورت خطا، از تم روشن به عنوان پیش‌فرض استفاده می‌کنیم
-      _themeMode = ThemeMode.light;
+      _themeMode = ThemeMode.system;
     } finally {
       _isLoading = false;
       _applySystemUiOverlay();
@@ -87,26 +77,19 @@ class ThemeProvider extends ChangeNotifier {
     }
   }
 
-  /// تغییر تم (toggle بین light و dark)
-  /// اگر در حالت system باشد، به light تغییر می‌دهد
+  /// تغییر تم (toggle بین light و dark؛ در حالت system به حالت مخالف فعلی می‌رود)
   Future<void> toggleTheme() async {
-    if (_themeMode == ThemeMode.light) {
-      await setThemeMode(ThemeMode.dark);
-    } else if (_themeMode == ThemeMode.dark) {
-      await setThemeMode(ThemeMode.light);
-    } else {
-      // اگر system بود، به light تغییر می‌دهد
-      await setThemeMode(ThemeMode.light);
-    }
+    await setThemeMode(isDarkMode ? ThemeMode.light : ThemeMode.dark);
   }
 
   /// تنظیم تم به صورت مستقیم (برای سازگاری با کد قدیمی)
+  // ignore: avoid_positional_boolean_parameters
   Future<void> setTheme(bool isDark) async {
     await setThemeMode(isDark ? ThemeMode.dark : ThemeMode.light);
   }
 
   /// تنظیم حالت تم
-  /// 
+  ///
   /// [mode]: حالت تم مورد نظر (light, dark, یا system)
   Future<void> setThemeMode(ThemeMode mode) async {
     if (_themeMode == mode) return;
@@ -119,13 +102,8 @@ class ThemeProvider extends ChangeNotifier {
   }
 
   void _applySystemUiOverlay() {
-    final brightness = switch (_themeMode) {
-      ThemeMode.dark => Brightness.dark,
-      ThemeMode.light => Brightness.light,
-      ThemeMode.system => Brightness.light,
-    };
     SystemChrome.setSystemUIOverlayStyle(
-      AppTheme.systemOverlayStyleFor(brightness),
+      AppTheme.systemOverlayStyleFor(_effectiveBrightness),
     );
   }
 
@@ -133,21 +111,14 @@ class ThemeProvider extends ChangeNotifier {
   Future<void> _saveTheme() async {
     try {
       final prefs = await SharedPreferences.getInstance();
-      String modeString;
-      switch (_themeMode) {
-        case ThemeMode.dark:
-          modeString = 'dark';
-        case ThemeMode.light:
-          modeString = 'light';
-        case ThemeMode.system:
-          modeString = 'system';
-      }
+      final modeString = switch (_themeMode) {
+        ThemeMode.dark => 'dark',
+        ThemeMode.light => 'light',
+        ThemeMode.system => 'system',
+      };
       await prefs.setString(_themeModeKey, modeString);
-    } catch (e) {
+    } on Object catch (e) {
       debugPrint('خطا در ذخیره تم: $e');
-      // در صورت خطا، فقط لاگ می‌کنیم و ادامه می‌دهیم
-      // چون این یک تنظیم غیرحیاتی است
     }
   }
 }
-

@@ -1,6 +1,5 @@
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:gymaipro/core/backend_client.dart';
 import 'package:gymaipro/payment/services/payout_service.dart';
 import 'package:gymaipro/payment/utils/payment_constants.dart';
@@ -63,7 +62,12 @@ class _TrainerFinanceTabState extends State<TrainerFinanceTab> {
         TrainerConsoleService.instance.getLedger(limit: 40),
       ]);
       SafeSetState.call(this, () {
-        _overview = results[0]! as Map<String, dynamic>;
+        final rawOverview = results[0];
+        _overview = rawOverview is Map<String, dynamic>
+            ? rawOverview
+            : (rawOverview is Map
+                ? Map<String, dynamic>.from(rawOverview)
+                : <String, dynamic>{});
         _ledger = results[1] as TrainerLedgerResponse?;
         _loading = false;
       });
@@ -89,109 +93,47 @@ class _TrainerFinanceTabState extends State<TrainerFinanceTab> {
   Future<void> _showTransferToWalletDialog(int maxWithdrawable) async {
     final user = GymBackend.instance.client.auth.currentUser;
     if (user == null) return;
-    final p = TrainerConsolePalette.of(context);
-    final controller = TextEditingController();
 
-    final confirmed = await showDialog<bool>(
+    final toman = await showDialog<int>(
       context: context,
-      builder: (ctx) => Directionality(
-        textDirection: TextDirection.rtl,
-        child: AlertDialog(
-          backgroundColor: p.surface,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(16),
-            side: BorderSide(color: p.border),
-          ),
-          title: Text(
-            'انتقال به کیف پول شخصی',
-            style: TextStyle(
-              fontFamily: AppTheme.fontFamily,
-              fontSize: 15,
-              fontWeight: FontWeight.w800,
-              color: p.textPrimary,
-            ),
-          ),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text(
-                'حداکثر قابل انتقال: ${PaymentConstants.formatAmount(maxWithdrawable)}',
-                style: TextStyle(
-                  fontFamily: AppTheme.fontFamily,
-                  fontSize: 12,
-                  color: p.textSecondary,
-                ),
-              ),
-              const SizedBox(height: 12),
-              TextField(
-                controller: controller,
-                keyboardType: TextInputType.number,
-                inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                decoration: InputDecoration(
-                  labelText: 'مبلغ (تومان)',
-                  hintText: 'مثلاً 500000',
-                  filled: true,
-                  fillColor: p.surfaceElevated,
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(11),
-                  ),
-                ),
-              ),
-            ],
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(ctx, false),
-              child: const Text('انصراف'),
-            ),
-            FilledButton(
-              onPressed: () => Navigator.pop(ctx, true),
-              style: FilledButton.styleFrom(
-                backgroundColor: p.accent,
-                foregroundColor: p.onAccent,
-              ),
-              child: const Text('انتقال'),
-            ),
-          ],
-        ),
-      ),
+      builder: (_) => _TransferToWalletDialog(maxWithdrawable: maxWithdrawable),
     );
+    if (toman == null || toman <= 0 || !mounted) return;
 
-    final raw = controller.text.trim();
-    controller.dispose();
-    if (confirmed != true || !mounted) return;
-
-    final toman = int.tryParse(raw);
-    if (toman == null || toman <= 0) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('مبلغ معتبر وارد کنید')),
+    try {
+      final result = await _payoutService.transferEarningsToPersonalWallet(
+        trainerId: user.id,
+        amount: toman * 10,
       );
-      return;
-    }
-
-    final result = await _payoutService.transferEarningsToPersonalWallet(
-      trainerId: user.id,
-      amount: toman * 10,
-    );
-    if (!mounted) return;
-    if (result['success'] == true) {
-      await _load();
-      widget.onDataChanged?.call();
+      if (!mounted) return;
+      if (result['success'] == true) {
+        await _load();
+        widget.onDataChanged?.call();
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              (result['message'] as String?) ?? 'انتقال با موفقیت انجام شد',
+              style: const TextStyle(fontFamily: AppTheme.fontFamily),
+            ),
+          ),
+        );
+      } else {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              (result['error'] as String?) ?? 'خطا در انتقال',
+              style: const TextStyle(fontFamily: AppTheme.fontFamily),
+            ),
+          ),
+        );
+      }
+    } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            (result['message'] as String?) ?? 'انتقال با موفقیت انجام شد',
-            style: const TextStyle(fontFamily: AppTheme.fontFamily),
-          ),
-        ),
-      );
-    } else {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            (result['error'] as String?) ?? 'خطا در انتقال',
+            'خطا در انتقال: $e',
             style: const TextStyle(fontFamily: AppTheme.fontFamily),
           ),
         ),
@@ -668,6 +610,26 @@ class _EscrowEarningRow extends StatelessWidget {
 
   final Map<String, dynamic> item;
 
+  String _resolveBuyerName(Map<String, dynamic> item) {
+    final buyer = item['buyer'];
+    if (buyer is Map) {
+      final full = (buyer['full_name'] as String?)?.trim() ??
+          (buyer['display_name'] as String?)?.trim() ??
+          '';
+      if (full.isNotEmpty) return full;
+      final first = (buyer['first_name'] as String?)?.trim() ?? '';
+      final last = (buyer['last_name'] as String?)?.trim() ?? '';
+      final combined = '$first $last'.trim();
+      if (combined.isNotEmpty) return combined;
+      final username = (buyer['username'] as String?)?.trim() ?? '';
+      if (username.isNotEmpty) return username;
+    }
+    final flat = (item['athlete_name'] as String?)?.trim() ??
+        (item['buyer_name'] as String?)?.trim() ??
+        '';
+    return flat.isNotEmpty ? flat : 'شاگرد';
+  }
+
   @override
   Widget build(BuildContext context) {
     final p = TrainerConsolePalette.of(context);
@@ -677,9 +639,7 @@ class _EscrowEarningRow extends StatelessWidget {
     final label = (item['status_label'] as String?) ??
         (item['status'] as String?) ??
         'نامشخص';
-    final athleteName = (item['athlete_name'] as String?) ??
-        (item['buyer_name'] as String?) ??
-        'شاگرد';
+    final athleteName = _resolveBuyerName(item);
     final service = TrainerConsoleFormat.serviceLabel(
       item['service_type'] as String?,
     );
@@ -725,6 +685,135 @@ class _EscrowEarningRow extends StatelessWidget {
               color: p.textPrimary,
               fontFeatures: TrainerConsoleFormat.tabularFigures,
             ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _TransferToWalletDialog extends StatefulWidget {
+  const _TransferToWalletDialog({required this.maxWithdrawable});
+
+  final int maxWithdrawable;
+
+  @override
+  State<_TransferToWalletDialog> createState() =>
+      _TransferToWalletDialogState();
+}
+
+class _TransferToWalletDialogState extends State<_TransferToWalletDialog> {
+  final TextEditingController _controller = TextEditingController();
+  String? _errorText;
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  String _normalizeDigits(String raw) {
+    const fa = '۰۱۲۳۴۵۶۷۸۹';
+    const ar = '٠١٢٣٤٥٦٧٨٩';
+    final buf = StringBuffer();
+    for (final code in raw.runes) {
+      final ch = String.fromCharCode(code);
+      final faIdx = fa.indexOf(ch);
+      if (faIdx >= 0) {
+        buf.write(faIdx);
+        continue;
+      }
+      final arIdx = ar.indexOf(ch);
+      if (arIdx >= 0) {
+        buf.write(arIdx);
+        continue;
+      }
+      if (code >= 48 && code <= 57) buf.write(ch);
+    }
+    return buf.toString();
+  }
+
+  void _submit() {
+    final normalized = _normalizeDigits(_controller.text);
+    final toman = int.tryParse(normalized);
+    if (toman == null || toman <= 0) {
+      setState(() => _errorText = 'مبلغ معتبری به تومان وارد کنید.');
+      return;
+    }
+    if (toman * 10 > widget.maxWithdrawable) {
+      setState(
+        () => _errorText =
+            'مبلغ بیشتر از موجودی قابل برداشت (${PaymentConstants.formatAmount(widget.maxWithdrawable)}) است.',
+      );
+      return;
+    }
+    Navigator.of(context).pop(toman);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final p = TrainerConsolePalette.of(context);
+    return Directionality(
+      textDirection: TextDirection.rtl,
+      child: AlertDialog(
+        backgroundColor: p.surface,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(16),
+          side: BorderSide(color: p.border),
+        ),
+        title: Text(
+          'انتقال به کیف پول شخصی',
+          style: TextStyle(
+            fontFamily: AppTheme.fontFamily,
+            fontSize: 15,
+            fontWeight: FontWeight.w800,
+            color: p.textPrimary,
+          ),
+        ),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              'حداکثر قابل انتقال: ${PaymentConstants.formatAmount(widget.maxWithdrawable)}',
+              style: TextStyle(
+                fontFamily: AppTheme.fontFamily,
+                fontSize: 12,
+                color: p.textSecondary,
+              ),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: _controller,
+              keyboardType: TextInputType.number,
+              onChanged: (_) {
+                if (_errorText != null) setState(() => _errorText = null);
+              },
+              decoration: InputDecoration(
+                labelText: 'مبلغ (تومان)',
+                hintText: 'مثلاً ۵۰۰۰۰۰',
+                errorText: _errorText,
+                filled: true,
+                fillColor: p.surfaceElevated,
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(11),
+                ),
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(),
+            child: const Text('انصراف'),
+          ),
+          FilledButton(
+            onPressed: _submit,
+            style: FilledButton.styleFrom(
+              backgroundColor: p.accent,
+              foregroundColor: p.onAccent,
+            ),
+            child: const Text('انتقال'),
           ),
         ],
       ),

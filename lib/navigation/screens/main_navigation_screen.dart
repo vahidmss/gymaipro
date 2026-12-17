@@ -10,6 +10,7 @@ import 'package:gymaipro/core/app_navigator.dart';
 import 'package:gymaipro/core/startup_bootstrap.dart';
 import 'package:gymaipro/dashboard/screens/dashboard_screen.dart';
 import 'package:gymaipro/dashboard/services/dashboard_cache_service.dart';
+import 'package:gymaipro/design_system/theme/gym_tokens.dart';
 import 'package:gymaipro/my_club/my_club_main_screen.dart';
 import 'package:gymaipro/navigation/constants/navigation_constants.dart';
 import 'package:gymaipro/navigation/navigation_guard.dart';
@@ -19,7 +20,6 @@ import 'package:gymaipro/navigation/utils/app_role.dart';
 import 'package:gymaipro/navigation/widgets/custom_bottom_navigation.dart';
 import 'package:gymaipro/navigation/widgets/plus_action_sheet.dart';
 import 'package:gymaipro/services/simple_profile_service.dart';
-import 'package:gymaipro/theme/app_theme.dart';
 import 'package:gymaipro/trainer_dashboard/screens/trainer_dashboard_screen.dart';
 import 'package:provider/provider.dart';
 
@@ -71,7 +71,7 @@ class MainNavigationScreen extends StatefulWidget {
     }
   }
 
-  /// باشگاه من / تب تمرین (ورزشکار) — تب داخلی مثلاً ۰ = برنامه‌ها
+  /// باشگاه من / تب تمرین (ورزشکار) — تب داخلی (۰ = امروز، ۱ = برنامه‌ها، ...)
   static void navigateToMyClub({int initialTab = 0}) {
     final state = _currentState;
     if (state != null && state.mounted) {
@@ -157,6 +157,7 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
   final Set<int> _builtTabIndices = {NavigationConstants.homeIndex};
   final List<int> _tabBackStack = [NavigationConstants.homeIndex];
   int? _pendingMyClubTabIndex;
+  int _myClubTabRequestSeq = 0;
   int? _pendingSocialTabIndex;
   int? _pendingTrainerDashboardTabIndex;
   String? _userRole;
@@ -308,7 +309,10 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
             initialTabIndex: _pendingTrainerDashboardTabIndex,
           );
         }
-        return MyClubMainScreen(initialTabIndex: _pendingMyClubTabIndex);
+        return MyClubMainScreen(
+          initialTabIndex: _pendingMyClubTabIndex,
+          tabRequestSeq: _myClubTabRequestSeq,
+        );
       case NavigationConstants.roleTabIndex:
         return ChatMainScreen(
           initialTabIndex: _pendingSocialTabIndex ?? 0,
@@ -346,7 +350,10 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
       );
       return;
     }
-    setState(() => _pendingMyClubTabIndex = initialTab);
+    setState(() {
+      _pendingMyClubTabIndex = initialTab;
+      _myClubTabRequestSeq++;
+    });
     _onNavItemTapped(NavigationConstants.hubIndex);
   }
 
@@ -394,7 +401,7 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final t = context.tokens;
     final hideBottomNav = _currentIndex == NavigationConstants.roleTabIndex;
 
     return PopScope(
@@ -404,11 +411,7 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
         _handleBackPress();
       },
       child: DecoratedBox(
-        decoration: BoxDecoration(
-          color: isDark
-              ? AppTheme.darkBackgroundColor
-              : AppTheme.lightBackgroundColor,
-        ),
+        decoration: BoxDecoration(color: t.bg),
         child: Scaffold(
           backgroundColor: Colors.transparent,
           body: IndexedStack(

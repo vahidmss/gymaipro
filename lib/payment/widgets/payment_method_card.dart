@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_screenutil/flutter_screenutil.dart';
-import 'package:gymaipro/theme/app_theme.dart';
+import 'package:gymaipro/design_system/theme/gym_motion.dart';
+import 'package:gymaipro/design_system/theme/gym_tokens.dart';
+import 'package:gymaipro/design_system/theme/gym_typography.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 class PaymentMethodCard extends StatelessWidget {
@@ -13,6 +14,7 @@ class PaymentMethodCard extends StatelessWidget {
     super.key,
     this.isEnabled = true,
   });
+
   final String title;
   final String subtitle;
   final IconData icon;
@@ -22,96 +24,78 @@ class PaymentMethodCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final muted = context.textSecondary;
-    final primary = context.textColor;
+    final t = context.tokens;
+    final dur = GymMotion.durationOf(context, GymMotion.interactive);
 
-    return GestureDetector(
-      onTap: isEnabled ? onTap : null,
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 200),
-        padding: EdgeInsets.all(16.w),
-        decoration: BoxDecoration(
-          color: isSelected
-              ? AppTheme.goldColor.withValues(alpha: 0.1)
-              : context.cardColor,
-          borderRadius: BorderRadius.circular(12.r),
-          border: Border.all(
-            color: isSelected
-                ? AppTheme.goldColor
-                : isEnabled
-                ? context.separatorColor
-                : context.separatorColor.withValues(alpha: 0.5),
-            width: isSelected ? 2 : 1,
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: isEnabled ? onTap : null,
+        borderRadius: BorderRadius.circular(14),
+        child: AnimatedContainer(
+          duration: dur,
+          curve: GymMotion.curveOf(context),
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            color: isSelected ? t.accentSoft : t.surface,
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(
+              color: isSelected
+                  ? t.accentBorder
+                  : isEnabled
+                  ? t.border
+                  : t.borderSubtle,
+              width: isSelected ? 1.5 : 1,
+            ),
           ),
-        ),
-        child: Row(
-          children: [
-            Container(
-              width: 48.w,
-              height: 48.h,
-              decoration: BoxDecoration(
-                color: isSelected
-                    ? AppTheme.goldColor.withValues(alpha: 0.1)
-                    : context.separatorColor.withValues(alpha: 0.35),
-                borderRadius: BorderRadius.circular(8.r),
-              ),
-              child: Icon(
-                icon,
-                color: isSelected
-                    ? AppTheme.goldColor
-                    : isEnabled
-                    ? muted
-                    : muted.withValues(alpha: 0.5),
-                size: 24.sp,
-              ),
-            ),
-            const SizedBox(width: 16),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    title,
-                    style: TextStyle(
-                      fontFamily: AppTheme.fontFamily,
-                      fontSize: 16.sp,
-                      fontWeight: FontWeight.bold,
-                      color: isSelected
-                          ? AppTheme.goldColor
-                          : isEnabled
-                          ? primary
-                          : muted,
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    subtitle,
-                    style: TextStyle(
-                      fontFamily: AppTheme.fontFamily,
-                      fontSize: 14.sp,
-                      color: isEnabled
-                          ? muted
-                          : muted.withValues(alpha: 0.5),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            if (isSelected)
+          child: Row(
+            textDirection: TextDirection.rtl,
+            children: [
               Container(
-                width: 24.w,
-                height: 24.h,
-                decoration: const BoxDecoration(
-                  color: AppTheme.goldColor,
-                  shape: BoxShape.circle,
+                width: 42,
+                height: 42,
+                decoration: BoxDecoration(
+                  color: isSelected ? t.accent : t.neutralFill,
+                  borderRadius: BorderRadius.circular(10),
                 ),
                 child: Icon(
-                  LucideIcons.check,
-                  color: AppTheme.onGoldColor,
-                  size: 16.sp,
+                  icon,
+                  color: isSelected
+                      ? t.onAccent
+                      : isEnabled
+                      ? t.textPrimary
+                      : t.textDisabled,
+                  size: 20,
                 ),
               ),
-          ],
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      style: GymTypography.bodyStrong.copyWith(
+                        color: isEnabled ? t.textPrimary : t.textDisabled,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      subtitle,
+                      style: GymTypography.meta.tabular.copyWith(
+                        color: isEnabled ? t.textSecondary : t.textDisabled,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              Icon(
+                isSelected ? LucideIcons.circleCheck : LucideIcons.circle,
+                color: isSelected ? t.inkAccent : t.border,
+                size: 20,
+              ),
+            ],
+          ),
         ),
       ),
     );

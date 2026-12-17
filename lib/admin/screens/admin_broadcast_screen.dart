@@ -277,31 +277,25 @@ class _AdminBroadcastScreenState extends State<AdminBroadcastScreen>
 
   @override
   Widget build(BuildContext context) {
-    return DecoratedBox(
-      decoration: context.pageDecoration,
-      child: Scaffold(
-        backgroundColor: Colors.transparent,
-        body: Column(
-          children: [
-            TabBar(
-              controller: _tabController,
-              indicatorColor: AppTheme.goldColor,
-              labelColor: AppTheme.goldColor,
-              unselectedLabelColor: context.textSecondary,
-              tabs: const [
-                Tab(icon: Icon(LucideIcons.send), text: 'ارسال نوتیفیکیشن'),
-                Tab(icon: Icon(LucideIcons.history), text: 'تاریخچه'),
-              ],
-            ),
-            Expanded(
-              child: TabBarView(
-                controller: _tabController,
-                children: [_buildSendTab(), _buildHistoryTab()],
-              ),
-            ),
+    return Column(
+      children: [
+        TabBar(
+          controller: _tabController,
+          indicatorColor: AppTheme.goldColor,
+          labelColor: AppTheme.goldColor,
+          unselectedLabelColor: context.textSecondary,
+          tabs: const [
+            Tab(icon: Icon(LucideIcons.send), text: 'ارسال نوتیفیکیشن'),
+            Tab(icon: Icon(LucideIcons.history), text: 'تاریخچه'),
           ],
         ),
-      ),
+        Expanded(
+          child: TabBarView(
+            controller: _tabController,
+            children: [_buildSendTab(), _buildHistoryTab()],
+          ),
+        ),
+      ],
     );
   }
 

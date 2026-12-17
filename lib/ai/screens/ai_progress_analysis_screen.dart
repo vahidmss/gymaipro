@@ -8,9 +8,11 @@ import 'package:gymaipro/ai/services/progress_analysis_storage_service.dart';
 import 'package:gymaipro/ai/widgets/analysis_result_display.dart';
 import 'package:gymaipro/ai/widgets/ai_hub_ui.dart';
 import 'package:gymaipro/ai/widgets/progress_analysis_ui.dart';
+import 'package:gymaipro/design_system/components/gym_segmented_control.dart';
+import 'package:gymaipro/design_system/theme/gym_tokens.dart';
+import 'package:gymaipro/design_system/theme/gym_typography.dart';
 import 'package:gymaipro/features/coach/presentation/widgets/coach_plan_purchase_sheet.dart';
 import 'package:gymaipro/theme/app_theme.dart';
-import 'package:gymaipro/utils/animation_utils.dart';
 import 'package:gymaipro/utils/safe_set_state.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:shamsi_date/shamsi_date.dart';
@@ -23,8 +25,7 @@ class AIProgressAnalysisScreen extends StatefulWidget {
       _AIProgressAnalysisScreenState();
 }
 
-class _AIProgressAnalysisScreenState extends State<AIProgressAnalysisScreen>
-    with TickerProviderStateMixin {
+class _AIProgressAnalysisScreenState extends State<AIProgressAnalysisScreen> {
   final AIProgressAnalysisService _analysisService =
       AIProgressAnalysisService();
   final ProgressAnalysisLimitService _limitService =
@@ -37,32 +38,10 @@ class _AIProgressAnalysisScreenState extends State<AIProgressAnalysisScreen>
   int _selectedDays = 30;
   DateTime? _analysisDate;
   ProgressAnalysisLimitStats? _usageStats;
-  late AnimationController _fadeController;
-  late AnimationController _slideController;
-  late Animation<double> _fadeAnimation;
-  late Animation<Offset> _slideAnimation;
 
   @override
   void initState() {
     super.initState();
-    _fadeController = AnimationController(
-      duration: const Duration(milliseconds: 600),
-      vsync: this,
-    );
-    _slideController = AnimationController(
-      duration: const Duration(milliseconds: 500),
-      vsync: this,
-    );
-    _fadeAnimation = Tween<double>(
-      begin: 0,
-      end: 1,
-    ).animate(CurvedAnimation(parent: _fadeController, curve: Curves.easeOut));
-    _slideAnimation =
-        Tween<Offset>(begin: const Offset(0, 0.1), end: Offset.zero).animate(
-          CurvedAnimation(parent: _slideController, curve: Curves.easeOutCubic),
-        );
-    _fadeController.safeForward();
-    _slideController.safeForward();
     _loadUsageStats();
     _loadLatestAnalysisForPeriod(_selectedDays);
   }
@@ -72,13 +51,6 @@ class _AIProgressAnalysisScreenState extends State<AIProgressAnalysisScreen>
     super.didChangeDependencies();
     // به‌روزرسانی آمار استفاده وقتی صفحه دوباره باز می‌شود
     _loadUsageStats();
-  }
-
-  @override
-  void dispose() {
-    _fadeController.dispose();
-    _slideController.dispose();
-    super.dispose();
   }
 
   Future<void> _loadUsageStats() async {
@@ -191,12 +163,12 @@ class _AIProgressAnalysisScreenState extends State<AIProgressAnalysisScreen>
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              _buildHeader(isDark),
-              SizedBox(height: 14.h),
-              if (_usageStats != null) ProgressUsageBanner(stats: _usageStats!),
-              SizedBox(height: 14.h),
+              if (_usageStats != null) ...[
+                ProgressUsageBanner(stats: _usageStats!),
+                const SizedBox(height: 14),
+              ],
               _buildPeriodSelector(isDark),
-              SizedBox(height: 16.h),
+              const SizedBox(height: 16),
               if (_isAnalyzing) _buildLoadingState(),
               if (!_isAnalyzing &&
                   _analysisResult == null &&
@@ -212,152 +184,48 @@ class _AIProgressAnalysisScreenState extends State<AIProgressAnalysisScreen>
     );
   }
 
-  Widget _buildHeader(bool isDark) {
-    return FadeTransition(
-      opacity: _fadeAnimation,
-      child: SlideTransition(
-        position: _slideAnimation,
-        child: ProgressAnalysisCard(
-          padding: EdgeInsets.all(16.w),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              AiHubIconBadge(
-                icon: LucideIcons.lineChart,
-                gradientColors: aiHubAccentGradient(kProgressAccent),
-                size: 52.w,
-                iconSize: 24.sp,
-              ),
-              SizedBox(width: 14.w),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    DecoratedBox(
-                      decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(999),
-                        color: kProgressAccent.withValues(alpha: 0.1),
-                        border: Border.all(
-                          color: kProgressAccent.withValues(alpha: 0.22),
-                        ),
-                      ),
-                      child: Padding(
-                        padding: EdgeInsets.symmetric(
-                          horizontal: 8.w,
-                          vertical: 3.h,
-                        ),
-                        child: Text(
-                          'هوش مصنوعی · تحلیل داده',
-                          style: TextStyle(
-                            fontFamily: AppTheme.fontFamily,
-                            fontSize: 10.sp,
-                            fontWeight: FontWeight.w700,
-                            color: kProgressAccent,
-                          ),
-                        ),
-                      ),
-                    ),
-                    SizedBox(height: 8.h),
-                    Text(
-                      'تحلیل هوشمند پیشرفت',
-                      style: TextStyle(
-                        fontFamily: AppTheme.fontFamily,
-                        fontSize: 18.sp,
-                        fontWeight: FontWeight.w800,
-                        height: 1.25,
-                        color: context.textColor,
-                      ),
-                    ),
-                    SizedBox(height: 6.h),
-                    Text(
-                      'لاگ تمرین، تغذیه و اهدافت را بررسی می‌کنم و پیشنهادهای عملی می‌دهم.',
-                      style: TextStyle(
-                        fontFamily: AppTheme.fontFamily,
-                        fontSize: 13.sp,
-                        height: 1.5,
-                        color: context.textSecondary.withValues(alpha: 0.92),
-                      ),
-                    ),
-                    SizedBox(height: 12.h),
-                    Row(
-                      children: [
-                        const ProgressInsightTile(
-                          icon: LucideIcons.dumbbell,
-                          label: 'تمرین',
-                        ),
-                        SizedBox(width: 8.w),
-                        const ProgressInsightTile(
-                          icon: LucideIcons.apple,
-                          label: 'تغذیه',
-                        ),
-                        SizedBox(width: 8.w),
-                        const ProgressInsightTile(
-                          icon: LucideIcons.target,
-                          label: 'اهداف',
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
   Widget _buildPeriodSelector(bool isDark) {
-    return FadeTransition(
-      opacity: _fadeAnimation,
-      child: ProgressAnalysisCard(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const AiHubSectionTitle(title: 'دورهٔ زمانی'),
-            Row(
-              children: [
-                Expanded(
-                  child: ProgressPeriodChip(
-                    label: 'هفتگی',
-                    subtitle: '۷ روز',
-                    icon: LucideIcons.calendarDays,
-                    selected: _selectedDays == 7,
-                    onTap: () => _onPeriodChanged(7),
-                  ),
-                ),
-                SizedBox(width: 8.w),
-                Expanded(
-                  child: ProgressPeriodChip(
-                    label: 'ماهانه',
-                    subtitle: '۳۰ روز',
-                    icon: LucideIcons.calendar,
-                    selected: _selectedDays == 30,
-                    onTap: () => _onPeriodChanged(30),
-                  ),
-                ),
-                SizedBox(width: 8.w),
-                Expanded(
-                  child: ProgressPeriodChip(
-                    label: 'فصلی',
-                    subtitle: '۹۰ روز',
-                    icon: LucideIcons.calendarRange,
-                    selected: _selectedDays == 90,
-                    onTap: () => _onPeriodChanged(90),
-                  ),
-                ),
-              ],
-            ),
-            SizedBox(height: 16.h),
-            ProgressGradientButton(
-              label: 'شروع تحلیل',
-              icon: LucideIcons.sparkles,
-              isLoading: _isAnalyzing,
-              onPressed: _isAnalyzing ? null : _startAnalysis,
-            ),
+    final t = context.tokens;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        GymSegmentedControl<int>(
+          selected: _selectedDays,
+          onChanged: _onPeriodChanged,
+          options: const [
+            GymSegmentOption<int>(value: 7, label: '۷ روز'),
+            GymSegmentOption<int>(value: 30, label: '۳۰ روز'),
+            GymSegmentOption<int>(value: 90, label: '۹۰ روز'),
           ],
         ),
-      ),
+        const SizedBox(height: 12),
+        SizedBox(
+          height: 48,
+          child: FilledButton.icon(
+            onPressed: _isAnalyzing ? null : _startAnalysis,
+            style: FilledButton.styleFrom(
+              backgroundColor: t.accent,
+              foregroundColor: t.onAccent,
+              elevation: 0,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+              ),
+              textStyle: GymTypography.control,
+            ),
+            icon: _isAnalyzing
+                ? SizedBox(
+                    width: 18,
+                    height: 18,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      color: t.onAccent,
+                    ),
+                  )
+                : const Icon(LucideIcons.sparkles, size: 18),
+            label: const Text('شروع تحلیل پیشرفت'),
+          ),
+        ),
+      ],
     );
   }
 
@@ -369,50 +237,39 @@ class _AIProgressAnalysisScreenState extends State<AIProgressAnalysisScreen>
   }
 
   Widget _buildEmptyState() {
-    return FadeTransition(
-      opacity: _fadeAnimation,
-      child: ProgressAnalysisCard(
-        child: const ProgressEmptyState(
-          icon: LucideIcons.lineChart,
-          title: 'آمادهٔ تحلیل پیشرفت',
-          subtitle: 'دوره را انتخاب کن و «شروع تحلیل» را بزن تا گزارش شخصی‌ات ساخته شود.',
-        ),
+    return ProgressAnalysisCard(
+      child: const ProgressEmptyState(
+        icon: LucideIcons.chartLine,
+        title: 'آماده تحلیل پیشرفت',
+        subtitle:
+            'بازه زمانی را انتخاب کنید و دکمه «شروع تحلیل پیشرفت» را بزنید تا گزارش شخصی شما ساخته شود.',
       ),
     );
   }
 
   Widget _buildLoadingState() {
+    final t = context.tokens;
     return ProgressAnalysisCard(
       child: Column(
         children: [
           SizedBox(
-            width: 44.w,
-            height: 44.w,
-            child: const CircularProgressIndicator(
-              strokeWidth: 3,
-              valueColor: AlwaysStoppedAnimation<Color>(kProgressAccent),
+            width: 36,
+            height: 36,
+            child: CircularProgressIndicator(
+              strokeWidth: 2.5,
+              color: t.accent,
             ),
           ),
-          SizedBox(height: 16.h),
+          const SizedBox(height: 14),
           Text(
-            'در حال تحلیل پیشرفت…',
-            style: TextStyle(
-              fontFamily: AppTheme.fontFamily,
-              fontSize: 16.sp,
-              fontWeight: FontWeight.w800,
-              color: context.textColor,
-            ),
+            'در حال تحلیل پیشرفت...',
+            style: GymTypography.bodyStrong.copyWith(color: t.textPrimary),
           ),
-          SizedBox(height: 6.h),
+          const SizedBox(height: 6),
           Text(
-            'چند لحظه صبر کن — داده‌های تمرین و تغذیه در حال بررسی‌اند.',
+            'لطفاً چند لحظه صبر کنید. داده‌های تمرین و تغذیه شما در حال بررسی است.',
             textAlign: TextAlign.center,
-            style: TextStyle(
-              fontFamily: AppTheme.fontFamily,
-              fontSize: 13.sp,
-              height: 1.5,
-              color: context.textSecondary,
-            ),
+            style: GymTypography.meta.copyWith(color: t.textSecondary),
           ),
         ],
       ),
@@ -420,76 +277,62 @@ class _AIProgressAnalysisScreenState extends State<AIProgressAnalysisScreen>
   }
 
   Widget _buildAnalysisResult(bool isDark) {
-    return FadeTransition(
-      opacity: _fadeAnimation,
-      child: ProgressAnalysisCard(
-        padding: EdgeInsets.all(16.w),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                AiHubIconBadge(
-                  icon: LucideIcons.check,
-                  gradientColors: aiHubAccentGradient(kProgressAccent),
-                  size: 40.w,
-                  iconSize: 18.sp,
-                ),
-                SizedBox(width: 12.w),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
+    final t = context.tokens;
+    return ProgressAnalysisCard(
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              AiHubIconBadge(
+                icon: LucideIcons.check,
+                gradientColors: aiHubAccentGradient(t.accent),
+                size: 40,
+                iconSize: 18,
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'نتیجهٔ تحلیل',
+                      style: GymTypography.heading.copyWith(color: t.textPrimary),
+                    ),
+                    if (_analysisDate != null)
                       Text(
-                        'نتیجهٔ تحلیل',
-                        style: TextStyle(
-                          fontFamily: AppTheme.fontFamily,
-                          fontSize: 16.sp,
-                          fontWeight: FontWeight.w800,
-                          color: context.textColor,
+                        '${_getPeriodLabel()} • ${_formatPersianDate(_analysisDate!)}',
+                        style: GymTypography.meta.copyWith(
+                          color: t.textSecondary,
                         ),
                       ),
-                      if (_analysisDate != null)
-                        Text(
-                          '${_getPeriodLabel()} • ${_formatPersianDate(_analysisDate!)}',
-                          style: TextStyle(
-                            fontFamily: AppTheme.fontFamily,
-                            fontSize: 12.sp,
-                            color: context.textSecondary,
-                          ),
-                        ),
-                    ],
-                  ),
+                  ],
                 ),
-              ],
-            ),
-            SizedBox(height: 14.h),
-            AnalysisResultDisplay(content: _analysisResult ?? ''),
-            SizedBox(height: 14.h),
-            OutlinedButton.icon(
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          AnalysisResultDisplay(content: _analysisResult ?? ''),
+          const SizedBox(height: 14),
+          SizedBox(
+            width: double.infinity,
+            height: 46,
+            child: OutlinedButton.icon(
               onPressed: _startAnalysis,
-              icon: Icon(LucideIcons.refreshCw, size: 18.sp),
-              label: Text(
-                'تحلیل مجدد',
-                style: TextStyle(
-                  fontFamily: AppTheme.fontFamily,
-                  fontSize: 14.sp,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
+              icon: const Icon(LucideIcons.refreshCw, size: 17),
+              label: const Text('تحلیل مجدد'),
               style: OutlinedButton.styleFrom(
-                foregroundColor: kProgressAccent,
-                side: BorderSide(
-                  color: kProgressAccent.withValues(alpha: 0.55),
-                ),
-                padding: EdgeInsets.symmetric(vertical: 12.h),
+                foregroundColor: t.inkAccent,
+                side: BorderSide(color: t.accentBorder),
                 shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12.r),
+                  borderRadius: BorderRadius.circular(12),
                 ),
+                textStyle: GymTypography.control,
               ),
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }

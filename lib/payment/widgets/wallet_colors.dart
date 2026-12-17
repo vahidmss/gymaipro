@@ -1,48 +1,32 @@
 import 'package:flutter/material.dart';
-import 'package:gymaipro/theme/app_theme.dart';
+import 'package:gymaipro/design_system/theme/gym_tokens.dart';
+import 'package:gymaipro/design_system/theme/gym_typography.dart';
 
-/// رنگ‌ها و تایپوگرافی یکپارچه برای بخش کیف پول.
+/// رنگ‌ها و تایپوگرافی یکپارچه برای بخش کیف پول بر پایه GymTokens.
 abstract final class WalletColors {
-  static bool isDark(BuildContext context) =>
-      Theme.of(context).brightness == Brightness.dark;
+  static bool isDark(BuildContext context) => context.tokens.isDark;
 
-  static Color primaryText(BuildContext context) => context.textColor;
+  static Color primaryText(BuildContext context) => context.tokens.textPrimary;
 
-  static Color secondaryText(BuildContext context) => isDark(context)
-      ? AppTheme.darkTextSecondary
-      : AppTheme.lightTextSecondary;
+  static Color secondaryText(BuildContext context) =>
+      context.tokens.textSecondary;
 
-  static Color accent(BuildContext context) =>
-      isDark(context) ? AppTheme.goldColor : AppTheme.darkGold;
+  static Color accent(BuildContext context) => context.tokens.inkAccent;
 
-  static Color cardSurface(BuildContext context) => context.cardColor;
+  static Color cardSurface(BuildContext context) => context.tokens.surface;
 
-  static Color cardBorder(BuildContext context) =>
-      isDark(context) ? AppTheme.darkGreySeparator : AppTheme.lightDividerColor;
+  static Color cardBorder(BuildContext context) => context.tokens.borderSubtle;
 
-  static Color positive(BuildContext context) => AppTheme.successColor;
+  static Color positive(BuildContext context) => context.tokens.success.fg;
 
-  static Color negative(BuildContext context) => AppTheme.errorColor;
+  static Color negative(BuildContext context) => context.tokens.danger.fg;
 
-  static TextStyle titleStyle(BuildContext context) => TextStyle(
-    fontFamily: AppTheme.fontFamily,
-    fontSize: 16,
-    fontWeight: FontWeight.w700,
-    color: primaryText(context),
-  );
+  static TextStyle titleStyle(BuildContext context) =>
+      GymTypography.heading.copyWith(color: primaryText(context));
 
-  static TextStyle balanceStyle(BuildContext context) => TextStyle(
-    fontFamily: AppTheme.fontFamily,
-    fontSize: 34,
-    fontWeight: FontWeight.w800,
-    height: 1.1,
-    letterSpacing: -0.5,
-    color: accent(context),
-  );
+  static TextStyle balanceStyle(BuildContext context) =>
+      GymTypography.kpiHero.copyWith(color: accent(context));
 
-  static TextStyle captionStyle(BuildContext context) => TextStyle(
-    fontFamily: AppTheme.fontFamily,
-    fontSize: 12,
-    color: secondaryText(context),
-  );
+  static TextStyle captionStyle(BuildContext context) =>
+      GymTypography.meta.copyWith(color: secondaryText(context));
 }

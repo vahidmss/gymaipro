@@ -1,5 +1,11 @@
 {
+  "dart.flutterSelectDeviceWhenConnected": true,
+  "dart.flutterRememberSelectedDevice": true,
+  "dart.flutterShowEmulators": "always",
+  "dart.openDevTools": "never",
+  "dart.flutterHotReloadOnSave": "all",
   "dart.flutterRunAdditionalArgs": [],
   "dart.flutterTestAdditionalArgs": [],
-  "dart.flutterHotReloadOnSave": "all"
+  "files.encoding": "utf8",
+  "files.eol": "\r\n"
 }

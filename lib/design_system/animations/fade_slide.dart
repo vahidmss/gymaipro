@@ -1,12 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:gymaipro/design_system/theme/gym_motion.dart';
 
-/// Fade + slide entrance animation.
+/// Fade + slide entrance animation respecting platform reduced-motion settings.
 class GymFadeSlide extends StatelessWidget {
-  const GymFadeSlide({
+  const new({
     required this.child,
-    this.duration = GymMotion.normal,
-    this.curve = GymMotion.standard,
+    this.duration = GymMotion.standardDuration,
+    this.curve = GymMotion.curve,
     this.offsetY = 12,
     this.delay = Duration.zero,
     super.key,
@@ -20,21 +20,35 @@ class GymFadeSlide extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (GymMotion.reduceMotion(context)) {
+      return child;
+    }
+
+    final effectiveDuration = GymMotion.durationOf(context, duration);
+    final effectiveDelay = GymMotion.durationOf(context, delay);
+    final effectiveOffsetY = GymMotion.offsetOf(context, offsetY);
+
+    if (effectiveDuration == Duration.zero) {
+      return child;
+    }
+
+    final totalMs =
+        effectiveDuration.inMilliseconds + effectiveDelay.inMilliseconds;
+
     return TweenAnimationBuilder<double>(
       tween: Tween<double>(begin: 0, end: 1),
-      duration: duration + delay,
-      curve: curve,
+      duration: effectiveDuration + effectiveDelay,
+      curve: GymMotion.curveOf(context, curve),
       builder: (context, value, child) {
-        final adjusted = delay == Duration.zero
+        final adjusted = effectiveDelay == Duration.zero
             ? value
-            : ((value * (duration.inMilliseconds + delay.inMilliseconds) -
-                          delay.inMilliseconds) /
-                      duration.inMilliseconds)
+            : ((value * totalMs - effectiveDelay.inMilliseconds) /
+                      effectiveDuration.inMilliseconds)
                   .clamp(0.0, 1.0);
         return Opacity(
           opacity: adjusted,
           child: Transform.translate(
-            offset: Offset(0, offsetY * (1 - adjusted)),
+            offset: Offset(0, effectiveOffsetY * (1 - adjusted)),
             child: child,
           ),
         );

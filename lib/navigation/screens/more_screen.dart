@@ -2,24 +2,28 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:gymaipro/achievements/screens/achievements_screen.dart';
+import 'package:gymaipro/ai/entitlement/coach_subscription_plan.dart';
 import 'package:gymaipro/auth/services/auth_state_service.dart';
 import 'package:gymaipro/core/app_navigator.dart';
+import 'package:gymaipro/core/backend_client.dart';
 import 'package:gymaipro/core/gamification_labels.dart';
 import 'package:gymaipro/debug/debug_account_switcher_sheet.dart';
+import 'package:gymaipro/design_system/theme/gym_numbers.dart';
+import 'package:gymaipro/design_system/theme/gym_radius.dart';
+import 'package:gymaipro/design_system/theme/gym_spacing.dart';
+import 'package:gymaipro/design_system/theme/gym_tokens.dart';
+import 'package:gymaipro/design_system/theme/gym_typography.dart';
 import 'package:gymaipro/features/coach/presentation/screens/coach_home_screen.dart';
+import 'package:gymaipro/features/coach/presentation/widgets/coach_plan_purchase_sheet.dart';
 import 'package:gymaipro/features/legal/navigation/legal_routes.dart';
 import 'package:gymaipro/features/product_experience/navigation/workout_program_request_navigation.dart';
 import 'package:gymaipro/navigation/constants/navigation_constants.dart';
 import 'package:gymaipro/navigation/screens/main_navigation_screen.dart';
 import 'package:gymaipro/navigation/utils/app_role.dart';
-import 'package:gymaipro/ai/entitlement/coach_subscription_plan.dart';
-import 'package:gymaipro/features/coach/presentation/widgets/coach_plan_purchase_sheet.dart';
 import 'package:gymaipro/payment/models/coach_plan_catalog.dart';
 import 'package:gymaipro/payment/services/ai_program_access.dart';
 import 'package:gymaipro/payment/services/wallet_service.dart';
-import 'package:gymaipro/payment/utils/payment_constants.dart';
 import 'package:gymaipro/ranking/screens/leaderboard_screen.dart';
 import 'package:gymaipro/referral/screens/referral_guide_screen.dart';
 import 'package:gymaipro/screens/settings_screen.dart';
@@ -31,7 +35,6 @@ import 'package:gymaipro/trainer_channel/screens/trainer_channel_manage_screen.d
 import 'package:gymaipro/trainer_ranking/screens/trainer_ranking_screen.dart';
 import 'package:gymaipro/widgets/gymai_network_image.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
-import 'package:gymaipro/core/backend_client.dart';
 
 /// تب «بیشتر» — صفحهٔ واقعی، گروه‌بندی نقش‌محور، بدون تکرار تنظیمات در لیست.
 class MoreScreen extends StatefulWidget {
@@ -133,286 +136,360 @@ class _MoreScreenState extends State<MoreScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final t = context.tokens;
 
-    return DecoratedBox(
-      decoration: context.pageDecoration,
-      child: Scaffold(
-        backgroundColor: Colors.transparent,
-        appBar: AppBar(
-          backgroundColor: isDark
-              ? context.backgroundColor
-              : Colors.transparent,
-          elevation: 0,
-          centerTitle: true,
-          title: Text(
-            NavigationConstants.moreLabel,
-            style: TextStyle(
-              fontFamily: AppTheme.fontFamily,
-              fontWeight: FontWeight.w800,
-              fontSize: 18.sp,
-              color: isDark ? AppTheme.goldColor : context.textColor,
+    return Scaffold(
+      backgroundColor: t.bg,
+      appBar: AppBar(
+        systemOverlayStyle: AppTheme.systemOverlayStyleFor(
+          Theme.of(context).brightness,
+        ),
+        backgroundColor: t.bg,
+        elevation: 0,
+        scrolledUnderElevation: 0,
+        surfaceTintColor: Colors.transparent,
+        centerTitle: true,
+        bottom: PreferredSize(
+          preferredSize: const Size.fromHeight(1),
+          child: Divider(height: 1, thickness: 1, color: t.borderSubtle),
+        ),
+        title: Text(
+          NavigationConstants.moreLabel,
+          style: GymTypography.heading.copyWith(color: t.textPrimary),
+        ),
+        actions: [
+          IconButton(
+            tooltip: 'تنظیمات',
+            onPressed: () => unawaited(_openSettings()),
+            icon: Icon(
+              LucideIcons.settings,
+              color: t.textPrimary,
+              size: 22,
             ),
           ),
-          actions: [
-            IconButton(
-              tooltip: 'تنظیمات',
-              onPressed: () => unawaited(_openSettings()),
-              icon: Icon(
-                LucideIcons.settings,
-                color: context.textColor,
-                size: 22.sp,
+        ],
+      ),
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(
+          GymSpacing.lg,
+          GymSpacing.lg,
+          GymSpacing.lg,
+          GymSpacing.xxxl,
+        ),
+        children: [
+          _ProfileCard(
+            name: _displayName,
+            roleLabel: _roleLabel,
+            avatarUrl: _avatarUrl,
+            onTap: () {
+              final id = GymBackend.instance.client.auth.currentUser?.id;
+              if (id != null && id.isNotEmpty) {
+                Navigator.pushNamed(context, '/profile');
+              }
+            },
+          ),
+          const SizedBox(height: GymSpacing.xl),
+          if (_isAthlete) ...[
+            _MoreSectionGroup(
+              title: 'مربی و هوش مصنوعی',
+              children: [
+                _MoreTile(
+                  icon: LucideIcons.bot,
+                  title: 'مربی AI',
+                  onTap: () {
+                    Navigator.push<void>(
+                      context,
+                      MaterialPageRoute<void>(
+                        builder: (_) => const CoachHomeScreen(),
+                      ),
+                    );
+                  },
+                ),
+              ],
+            ),
+            const SizedBox(height: GymSpacing.xl),
+          ],
+          if (_isTrainer) ...[
+            _MoreSectionGroup(
+              title: 'ابزار مربی',
+              children: [
+                _MoreTile(
+                  icon: LucideIcons.radio,
+                  title: 'کانال من',
+                  onTap: () {
+                    Navigator.push<void>(
+                      context,
+                      MaterialPageRoute<void>(
+                        builder: (_) => const TrainerChannelManageScreen(),
+                      ),
+                    );
+                  },
+                ),
+                _MoreTile(
+                  icon: LucideIcons.bot,
+                  title: 'مربی AI',
+                  onTap: () {
+                    Navigator.push<void>(
+                      context,
+                      MaterialPageRoute<void>(
+                        builder: (_) => const CoachHomeScreen(),
+                      ),
+                    );
+                  },
+                ),
+              ],
+            ),
+            const SizedBox(height: GymSpacing.xl),
+          ],
+          if (_isAdmin) ...[
+            _MoreSectionGroup(
+              title: 'مدیریت سیستم',
+              children: [
+                _MoreTile(
+                  icon: LucideIcons.shield,
+                  title: 'پنل ادمین',
+                  subtitle: 'کاربران، مالی، محتوا و تنظیمات',
+                  onTap: () => Navigator.pushNamed(context, '/admin-dashboard'),
+                ),
+              ],
+            ),
+            const SizedBox(height: GymSpacing.xl),
+          ],
+          if (_isAthlete) ...[
+            _MoreSectionGroup(
+              title: 'پیشرفت',
+              children: [
+                _MoreTile(
+                  icon: GamificationLabels.pointsIcon,
+                  title: GamificationLabels.points,
+                  onTap: () =>
+                      MainNavigationScreen.navigateToMyClub(initialTab: 3),
+                ),
+                _MoreTile(
+                  icon: GamificationLabels.achievementsIcon,
+                  title: GamificationLabels.achievements,
+                  onTap: () {
+                    Navigator.push<void>(
+                      context,
+                      MaterialPageRoute<void>(
+                        builder: (_) => const AchievementsScreen(),
+                      ),
+                    );
+                  },
+                ),
+                _MoreTile(
+                  icon: GamificationLabels.rankingIcon,
+                  title: GamificationLabels.ranking,
+                  onTap: () {
+                    Navigator.push<void>(
+                      context,
+                      MaterialPageRoute<void>(
+                        builder: (_) => const LeaderboardScreen(),
+                      ),
+                    );
+                  },
+                ),
+                _MoreTile(
+                  icon: LucideIcons.shield,
+                  title: 'اطلاعات محرمانه',
+                  onTap: () =>
+                      MainNavigationScreen.navigateToMyClub(initialTab: 5),
+                ),
+              ],
+            ),
+            const SizedBox(height: GymSpacing.xl),
+          ],
+          _MoreSectionGroup(
+            title: 'تمرین و تغذیه',
+            children: [
+              if (_isAthlete)
+                _MoreTile(
+                  icon: LucideIcons.users,
+                  title: 'دوستان',
+                  onTap: () =>
+                      MainNavigationScreen.navigateToMyClub(initialTab: 2),
+                ),
+              _MoreTile(
+                icon: LucideIcons.list,
+                title: 'لیست حرکات',
+                onTap: () => Navigator.pushNamed(
+                  context,
+                  NavigationConstants.exerciseListRoute,
+                ),
               ),
+              _MoreTile(
+                icon: LucideIcons.utensils,
+                title: 'لیست غذاها',
+                onTap: () => Navigator.pushNamed(
+                  context,
+                  NavigationConstants.foodListRoute,
+                ),
+              ),
+              if (_isAthlete)
+                _MoreTile(
+                  icon: LucideIcons.clipboardList,
+                  title: 'درخواست برنامه',
+                  onTap: () =>
+                      unawaited(WorkoutProgramRequestNavigation.open(context)),
+                ),
+            ],
+          ),
+          const SizedBox(height: GymSpacing.xl),
+          _MoreSectionGroup(
+            title: 'کشف و اجتماع',
+            children: [
+              _MoreTile(
+                icon: LucideIcons.trophy,
+                title: 'لیست مربیان',
+                onTap: () {
+                  Navigator.push<void>(
+                    context,
+                    MaterialPageRoute<void>(
+                      builder: (_) => const TrainerRankingScreen(),
+                    ),
+                  );
+                },
+              ),
+              _MoreTile(
+                icon: LucideIcons.school,
+                title: 'آکادمی',
+                onTap: () => MainNavigationScreen.openAcademy(),
+              ),
+              _MoreTile(
+                icon: LucideIcons.gift,
+                title: 'دعوت دوستان',
+                onTap: () {
+                  Navigator.push<void>(
+                    context,
+                    MaterialPageRoute<void>(
+                      builder: (_) => const ReferralGuideScreen(),
+                    ),
+                  );
+                },
+              ),
+            ],
+          ),
+          const SizedBox(height: GymSpacing.xl),
+          _MoreSectionGroup(
+            title: 'مالی و اشتراک',
+            children: [
+              _MoreTile(
+                icon: LucideIcons.wallet,
+                title: 'کیف پول',
+                subtitle: _walletBalance == null
+                    ? null
+                    : GymNumbers.tomanFromRial(_walletBalance!),
+                tabularSubtitle: true,
+                onTap: () {
+                  if (!_isAthlete) {
+                    Navigator.pushNamed(context, '/wallet');
+                  } else {
+                    openMainMyClub(initialTab: MyClubTabs.wallet);
+                  }
+                },
+              ),
+            ],
+          ),
+          const SizedBox(height: GymSpacing.md),
+          _PremiumPromoCard(
+            onUpgrade: () => unawaited(_openAiProgramPurchase()),
+          ),
+          const SizedBox(height: GymSpacing.xl),
+          _MoreSectionGroup(
+            title: 'پشتیبانی',
+            children: [
+              _MoreTile(
+                icon: LucideIcons.info,
+                title: 'درباره جیم‌ای‌آی و پشتیبانی',
+                subtitle: 'بازخورد، پیشنهاد و تماس · ۰۹۹۱ ۶۳۹ ۰۷۶۷',
+                tabularSubtitle: true,
+                onTap: () => Navigator.pushNamed(context, LegalRoutes.about),
+              ),
+            ],
+          ),
+          if (kDebugMode) ...[
+            const SizedBox(height: GymSpacing.xl),
+            _MoreSectionGroup(
+              title: 'ابزارهای دیباگ',
+              children: [
+                _MoreTile(
+                  icon: LucideIcons.refreshCw,
+                  title: 'ابزارهای دیباگ و سوییچ اکانت',
+                  subtitle: 'سوییچ ۱-کلیکی بین کاربران تستی · پرمیوم AI',
+                  onTap: () => unawaited(showDebugAccountSwitcherSheet(context)),
+                ),
+              ],
             ),
           ],
-        ),
-        body: ListView(
-          padding: EdgeInsets.fromLTRB(16.w, 4.h, 16.w, 28.h),
-          children: [
-            _ProfileCard(
-              name: _displayName,
-              roleLabel: _roleLabel,
-              avatarUrl: _avatarUrl,
-              onTap: () {
-                final id = GymBackend.instance.client.auth.currentUser?.id;
-                if (id != null && id.isNotEmpty) {
-                  Navigator.pushNamed(context, '/profile');
-                }
-              },
-            ),
-            SizedBox(height: 18.h),
-            if (_isAthlete) ...[
-              _sectionLabel(context, 'مربی و هوش مصنوعی'),
+          const SizedBox(height: GymSpacing.xl),
+          _MoreSectionGroup(
+            children: [
               _MoreTile(
-                icon: LucideIcons.bot,
-                title: 'مربی AI',
-                onTap: () {
-                  Navigator.push<void>(
-                    context,
-                    MaterialPageRoute<void>(
-                      builder: (_) => const CoachHomeScreen(),
-                    ),
-                  );
-                },
-              ),
-              SizedBox(height: 8.h),
-            ],
-            if (_isTrainer) ...[
-              _sectionLabel(context, 'ابزار مربی'),
-              _MoreTile(
-                icon: LucideIcons.radio,
-                title: 'کانال من',
-                onTap: () {
-                  Navigator.push<void>(
-                    context,
-                    MaterialPageRoute<void>(
-                      builder: (_) => const TrainerChannelManageScreen(),
-                    ),
-                  );
-                },
-              ),
-              _MoreTile(
-                icon: LucideIcons.bot,
-                title: 'مربی AI',
-                onTap: () {
-                  Navigator.push<void>(
-                    context,
-                    MaterialPageRoute<void>(
-                      builder: (_) => const CoachHomeScreen(),
-                    ),
-                  );
-                },
-              ),
-              SizedBox(height: 8.h),
-            ],
-            if (_isAdmin) ...[
-              _sectionLabel(context, 'مدیریت سیستم'),
-              _MoreTile(
-                icon: LucideIcons.shield,
-                title: 'پنل ادمین',
-                subtitle: 'کاربران، مالی، محتوا و تنظیمات',
-                onTap: () => Navigator.pushNamed(context, '/admin-dashboard'),
-              ),
-              SizedBox(height: 8.h),
-            ],
-            if (_isAthlete) ...[
-              _sectionLabel(context, 'پیشرفت'),
-              _MoreTile(
-                icon: GamificationLabels.pointsIcon,
-                title: GamificationLabels.points,
-                onTap: () =>
-                    MainNavigationScreen.navigateToMyClub(initialTab: 3),
-              ),
-              _MoreTile(
-                icon: GamificationLabels.achievementsIcon,
-                title: GamificationLabels.achievements,
-                onTap: () {
-                  Navigator.push<void>(
-                    context,
-                    MaterialPageRoute<void>(
-                      builder: (_) => const AchievementsScreen(),
-                    ),
-                  );
-                },
-              ),
-              _MoreTile(
-                icon: GamificationLabels.rankingIcon,
-                title: GamificationLabels.ranking,
-                onTap: () {
-                  Navigator.push<void>(
-                    context,
-                    MaterialPageRoute<void>(
-                      builder: (_) => const LeaderboardScreen(),
-                    ),
-                  );
-                },
-              ),
-              _MoreTile(
-                icon: LucideIcons.shield,
-                title: 'اطلاعات محرمانه',
-                onTap: () =>
-                    MainNavigationScreen.navigateToMyClub(initialTab: 5),
-              ),
-              SizedBox(height: 8.h),
-            ],
-            _sectionLabel(context, 'تمرین و تغذیه'),
-            if (_isAthlete)
-              _MoreTile(
-                icon: LucideIcons.users,
-                title: 'دوستان',
-                onTap: () =>
-                    MainNavigationScreen.navigateToMyClub(initialTab: 2),
-              ),
-            _MoreTile(
-              icon: LucideIcons.list,
-              title: 'لیست حرکات',
-              onTap: () => Navigator.pushNamed(
-                context,
-                NavigationConstants.exerciseListRoute,
-              ),
-            ),
-            _MoreTile(
-              icon: LucideIcons.utensils,
-              title: 'لیست غذاها',
-              onTap: () => Navigator.pushNamed(
-                context,
-                NavigationConstants.foodListRoute,
-              ),
-            ),
-            if (_isAthlete)
-              _MoreTile(
-                icon: LucideIcons.clipboardList,
-                title: 'درخواست برنامه',
-                onTap: () =>
-                    unawaited(WorkoutProgramRequestNavigation.open(context)),
-              ),
-            SizedBox(height: 8.h),
-            _sectionLabel(context, 'کشف و اجتماع'),
-            _MoreTile(
-              icon: LucideIcons.trophy,
-              title: 'لیست مربیان',
-              onTap: () {
-                Navigator.push<void>(
-                  context,
-                  MaterialPageRoute<void>(
-                    builder: (_) => const TrainerRankingScreen(),
-                  ),
-                );
-              },
-            ),
-            _MoreTile(
-              icon: LucideIcons.school,
-              title: 'آکادمی',
-              onTap: () => MainNavigationScreen.openAcademy(),
-            ),
-            _MoreTile(
-              icon: LucideIcons.gift,
-              title: 'دعوت دوستان',
-              onTap: () {
-                Navigator.push<void>(
-                  context,
-                  MaterialPageRoute<void>(
-                    builder: (_) => const ReferralGuideScreen(),
-                  ),
-                );
-              },
-            ),
-            SizedBox(height: 8.h),
-            _sectionLabel(context, 'مالی و اشتراک'),
-            _MoreTile(
-              icon: LucideIcons.wallet,
-              title: 'کیف پول',
-              subtitle: _walletBalance == null
-                  ? null
-                  : PaymentConstants.formatAmount(_walletBalance!),
-              onTap: () {
-                if (!_isAthlete) {
-                  Navigator.pushNamed(context, '/wallet');
-                } else {
-                  openMainMyClub(initialTab: MyClubTabs.wallet);
-                }
-              },
-            ),
-            _MoreTile(
-              icon: LucideIcons.clipboardList,
-              title: 'خرید برنامه مربی هوشمند',
-              subtitle:
-                  'یک برنامه منعطف برای ${CoachPlanCatalog.defaultValidityDays} روز',
-              onTap: () => unawaited(_openAiProgramPurchase()),
-            ),
-            SizedBox(height: 8.h),
-            _sectionLabel(context, 'پشتیبانی'),
-            _MoreTile(
-              icon: LucideIcons.messageSquarePlus,
-              title: 'بازخورد و پیشنهاد',
-              subtitle: 'پیامک مستقیم به پشتیبانی',
-              onTap: () => Navigator.pushNamed(context, LegalRoutes.about),
-            ),
-            _MoreTile(
-              icon: LucideIcons.info,
-              title: 'درباره ما',
-              subtitle: '۰۹۹۱ ۶۳۹ ۰۷۶۷',
-              onTap: () => Navigator.pushNamed(context, LegalRoutes.about),
-            ),
-            if (kDebugMode) ...[
-              SizedBox(height: 8.h),
-              _sectionLabel(context, 'ابزارهای دیباگ'),
-              _MoreTile(
-                icon: LucideIcons.refreshCw,
-                title: 'ابزارهای دیباگ و سوییچ اکانت',
-                subtitle: 'سوییچ اکانت روی گوشی · افزودن اکانت با OTP · پرمیوم AI',
-                onTap: () => unawaited(showDebugAccountSwitcherSheet(context)),
+                icon: LucideIcons.logOut,
+                title: _signingOut ? 'در حال خروج...' : 'خروج از حساب',
+                destructive: true,
+                onTap: _signingOut ? null : () => unawaited(_signOut()),
               ),
             ],
-            SizedBox(height: 16.h),
-            _PremiumPromoCard(
-              onUpgrade: () => unawaited(_openAiProgramPurchase()),
-            ),
-            SizedBox(height: 12.h),
-            _MoreTile(
-              icon: LucideIcons.logOut,
-              title: _signingOut ? 'در حال خروج...' : 'خروج از حساب',
-              destructive: true,
-              onTap: _signingOut ? null : () => unawaited(_signOut()),
-            ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
+}
 
-  Widget _sectionLabel(BuildContext context, String label) {
-    return Padding(
-      padding: EdgeInsets.fromLTRB(4.w, 6.h, 4.w, 8.h),
-      child: Text(
-        label,
-        style: TextStyle(
-          fontFamily: AppTheme.fontFamily,
-          fontWeight: FontWeight.w600,
-          fontSize: 12.sp,
-          color: context.textSecondary,
+class _MoreSectionGroup extends StatelessWidget {
+  const _MoreSectionGroup({
+    required this.children,
+    this.title,
+  });
+
+  final String? title;
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (title != null)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(4, 0, 4, GymSpacing.sm),
+            child: Text(
+              title!,
+              style: GymTypography.metaStrong.copyWith(
+                color: t.textSecondary,
+              ),
+            ),
+          ),
+        Material(
+          color: t.surface,
+          clipBehavior: Clip.antiAlias,
+          shape: RoundedRectangleBorder(
+            borderRadius: GymRadius.radiusMd,
+            side: BorderSide(color: t.borderSubtle),
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              for (var i = 0; i < children.length; i++) ...[
+                children[i],
+                if (i < children.length - 1)
+                  Divider(
+                    height: 1,
+                    thickness: 1,
+                    color: t.borderSubtle,
+                    indent: 64,
+                    endIndent: GymSpacing.lg,
+                  ),
+              ],
+            ],
+          ),
         ),
-      ),
+      ],
     );
   }
 }
@@ -432,73 +509,68 @@ class _ProfileCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final t = context.tokens;
+
     return Material(
-      color: Colors.transparent,
+      color: t.surface,
+      clipBehavior: Clip.antiAlias,
+      shape: RoundedRectangleBorder(
+        borderRadius: GymRadius.radiusMd,
+        side: BorderSide(color: t.borderSubtle),
+      ),
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(16.r),
-        child: Ink(
-          padding: EdgeInsets.all(14.w),
-          decoration: BoxDecoration(
-            color: context.cardColor,
-            borderRadius: BorderRadius.circular(16.r),
-            border: Border.all(color: context.separatorColor),
-          ),
+        child: Padding(
+          padding: const EdgeInsets.all(14),
           child: Row(
             textDirection: TextDirection.rtl,
             children: [
               ClipOval(
                 child: SizedBox(
-                  width: 52.w,
-                  height: 52.w,
+                  width: 52,
+                  height: 52,
                   child: avatarUrl != null
-                      ? GymaiNetworkImage(
-                          imageUrl: avatarUrl!,
-                          fit: BoxFit.cover,
-                        )
+                      ? GymaiNetworkImage(imageUrl: avatarUrl!)
                       : ColoredBox(
-                          color: context.actionFill.withValues(alpha: 0.15),
+                          color: t.accentSoft,
                           child: Icon(
                             LucideIcons.user,
-                            color: context.inkAccent,
-                            size: 24.sp,
+                            color: t.inkAccent,
+                            size: 24,
                           ),
                         ),
                 ),
               ),
-              SizedBox(width: 12.w),
+              const SizedBox(width: GymSpacing.md),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
                       name,
-                      style: TextStyle(
-                        fontFamily: AppTheme.fontFamily,
-                        fontWeight: FontWeight.w800,
-                        fontSize: 15.sp,
-                        color: context.textColor,
+                      style: GymTypography.bodyStrong.copyWith(
+                        color: t.textPrimary,
                       ),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                     ),
-                    SizedBox(height: 4.h),
+                    const SizedBox(height: 2),
                     Text(
                       roleLabel,
-                      style: TextStyle(
-                        fontFamily: AppTheme.fontFamily,
-                        fontWeight: FontWeight.w500,
-                        fontSize: 12.sp,
-                        color: context.textSecondary,
+                      style: GymTypography.meta.copyWith(
+                        color: t.textSecondary,
                       ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                     ),
                   ],
                 ),
               ),
+              const SizedBox(width: GymSpacing.sm),
               Icon(
                 LucideIcons.chevronLeft,
-                size: 18.sp,
-                color: context.textSecondary,
+                size: 18,
+                color: t.textTertiary,
               ),
             ],
           ),
@@ -515,63 +587,131 @@ class _PremiumPromoCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final t = context.tokens;
+    final validityText =
+        'اعتبار ${GymNumbers.integer(CoachPlanCatalog.defaultValidityDays)} روزه';
+    const goldAccent = Color(0xFFF2B738);
+    const goldInk = Color(0xFFF5C249);
+    const obsidianInk = Color(0xFF0A0906);
+    const heroWhite = Color(0xFFF5F4EF);
+    const heroMuted = Color(0xFFC9C7BE);
+
     return Container(
       width: double.infinity,
-      padding: EdgeInsets.all(16.w),
       decoration: BoxDecoration(
-        color: context.cardColor,
-        borderRadius: BorderRadius.circular(16.r),
-        border: Border.all(color: AppTheme.goldColor.withValues(alpha: 0.35)),
+        color: const Color(0xFF0A0B0E),
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(
+          color: t.isDark ? const Color(0x52F2B738) : const Color(0x66C79221),
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: t.isDark ? 0.36 : 0.14),
+            blurRadius: 18,
+            offset: const Offset(0, 6),
+          ),
+        ],
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
+      clipBehavior: Clip.antiAlias,
+      child: Stack(
         children: [
-          Row(
-            textDirection: TextDirection.rtl,
-            children: [
-              Icon(LucideIcons.crown, color: AppTheme.goldColor, size: 22.sp),
-              SizedBox(width: 8.w),
-              Expanded(
-                child: Text(
-                  CoachPlanCatalog.productTitle,
-                  style: TextStyle(
-                    fontFamily: AppTheme.fontFamily,
-                    fontWeight: FontWeight.w700,
-                    fontSize: 13.sp,
-                    color: context.textColor,
+          Positioned.fill(
+            child: Image.asset(
+              'images/ai_coach_stage_v2.jpg',
+              fit: BoxFit.cover,
+              alignment: Alignment.topCenter,
+              errorBuilder: (_, _, _) =>
+                  const ColoredBox(color: Color(0xFF0A0B0E)),
+            ),
+          ),
+          const Positioned.fill(
+            child: IgnorePointer(
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: [
+                      Color(0x660A0B0E),
+                      Color(0xD90A0B0E),
+                      Color(0xF50A0B0E),
+                    ],
+                    stops: [0.0, 0.55, 1.0],
                   ),
                 ),
               ),
-            ],
-          ),
-          SizedBox(height: 8.h),
-          Text(
-            CoachPlanCatalog.productDescription,
-            style: TextStyle(
-              fontFamily: AppTheme.fontFamily,
-              fontSize: 12.sp,
-              height: 1.45,
-              color: context.textSecondary,
             ),
           ),
-          SizedBox(height: 12.h),
-          FilledButton(
-            onPressed: onUpgrade,
-            style: FilledButton.styleFrom(
-              backgroundColor: context.actionFill,
-              foregroundColor: context.actionOnFill,
-              padding: EdgeInsets.symmetric(vertical: 12.h),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(12.r),
-              ),
-            ),
-            child: Text(
-              'خرید برنامه',
-              style: TextStyle(
-                fontFamily: AppTheme.fontFamily,
-                fontWeight: FontWeight.w800,
-                fontSize: 14.sp,
-              ),
+          Padding(
+            padding: const EdgeInsets.all(GymSpacing.lg),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  textDirection: TextDirection.rtl,
+                  children: [
+                    Container(
+                      width: 40,
+                      height: 40,
+                      decoration: BoxDecoration(
+                        color: const Color(0x26F2B738),
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: const Color(0x59F2B738)),
+                      ),
+                      alignment: Alignment.center,
+                      child: const Icon(
+                        LucideIcons.crown,
+                        color: goldInk,
+                        size: 19,
+                      ),
+                    ),
+                    const SizedBox(width: GymSpacing.md),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            CoachPlanCatalog.productTitle,
+                            style: GymTypography.heading.copyWith(
+                              fontSize: 17,
+                              color: heroWhite,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            validityText,
+                            style: GymTypography.metaStrong.tabular.copyWith(
+                              color: goldInk,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: GymSpacing.md),
+                Text(
+                  CoachPlanCatalog.productDescription,
+                  style: GymTypography.meta.copyWith(color: heroMuted),
+                ),
+                const SizedBox(height: GymSpacing.lg),
+                FilledButton(
+                  onPressed: onUpgrade,
+                  style: FilledButton.styleFrom(
+                    backgroundColor: goldAccent,
+                    foregroundColor: obsidianInk,
+                    minimumSize: const Size.fromHeight(46),
+                    elevation: 0,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(13),
+                    ),
+                  ),
+                  child: Text(
+                    'خرید برنامه',
+                    style: GymTypography.control.copyWith(color: obsidianInk),
+                  ),
+                ),
+              ],
             ),
           ),
         ],
@@ -587,7 +727,7 @@ class _MoreTile extends StatelessWidget {
     required this.onTap,
     this.subtitle,
     this.destructive = false,
-    this.informational = false,
+    this.tabularSubtitle = false,
   });
 
   final IconData icon;
@@ -595,47 +735,81 @@ class _MoreTile extends StatelessWidget {
   final String? subtitle;
   final VoidCallback? onTap;
   final bool destructive;
-  final bool informational;
+  final bool tabularSubtitle;
 
   @override
   Widget build(BuildContext context) {
-    final color = destructive
-        ? const Color(0xFFE05353)
-        : informational
-        ? context.textSecondary
-        : context.textColor;
-    final secondary = destructive
-        ? const Color(0xFFE05353).withValues(alpha: 0.75)
-        : context.textSecondary;
+    final t = context.tokens;
+    final primaryColor = destructive ? t.danger.fg : t.textPrimary;
+    final secondaryColor = destructive ? t.danger.fg : t.textSecondary;
+    final iconWellBg = destructive ? t.danger.bg : t.neutralFill;
+    final iconWellBorder = destructive ? t.danger.border : t.borderSubtle;
+    final subtitleStyle = tabularSubtitle
+        ? GymTypography.meta.tabular.copyWith(color: secondaryColor)
+        : GymTypography.meta.copyWith(color: secondaryColor);
 
-    return ListTile(
+    return InkWell(
       onTap: onTap,
-      contentPadding: EdgeInsets.symmetric(horizontal: 4.w, vertical: 0),
-      leading: Icon(icon, size: 20.sp, color: color),
-      title: Text(
-        title,
-        style: TextStyle(
-          fontFamily: AppTheme.fontFamily,
-          fontWeight: FontWeight.w600,
-          fontSize: 14.sp,
-          color: color,
-        ),
-      ),
-      subtitle: subtitle == null
-          ? null
-          : Text(
-              subtitle!,
-              style: TextStyle(
-                fontFamily: AppTheme.fontFamily,
-                fontSize: 12.sp,
-                color: secondary,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 54),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(
+            horizontal: GymSpacing.lg,
+            vertical: 10,
+          ),
+          child: Row(
+            textDirection: TextDirection.rtl,
+            children: [
+              Container(
+                width: 36,
+                height: 36,
+                decoration: BoxDecoration(
+                  color: iconWellBg,
+                  borderRadius: const BorderRadius.all(Radius.circular(10)),
+                  border: Border.all(color: iconWellBorder),
+                ),
+                alignment: Alignment.center,
+                child: Icon(
+                  icon,
+                  size: 18,
+                  color: primaryColor,
+                ),
               ),
-            ),
-      minTileHeight: 48.h,
-      trailing: Icon(
-        informational ? LucideIcons.info : LucideIcons.chevronLeft,
-        size: 16.sp,
-        color: context.textSecondary,
+              const SizedBox(width: GymSpacing.md),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      title,
+                      style: GymTypography.bodyStrong.copyWith(
+                        color: primaryColor,
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    if (subtitle != null) ...[
+                      const SizedBox(height: 2),
+                      Text(
+                        subtitle!,
+                        style: subtitleStyle,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+              const SizedBox(width: GymSpacing.sm),
+              Icon(
+                LucideIcons.chevronLeft,
+                size: 18,
+                color: destructive ? t.danger.fg : t.textTertiary,
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }

@@ -128,6 +128,8 @@ model User {
   featureUsages         FeatureUsage[]
   workoutDailyLogs      WorkoutDailyLog[]
   foodDailyLogs         FoodDailyLog[]
+  waterDailyLogs        WaterDailyLog[]
+  customFoods           Food[]                @relation("UserCustomFoods")
   blocksMade            UserBlock[] @relation("BlocksMade")
   blocksReceived        UserBlock[] @relation("BlocksReceived")
   chatStates            ChatParticipantState[]
@@ -349,30 +351,48 @@ model FoodDailyLog {
   @@map("food_logs")
 }
 
+model WaterDailyLog {
+  id        String   @id @default(uuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  logDate   DateTime @db.Date
+  amountMl  Int      @default(0)
+  targetMl  Int      @default(2500)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([userId, logDate])
+  @@map("water_daily_logs")
+}
+
 // -------------------------------------------------------------
 // NUTRITION & FOODS
 // -------------------------------------------------------------
 
 model Food {
-  id          Int      @id @default(autoincrement())
-  name        String
-  slug        String? @unique
-  catalogData Json?
-  category    String?  // پروتئین، کربوهیدرات، چربی، میوه، سبزیجات، مکمل
-  calories    Float    // kcal per servingSize
-  protein     Float    // grams
-  carbs       Float    // grams
-  fat         Float    // grams
-  servingUnit String   @default("گرم")
-  servingSize Float    @default(100)
-  imageUrl    String?
-  createdAt   DateTime @default(now())
+  id              Int      @id @default(autoincrement())
+  name            String
+  slug            String?  @unique
+  catalogData     Json?
+  category        String?  // پروتئین، کربوهیدرات، چربی، میوه، سبزیجات، مکمل
+  calories        Float    // kcal per servingSize
+  protein         Float    // grams
+  carbs           Float    // grams
+  fat             Float    // grams
+  servingUnit     String   @default("گرم")
+  servingSize     Float    @default(100)
+  imageUrl        String?
+  isCustom        Boolean  @default(false)
+  createdByUserId String?
+  createdBy       User?    @relation("UserCustomFoods", fields: [createdByUserId], references: [id], onDelete: Cascade)
+  createdAt       DateTime @default(now())
 
   mealPlanItems MealPlanItem[]
   mealLogs      MealLog[]
 
   @@index([name])
   @@index([category])
+  @@index([createdByUserId])
   @@map("foods")
 }
 

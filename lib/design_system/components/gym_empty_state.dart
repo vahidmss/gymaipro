@@ -1,12 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:gymaipro/design_system/components/gym_button.dart';
 import 'package:gymaipro/design_system/theme/gym_spacing.dart';
-import 'package:gymaipro/design_system/theme/gym_theme_context.dart';
+import 'package:gymaipro/design_system/theme/gym_tokens.dart';
 import 'package:gymaipro/design_system/theme/gym_typography.dart';
 
 /// Empty state with icon, title, message, and optional action.
 class GymEmptyState extends StatelessWidget {
-  const GymEmptyState({
+  const new({
     required this.title,
     this.message,
     this.icon,
@@ -23,42 +23,42 @@ class GymEmptyState extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final t = context.tokens;
+
     return Padding(
       padding: GymSpacing.paddingXxl,
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: <Widget>[
           if (icon != null)
-            Container(
+            SizedBox(
               width: 64,
               height: 64,
-              decoration: BoxDecoration(
-                color: context.gymSurface,
-                shape: BoxShape.circle,
-                border: Border.all(color: context.gymBorder),
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  color: t.neutralFill,
+                  shape: BoxShape.circle,
+                  border: Border.all(color: t.borderSubtle),
+                ),
+                child: Icon(icon, color: t.inkAccent, size: 28),
               ),
-              child: Icon(icon, color: context.gymPrimary, size: 28),
             ),
-          if (icon != null) const SizedBox(height: GymSpacing.xxl),
+          if (icon != null) const SizedBox(height: GymSpacing.xl),
           Text(
             title,
             textAlign: TextAlign.center,
-            style: GymTypography.headline.copyWith(
-              color: context.gymTextPrimary,
-            ),
+            style: GymTypography.heading.copyWith(color: t.textPrimary),
           ),
           if (message != null) ...<Widget>[
-            const SizedBox(height: GymSpacing.md),
+            const SizedBox(height: GymSpacing.sm),
             Text(
               message!,
               textAlign: TextAlign.center,
-              style: GymTypography.body.copyWith(
-                color: context.gymTextSecondary,
-              ),
+              style: GymTypography.body.copyWith(color: t.textSecondary),
             ),
           ],
           if (actionLabel != null && onAction != null) ...<Widget>[
-            const SizedBox(height: GymSpacing.xxl),
+            const SizedBox(height: GymSpacing.xl),
             GymButton(
               label: actionLabel!,
               onPressed: onAction,

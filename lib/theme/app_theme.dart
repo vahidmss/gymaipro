@@ -1,55 +1,48 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter_screenutil/flutter_screenutil.dart';
+import 'package:gymaipro/design_system/theme/gym_theme.dart';
+import 'package:gymaipro/design_system/theme/gym_tokens.dart';
+import 'package:gymaipro/design_system/theme/gym_typography.dart';
 
 class AppTheme {
   // ============================================
   // فونت اصلی اپلیکیشن
   // ============================================
-  static const String fontFamily = 'IRANSans';
+  static const String fontFamily = GymTypography.fontFamily;
 
   // ============================================
-  // رنگ‌های طلایی (مشترک بین light و dark)
+  // رنگ برند (Iron Obsidian & Championship Gold — کنتراست AAA)
   // ============================================
-  static const Color goldColor = Color(0xFFD4AF37);
-  static const Color darkGold = Color(0xFFB8860B);
+  static const Color goldColor = Color(0xFFF2B738);
+  static const Color darkGold = Color(0xFF8C5A00);
 
   // ============================================
-  // رنگ‌های Dark Mode
-  // مشکیِ مطلق نه — سطح گرمِ خیلی تیره + کارت کمی روشن‌تر (سلسله‌مراتب نرم)
+  // رنگ‌های Dark Mode (Iron Obsidian)
   // ============================================
-  static const Color darkBackgroundColor = Color(0xFF0B0D0F);
-  static const Color darkCardColor = Color(0xFF14171A);
-  static const Color darkSurfaceElevated = Color(0xFF1A1E22);
-  static const Color darkTextColor = Color(0xFFF5F6F7);
-  static const Color darkTextSecondary = Color(0xFFA6ADB4);
-  static const Color darkTextDisabled = Color(0xFF626970);
-  static const Color darkGreySeparator = Color(0xFF252A2F);
-  static const Color darkGreyGradient = Color(0xFF20252A);
-  static const Color veryDarkBackground = Color(0xFF080A0C);
+  static const Color darkBackgroundColor = Color(0xFF08090B);
+  static const Color darkCardColor = Color(0xFF121418);
+  static const Color darkSurfaceElevated = Color(0xFF1A1D24);
+  static const Color darkTextColor = Color(0xFFF5F4EF);
+  static const Color darkTextSecondary = Color(0xFFA4A8B0);
+  static const Color darkTextDisabled = Color(0xFF5A5F69);
+  static const Color darkGreySeparator = Color(0xFF262A34);
+  static const Color darkGreyGradient = Color(0xFF1A1D24);
+  static const Color veryDarkBackground = Color(0xFF040506);
 
   // ============================================
-  // رنگ‌های Light Mode — گرمِ ملایم، کم‌زرد (بازطراحی)
+  // رنگ‌های Light Mode (Warm Chalk & Championship Gold)
   // ============================================
-  static const Color lightBackgroundColor = Color(
-    0xFFF5F2EA,
-  ); // پس‌زمینهٔ گرم ولی تمیز
-  static const Color lightCardColor = Color(
-    0xFFFFFFFF,
-  ); // کارت سفید برای کنتراست واضح
-  static const Color lightTextColor = Color(0xFF111111);
-  static const Color lightTextSecondary = Color(0xFF3D3D3D);
-  static const Color lightSurfaceColor = Color(0xFFF9F6F0);
-  static const Color lightDividerColor = Color(
-    0xFFE6E1D6,
-  ); // جداکنندهٔ خنثی‌گرم
-  static const Color lightButtonBackground = Color(0xFFF0EBE3);
-  static const Color lightGradientStart = Color(0xFFEDE6DA);
-  static const Color lightGradientEnd = Color(0xFFE0D2B5);
-  static const Color lightGoldGradient = Color(0xFFF5E6C0);
-  static const Color goldTabIndicator = Color(
-    0xFFE7B628,
-  ); // خط طلایی زیر تب فعال
+  static const Color lightBackgroundColor = Color(0xFFF6F5F1);
+  static const Color lightCardColor = Color(0xFFFFFFFF);
+  static const Color lightTextColor = Color(0xFF111317);
+  static const Color lightTextSecondary = Color(0xFF4B5059);
+  static const Color lightSurfaceColor = Color(0xFFEFECE4);
+  static const Color lightDividerColor = Color(0xFFDDD9CE);
+  static const Color lightButtonBackground = Color(0xFFEFECE4);
+  static const Color lightGradientStart = Color(0xFFF6F5F1);
+  static const Color lightGradientEnd = Color(0xFFEFECE4);
+  static const Color lightGoldGradient = Color(0xFFFBF3DF);
+  static const Color goldTabIndicator = Color(0xFFF2B738);
 
   // ============================================
   // رنگ‌های خاکستری Material (برای placeholder)
@@ -60,14 +53,14 @@ class AppTheme {
   // ============================================
   // رنگ‌های معنایی (برای استفاده در ماژول‌های دیگر)
   // ============================================
-  static const Color errorColor = Color(0xFFFF6B6B);
-  static const Color successColor = Color(0xFF42C878);
-  static const Color onGoldColor = Color(0xFF0A0A0A); // رنگ تیره روی طلایی
+  static const Color errorColor = Color(0xFFE5484D);
+  static const Color successColor = Color(0xFF15803D);
+  static const Color onGoldColor = Color(0xFF111317);
 
   // رنگ‌های ماکرو (برای نمودارها)
-  static const Color proteinColor = Color(0xFF2E7D32); // سبز
-  static const Color carbsColor = Color(0xFF1565C0); // آبی
-  static const Color fatColor = Color(0xFFEF6C00); // نارنجی
+  static const Color proteinColor = Color(0xFF15803D);
+  static const Color carbsColor = Color(0xFF1D4ED8);
+  static const Color fatColor = Color(0xFFC2410C);
 
   // رنگ‌های جایگزین برای primaryColor و accentColor
   static const Color primaryColor = goldColor;
@@ -86,118 +79,132 @@ class AppTheme {
   static const Color textColor = darkTextColor;
 
   // ============================================
-  // استایل‌های متن اصلی
-  // رنگ عمداً ست نشده تا از Theme / DefaultTextStyle ارث ببرد.
-  // برای رنگ صریح از context.headingStyle / context.bodyStyle استفاده کنید.
+  // استایل‌های متن اصلی (بدون letterSpacing و فقط وزن‌های 400/700)
   // ============================================
-  static TextStyle headingStyle = TextStyle(
-    fontSize: 24.sp,
-    fontWeight: FontWeight.bold,
+  static const TextStyle headingStyle = TextStyle(
+    fontSize: 20,
+    fontWeight: GymWeights.bold,
+    height: 1.3,
+    letterSpacing: 0,
     fontFamily: fontFamily,
   );
 
-  static TextStyle subheadingStyle = TextStyle(
+  static const TextStyle subheadingStyle = TextStyle(
     color: goldColor,
-    fontSize: 18.sp,
-    fontWeight: FontWeight.w600,
+    fontSize: 18,
+    fontWeight: GymWeights.bold,
+    height: 1.35,
+    letterSpacing: 0,
     fontFamily: fontFamily,
   );
 
-  static TextStyle bodyStyle = TextStyle(
-    fontSize: 14.sp,
+  static const TextStyle bodyStyle = TextStyle(
+    fontSize: 15,
+    fontWeight: GymWeights.regular,
+    height: 1.65,
+    letterSpacing: 0,
     fontFamily: fontFamily,
   );
 
   // ============================================
-  // استایل‌های دیالوگ (سایز/وزن؛ رنگ از context.dialog* بگیرید)
+  // استایل‌های دیالوگ (حداقل ۱۳px، بدون letterSpacing)
   // ============================================
-  static TextStyle dialogTitleStyle = TextStyle(
-    fontSize: 18.sp,
-    fontWeight: FontWeight.bold,
-    letterSpacing: 0.3,
+  static const TextStyle dialogTitleStyle = TextStyle(
+    fontSize: 18,
+    fontWeight: GymWeights.bold,
+    height: 1.35,
+    letterSpacing: 0,
     fontFamily: fontFamily,
   );
 
-  static TextStyle dialogSubtitleStyle = TextStyle(
-    fontSize: 11.sp,
-    fontWeight: FontWeight.w500,
+  static const TextStyle dialogSubtitleStyle = TextStyle(
+    fontSize: 13,
+    fontWeight: GymWeights.regular,
+    height: 1.45,
+    letterSpacing: 0,
     fontFamily: fontFamily,
   );
 
-  static TextStyle dialogValueLabelStyle = TextStyle(
-    fontSize: 10.sp,
-    fontWeight: FontWeight.w600,
-    letterSpacing: 0.3,
+  static const TextStyle dialogValueLabelStyle = TextStyle(
+    fontSize: 13,
+    fontWeight: GymWeights.bold,
+    height: 1.4,
+    letterSpacing: 0,
     fontFamily: fontFamily,
   );
 
-  static TextStyle dialogValueStyle = TextStyle(
-    fontSize: 32.sp,
-    fontWeight: FontWeight.bold,
-    letterSpacing: 0.8,
-    height: 1.1,
+  static const TextStyle dialogValueStyle = TextStyle(
+    fontSize: 32,
+    fontWeight: GymWeights.bold,
+    letterSpacing: 0,
+    height: 1.15,
+    fontFeatures: GymTypography.tabularFeatures,
     fontFamily: fontFamily,
   );
 
-  static TextStyle dialogUnitStyle = TextStyle(
+  static const TextStyle dialogUnitStyle = TextStyle(
     color: goldColor,
-    fontSize: 14.sp,
-    fontWeight: FontWeight.w600,
+    fontSize: 15,
+    fontWeight: GymWeights.bold,
+    letterSpacing: 0,
     fontFamily: fontFamily,
   );
 
-  static TextStyle dialogDescriptionStyle = TextStyle(
-    fontSize: 13.sp,
-    height: 1.7,
-    letterSpacing: 0.2,
+  static const TextStyle dialogDescriptionStyle = TextStyle(
+    fontSize: 15,
+    fontWeight: GymWeights.regular,
+    height: 1.65,
+    letterSpacing: 0,
     fontFamily: fontFamily,
   );
 
-  static TextStyle dialogKeyPointsTitleStyle = TextStyle(
+  static const TextStyle dialogKeyPointsTitleStyle = TextStyle(
     color: goldColor,
-    fontSize: 13.sp,
-    fontWeight: FontWeight.bold,
-    letterSpacing: 0.3,
+    fontSize: 15,
+    fontWeight: GymWeights.bold,
+    letterSpacing: 0,
     fontFamily: fontFamily,
   );
 
-  static TextStyle dialogKeyPointStyle = TextStyle(
-    fontSize: 12.sp,
+  static const TextStyle dialogKeyPointStyle = TextStyle(
+    fontSize: 13,
+    fontWeight: GymWeights.regular,
     height: 1.5,
+    letterSpacing: 0,
     fontFamily: fontFamily,
   );
 
-  static TextStyle dialogButtonStyle = TextStyle(
-    fontWeight: FontWeight.bold,
-    fontSize: 14.sp,
-    letterSpacing: 0.3,
+  static const TextStyle dialogButtonStyle = TextStyle(
+    fontWeight: GymWeights.bold,
+    fontSize: 15,
+    letterSpacing: 0,
     fontFamily: fontFamily,
   );
 
   // ============================================
-  // دکوریشن‌های مشترک (legacy dark — ترجیحاً از context.cardColor استفاده کنید)
+  // دکوریشن‌های مشترک (legacy dark — ترجیحاً از context.tokens استفاده کنید)
   // ============================================
   @Deprecated('Use context.cardColor with BoxDecoration instead')
   static BoxDecoration cardDecoration = BoxDecoration(
     color: darkCardColor,
-    borderRadius: BorderRadius.circular(20.r),
-    border: Border.all(color: goldColor.withValues(alpha: 0.1)),
-    boxShadow: [
+    borderRadius: BorderRadius.circular(16),
+    border: Border.all(color: darkGreySeparator),
+    boxShadow: <BoxShadow>[
       BoxShadow(
-        color: Colors.black.withValues(alpha: 0.1),
-        blurRadius: 8.r,
-        offset: Offset(0.w, 4.h),
+        color: Colors.black.withValues(alpha: 0.12),
+        blurRadius: 8,
+        offset: const Offset(0, 2),
       ),
     ],
   );
 
   static BoxDecoration gradientDecoration = BoxDecoration(
-    gradient: LinearGradient(
+    gradient: const LinearGradient(
       begin: Alignment.topLeft,
       end: Alignment.bottomRight,
-      colors: [darkGold, goldColor, goldColor.withValues(alpha: 0.1)],
+      colors: <Color>[darkGold, goldColor],
     ),
-    borderRadius: BorderRadius.circular(20.r),
+    borderRadius: BorderRadius.circular(16),
   );
 
   // ============================================
@@ -206,16 +213,20 @@ class AppTheme {
   static ButtonStyle primaryButtonStyle = ElevatedButton.styleFrom(
     backgroundColor: goldColor,
     foregroundColor: onGoldColor,
-    padding: EdgeInsets.symmetric(horizontal: 32.w, vertical: 16),
-    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15.r)),
+    padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
+    textStyle: GymTypography.control,
+    elevation: 0,
+    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
   );
 
   static ButtonStyle secondaryButtonStyle = ElevatedButton.styleFrom(
     backgroundColor: Colors.transparent,
     foregroundColor: goldColor,
-    padding: EdgeInsets.symmetric(horizontal: 32.w, vertical: 16),
+    padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
+    textStyle: GymTypography.control,
+    elevation: 0,
     shape: RoundedRectangleBorder(
-      borderRadius: BorderRadius.circular(15.r),
+      borderRadius: BorderRadius.circular(14),
       side: const BorderSide(color: goldColor),
     ),
   );
@@ -228,19 +239,19 @@ class AppTheme {
     return InputDecoration(
       labelText: label,
       hintText: hint,
-      labelStyle: TextStyle(color: darkTextColor.withValues(alpha: 0.55)),
-      hintStyle: TextStyle(color: darkTextColor.withValues(alpha: 0.45)),
+      labelStyle: GymTypography.meta.copyWith(color: darkTextSecondary),
+      hintStyle: GymTypography.body.copyWith(color: darkTextDisabled),
       enabledBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(15.r),
-        borderSide: BorderSide(color: goldColor.withValues(alpha: 0.25)),
+        borderRadius: BorderRadius.circular(14),
+        borderSide: const BorderSide(color: darkGreySeparator),
       ),
       focusedBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(15.r),
-        borderSide: const BorderSide(color: goldColor),
+        borderRadius: BorderRadius.circular(14),
+        borderSide: const BorderSide(color: goldColor, width: 1.5),
       ),
       filled: true,
       fillColor: darkCardColor,
-      contentPadding: EdgeInsets.symmetric(horizontal: 20.w, vertical: 16),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
     );
   }
 
@@ -259,7 +270,7 @@ class AppTheme {
     );
   }
 
-  /// AppBarTheme for tab/shell pages. Always sets [systemOverlayStyle] so a
+  /// AppBarTheme for tab/shell pages. Always sets `systemOverlayStyle` so a
   /// transparent AppBar in light mode does not flip status icons to white.
   static AppBarTheme pageAppBarTheme(
     BuildContext context, {
@@ -267,135 +278,151 @@ class AppTheme {
     double elevation = 0,
   }) {
     final brightness = Theme.of(context).brightness;
+    final t = context.tokens;
     return AppBarTheme(
-      backgroundColor: backgroundColor ?? context.backgroundColor,
-      foregroundColor: context.textColor,
+      backgroundColor: backgroundColor ?? t.bg,
+      foregroundColor: t.textPrimary,
       elevation: elevation,
       scrolledUnderElevation: 0,
       surfaceTintColor: Colors.transparent,
-      shadowColor: brightness == Brightness.dark
-          ? Colors.transparent
-          : Colors.black.withValues(alpha: 0.06),
+      shadowColor: Colors.transparent,
       systemOverlayStyle: systemOverlayStyleFor(brightness),
-      iconTheme: IconThemeData(color: context.textColor),
-      titleTextStyle: TextStyle(
-        color: context.textColor,
-        fontWeight: FontWeight.bold,
-        fontSize: 18.sp,
-        fontFamily: fontFamily,
-      ),
+      iconTheme: IconThemeData(color: t.textPrimary),
+      titleTextStyle: GymTypography.heading.copyWith(color: t.textPrimary),
     );
   }
 
   // ============================================
-  // تم‌های Material
+  // تم‌های Material (بدون .sp/.r/.w/.h در مقداردهی استاتیک)
   // ============================================
   static ThemeData get darkTheme => darkGoldTheme;
   static ThemeData get lightTheme => lightGoldTheme;
 
-  // تم روشن — اینک مشکی؛ طلا فقط در دارک به‌عنوان اکسنت
+  /// Light theme — Warm Chalk & Championship Gold.
   static ThemeData lightGoldTheme = ThemeData(
+    useMaterial3: true,
     brightness: Brightness.light,
-    primaryColor: lightTextColor,
-    scaffoldBackgroundColor: lightBackgroundColor,
-    colorScheme: const ColorScheme.light(
-      primary: lightTextColor,
-      secondary: lightTextSecondary,
-      surface: lightCardColor,
-      onPrimary: Colors.white,
-      onSecondary: Colors.white,
-      onSurface: lightTextColor,
-      surfaceContainerHighest: lightCardColor,
-      onSurfaceVariant: lightTextSecondary,
+    fontFamily: fontFamily,
+    primaryColor: GymTokens.light.accentFill,
+    scaffoldBackgroundColor: GymTokens.light.bg,
+    colorScheme: ColorScheme.light(
+      primary: GymTokens.light.accentFill,
+      onPrimary: GymTokens.light.onAccent,
+      secondary: GymTokens.light.accentStrong,
+      onSecondary: GymTokens.light.onAccent,
+      surface: GymTokens.light.surface,
+      onSurface: GymTokens.light.textPrimary,
+      surfaceContainerHighest: GymTokens.light.neutralFill,
+      onSurfaceVariant: GymTokens.light.textSecondary,
+      error: GymTokens.light.danger.fg,
     ),
-    textTheme: ThemeData.light().textTheme.apply(
-      bodyColor: lightTextColor,
-      displayColor: lightTextColor,
-      fontFamily: fontFamily,
-    ),
-    iconTheme: const IconThemeData(color: lightTextColor),
+    textTheme: GymTypography.textThemeFor(lightTextColor),
+    iconTheme: IconThemeData(color: GymTokens.light.textPrimary),
     elevatedButtonTheme: ElevatedButtonThemeData(
       style: ElevatedButton.styleFrom(
-        backgroundColor: lightTextColor,
-        foregroundColor: Colors.white,
+        backgroundColor: GymTokens.light.accentFill,
+        foregroundColor: GymTokens.light.onAccent,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(16.r),
+          borderRadius: BorderRadius.circular(14),
         ),
-        textStyle: const TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
-        elevation: 2,
-        shadowColor: Colors.black.withValues(alpha: 0.18),
+        textStyle: GymTypography.control,
+        elevation: 0,
+        shadowColor: Colors.transparent,
+      ),
+    ),
+    outlinedButtonTheme: OutlinedButtonThemeData(
+      style: OutlinedButton.styleFrom(
+        foregroundColor: GymTokens.light.inkAccent,
+        side: BorderSide(color: GymTokens.light.accentBorder),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(14),
+        ),
+        textStyle: GymTypography.control,
+      ),
+    ),
+    textButtonTheme: TextButtonThemeData(
+      style: TextButton.styleFrom(
+        foregroundColor: GymTokens.light.inkAccent,
+        textStyle: GymTypography.control,
       ),
     ),
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
-      fillColor: lightCardColor,
+      fillColor: GymTokens.light.surface,
       border: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(16.r),
-        borderSide: BorderSide(color: lightTextColor.withValues(alpha: 0.2)),
+        borderRadius: BorderRadius.circular(14),
+        borderSide: BorderSide(color: GymTokens.light.border),
       ),
       enabledBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(16.r),
-        borderSide: const BorderSide(color: lightDividerColor),
+        borderRadius: BorderRadius.circular(14),
+        borderSide: BorderSide(color: GymTokens.light.border),
       ),
       focusedBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(16.r),
-        borderSide: const BorderSide(color: lightTextColor, width: 2),
+        borderRadius: BorderRadius.circular(14),
+        borderSide: BorderSide(color: GymTokens.light.accentFill, width: 1.5),
       ),
-      labelStyle: const TextStyle(color: lightTextSecondary),
-      hintStyle: TextStyle(color: lightTextSecondary.withValues(alpha: 0.6)),
+      labelStyle: GymTypography.meta.copyWith(
+        color: GymTokens.light.textSecondary,
+      ),
+      hintStyle: GymTypography.body.copyWith(
+        color: GymTokens.light.textTertiary,
+      ),
     ),
     snackBarTheme: SnackBarThemeData(
-      backgroundColor: lightCardColor,
-      contentTextStyle: const TextStyle(color: lightTextColor),
+      backgroundColor: GymTokens.light.surface,
+      contentTextStyle: GymTypography.body.copyWith(
+        color: GymTokens.light.textPrimary,
+      ),
       behavior: SnackBarBehavior.floating,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(12.r),
-        side: const BorderSide(color: lightDividerColor),
+        borderRadius: BorderRadius.circular(14),
+        side: BorderSide(color: GymTokens.light.border),
       ),
     ),
     appBarTheme: AppBarTheme(
-      backgroundColor: lightBackgroundColor,
-      foregroundColor: lightTextColor,
+      backgroundColor: GymTokens.light.bg,
+      foregroundColor: GymTokens.light.textPrimary,
       elevation: 0,
-      shadowColor: Colors.black.withValues(alpha: 0.06),
+      scrolledUnderElevation: 0,
+      surfaceTintColor: Colors.transparent,
+      shadowColor: Colors.transparent,
       systemOverlayStyle: systemOverlayStyleFor(Brightness.light),
-      titleTextStyle: TextStyle(
-        color: lightTextColor,
-        fontWeight: FontWeight.bold,
-        fontSize: 18.sp,
+      titleTextStyle: GymTypography.heading.copyWith(
+        color: GymTokens.light.textPrimary,
       ),
-      iconTheme: const IconThemeData(color: lightTextColor),
+      iconTheme: IconThemeData(color: GymTokens.light.textPrimary),
     ),
     cardTheme: CardThemeData(
-      color: lightCardColor,
-      elevation: 1,
-      shadowColor: Colors.black.withValues(alpha: 0.06),
+      color: GymTokens.light.surface,
+      elevation: 0,
+      surfaceTintColor: Colors.transparent,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(20.r),
-        side: const BorderSide(color: lightDividerColor),
+        borderRadius: BorderRadius.circular(16),
+        side: BorderSide(color: GymTokens.light.borderSubtle),
       ),
     ),
     dialogTheme: DialogThemeData(
-      backgroundColor: lightCardColor,
+      backgroundColor: GymTokens.light.surface,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(20.r),
-        side: const BorderSide(color: lightDividerColor, width: 1.5),
+        borderRadius: BorderRadius.circular(16),
+        side: BorderSide(color: GymTokens.light.border),
       ),
-      titleTextStyle: TextStyle(
-        color: lightTextColor,
-        fontSize: 18.sp,
-        fontWeight: FontWeight.bold,
+      titleTextStyle: GymTypography.heading.copyWith(
+        color: GymTokens.light.textPrimary,
       ),
-      contentTextStyle: TextStyle(
-        color: lightTextColor.withValues(alpha: 0.8),
-        fontSize: 14.sp,
+      contentTextStyle: GymTypography.body.copyWith(
+        color: GymTokens.light.textSecondary,
       ),
     ),
-    dividerTheme: const DividerThemeData(
-      color: lightDividerColor,
+    dividerTheme: DividerThemeData(
+      color: GymTokens.light.border,
       thickness: 1,
       space: 1,
     ),
+    extensions: const <ThemeExtension<dynamic>>[
+      GymTokens.light,
+      GymThemeExtension.light,
+    ],
   );
 
   // ============================================
@@ -405,325 +432,283 @@ class AppTheme {
   static BoxDecoration get lightPageDecoration =>
       const BoxDecoration(color: lightBackgroundColor);
 
-  // تم تاریک
+  /// Dark theme — Iron Obsidian & Championship Gold.
   static ThemeData darkGoldTheme = ThemeData(
+    useMaterial3: true,
     brightness: Brightness.dark,
-    primaryColor: goldColor,
-    scaffoldBackgroundColor: darkBackgroundColor,
-    colorScheme: const ColorScheme.dark(
-      primary: Color(0xFFD4AF37), // طلایی اصلی
-      secondary: Color(0xFFB8860B), // طلایی تیره
-      surface: darkCardColor,
-      onPrimary: Color(0xFF0A0A0A), // متن تیره روی طلایی
-      onSecondary: Color(0xFFFFFFFF), // سفید روی طلایی تیره
-      surfaceContainerHighest: darkSurfaceElevated,
-      onSurfaceVariant: darkTextSecondary,
-      error: errorColor,
-      onError: Color(0xFF180505),
+    fontFamily: fontFamily,
+    primaryColor: GymTokens.dark.accentFill,
+    scaffoldBackgroundColor: GymTokens.dark.bg,
+    colorScheme: ColorScheme.dark(
+      primary: GymTokens.dark.accentFill,
+      onPrimary: GymTokens.dark.onAccent,
+      secondary: GymTokens.dark.accentStrong,
+      onSecondary: GymTokens.dark.onAccent,
+      surface: GymTokens.dark.surface,
+      onSurface: GymTokens.dark.textPrimary,
+      surfaceContainerHighest: GymTokens.dark.surfaceElevated,
+      onSurfaceVariant: GymTokens.dark.textSecondary,
+      error: GymTokens.dark.danger.fg,
+      onError: const Color(0xFF2C1215),
     ),
-    textTheme: ThemeData.dark().textTheme.apply(
-      bodyColor: darkTextColor,
-      displayColor: darkTextColor,
-      fontFamily: fontFamily,
-    ),
+    textTheme: GymTypography.textThemeFor(darkTextColor),
+    iconTheme: IconThemeData(color: GymTokens.dark.textPrimary),
     elevatedButtonTheme: ElevatedButtonThemeData(
       style: ElevatedButton.styleFrom(
-        backgroundColor: goldColor,
-        foregroundColor: onGoldColor,
+        backgroundColor: GymTokens.dark.accentFill,
+        foregroundColor: GymTokens.dark.onAccent,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(16.r),
+          borderRadius: BorderRadius.circular(14),
         ),
-        textStyle: const TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
+        textStyle: GymTypography.control,
         elevation: 0,
         shadowColor: Colors.transparent,
+      ),
+    ),
+    outlinedButtonTheme: OutlinedButtonThemeData(
+      style: OutlinedButton.styleFrom(
+        foregroundColor: GymTokens.dark.inkAccent,
+        side: BorderSide(color: GymTokens.dark.accentBorder),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(14),
+        ),
+        textStyle: GymTypography.control,
+      ),
+    ),
+    textButtonTheme: TextButtonThemeData(
+      style: TextButton.styleFrom(
+        foregroundColor: GymTokens.dark.inkAccent,
+        textStyle: GymTypography.control,
       ),
     ),
     switchTheme: SwitchThemeData(
       thumbColor: WidgetStateProperty.resolveWith(
         (states) => states.contains(WidgetState.selected)
-            ? onGoldColor
-            : darkTextSecondary,
+            ? GymTokens.dark.onAccent
+            : GymTokens.dark.textSecondary,
       ),
       trackColor: WidgetStateProperty.resolveWith(
         (states) => states.contains(WidgetState.selected)
-            ? goldColor
-            : darkGreySeparator,
+            ? GymTokens.dark.accentFill
+            : GymTokens.dark.border,
       ),
-      trackOutlineColor: const WidgetStatePropertyAll(Colors.transparent),
+      trackOutlineColor: const WidgetStatePropertyAll<Color>(
+        Colors.transparent,
+      ),
     ),
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
-      fillColor: darkCardColor,
+      fillColor: GymTokens.dark.surface,
       border: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(16.r),
-        borderSide: BorderSide(color: goldColor.withValues(alpha: 0.3)),
+        borderRadius: BorderRadius.circular(14),
+        borderSide: BorderSide(color: GymTokens.dark.border),
       ),
       enabledBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(16.r),
-        borderSide: const BorderSide(color: darkGreySeparator),
+        borderRadius: BorderRadius.circular(14),
+        borderSide: BorderSide(color: GymTokens.dark.border),
       ),
       focusedBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(16.r),
-        borderSide: const BorderSide(color: goldColor, width: 2),
+        borderRadius: BorderRadius.circular(14),
+        borderSide: BorderSide(color: GymTokens.dark.accentFill, width: 1.5),
       ),
-      labelStyle: TextStyle(color: goldColor.withValues(alpha: 0.8)),
-      hintStyle: TextStyle(color: darkTextColor.withValues(alpha: 0.6)),
+      labelStyle: GymTypography.meta.copyWith(
+        color: GymTokens.dark.textSecondary,
+      ),
+      hintStyle: GymTypography.body.copyWith(
+        color: GymTokens.dark.textTertiary,
+      ),
     ),
     snackBarTheme: SnackBarThemeData(
-      backgroundColor: darkCardColor,
-      contentTextStyle: const TextStyle(color: darkTextColor),
+      backgroundColor: GymTokens.dark.surfaceElevated,
+      contentTextStyle: GymTypography.body.copyWith(
+        color: GymTokens.dark.textPrimary,
+      ),
       behavior: SnackBarBehavior.floating,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(12.r),
-        side: BorderSide(color: goldColor.withValues(alpha: 0.2)),
+        borderRadius: BorderRadius.circular(14),
+        side: BorderSide(color: GymTokens.dark.border),
       ),
     ),
     appBarTheme: AppBarTheme(
-      backgroundColor: darkBackgroundColor,
-      foregroundColor: darkTextColor,
+      backgroundColor: GymTokens.dark.bg,
+      foregroundColor: GymTokens.dark.textPrimary,
       elevation: 0,
+      scrolledUnderElevation: 0,
       surfaceTintColor: Colors.transparent,
       shadowColor: Colors.transparent,
       systemOverlayStyle: systemOverlayStyleFor(Brightness.dark),
-      titleTextStyle: TextStyle(
-        color: darkTextColor,
-        fontWeight: FontWeight.bold,
-        fontSize: 18.sp,
+      titleTextStyle: GymTypography.heading.copyWith(
+        color: GymTokens.dark.textPrimary,
       ),
-      iconTheme: const IconThemeData(color: darkTextColor),
+      iconTheme: IconThemeData(color: GymTokens.dark.textPrimary),
     ),
     cardTheme: CardThemeData(
-      color: darkCardColor,
+      color: GymTokens.dark.surface,
       elevation: 0,
       surfaceTintColor: Colors.transparent,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16.r),
-        side: const BorderSide(color: darkGreySeparator),
+        borderRadius: BorderRadius.circular(16),
+        side: BorderSide(color: GymTokens.dark.borderSubtle),
       ),
     ),
     dialogTheme: DialogThemeData(
-      backgroundColor: darkCardColor,
+      backgroundColor: GymTokens.dark.surface,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(20.r),
-        side: BorderSide(color: goldColor.withValues(alpha: 0.3), width: 1.5),
+        borderRadius: BorderRadius.circular(16),
+        side: BorderSide(color: GymTokens.dark.border),
       ),
-      titleTextStyle: TextStyle(
-        color: goldColor,
-        fontSize: 18.sp,
-        fontWeight: FontWeight.bold,
+      titleTextStyle: GymTypography.heading.copyWith(
+        color: GymTokens.dark.textPrimary,
       ),
-      contentTextStyle: TextStyle(
-        color: darkTextColor.withValues(alpha: 0.8),
-        fontSize: 14.sp,
+      contentTextStyle: GymTypography.body.copyWith(
+        color: GymTokens.dark.textSecondary,
       ),
     ),
-    dividerTheme: const DividerThemeData(
-      color: darkGreySeparator,
+    dividerTheme: DividerThemeData(
+      color: GymTokens.dark.border,
       thickness: 1,
       space: 1,
     ),
+    extensions: const <ThemeExtension<dynamic>>[
+      GymTokens.dark,
+      GymThemeExtension.dark,
+    ],
   );
 }
 
 // ============================================
-// Extension برای دسترسی آسان به رنگ‌های تم
+// Extension برای دسترسی آسان به رنگ‌های تم (متصل به GymTokens)
 // ============================================
 extension AppThemeExtension on BuildContext {
   SystemUiOverlayStyle get systemOverlayStyle =>
       AppTheme.systemOverlayStyleFor(Theme.of(this).brightness);
 
-  // رنگ‌های اصلی بر اساس تم
-  Color get backgroundColor {
-    final brightness = Theme.of(this).brightness;
-    return brightness == Brightness.dark
-        ? AppTheme.darkBackgroundColor
-        : AppTheme.lightBackgroundColor;
-  }
+  // رنگ‌های اصلی بر اساس GymTokens
+  Color get backgroundColor => tokens.bg;
 
-  Color get cardColor {
-    final brightness = Theme.of(this).brightness;
-    return brightness == Brightness.dark
-        ? AppTheme.darkCardColor
-        : AppTheme.lightCardColor;
-  }
+  Color get cardColor => tokens.surface;
 
-  Color get surfaceElevated {
-    return isDark ? AppTheme.darkSurfaceElevated : AppTheme.lightCardColor;
-  }
+  Color get surfaceElevated => tokens.surfaceElevated;
 
-  Color get textColor {
-    final brightness = Theme.of(this).brightness;
-    return brightness == Brightness.dark
-        ? AppTheme.darkTextColor
-        : AppTheme.lightTextColor;
-  }
+  Color get textColor => tokens.textPrimary;
 
-  Color get textSecondary {
-    final brightness = Theme.of(this).brightness;
-    return brightness == Brightness.dark
-        ? AppTheme.darkTextSecondary
-        : AppTheme.lightTextSecondary;
-  }
+  Color get textSecondary => tokens.textSecondary;
 
-  Color get textDisabled {
-    return isDark
-        ? AppTheme.darkTextDisabled
-        : AppTheme.lightTextSecondary.withValues(alpha: 0.55);
-  }
+  Color get textDisabled => tokens.textDisabled;
 
   // رنگ‌های جداکننده بر اساس تم
-  Color get separatorColor {
-    final brightness = Theme.of(this).brightness;
-    return brightness == Brightness.dark
-        ? AppTheme.darkGreySeparator
-        : AppTheme.lightDividerColor;
-  }
+  Color get separatorColor => tokens.border;
 
   // رنگ‌های gradient بر اساس تم
-  Color get gradientStartColor {
-    final brightness = Theme.of(this).brightness;
-    return brightness == Brightness.dark
-        ? AppTheme.darkGreyGradient
-        : AppTheme.lightGradientStart;
-  }
+  Color get gradientStartColor => tokens.neutralFill;
 
-  // رنگ پس‌زمینه خیلی تیره/روشن
-  Color get veryDarkBackground {
-    final brightness = Theme.of(this).brightness;
-    return brightness == Brightness.dark
-        ? AppTheme.veryDarkBackground
-        : AppTheme.lightCardColor;
-  }
+  // رنگ پس‌زمینه عمیق‌تر
+  Color get veryDarkBackground => tokens.bgDeep;
 
   // رنگ‌های دکمه بر اساس تم
-  Color get buttonBackground {
-    final brightness = Theme.of(this).brightness;
-    return brightness == Brightness.dark
-        ? AppTheme.darkCardColor
-        : AppTheme.lightCardColor;
-  }
+  Color get buttonBackground => tokens.neutralFill;
 
-  Color get buttonText {
-    final brightness = Theme.of(this).brightness;
-    return brightness == Brightness.dark
-        ? AppTheme.darkTextColor
-        : AppTheme.lightTextColor;
-  }
+  Color get buttonText => tokens.textPrimary;
 
   // دکوریشن استاندارد پس‌زمینه صفحه (همه تب‌ها از این استفاده می‌کنند)
-  BoxDecoration get pageDecoration => BoxDecoration(color: backgroundColor);
+  BoxDecoration get pageDecoration => BoxDecoration(color: tokens.bg);
 
   // استایل یکپارچه هدرها
-  Color get headerBackgroundColor => cardColor;
+  Color get headerBackgroundColor => tokens.chrome;
 
-  Color get headerShadowColor {
-    final isDark = Theme.of(this).brightness == Brightness.dark;
-    return isDark
-        ? Colors.black.withValues(alpha: 0.28)
-        : textColor.withValues(alpha: 0.06);
-  }
+  Color get headerShadowColor => isDark
+      ? Colors.black.withValues(alpha: 0.2)
+      : Colors.black.withValues(alpha: 0.05);
 
   BoxDecoration get headerContainerDecoration => BoxDecoration(
     color: headerBackgroundColor,
-    border: Border(bottom: BorderSide(color: separatorColor)),
-    boxShadow: [
+    border: Border(bottom: BorderSide(color: tokens.borderSubtle)),
+    boxShadow: <BoxShadow>[
       BoxShadow(
         color: headerShadowColor,
-        blurRadius: 8.r,
-        offset: Offset(0, 2.h),
+        blurRadius: 8,
+        offset: const Offset(0, 2),
       ),
     ],
   );
 
   TextStyle headerTitleStyle({
     double? fontSize,
-    FontWeight fontWeight = FontWeight.bold,
+    FontWeight fontWeight = GymWeights.bold,
   }) {
     return TextStyle(
-      color: textColor,
-      fontSize: fontSize ?? 20.sp,
+      color: tokens.textPrimary,
+      fontSize: fontSize ?? 18,
       fontWeight: fontWeight,
+      letterSpacing: 0,
       fontFamily: AppTheme.fontFamily,
     );
   }
 
   bool get isDark => Theme.of(this).brightness == Brightness.dark;
 
-  /// Ink / selected chrome — طلایی در هر دو تم (لایت دیگر مشکی نیست).
-  Color get inkAccent => AppTheme.goldColor;
+  /// Ink / selected chrome — Kinetic Jade-Teal tuned per mode.
+  Color get inkAccent => tokens.inkAccent;
 
   /// Filled action disc (play, primary CTA circle).
-  Color get actionFill => AppTheme.goldColor;
+  Color get actionFill => tokens.accentFill;
 
-  Color get actionOnFill => AppTheme.onGoldColor;
+  Color get actionOnFill => tokens.onAccent;
 
-  // رنگ‌های gradient طلایی بر اساس تم
-  List<Color> get goldGradientColors {
-    return [AppTheme.darkGold, AppTheme.goldColor];
-  }
+  // رنگ‌های gradient برند بر اساس تم
+  List<Color> get goldGradientColors => <Color>[
+    tokens.accentStrong,
+    tokens.accentFill,
+  ];
 
   // رنگ‌های placeholder برای تصاویر
-  Color get placeholderColor {
-    return isDark ? AppTheme.grey300 : Colors.grey[200]!;
-  }
+  Color get placeholderColor => tokens.neutralFill;
 
-  Color get placeholderIconColor {
-    return isDark ? AppTheme.grey600 : Colors.grey[400]!;
-  }
+  Color get placeholderIconColor => tokens.textTertiary;
 
   /// عنوان استاندارد تم‌آگاه
   TextStyle get headingStyle =>
-      AppTheme.headingStyle.copyWith(color: textColor);
+      AppTheme.headingStyle.copyWith(color: tokens.textPrimary);
 
   /// بدنهٔ ثانویه تم‌آگاه
-  TextStyle get bodyStyle => AppTheme.bodyStyle.copyWith(color: textSecondary);
+  TextStyle get bodyStyle =>
+      AppTheme.bodyStyle.copyWith(color: tokens.textSecondary);
 
   TextStyle get dialogTitleStyle =>
-      AppTheme.dialogTitleStyle.copyWith(color: textColor);
+      AppTheme.dialogTitleStyle.copyWith(color: tokens.textPrimary);
 
   TextStyle get dialogSubtitleStyle =>
-      AppTheme.dialogSubtitleStyle.copyWith(color: textSecondary);
+      AppTheme.dialogSubtitleStyle.copyWith(color: tokens.textSecondary);
 
   TextStyle get dialogValueLabelStyle =>
-      AppTheme.dialogValueLabelStyle.copyWith(color: textSecondary);
+      AppTheme.dialogValueLabelStyle.copyWith(color: tokens.textSecondary);
 
   TextStyle get dialogValueStyle =>
-      AppTheme.dialogValueStyle.copyWith(color: textColor);
+      AppTheme.dialogValueStyle.copyWith(color: tokens.textPrimary);
 
-  TextStyle get dialogDescriptionStyle => AppTheme.dialogDescriptionStyle
-      .copyWith(color: textColor.withValues(alpha: 0.85));
+  TextStyle get dialogDescriptionStyle =>
+      AppTheme.dialogDescriptionStyle.copyWith(color: tokens.textSecondary);
 
-  TextStyle get dialogKeyPointStyle => AppTheme.dialogKeyPointStyle.copyWith(
-    color: textColor.withValues(alpha: 0.9),
-  );
+  TextStyle get dialogKeyPointStyle =>
+      AppTheme.dialogKeyPointStyle.copyWith(color: tokens.textPrimary);
 
   InputDecoration goldTextFieldDecoration(String label, {String? hint}) {
     return InputDecoration(
       labelText: label,
       hintText: hint,
-      labelStyle: TextStyle(
-        color: textSecondary,
-        fontFamily: AppTheme.fontFamily,
-      ),
-      hintStyle: TextStyle(
-        color: textSecondary.withValues(alpha: 0.7),
-        fontFamily: AppTheme.fontFamily,
-      ),
+      labelStyle: GymTypography.meta.copyWith(color: tokens.textSecondary),
+      hintStyle: GymTypography.body.copyWith(color: tokens.textTertiary),
       enabledBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(15.r),
-        borderSide: BorderSide(
-          color: isDark
-              ? AppTheme.goldColor.withValues(alpha: 0.25)
-              : separatorColor,
-        ),
+        borderRadius: BorderRadius.circular(14),
+        borderSide: BorderSide(color: tokens.border),
       ),
       focusedBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(15.r),
-        borderSide: BorderSide(color: isDark ? AppTheme.goldColor : textColor),
+        borderRadius: BorderRadius.circular(14),
+        borderSide: BorderSide(color: tokens.accentFill, width: 1.5),
       ),
       filled: true,
-      fillColor: cardColor,
-      contentPadding: EdgeInsets.symmetric(horizontal: 20.w, vertical: 16),
+      fillColor: tokens.surface,
+      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
     );
   }
 }

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
+import 'package:gymaipro/core/app_navigator.dart';
 import 'package:gymaipro/theme/app_theme.dart';
 import 'package:gymaipro/workout_log/widgets/workout_log_colors.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -9,6 +10,7 @@ class EmptyStateWidgets {
   static Widget noActiveProgram(
     BuildContext context, {
     VoidCallback? onStarterProgramTap,
+    VoidCallback? onFreeWorkoutTap,
     bool isInstallingStarter = false,
     bool hasStarterProgram = false,
     bool needsStarterUpgrade = false,
@@ -19,7 +21,16 @@ class EmptyStateWidgets {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           const _StatusHeader(),
-          SizedBox(height: 18.h),
+          if (onFreeWorkoutTap != null) ...[
+            SizedBox(height: 14.h),
+            _SecondaryPath(
+              icon: LucideIcons.zap,
+              title: 'شروع تمرین آزاد (بدون برنامه)',
+              description: 'حرکت‌ها را خودت اضافه کن و همین الان ست‌هایت را ثبت کن',
+              onTap: onFreeWorkoutTap,
+            ),
+          ],
+          SizedBox(height: 14.h),
           const _FlowSteps(),
           if (onStarterProgramTap != null) ...[
             SizedBox(height: 18.h),
@@ -48,7 +59,7 @@ class EmptyStateWidgets {
             onTap: () => Navigator.pushNamed(
               context,
               '/my-club',
-              arguments: {'initialTab': 0},
+              arguments: const {'initialTab': MyClubTabs.programs},
             ),
           ),
           SizedBox(height: 8.h),

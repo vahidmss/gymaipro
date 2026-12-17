@@ -80,6 +80,7 @@ class _TrainerServicesTabState extends State<TrainerServicesTab> {
     SafeSetState.call(this, () => _loading = true);
     try {
       final profile = await SimpleProfileService.getCurrentProfile();
+      if (!mounted) return;
       if (profile != null) {
         final training = (profile['monthly_training_cost'] as num?)?.toInt() ?? 0;
         final diet = (profile['monthly_diet_cost'] as num?)?.toInt() ?? 0;
@@ -123,6 +124,21 @@ class _TrainerServicesTabState extends State<TrainerServicesTab> {
             'حداقل یک خدمت باید فعال باشد',
             style: TextStyle(fontFamily: AppTheme.fontFamily),
           ),
+        ),
+      );
+      return;
+    }
+
+    if ((_enableTraining && training <= 0) ||
+        (_enableDiet && diet <= 0) ||
+        (_enableConsulting && consulting <= 0)) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'برای تمام خدمات فعال مبلغ معتبر (بزرگ‌تر از صفر) وارد کنید',
+            style: TextStyle(fontFamily: AppTheme.fontFamily),
+          ),
+          backgroundColor: AppTheme.errorColor,
         ),
       );
       return;
@@ -450,7 +466,19 @@ class _ServicePriceCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = TrainerConsolePalette.of(context);
     final colors = p.tone(tone);
-    final parsed = int.tryParse(controller.text.replaceAll(RegExp(r'[^0-9]'), '')) ?? 0;
+    final normalizedDigits = controller.text
+        .replaceAll('۰', '0')
+        .replaceAll('۱', '1')
+        .replaceAll('۲', '2')
+        .replaceAll('۳', '3')
+        .replaceAll('۴', '4')
+        .replaceAll('۵', '5')
+        .replaceAll('۶', '6')
+        .replaceAll('۷', '7')
+        .replaceAll('۸', '8')
+        .replaceAll('۹', '9')
+        .replaceAll(RegExp(r'[^0-9]'), '');
+    final parsed = int.tryParse(normalizedDigits) ?? 0;
 
     return TrainerPanel(
       borderColor: enabled ? colors.border : p.borderSubtle,

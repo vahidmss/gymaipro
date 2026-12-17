@@ -1,73 +1,65 @@
 import 'package:flutter/material.dart';
-import 'package:gymaipro/design_system/theme/gym_colors.dart';
-import 'package:gymaipro/theme/app_theme.dart';
+import 'package:gymaipro/design_system/theme/gym_tokens.dart';
+import 'package:gymaipro/design_system/theme/gym_typography.dart';
 
-/// Bridges coach feature widgets to the main [AppTheme] (light/dark aware).
+/// Bridges feature widgets to [GymTokens] (light/dark aware).
 extension GymThemeContext on BuildContext {
-  bool get gymIsDark => Theme.of(this).brightness == Brightness.dark;
+  bool get gymIsDark => GymTokens.of(this).isDark;
 
-  Color get gymBackground => backgroundColor;
+  Color get gymBackground => GymTokens.of(this).bg;
 
-  Color get gymSurface => cardColor;
+  Color get gymSurface => GymTokens.of(this).surface;
 
-  Color get gymCard => cardColor;
+  Color get gymCard => GymTokens.of(this).surface;
 
-  Color get gymElevated => surfaceElevated;
+  Color get gymElevated => GymTokens.of(this).surfaceElevated;
 
-  Color get gymTextPrimary => textColor;
+  Color get gymTextPrimary => GymTokens.of(this).textPrimary;
 
-  Color get gymTextSecondary => textSecondary;
+  Color get gymTextSecondary => GymTokens.of(this).textSecondary;
 
-  Color get gymTextTertiary => gymIsDark
-      ? AppTheme.darkTextDisabled
-      : textSecondary.withValues(alpha: 0.78);
+  Color get gymTextTertiary => GymTokens.of(this).textTertiary;
 
-  Color get gymTextDisabled => textDisabled;
+  Color get gymTextDisabled => GymTokens.of(this).textDisabled;
 
-  /// Brand accent. Gold on dark; near-black on light.
-  Color get gymPrimary =>
-      gymIsDark ? AppTheme.goldColor : AppTheme.lightTextColor;
+  /// Primary interactive brand accent (Kinetic Jade-Teal).
+  Color get gymPrimary => GymTokens.of(this).accentFill;
 
-  /// Soft gold fill/border ok on light; never use this for body/caption text.
-  Color get gymGold => AppTheme.goldColor;
+  /// Legacy accent alias mapped to Kinetic Jade-Teal.
+  Color get gymGold => GymTokens.of(this).accentFill;
 
-  Color get gymBorderSubtle =>
-      separatorColor.withValues(alpha: gymIsDark ? 0.9 : 0.75);
+  Color get gymBorderSubtle => GymTokens.of(this).borderSubtle;
 
-  Color get gymBorder => separatorColor;
+  Color get gymBorder => GymTokens.of(this).border;
 
-  Color get gymWarningMuted => gymIsDark
-      ? GymColors.warningMuted
-      : AppTheme.fatColor.withValues(alpha: 0.12);
+  Color get gymWarningMuted => GymTokens.of(this).warning.bg;
 
-  Color get gymWarning => gymIsDark ? GymColors.warning : AppTheme.fatColor;
+  Color get gymWarning => GymTokens.of(this).warning.fg;
 
-  Color get gymSuccess => gymIsDark ? GymColors.success : AppTheme.successColor;
+  Color get gymSuccess => GymTokens.of(this).success.fg;
 
-  Color get gymDanger => gymIsDark ? GymColors.danger : AppTheme.errorColor;
+  Color get gymDanger => GymTokens.of(this).danger.fg;
 
-  Color get gymInfo => gymIsDark ? GymColors.info : AppTheme.carbsColor;
+  Color get gymInfo => GymTokens.of(this).info.fg;
 
-  Color get gymNeutralFill =>
-      gymIsDark ? AppTheme.darkSurfaceElevated : AppTheme.lightButtonBackground;
+  Color get gymNeutralFill => GymTokens.of(this).neutralFill;
 
-  Color get gymSkeletonBase =>
-      gymIsDark ? AppTheme.darkSurfaceElevated : const Color(0xFFE7E2D9);
+  Color get gymSkeletonBase => GymTokens.of(this).skeletonBase;
 
-  Color get gymSkeletonHighlight =>
-      gymIsDark ? AppTheme.darkGreyGradient : const Color(0xFFF5F2EA);
+  Color get gymSkeletonHighlight => GymTokens.of(this).skeletonHighlight;
 
   TextStyle gymTextStyle({
     required double fontSize,
-    FontWeight fontWeight = FontWeight.w500,
+    FontWeight fontWeight = GymWeights.regular,
     double height = 1.5,
     Color? color,
   }) {
     return TextStyle(
-      fontFamily: AppTheme.fontFamily,
+      fontFamily: GymTypography.fontFamily,
       fontSize: fontSize,
       fontWeight: fontWeight,
       height: height,
+      letterSpacing: 0,
       color: color ?? gymTextPrimary,
     );
   }

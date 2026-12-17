@@ -788,7 +788,9 @@ class _FoodLogScreenState extends State<FoodLogScreen> {
                                   if (!_isLoading)
                                     WaterIntakeStrip(
                                       date: _selectedDate,
-                                      userId: _profileData?['id'] as String?,
+                                      userId:
+                                          _currentUserId ??
+                                          (_profileData?['id'] as String?),
                                       targetMl:
                                           WaterLogService.targetMlFromProfile(
                                         _profileData,
@@ -864,7 +866,33 @@ class _FoodLogScreenState extends State<FoodLogScreen> {
                                         ),
                                       ),
                                     ),
-                                    SizedBox(height: 10.h),
+                                    SizedBox(height: 8.h),
+                                    Align(
+                                      alignment: Alignment.centerLeft,
+                                      child: TextButton.icon(
+                                        onPressed: _copyFromYesterday,
+                                        style: TextButton.styleFrom(
+                                          foregroundColor: AppTheme.goldColor,
+                                          padding: EdgeInsets.symmetric(
+                                            horizontal: 10.w,
+                                            vertical: 4.h,
+                                          ),
+                                          minimumSize: Size.zero,
+                                          tapTargetSize:
+                                              MaterialTapTargetSize.shrinkWrap,
+                                        ),
+                                        icon: Icon(LucideIcons.copy, size: 14.sp),
+                                        label: Text(
+                                          'کپی وعده‌ها از دیروز',
+                                          style: TextStyle(
+                                            fontFamily: AppTheme.fontFamily,
+                                            fontSize: 12.sp,
+                                            fontWeight: FontWeight.w700,
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                    SizedBox(height: 6.h),
                                   ],
                                   RepaintBoundary(
                                     child: MealsListWidget(
@@ -902,6 +930,16 @@ class _FoodLogScreenState extends State<FoodLogScreen> {
                                             child: SupplementCard(
                                               supplement: entry.value,
                                               index: entry.key,
+                                              isFromPlan: true,
+                                              followedPlan:
+                                                  entry.value.followedPlan,
+                                              onToggleFollowedPlan: (val) =>
+                                                  unawaited(
+                                                    _toggleSupplement(
+                                                      entry.key,
+                                                      val ?? false,
+                                                    ),
+                                                  ),
                                             ),
                                           ),
                                         ),
@@ -921,6 +959,104 @@ class _FoodLogScreenState extends State<FoodLogScreen> {
     );
   }
 
+  Future<void> _toggleSupplement(int index, bool followed) async {
+    final current = _currentLog;
+    if (current == null) return;
+    final updated = await _controller.toggleSupplementFollowed(
+      currentLog: current,
+      index: index,
+      followed: followed,
+    );
+    if (!mounted) return;
+    SafeSetState.call(this, () => _currentLog = updated);
+  }
+
+  Future<void> _copyFromYesterday() async {
+    final yesterday = DateTime(
+      _selectedDate.year,
+      _selectedDate.month,
+      _selectedDate.day,
+    ).subtract(const Duration(days: 1));
+    final sourceLog = await _foodLogService.getLogForDate(yesterday);
+    if (!mounted) return;
+    final consumedCount =
+        sourceLog?.meals
+            .expand((m) => m.foods)
+            .where((f) => f.amount > 0)
+            .length ??
+        0;
+    if (sourceLog == null || consumedCount == 0) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('برای روز قبل هیچ وعده ثبت‌شده‌ای پیدا نشد'),
+          duration: Duration(seconds: 2),
+        ),
+      );
+      return;
+    }
+
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => Directionality(
+        textDirection: TextDirection.rtl,
+        child: AlertDialog(
+          backgroundColor: context.cardColor,
+          title: Text(
+            'کپی وعده‌ها از دیروز',
+            style: TextStyle(
+              fontFamily: AppTheme.fontFamily,
+              fontWeight: FontWeight.w800,
+              color: context.textColor,
+            ),
+          ),
+          content: Text(
+            'تعداد $consumedCount مورد غذایی ثبت‌شده از دیروز به برنامه امروز اضافه می‌شود. ادامه می‌دهید؟',
+            style: TextStyle(
+              fontFamily: AppTheme.fontFamily,
+              color: context.textSecondary,
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('انصراف'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              child: const Text('کپی کن'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+
+    final targetLog =
+        _currentLog ??
+        FoodLog(
+          id: DateTime.now().millisecondsSinceEpoch.toString(),
+          userId: _currentUserId ?? '',
+          logDate: _selectedDate,
+          meals: [],
+          supplements: [],
+          createdAt: DateTime.now(),
+          updatedAt: DateTime.now(),
+        );
+    final res = await _controller.copyFromLog(
+      currentLog: targetLog,
+      sourceLog: sourceLog,
+    );
+    if (!mounted) return;
+    SafeSetState.call(this, () => _currentLog = res.log);
+    _afterLogUpdated();
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text('${res.copiedCount} مورد از دیروز با موفقیت کپی شد'),
+        backgroundColor: AppTheme.successColor,
+      ),
+    );
+  }
+
   Future<void> _shiftSelectedDate(Duration delta) async {
     final next = DateTime(
       _selectedDate.year,
@@ -931,17 +1067,16 @@ class _FoodLogScreenState extends State<FoodLogScreen> {
   }
 
   Future<void> _applySelectedDate(DateTime date) async {
+    await _controller.flushPendingSaves();
     await _foodLogService.syncAllLocalLogsToDatabase();
     if (!mounted) return;
     SafeSetState.call(this, () {
       _selectedDate = date;
-      if (widget.mealPlanId == null) {
-        _selectedPlan = null;
-        _selectedSession = null;
-      } else {
-        _loadMealPlanIfNeeded();
-      }
     });
+    if (widget.mealPlanId != null || _selectedPlan != null) {
+      await _loadMealPlanIfNeeded();
+    }
+    if (!mounted) return;
     await _loadCurrentLog();
   }
 
@@ -1021,6 +1156,9 @@ class _FoodLogScreenState extends State<FoodLogScreen> {
       }
 
       final food = result['food'] as Food;
+      if (!_allFoods.any((f) => f.id == food.id)) {
+        _allFoods = [food, ..._allFoods];
+      }
       final amount = result['amount'] as double;
       final unit = result['unit'] as String? ?? 'گرم';
       final updatedLog = await _controller.addFoodToMeal(

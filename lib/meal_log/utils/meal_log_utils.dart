@@ -103,10 +103,18 @@ class MealLogUtils {
   }
 
   static Food resolveFood(List<Food> allFoods, int foodId) {
-    return allFoods.firstWhere(
-      (f) => f.id == foodId,
-      orElse: () => createDefaultFood(foodId),
-    );
+    for (final f in allFoods) {
+      if (f.id == foodId) return f;
+    }
+    return createDefaultFood(0);
+  }
+
+  static Map<int, Food> indexFoods(List<Food> allFoods) {
+    final map = <int, Food>{};
+    for (final f in allFoods) {
+      map[f.id] = f;
+    }
+    return map;
   }
 
   static Map<String, double> scaledItemNutrition(
@@ -119,12 +127,14 @@ class MealLogUtils {
     return FoodAmountUtils.scaledNutrition(food, item.amount, item.unit);
   }
 
-  // Nutrition calculation helpers (respects serving units)
+  // Nutrition calculation helpers (O(N) lookup, respects serving units)
   static Map<String, double> calculateTotals(
     List<FoodMealLog> meals,
     List<Food> allFoods, {
     bool extended = false,
+    Map<int, Food>? foodsById,
   }) {
+    final lookup = foodsById ?? indexFoods(allFoods);
     double totalCalories = 0;
     double totalProtein = 0;
     double totalCarbs = 0;
@@ -138,8 +148,8 @@ class MealLogUtils {
     for (final meal in meals) {
       for (final foodItem in meal.foods) {
         if (foodItem.amount <= 0) continue;
-        final food = resolveFood(allFoods, foodItem.foodId);
-        if (food.id == 0) continue;
+        final food = lookup[foodItem.foodId];
+        if (food == null || food.id == 0) continue;
 
         final scaled = scaledItemNutrition(food, foodItem);
         totalCalories += scaled['calories'] ?? 0;

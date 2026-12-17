@@ -1,8 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:gymaipro/design_system/components/gym_button.dart';
+import 'package:gymaipro/design_system/components/gym_progress_ring.dart';
+import 'package:gymaipro/design_system/theme/gym_numbers.dart';
 import 'package:gymaipro/design_system/theme/gym_spacing.dart';
-import 'package:gymaipro/design_system/theme/gym_theme_context.dart';
+import 'package:gymaipro/design_system/theme/gym_tokens.dart';
+import 'package:gymaipro/design_system/theme/gym_typography.dart';
 import 'package:gymaipro/features/coach/presentation/state/coach_home_state.dart';
+import 'package:gymaipro/features/coach/presentation/widgets/coach_presence_core.dart';
 import 'package:gymaipro/features/product_experience/domain/coach_observation.dart';
 import 'package:gymaipro/features/product_experience/product_copy.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -14,53 +18,41 @@ class CoachMessageCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final t = context.tokens;
+
     return Container(
       width: double.infinity,
-      padding: GymSpacing.card,
+      padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: context.gymCard,
+        color: t.surface,
         borderRadius: BorderRadius.circular(18),
-        border: Border.all(
-          color: context.gymPrimary.withValues(alpha: 0.22),
-        ),
+        border: Border.all(color: t.accentBorder.withValues(alpha: 0.7)),
       ),
       child: Row(
+        textDirection: TextDirection.rtl,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
-          Container(
-            width: 36,
-            height: 36,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              color: context.gymPrimary.withValues(alpha: 0.14),
-            ),
-            child: Icon(
-              LucideIcons.messageCircle,
-              size: 18,
-              color: context.gymPrimary,
-            ),
-          ),
-          GymSpacing.gapMd,
+          const CoachPresenceCore(size: 38, compact: true),
+          const SizedBox(width: 12),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
                 Text(
                   'پیام مربی',
-                  style: context.gymTextStyle(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w700,
-                    color: context.gymTextSecondary,
+                  style: GymTypography.metaStrong.copyWith(
+                    fontSize: 12.5,
+                    color: t.inkAccent,
                   ),
                 ),
-                GymSpacing.gapSm,
+                const SizedBox(height: 5),
                 Text(
                   message,
-                  style: context.gymTextStyle(
-                    fontSize: 15,
-                    fontWeight: FontWeight.w600,
+                  style: GymTypography.bodyStrong.copyWith(
+                    color: t.textPrimary,
                     height: 1.55,
                   ),
+                  textDirection: TextDirection.rtl,
                 ),
               ],
             ),
@@ -94,7 +86,7 @@ class CoachPrimaryStartButton extends StatelessWidget {
   }
 }
 
-/// Compact readiness / recovery / fatigue monitor.
+/// مانیتور آمادگی، ریکاوری، خستگی و خواب — حلقه طلایی آمادگی (WHOOP) + ۳ نوار زنده.
 class CoachStatusMonitor extends StatelessWidget {
   const CoachStatusMonitor({required this.recovery, super.key});
 
@@ -102,79 +94,109 @@ class CoachStatusMonitor extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final t = context.tokens;
+
     if (recovery.readiness <= 0 &&
         recovery.recovery <= 0 &&
         recovery.fatigue <= 0 &&
         recovery.sleep <= 0) {
       return Container(
         width: double.infinity,
-        padding: const EdgeInsets.all(GymSpacing.lg),
+        padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
-          color: context.gymCard,
+          color: t.surface,
           borderRadius: BorderRadius.circular(18),
-          border: Border.all(color: context.gymBorderSubtle),
+          border: Border.all(color: t.borderSubtle),
         ),
-        child: Text(
-          'هنوز داده ریکاوری ثبت نشده. بعد از اولین جلسه تمرین، آمادگی و خستگی اینجا دیده می‌شود.',
-          style: context.gymTextStyle(
-            fontSize: 13,
-            fontWeight: FontWeight.w600,
-            height: 1.45,
-            color: context.gymTextSecondary,
-          ),
+        child: Row(
+          textDirection: TextDirection.rtl,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Container(
+              width: 38,
+              height: 38,
+              decoration: BoxDecoration(
+                color: t.accentSoft,
+                borderRadius: BorderRadius.circular(11),
+                border: Border.all(color: t.accentBorder),
+              ),
+              child: Icon(
+                LucideIcons.activity,
+                size: 18,
+                color: t.inkAccent,
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Text(
+                'هنوز داده ریکاوری ثبت نشده. بعد از اولین جلسه تمرین، آمادگی و خستگی اینجا دیده می‌شود.',
+                style: GymTypography.meta.copyWith(
+                  color: t.textSecondary,
+                  height: 1.5,
+                ),
+                textDirection: TextDirection.rtl,
+              ),
+            ),
+          ],
         ),
       );
     }
 
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.all(GymSpacing.lg),
+      padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: context.gymCard,
+        color: t.surface,
         borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: context.gymBorderSubtle),
+        border: Border.all(color: t.borderSubtle),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
           Row(
+            textDirection: TextDirection.rtl,
             children: <Widget>[
-              Icon(
-                LucideIcons.activity,
-                size: 16,
-                color: context.gymPrimary,
-              ),
-              GymSpacing.gapSm,
+              Icon(LucideIcons.activity, size: 17, color: t.inkAccent),
+              const SizedBox(width: 7),
               Text(
                 ProductCopy.coachMonitorTitle,
-                style: context.gymTextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w800,
-                ),
+                style: GymTypography.bodyStrong.copyWith(color: t.textPrimary),
               ),
             ],
           ),
-          if (recovery.readiness > 0) ...<Widget>[
-            GymSpacing.gapLg,
-            _ReadinessBanner(readiness: recovery.readiness),
-          ],
-          GymSpacing.gapLg,
-          _MetricBar(
-            label: 'ریکاوری',
-            value: recovery.recovery,
-            color: const Color(0xFF4CAF50),
-          ),
-          GymSpacing.gapMd,
-          _MetricBar(
-            label: 'خستگی',
-            value: recovery.fatigue,
-            color: const Color(0xFFFF9800),
-          ),
-          GymSpacing.gapMd,
-          _MetricBar(
-            label: 'خواب',
-            value: recovery.sleep,
-            color: const Color(0xFF42A5F5),
+          const SizedBox(height: 16),
+          Row(
+            textDirection: TextDirection.rtl,
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: <Widget>[
+              if (recovery.readiness > 0) ...<Widget>[
+                _ReadinessGauge(readiness: recovery.readiness),
+                const SizedBox(width: 16),
+              ],
+              Expanded(
+                child: Column(
+                  children: <Widget>[
+                    _MetricBar(
+                      label: 'ریکاوری',
+                      value: recovery.recovery,
+                      color: t.protein,
+                    ),
+                    const SizedBox(height: 12),
+                    _MetricBar(
+                      label: 'خستگی',
+                      value: recovery.fatigue,
+                      color: t.fat,
+                    ),
+                    const SizedBox(height: 12),
+                    _MetricBar(
+                      label: 'خواب',
+                      value: recovery.sleep,
+                      color: t.carbs,
+                    ),
+                  ],
+                ),
+              ),
+            ],
           ),
         ],
       ),
@@ -182,61 +204,49 @@ class CoachStatusMonitor extends StatelessWidget {
   }
 }
 
-class _ReadinessBanner extends StatelessWidget {
-  const _ReadinessBanner({required this.readiness});
+class _ReadinessGauge extends StatelessWidget {
+  const _ReadinessGauge({required this.readiness});
 
   final int readiness;
 
   @override
   Widget build(BuildContext context) {
+    final t = context.tokens;
     final progress = (readiness.clamp(0, 100)) / 100;
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.symmetric(
-        horizontal: GymSpacing.md,
-        vertical: GymSpacing.md,
-      ),
-      decoration: BoxDecoration(
-        color: context.gymPrimary.withValues(alpha: 0.12),
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(
-          color: context.gymPrimary.withValues(alpha: 0.28),
-        ),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+
+    return SizedBox(
+      width: 96,
+      height: 96,
+      child: Stack(
+        alignment: Alignment.center,
         children: <Widget>[
-          Row(
+          GymProgressRing(
+            value: progress,
+            size: 96,
+            strokeWidth: 8.5,
+            color: t.accent,
+            trackColor: t.neutralFill,
+          ),
+          Column(
+            mainAxisSize: MainAxisSize.min,
             children: <Widget>[
               Text(
-                'آمادگی',
-                style: context.gymTextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w700,
-                  color: context.gymTextSecondary,
+                '$readiness٪',
+                style: GymTypography.heading.tabular.copyWith(
+                  fontSize: 21,
+                  height: 1.1,
+                  color: t.textPrimary,
                 ),
               ),
-              const Spacer(),
+              const SizedBox(height: 2),
               Text(
-                '$readiness٪',
-                style: context.gymTextStyle(
-                  fontSize: 28,
-                  fontWeight: FontWeight.w900,
-                  color: context.gymTextPrimary,
-                  height: 1,
+                'آمادگی',
+                style: GymTypography.consoleDenseStrong.copyWith(
+                  fontSize: 11.5,
+                  color: t.inkAccent,
                 ),
               ),
             ],
-          ),
-          const SizedBox(height: 10),
-          ClipRRect(
-            borderRadius: BorderRadius.circular(99),
-            child: LinearProgressIndicator(
-              value: progress,
-              minHeight: 10,
-              backgroundColor: context.gymBorderSubtle,
-              valueColor: AlwaysStoppedAnimation<Color>(context.gymPrimary),
-            ),
           ),
         ],
       ),
@@ -257,38 +267,45 @@ class _MetricBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final t = context.tokens;
     final progress = (value.clamp(0, 100)) / 100;
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
         Row(
+          textDirection: TextDirection.rtl,
           children: <Widget>[
+            Container(
+              width: 7,
+              height: 7,
+              decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+            ),
+            const SizedBox(width: 6),
             Text(
               label,
-              style: context.gymTextStyle(
-                fontSize: 13,
-                fontWeight: FontWeight.w700,
-                color: context.gymTextSecondary,
+              style: GymTypography.metaStrong.copyWith(
+                fontSize: 12.5,
+                color: t.textPrimary,
               ),
             ),
             const Spacer(),
             Text(
-              value > 0 ? '$value٪' : '—',
-              style: context.gymTextStyle(
-                fontSize: 14,
-                fontWeight: FontWeight.w800,
-                color: context.gymTextPrimary,
+              value > 0 ? '${GymNumbers.integer(value)}٪' : '—',
+              style: GymTypography.metaStrong.tabular.copyWith(
+                fontSize: 12.5,
+                color: t.textSecondary,
               ),
             ),
           ],
         ),
-        const SizedBox(height: 8),
+        const SizedBox(height: 5),
         ClipRRect(
-          borderRadius: BorderRadius.circular(99),
+          borderRadius: BorderRadius.circular(4),
           child: LinearProgressIndicator(
             value: value > 0 ? progress : 0,
-            minHeight: 8,
-            backgroundColor: color.withValues(alpha: 0.18),
+            minHeight: 5.5,
+            backgroundColor: t.neutralFill,
             valueColor: AlwaysStoppedAnimation<Color>(color),
           ),
         ),
@@ -311,42 +328,49 @@ class CoachTipCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final t = context.tokens;
+
     return Container(
       width: double.infinity,
-      padding: GymSpacing.card,
+      padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: context.gymCard,
+        color: t.surface,
         borderRadius: BorderRadius.circular(18),
-        border: Border.all(
-          color: context.gymBorderSubtle,
-        ),
+        border: Border.all(color: t.borderSubtle),
       ),
       child: Row(
+        textDirection: TextDirection.rtl,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
-          Icon(icon, size: 20, color: context.gymPrimary),
-          GymSpacing.gapMd,
+          Container(
+            width: 36,
+            height: 36,
+            decoration: BoxDecoration(
+              color: t.accentSoft,
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: Icon(icon, size: 18, color: t.inkAccent),
+          ),
+          const SizedBox(width: 12),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
                 Text(
                   title,
-                  style: context.gymTextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w800,
-                    color: context.gymTextPrimary,
+                  style: GymTypography.metaStrong.copyWith(
+                    color: t.inkAccent,
                   ),
                 ),
-                GymSpacing.gapSm,
+                const SizedBox(height: 5),
                 Text(
                   body,
-                  style: context.gymTextStyle(
+                  style: GymTypography.body.copyWith(
                     fontSize: 14,
-                    fontWeight: FontWeight.w600,
-                    height: 1.5,
-                    color: context.gymTextPrimary,
+                    height: 1.55,
+                    color: t.textPrimary,
                   ),
+                  textDirection: TextDirection.rtl,
                 ),
               ],
             ),
@@ -378,49 +402,45 @@ class CoachGuideChips extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final t = context.tokens;
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
         Text(
           ProductCopy.coachGuideTitle,
-          style: context.gymTextStyle(
-            fontSize: 13,
-            fontWeight: FontWeight.w800,
-            color: context.gymTextSecondary,
-          ),
+          style: GymTypography.bodyStrong.copyWith(color: t.textPrimary),
         ),
-        GymSpacing.gapMd,
+        const SizedBox(height: 10),
         Wrap(
           spacing: GymSpacing.sm,
           runSpacing: GymSpacing.sm,
           children: chips.map((chip) {
             return Material(
-              color: Colors.transparent,
+              color: t.surface,
+              borderRadius: BorderRadius.circular(12),
+              clipBehavior: Clip.antiAlias,
               child: InkWell(
                 onTap: chip.onTap,
-                borderRadius: BorderRadius.circular(999),
                 child: Container(
                   padding: const EdgeInsets.symmetric(
-                    horizontal: 12,
-                    vertical: 8,
+                    horizontal: 13,
+                    vertical: 10,
                   ),
                   decoration: BoxDecoration(
-                    color: context.gymCard,
-                    borderRadius: BorderRadius.circular(999),
-                    border: Border.all(
-                      color: context.gymPrimary.withValues(alpha: 0.28),
-                    ),
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: t.accentBorder),
                   ),
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
+                    textDirection: TextDirection.rtl,
                     children: <Widget>[
-                      Icon(chip.icon, size: 14, color: context.gymPrimary),
-                      const SizedBox(width: 6),
+                      Icon(chip.icon, size: 15, color: t.inkAccent),
+                      const SizedBox(width: 7),
                       Text(
                         chip.label,
-                        style: context.gymTextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w700,
+                        style: GymTypography.metaStrong.copyWith(
+                          color: t.textPrimary,
                         ),
                       ),
                     ],
@@ -456,22 +476,21 @@ class CoachQuickToolsRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final t = context.tokens;
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
         Text(
           ProductCopy.quickTools,
-          style: context.gymTextStyle(
-            fontSize: 13,
-            fontWeight: FontWeight.w700,
-            color: context.gymTextSecondary,
-          ),
+          style: GymTypography.bodyStrong.copyWith(color: t.textPrimary),
         ),
-        GymSpacing.gapMd,
+        const SizedBox(height: 10),
         Row(
+          textDirection: TextDirection.rtl,
           children: <Widget>[
             for (var i = 0; i < tools.length; i++) ...<Widget>[
-              if (i > 0) GymSpacing.gapMd,
+              if (i > 0) const SizedBox(width: 10),
               Expanded(child: _QuickToolTile(tool: tools[i])),
             ],
           ],
@@ -488,38 +507,41 @@ class _QuickToolTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final t = context.tokens;
 
     return Material(
-      color: Colors.transparent,
+      color: t.surface,
+      borderRadius: BorderRadius.circular(16),
+      clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: tool.onTap,
-        borderRadius: BorderRadius.circular(16),
-        child: Ink(
-          height: 88,
+        child: Container(
+          height: 92,
+          padding: const EdgeInsets.symmetric(horizontal: 10),
           decoration: BoxDecoration(
-            color: isDark ? const Color(0xFF16161A) : context.gymCard,
             borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: context.gymBorderSubtle),
+            border: Border.all(color: t.borderSubtle),
           ),
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: <Widget>[
-              Icon(tool.icon, size: 22, color: context.gymPrimary),
-              const SizedBox(height: GymSpacing.sm),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 4),
-                child: Text(
-                  tool.label,
-                  textAlign: TextAlign.center,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: context.gymTextStyle(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w700,
-                    height: 1.25,
-                  ),
+              Container(
+                width: 40,
+                height: 40,
+                decoration: BoxDecoration(
+                  color: t.accentSoft,
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: t.accentBorder),
                 ),
+                child: Icon(tool.icon, size: 20, color: t.inkAccent),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                tool.label,
+                textAlign: TextAlign.center,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: GymTypography.metaStrong.copyWith(color: t.textPrimary),
               ),
             ],
           ),
@@ -540,47 +562,40 @@ class CoachObservationsCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (observations.isEmpty) return const SizedBox.shrink();
+    final t = context.tokens;
 
     return Container(
       width: double.infinity,
-      padding: GymSpacing.card,
+      padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: context.gymCard,
+        color: t.surface,
         borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: context.gymBorderSubtle),
+        border: Border.all(color: t.borderSubtle),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
           Row(
+            textDirection: TextDirection.rtl,
             children: <Widget>[
-              Icon(
-                LucideIcons.eye,
-                size: 18,
-                color: context.gymPrimary,
-              ),
-              GymSpacing.gapSm,
+              Icon(LucideIcons.eye, size: 17, color: t.inkAccent),
+              const SizedBox(width: 7),
               Text(
                 ProductCopy.coachObservationsTitle,
-                style: context.gymTextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w800,
-                  color: context.gymTextPrimary,
-                ),
+                style: GymTypography.metaStrong.copyWith(color: t.textPrimary),
               ),
             ],
           ),
-          GymSpacing.gapMd,
+          const SizedBox(height: 10),
           for (var i = 0; i < observations.length; i++) ...<Widget>[
-            if (i > 0) GymSpacing.gapSm,
+            if (i > 0) const SizedBox(height: 6),
             Text(
               '• [${observations[i].severityLabel}] ${observations[i].message}',
-              style: context.gymTextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w600,
-                height: 1.4,
-                color: context.gymTextSecondary,
+              style: GymTypography.meta.copyWith(
+                height: 1.45,
+                color: t.textSecondary,
               ),
+              textDirection: TextDirection.rtl,
             ),
           ],
         ],

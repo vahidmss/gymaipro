@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:gymaipro/design_system/components/gym_badge.dart';
 import 'package:gymaipro/design_system/components/gym_button.dart';
 import 'package:gymaipro/design_system/components/gym_card.dart';
 import 'package:gymaipro/design_system/components/gym_progress_bar.dart';
@@ -7,6 +6,8 @@ import 'package:gymaipro/design_system/components/gym_progress_ring.dart';
 import 'package:gymaipro/design_system/icons/gym_icons.dart';
 import 'package:gymaipro/design_system/theme/gym_spacing.dart';
 import 'package:gymaipro/design_system/theme/gym_theme_context.dart';
+import 'package:gymaipro/design_system/theme/gym_tokens.dart';
+import 'package:gymaipro/design_system/theme/gym_typography.dart';
 import 'package:gymaipro/features/live_workout/domain/session/workout_exercise_session.dart';
 import 'package:gymaipro/features/live_workout/domain/session/workout_session.dart';
 import 'package:gymaipro/features/live_workout/domain/session/workout_set_session.dart';
@@ -37,27 +38,12 @@ class LiveWorkoutHeroCard extends StatelessWidget {
           Text(ProductCopy.todayProgram, style: context.lwCaption),
           GymSpacing.gapSm,
           Text(session.focus, style: context.lwTitle),
-          GymSpacing.gapLg,
-          Wrap(
-            spacing: GymSpacing.sm,
-            runSpacing: GymSpacing.sm,
-            children: <Widget>[
-              GymBadge(
-                label: '${session.estimatedMinutes} ${ProductCopy.minutes}',
-                variant: GymBadgeVariant.neutral,
-                icon: GymIcons.clock,
-              ),
-              GymBadge(
-                label: '${session.totalExercises} ${ProductCopy.exercisesCount}',
-                variant: GymBadgeVariant.neutral,
-                icon: GymIcons.workout,
-              ),
-              GymBadge(
-                label: '${session.totalSets} ست',
-                variant: GymBadgeVariant.neutral,
-                icon: GymIcons.activity,
-              ),
-            ],
+          GymSpacing.gapMd,
+          Text(
+            '${session.estimatedMinutes} ${ProductCopy.minutes}  •  '
+            '${session.totalExercises} ${ProductCopy.exercisesCount}  •  '
+            '${session.totalSets} ست',
+            style: context.lwCaption,
           ),
         ],
       ),
@@ -380,7 +366,13 @@ class LiveWorkoutCompletionCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final t = context.tokens;
+    final stats = <String>[
+      '${summary.completedSets} ست',
+      if (summary.totalVolumeKg > 0)
+        '${LiveWorkoutCompletionSummary.formatVolume(summary.totalVolumeKg)} کیلو',
+      if (summary.focus.trim().isNotEmpty) summary.focus.trim(),
+    ];
 
     return GymCard(
       variant: GymCardVariant.insight,
@@ -389,7 +381,7 @@ class LiveWorkoutCompletionCard extends StatelessWidget {
         children: <Widget>[
           Row(
             children: <Widget>[
-              Icon(GymIcons.success, color: context.gymPrimary, size: 22),
+              Icon(GymIcons.success, color: t.inkAccent, size: 22),
               GymSpacing.gapSm,
               Expanded(
                 child: Text(summary.headline, style: context.lwTitle),
@@ -399,42 +391,21 @@ class LiveWorkoutCompletionCard extends StatelessWidget {
           GymSpacing.gapSm,
           Text(summary.bodyLine, style: context.lwBody),
           GymSpacing.gapMd,
-          Wrap(
-            spacing: GymSpacing.sm,
-            runSpacing: GymSpacing.sm,
-            children: <Widget>[
-              GymBadge(
-                label: '${summary.completedSets} ست',
-                variant: GymBadgeVariant.neutral,
-                icon: GymIcons.activity,
-              ),
-              if (summary.totalVolumeKg > 0)
-                GymBadge(
-                  label:
-                      '${LiveWorkoutCompletionSummary.formatVolume(summary.totalVolumeKg)} کیلو',
-                  variant: GymBadgeVariant.neutral,
-                  icon: GymIcons.workout,
-                ),
-              if (summary.focus.trim().isNotEmpty)
-                GymBadge(
-                  label: summary.focus,
-                  variant: GymBadgeVariant.neutral,
-                ),
-            ],
+          Text(
+            stats.join('  •  '),
+            style: GymTypography.metaStrong.copyWith(color: t.textSecondary),
           ),
           if (summary.hasHeatmapData) ...<Widget>[
             GymSpacing.gapLg,
             Text(
               'نقشهٔ عضلانی این جلسه',
-              style: context.lwCaption.copyWith(fontWeight: FontWeight.w700),
+              style: GymTypography.metaStrong.copyWith(color: t.textSecondary),
             ),
             GymSpacing.gapSm,
             ClipRRect(
               borderRadius: BorderRadius.circular(12),
               child: ColoredBox(
-                color: isDark
-                    ? const Color(0xFF0E1016)
-                    : Colors.white.withValues(alpha: 0.55),
+                color: t.neutralFill,
                 child: Padding(
                   padding: const EdgeInsets.symmetric(vertical: 8),
                   child: ExerciseMuscleHeatmapWidget(
@@ -452,17 +423,12 @@ class LiveWorkoutCompletionCard extends StatelessWidget {
             ),
             if (summary.topMuscleLabel != null) ...<Widget>[
               GymSpacing.gapSm,
-              Wrap(
-                spacing: GymSpacing.sm,
-                children: MuscleTargets.sortedEntries(summary.muscleTargets)
+              Text(
+                MuscleTargets.sortedEntries(summary.muscleTargets)
                     .take(3)
-                    .map(
-                      (e) => GymBadge(
-                        label: MuscleTargets.label(e.key),
-                        variant: GymBadgeVariant.neutral,
-                      ),
-                    )
-                    .toList(growable: false),
+                    .map((e) => MuscleTargets.label(e.key))
+                    .join('  •  '),
+                style: GymTypography.meta.copyWith(color: t.textSecondary),
               ),
             ],
           ],

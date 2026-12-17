@@ -1,6 +1,10 @@
+import 'dart:async';
+
+import 'package:gymaipro/my_club/services/athlete_hub_service.dart';
+import 'package:gymaipro/utils/auth_helper.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// ثبت آب روزانه — فعلاً لوکال (SharedPreferences)، هم‌راستا با لاگ غذا.
+/// ثبت آب روزانه — کش فوری لوکال (SharedPreferences) + همگام‌سازی واقعی با سرور (`/athlete/hub/water`).
 class WaterLogService {
   WaterLogService();
 
@@ -9,35 +13,108 @@ class WaterLogService {
   static const int minTargetMl = 1500;
   static const int maxTargetMl = 4500;
 
-  String _key(String? userId, DateTime date) {
-    final d = date.toIso8601String().substring(0, 10);
-    final uid = (userId == null || userId.isEmpty) ? 'local' : userId;
-    return 'water_log_${uid}_$d';
+  Future<String> _resolveScope(String? userId) async {
+    if (userId != null && userId.isNotEmpty) return userId;
+    final authId = await AuthHelper.getCurrentUserId();
+    if (authId != null && authId.isNotEmpty) return authId;
+    return 'local';
   }
 
-  Future<int> getMl({required DateTime date, String? userId}) async {
+  String _key(String scope, DateTime date) {
+    final d = date.toIso8601String().substring(0, 10);
+    return 'water_log_${scope}_$d';
+  }
+
+  String _dirtyKey(String scope, DateTime date) {
+    final d = date.toIso8601String().substring(0, 10);
+    return 'water_log_dirty_${scope}_$d';
+  }
+
+  Future<void> cacheLocalMl({
+    required DateTime date,
+    required int ml,
+    String? userId,
+  }) async {
     final prefs = await SharedPreferences.getInstance();
-    return prefs.getInt(_key(userId, date)) ?? 0;
+    final scope = await _resolveScope(userId);
+    final clamped = ml < 0 ? 0 : ml;
+    await prefs.setInt(_key(scope, date), clamped);
+  }
+
+  Future<int> getMl({
+    required DateTime date,
+    String? userId,
+    bool syncRemote = true,
+  }) async {
+    final prefs = await SharedPreferences.getInstance();
+    final scope = await _resolveScope(userId);
+    final key = _key(scope, date);
+    final dirtyKey = _dirtyKey(scope, date);
+    final localVal = prefs.getInt(key) ?? 0;
+    final isDirty = prefs.getBool(dirtyKey) ?? false;
+
+    if (!syncRemote || scope == 'local') return localVal;
+
+    if (isDirty) {
+      try {
+        await AthleteHubService.instance.upsertWater(
+          date: date,
+          amountMl: localVal,
+        );
+        await prefs.remove(dirtyKey);
+      } catch (_) {}
+      return localVal;
+    }
+
+    try {
+      final remote = await AthleteHubService.instance.getWater(date: date);
+      if (remote.amountMl != localVal) {
+        await prefs.setInt(key, remote.amountMl);
+      }
+      return remote.amountMl;
+    } catch (_) {
+      return localVal;
+    }
   }
 
   Future<void> setMl({
     required DateTime date,
     required int ml,
     String? userId,
+    int? targetMl,
   }) async {
     final prefs = await SharedPreferences.getInstance();
-    final clamped = ml < 0 ? 0 : ml;
-    await prefs.setInt(_key(userId, date), clamped);
+    final scope = await _resolveScope(userId);
+    final clamped = ml.clamp(0, 15000);
+    await prefs.setInt(_key(scope, date), clamped);
+    await prefs.setBool(_dirtyKey(scope, date), true);
+
+    if (scope == 'local') return;
+    try {
+      await AthleteHubService.instance.upsertWater(
+        date: date,
+        amountMl: clamped,
+        targetMl: targetMl,
+      );
+      await prefs.remove(_dirtyKey(scope, date));
+    } catch (_) {
+      // Keep dirty flag for next sync when online
+    }
   }
 
   Future<int> addGlass({
     required DateTime date,
     String? userId,
     int glasses = 1,
+    int? targetMl,
   }) async {
-    final current = await getMl(date: date, userId: userId);
+    final current = await getMl(
+      date: date,
+      userId: userId,
+      syncRemote: false,
+    );
     final next = current + (glassMl * glasses);
-    await setMl(date: date, ml: next, userId: userId);
+    await setMl(date: date, ml: next, userId: userId, targetMl: targetMl);
     return next;
   }
 
@@ -45,10 +122,15 @@ class WaterLogService {
     required DateTime date,
     String? userId,
     int glasses = 1,
+    int? targetMl,
   }) async {
-    final current = await getMl(date: date, userId: userId);
-    final next = (current - glassMl * glasses).clamp(0, 1 << 30);
-    await setMl(date: date, ml: next, userId: userId);
+    final current = await getMl(
+      date: date,
+      userId: userId,
+      syncRemote: false,
+    );
+    final next = (current - glassMl * glasses).clamp(0, 15000);
+    await setMl(date: date, ml: next, userId: userId, targetMl: targetMl);
     return next;
   }
 

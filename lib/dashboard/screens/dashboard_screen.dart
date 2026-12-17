@@ -11,7 +11,6 @@ import 'package:gymaipro/chat/services/chat_unread_notifier.dart';
 import 'package:gymaipro/core/web_interaction.dart';
 import 'package:gymaipro/dashboard/models/dashboard_snapshot.dart';
 import 'package:gymaipro/dashboard/services/dashboard_cache_service.dart';
-import 'package:gymaipro/dashboard/widgets/dashboard_animated_section.dart';
 import 'package:gymaipro/dashboard/widgets/dashboard_app_bar.dart';
 import 'package:gymaipro/dashboard/widgets/dashboard_deferred_gate.dart';
 import 'package:gymaipro/dashboard/widgets/dashboard_loading_screen.dart';
@@ -21,7 +20,6 @@ import 'package:gymaipro/dashboard/widgets/dashboard_stats_strip.dart';
 import 'package:gymaipro/dashboard/widgets/dashboard_feature_banners.dart';
 import 'package:gymaipro/dashboard/widgets/dashboard_quick_access.dart';
 import 'package:gymaipro/dashboard/widgets/todays_program_section.dart';
-import 'package:gymaipro/dashboard/widgets/dashboard_workout_continue_strip.dart';
 import 'package:gymaipro/dashboard/widgets/weekly_muscle_heatmap_section.dart';
 import 'package:gymaipro/notification/providers/notification_provider.dart';
 import 'package:gymaipro/services/avatar_refresh_notifier.dart';
@@ -33,7 +31,6 @@ import 'package:gymaipro/services/simple_profile_service.dart';
 import 'package:gymaipro/services/streak_service.dart';
 import 'package:gymaipro/services/weekly_weight_service.dart';
 import 'package:gymaipro/theme/app_theme.dart';
-import 'package:gymaipro/utils/animation_utils.dart';
 import 'package:gymaipro/utils/safe_set_state.dart';
 import 'package:gymaipro/utils/widget_safety_utils.dart';
 import 'package:provider/provider.dart';
@@ -46,13 +43,7 @@ class DashboardScreen extends StatefulWidget {
   State<DashboardScreen> createState() => _DashboardScreenState();
 }
 
-class _DashboardScreenState extends State<DashboardScreen>
-    with TickerProviderStateMixin {
-  late AnimationController _animation;
-  late Animation<double> _fadeAnimation;
-  late Animation<Offset> _slideAnimation;
-
-  // انیمیشن‌های ورود
+class _DashboardScreenState extends State<DashboardScreen> {
   DashboardSnapshot? _snapshot;
   bool _isLoading = true;
 
@@ -76,33 +67,11 @@ class _DashboardScreenState extends State<DashboardScreen>
       scrollController: _scrollController,
     )..addListener(_onDeferredRevealChanged);
 
-    // Main animations
-    _animation = AnimationController(
-      duration: const Duration(milliseconds: 800),
-      vsync: this,
-    );
-
-    _fadeAnimation = Tween<double>(
-      begin: 0,
-      end: 1,
-    ).animate(CurvedAnimation(parent: _animation, curve: Curves.easeOut));
-
-    _slideAnimation = Tween<Offset>(
-      begin: Offset(0.w, 0.3.h),
-      end: Offset.zero,
-    ).animate(CurvedAnimation(parent: _animation, curve: Curves.easeOut));
-
     // Initialize cache service
     DashboardCacheService().initialize();
 
     _loadUserData();
     AvatarRefreshNotifier.instance.addListener(_onAvatarUpdated);
-
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) {
-        _animation.safeForward();
-      }
-    });
   }
 
   void _onDeferredRevealChanged() {
@@ -116,7 +85,6 @@ class _DashboardScreenState extends State<DashboardScreen>
     _deferredReveal.dispose();
     _scrollController.dispose();
     AvatarRefreshNotifier.instance.removeListener(_onAvatarUpdated);
-    _animation.dispose();
     super.dispose();
   }
 
@@ -414,94 +382,56 @@ class _DashboardScreenState extends State<DashboardScreen>
 
   Widget _buildHomeTab() {
     return SafeArea(
-      child: FadeTransition(
-        opacity: _fadeAnimation,
-        child: SlideTransition(
-          position: _slideAnimation,
-          child: RefreshIndicator(
-            onRefresh: () async {
-              await _refreshAll();
-            },
-            child: SingleChildScrollView(
-              controller: _scrollController,
-              physics: WebInteraction.alwaysScrollableListPhysics,
-              padding: EdgeInsets.fromLTRB(16.w, 2.h, 16.w, 32.h),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  // هویت
-                  DashboardAnimatedSection(
-                    child: WelcomeCard(
-                      username: _username ?? 'کاربر عزیز',
-                      welcomeMessage:
-                          DashboardWelcomeHelpers.getWelcomeMessage(),
-                      profileData: _profileData,
-                      streak: _snapshot?.loginStreak ?? 0,
-                    ),
-                  ),
-                  SizedBox(height: 18.h),
-
-                  // نقطه کانونی روز
-                  DashboardAnimatedSection(
-                    index: 1,
-                    child: const TodaysProgramSection(),
-                  ),
-                  SizedBox(height: 12.h),
-
-                  // ادامه جلسه / آخرین تمرین — فقط وقتی داده شخصی هست
-                  DashboardAnimatedSection(
-                    index: 2,
-                    child: DashboardWorkoutContinueStrip(
-                      refreshToken: _refreshKey,
-                    ),
-                  ),
-                  SizedBox(height: 12.h),
-
-                  // اکشن دوم روز: تغذیه (سبک‌تر از Hero تمرین)
-                  const DashboardAnimatedSection(
-                    index: 3,
-                    child: DashboardCalorieHero(),
-                  ),
-                  SizedBox(height: 18.h),
-
-                  // میانبرها — نه تکرار هیرو تمرین/تغذیه
-                  const DashboardAnimatedSection(
-                    index: 4,
-                    child: DashboardQuickAccess(),
-                  ),
-                  SizedBox(height: 18.h),
-
-                  // مربی AI — کشف روی خانه؛ تب پایین برایش نیست
-                  const DashboardAnimatedSection(
-                    index: 5,
-                    child: DashboardAiBanner(),
-                  ),
-                  SizedBox(height: 18.h),
-
-                  // وضعیت بدن
-                  DashboardAnimatedSection(
-                    index: 6,
-                    child: DashboardStatsStrip(profileData: _profileData),
-                  ),
-                  SizedBox(height: 20.h),
-
-                  // پیشرفت هفته
-                  DashboardDeferredGate(
-                    ready: _deferredReveal.isSectionReady(
-                      DashboardDeferredSection.heatmap,
-                    ),
-                    placeholderHeight: 160.h,
-                    child: DashboardAnimatedSection(
-                      index: 7,
-                      child: WeeklyMuscleHeatmapSection(
-                        refreshToken: _refreshKey,
-                      ),
-                    ),
-                  ),
-                  SizedBox(height: 28.h),
-                ],
+      child: RefreshIndicator(
+        onRefresh: () async {
+          await _refreshAll();
+        },
+        child: SingleChildScrollView(
+          controller: _scrollController,
+          physics: WebInteraction.alwaysScrollableListPhysics,
+          padding: EdgeInsets.fromLTRB(16.w, 12.h, 16.w, 32.h),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              // هویت
+              WelcomeCard(
+                username: _username ?? 'کاربر عزیز',
+                welcomeMessage: DashboardWelcomeHelpers.getWelcomeMessage(),
+                profileData: _profileData,
+                streak: _snapshot?.loginStreak ?? 0,
               ),
-            ),
+              SizedBox(height: 14.h),
+
+              // استیج کانونی ورزشی: تصویر تمام‌کادر + تله‌متری زنده تمرین + CTA طلای قهرمانی
+              TodaysProgramSection(refreshToken: _refreshKey),
+              SizedBox(height: 16.h),
+
+              // تله‌متری تغذیه امروز: حلقه طلایی کالری + ۳ ماکرو واقعی
+              const DashboardCalorieHero(),
+              SizedBox(height: 16.h),
+
+              // کارت تحریریه تمام‌کادر مربی هوشمند
+              const DashboardAiBanner(),
+              SizedBox(height: 18.h),
+
+              // میانبرهای لمسی باز
+              const DashboardQuickAccess(),
+              SizedBox(height: 18.h),
+
+              // نقشه آناتومی تمرین هفته روی استیج کربن آهنی
+              DashboardDeferredGate(
+                ready: _deferredReveal.isSectionReady(
+                  DashboardDeferredSection.heatmap,
+                ),
+                placeholderHeight: 220.h,
+                child: WeeklyMuscleHeatmapSection(refreshToken: _refreshKey),
+              ),
+              SizedBox(height: 18.h),
+
+              // آمار باز وضعیت بدن
+              DashboardStatsStrip(profileData: _profileData),
+              SizedBox(height: 24.h),
+            ],
           ),
         ),
       ),

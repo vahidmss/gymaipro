@@ -442,8 +442,8 @@ class _LeagueChips extends StatelessWidget {
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
                   fontFamily: AppTheme.fontFamily,
-                  fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
-                  fontSize: 10.5.sp,
+                  fontWeight: selected ? FontWeight.w700 : FontWeight.w400,
+                  fontSize: 13,
                   color: selected ? Color(league.color) : context.textColor,
                 ),
               ),

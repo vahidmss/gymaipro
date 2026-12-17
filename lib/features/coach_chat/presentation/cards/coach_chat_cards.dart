@@ -1,99 +1,58 @@
 import 'package:flutter/material.dart';
-import 'package:gymaipro/config/app_config.dart';
 import 'package:gymaipro/design_system/animations/shimmer.dart';
 import 'package:gymaipro/design_system/components/gym_card.dart';
 import 'package:gymaipro/design_system/components/gym_error_state.dart';
 import 'package:gymaipro/design_system/theme/gym_spacing.dart';
 import 'package:gymaipro/design_system/theme/gym_theme_context.dart';
+import 'package:gymaipro/design_system/theme/gym_tokens.dart';
+import 'package:gymaipro/design_system/theme/gym_typography.dart';
 import 'package:gymaipro/features/coach/presentation/widgets/coach_presence_core.dart';
 import 'package:gymaipro/features/coach_chat/domain/coach_chat_models.dart';
 import 'package:gymaipro/features/product_experience/product_copy.dart';
 import 'package:gymaipro/theme/app_theme.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
-/// Top bar matching private-chat chrome (avatar + name + online).
+/// Top bar matching clean utility chrome — zero decorative brand pill, zero fake green telemetry.
 class CoachChatAppBar extends StatelessWidget implements PreferredSizeWidget {
   const CoachChatAppBar({this.onBack, super.key});
 
   final VoidCallback? onBack;
 
   @override
-  Size get preferredSize => const Size.fromHeight(kToolbarHeight);
+  Size get preferredSize => const Size.fromHeight(kToolbarHeight + 1);
 
   @override
   Widget build(BuildContext context) {
+    final t = context.tokens;
     return AppBar(
-      backgroundColor: context.cardColor,
+      systemOverlayStyle: context.systemOverlayStyle,
+      backgroundColor: t.surface,
+      foregroundColor: t.textPrimary,
       elevation: 0,
       scrolledUnderElevation: 0,
+      surfaceTintColor: Colors.transparent,
       leading: IconButton(
-        icon: Icon(LucideIcons.arrowRight, color: context.textColor),
+        icon: Icon(LucideIcons.arrowRight, color: t.textPrimary),
         onPressed: onBack ?? () => Navigator.of(context).maybePop(),
       ),
       title: Row(
         textDirection: TextDirection.rtl,
         children: <Widget>[
-          const _CoachChatAvatar(size: 40),
-          const SizedBox(width: 12),
+          const _CoachChatAvatar(size: 36),
+          const SizedBox(width: 10),
           Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: <Widget>[
-                Row(
-                  textDirection: TextDirection.rtl,
-                  children: <Widget>[
-                    Flexible(
-                      child: Text(
-                        ProductCopy.coachName,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontFamily: AppTheme.fontFamily,
-                          color: context.textColor,
-                          fontSize: 16,
-                          fontWeight: FontWeight.w800,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 6,
-                        vertical: 2,
-                      ),
-                      decoration: BoxDecoration(
-                        gradient: LinearGradient(
-                          colors: context.goldGradientColors
-                              .map((c) => c.withValues(alpha: 0.22))
-                              .toList(),
-                        ),
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: Text(
-                        AppConfig.gymAiDisplayName,
-                        style: TextStyle(
-                          fontFamily: AppTheme.fontFamily,
-                          color: context.gymPrimary,
-                          fontSize: 10,
-                          fontWeight: FontWeight.w800,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-                Text(
-                  ProductCopy.online,
-                  style: TextStyle(
-                    fontFamily: AppTheme.fontFamily,
-                    color: Colors.green.shade400,
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ],
+            child: Text(
+              ProductCopy.coachName,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: GymTypography.heading.copyWith(color: t.textPrimary),
             ),
           ),
         ],
+      ),
+      bottom: PreferredSize(
+        preferredSize: const Size.fromHeight(1),
+        child: Divider(height: 1, thickness: 1, color: t.borderSubtle),
       ),
     );
   }
@@ -114,7 +73,7 @@ class CoachChatEmptyHero extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final t = context.tokens;
     return Align(
       alignment: Alignment.centerLeft,
       child: Container(
@@ -122,46 +81,26 @@ class CoachChatEmptyHero extends StatelessWidget {
         margin: const EdgeInsets.only(right: 48),
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
         decoration: BoxDecoration(
-          color: context.cardColor,
+          color: t.surface,
           borderRadius: const BorderRadius.only(
-            topLeft: Radius.circular(20),
-            topRight: Radius.circular(20),
+            topLeft: Radius.circular(18),
+            topRight: Radius.circular(18),
             bottomLeft: Radius.circular(4),
-            bottomRight: Radius.circular(20),
+            bottomRight: Radius.circular(18),
           ),
-          border: Border.all(
-            color: AppTheme.goldColor.withValues(alpha: isDark ? 0.22 : 0.3),
-          ),
-          boxShadow: <BoxShadow>[
-            BoxShadow(
-              color: AppTheme.goldColor.withValues(alpha: isDark ? 0.1 : 0.14),
-              blurRadius: 6,
-              offset: const Offset(0, 2),
-            ),
-          ],
+          border: Border.all(color: t.border),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
             Text(
-              'سلام 👋',
-              style: TextStyle(
-                fontFamily: AppTheme.fontFamily,
-                fontSize: 18,
-                fontWeight: FontWeight.w800,
-                color: context.textColor,
-              ),
+              'سلام',
+              style: GymTypography.heading.copyWith(color: t.textPrimary),
             ),
             const SizedBox(height: 8),
             Text(
               'من مربی هستم.\nامروز روی چی کار کنیم؟',
-              style: TextStyle(
-                fontFamily: AppTheme.fontFamily,
-                fontSize: 15,
-                height: 1.55,
-                fontWeight: FontWeight.w600,
-                color: context.textColor,
-              ),
+              style: GymTypography.body.copyWith(color: t.textPrimary),
             ),
           ],
         ),

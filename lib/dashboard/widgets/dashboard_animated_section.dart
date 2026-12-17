@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_animate/flutter_animate.dart';
 
-/// wrapper برای بخش‌های داشبورد با انیمیشن ورود تدریجی
+/// Instant workspace wrapper for Dashboard sections (zero sluggish stagger lag).
 class DashboardAnimatedSection extends StatelessWidget {
   const DashboardAnimatedSection({
-    required this.child, super.key,
+    required this.child,
+    super.key,
     this.index = 0,
   });
 
@@ -12,17 +12,5 @@ class DashboardAnimatedSection extends StatelessWidget {
   final int index;
 
   @override
-  Widget build(BuildContext context) {
-    final delay = index * 60;
-    return child
-        .animate()
-        .fadeIn(duration: 420.ms, delay: delay.ms, curve: Curves.easeOut)
-        .slideY(
-          begin: 0.035,
-          end: 0,
-          duration: 420.ms,
-          delay: delay.ms,
-          curve: Curves.easeOutCubic,
-        );
-  }
+  Widget build(BuildContext context) => child;
 }

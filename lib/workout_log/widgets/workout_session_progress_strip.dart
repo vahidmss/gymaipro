@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
-import 'package:gymaipro/theme/app_theme.dart';
+import 'package:gymaipro/design_system/theme/gym_numbers.dart';
+import 'package:gymaipro/design_system/theme/gym_radius.dart';
+import 'package:gymaipro/design_system/theme/gym_tokens.dart';
+import 'package:gymaipro/design_system/theme/gym_typography.dart';
 import 'package:gymaipro/workout_log/viewmodels/workout_log_viewmodel.dart';
-import 'package:gymaipro/workout_log/widgets/workout_log_colors.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 /// نوار چسبان پیشرفت جلسه — سبک و بدون rebuild کل صفحه.
@@ -28,6 +30,7 @@ class WorkoutSessionProgressStrip extends StatelessWidget {
   Widget build(BuildContext context) {
     final session = viewModel.selectedSession;
     if (session == null) return const SizedBox.shrink();
+    final t = context.tokens;
 
     return ValueListenableBuilder<int>(
       valueListenable: viewModel.sessionProgressTick,
@@ -39,16 +42,12 @@ class WorkoutSessionProgressStrip extends StatelessWidget {
         final done = total > 0 && completed >= total;
 
         return Material(
-          color: WorkoutLogColors.sectionBackground(context),
+          color: t.surface,
           elevation: 0,
           child: Container(
-            padding: EdgeInsets.fromLTRB(16.w, 10.h, 12.w, 11.h),
+            padding: EdgeInsets.fromLTRB(14.w, 6.h, 12.w, 7.h),
             decoration: BoxDecoration(
-              border: Border(
-                bottom: BorderSide(
-                  color: WorkoutLogColors.inputBorder(context),
-                ),
-              ),
+              border: Border(bottom: BorderSide(color: t.borderSubtle)),
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -60,21 +59,17 @@ class WorkoutSessionProgressStrip extends StatelessWidget {
                         color: Colors.transparent,
                         child: InkWell(
                           onTap: onSessionTap,
-                          borderRadius: BorderRadius.circular(8.r),
+                          borderRadius: GymRadius.radiusSm,
                           child: Padding(
-                            padding: EdgeInsets.symmetric(vertical: 2.h),
+                            padding: EdgeInsets.symmetric(vertical: 4.h),
                             child: Row(
                               children: [
                                 Flexible(
                                   child: Text(
                                     session.day,
-                                    style:
-                                        WorkoutLogTypography.sectionTitle(
-                                          context,
-                                        ).copyWith(
-                                          fontSize: 14.sp,
-                                          fontWeight: FontWeight.w800,
-                                        ),
+                                    style: GymTypography.bodyStrong.copyWith(
+                                      color: t.textPrimary,
+                                    ),
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
                                   ),
@@ -85,8 +80,8 @@ class WorkoutSessionProgressStrip extends StatelessWidget {
                                     setupExpanded
                                         ? LucideIcons.chevronUp
                                         : LucideIcons.chevronDown,
-                                    size: 14.sp,
-                                    color: WorkoutLogColors.mutedText(context),
+                                    size: 16,
+                                    color: t.textSecondary,
                                   ),
                                 ],
                               ],
@@ -95,38 +90,26 @@ class WorkoutSessionProgressStrip extends StatelessWidget {
                         ),
                       ),
                     ),
-                    Container(
-                      padding: EdgeInsets.symmetric(
-                        horizontal: 8.w,
-                        vertical: 4.h,
-                      ),
-                      decoration: BoxDecoration(
-                        color: done
-                            ? WorkoutLogColors.successBackground(context)
-                            : context.surfaceElevated,
-                        borderRadius: BorderRadius.circular(8.r),
-                      ),
-                      child: Text(
-                        done ? 'کامل' : '$completed از $total ست',
-                        style: WorkoutLogTypography.caption(
-                          context,
-                          color: done
-                              ? WorkoutLogColors.successText(context)
-                              : WorkoutLogColors.secondaryText(context),
-                          fontWeight: FontWeight.w800,
-                        ),
-                      ),
+                    Text(
+                      done
+                          ? 'کامل'
+                          : '${GymNumbers.integer(completed)} از ${GymNumbers.integer(total)} ست',
+                      style: GymTypography.metaStrong
+                          .copyWith(
+                            color: done ? t.success.fg : t.textSecondary,
+                          )
+                          .tabular,
                     ),
                     if (onRestSettingsTap != null) ...[
-                      SizedBox(width: 8.w),
+                      SizedBox(width: 10.w),
                       Material(
                         color: restDefaultSeconds > 0
-                            ? WorkoutLogColors.chipFill(context, selected: true)
+                            ? t.accentSoft
                             : Colors.transparent,
-                        borderRadius: BorderRadius.circular(8.r),
+                        borderRadius: GymRadius.radiusSm,
                         child: InkWell(
                           onTap: onRestSettingsTap,
-                          borderRadius: BorderRadius.circular(8.r),
+                          borderRadius: GymRadius.radiusSm,
                           child: Padding(
                             padding: EdgeInsets.symmetric(
                               horizontal: restDefaultSeconds > 0 ? 8.w : 6.w,
@@ -137,21 +120,20 @@ class WorkoutSessionProgressStrip extends StatelessWidget {
                               children: [
                                 Icon(
                                   LucideIcons.timer,
-                                  size: 14.sp,
+                                  size: 15,
                                   color: restDefaultSeconds > 0
-                                      ? AppTheme.goldColor
-                                      : WorkoutLogColors.mutedText(context),
+                                      ? t.inkAccent
+                                      : t.textTertiary,
                                 ),
-                                // فقط وقتی روشن است عدد نشان بده — «خاموش» گیج‌کننده بود
                                 if (restDefaultSeconds > 0) ...[
                                   SizedBox(width: 4.w),
                                   Text(
-                                    _formatShort(restDefaultSeconds),
-                                    style: WorkoutLogTypography.caption(
-                                      context,
-                                      color: AppTheme.goldColor,
-                                      fontWeight: FontWeight.w800,
+                                    GymNumbers.digits(
+                                      _formatShort(restDefaultSeconds),
                                     ),
+                                    style: GymTypography.metaStrong
+                                        .copyWith(color: t.inkAccent)
+                                        .tabular,
                                   ),
                                 ],
                               ],
@@ -162,18 +144,14 @@ class WorkoutSessionProgressStrip extends StatelessWidget {
                     ],
                   ],
                 ),
-                SizedBox(height: 9.h),
+                SizedBox(height: 6.h),
                 ClipRRect(
-                  borderRadius: BorderRadius.circular(999.r),
+                  borderRadius: BorderRadius.circular(999),
                   child: LinearProgressIndicator(
                     value: progress.clamp(0.0, 1.0),
-                    minHeight: 5.h,
-                    backgroundColor: WorkoutLogColors.pendingDot(
-                      context,
-                    ).withValues(alpha: 0.35),
-                    color: done
-                        ? WorkoutLogColors.successSolid(context)
-                        : WorkoutLogColors.accent(context),
+                    minHeight: 4,
+                    backgroundColor: t.neutralFill,
+                    color: done ? t.success.fg : t.accent,
                   ),
                 ),
               ],

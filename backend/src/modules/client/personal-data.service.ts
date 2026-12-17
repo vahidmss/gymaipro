@@ -43,7 +43,8 @@ export class PersonalDataService {
     return true;
   }
   async list(kind: string, userId: string, query: any) {
-    const owner = await this.owner(kind, userId, query.user_id);
+    const requestedOwner = query.user_id || (kind === 'confidential_user_info' ? query.profile_id : undefined);
+    const owner = await this.owner(kind, userId, requestedOwner);
     const rows = (await this.prisma.clientDocument.findMany({ where: { kind, userId: owner }, take: 5000, orderBy: { updatedAt: 'desc' } }))
       .map(r => this.row(r)).filter(r => this.matches(r, query));
     const field = query.orderBy || 'created_at';

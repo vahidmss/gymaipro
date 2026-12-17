@@ -1,10 +1,9 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:gymaipro/design_system/components/gym_button.dart';
 import 'package:gymaipro/design_system/components/gym_card.dart';
-import 'package:gymaipro/design_system/components/gym_chip.dart';
 import 'package:gymaipro/design_system/theme/gym_spacing.dart';
-import 'package:gymaipro/design_system/theme/gym_theme_context.dart';
+import 'package:gymaipro/design_system/theme/gym_tokens.dart';
+import 'package:gymaipro/design_system/theme/gym_typography.dart';
 import 'package:gymaipro/features/live_workout/presentation/live_workout_theme.dart';
 import 'package:gymaipro/features/product_experience/domain/coach_observation.dart';
 import 'package:gymaipro/features/product_experience/navigation/program_modify_navigation.dart';
@@ -12,12 +11,11 @@ import 'package:gymaipro/features/product_experience/navigation/workout_program_
 import 'package:gymaipro/features/product_experience/product_copy.dart';
 import 'package:gymaipro/features/session_analysis/application/session_analysis_narrative_service.dart';
 import 'package:gymaipro/features/session_analysis/domain/session_analysis_snapshot.dart';
-import 'package:gymaipro/theme/app_theme.dart';
 import 'package:gymaipro/workout_log/models/previous_exercise_performance.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:shamsi_date/shamsi_date.dart';
 
-/// Embeddable analysis body (same-day view — not a separate “fake report” page).
+/// Embeddable analysis body for the completed workout day.
 class SessionAnalysisBody extends StatefulWidget {
   const SessionAnalysisBody({
     required this.snapshot,
@@ -102,59 +100,55 @@ class _SessionAnalysisBodyState extends State<SessionAnalysisBody> {
   }
 
   Future<void> _showModifyLockedSheet() async {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final t = context.tokens;
     await showModalBottomSheet<void>(
       context: context,
-      backgroundColor: isDark ? AppTheme.darkCardColor : Colors.white,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20.r)),
+      backgroundColor: t.surface,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
       builder: (ctx) {
+        final st = ctx.tokens;
         return Directionality(
           textDirection: TextDirection.rtl,
-          child: Padding(
-            padding: EdgeInsets.fromLTRB(20.w, 20.h, 20.w, 28.h),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: <Widget>[
-                Text(
-                  ProductCopy.modifyProgramLockedTitle,
-                  style: TextStyle(
-                    fontFamily: AppTheme.fontFamily,
-                    fontSize: 17.sp,
-                    fontWeight: FontWeight.w800,
-                    color: isDark ? Colors.white : AppTheme.backgroundColor,
+          child: SafeArea(
+            top: false,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(20, 20, 20, 24),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: <Widget>[
+                  Text(
+                    ProductCopy.modifyProgramLockedTitle,
+                    style: GymTypography.heading.copyWith(color: st.textPrimary),
                   ),
-                ),
-                SizedBox(height: 10.h),
-                Text(
-                  ProductCopy.modifyProgramLockedBody,
-                  style: TextStyle(
-                    fontFamily: AppTheme.fontFamily,
-                    fontSize: 13.sp,
-                    height: 1.55,
-                    color: isDark
-                        ? Colors.white70
-                        : AppTheme.backgroundColor.withValues(alpha: 0.75),
+                  const SizedBox(height: 10),
+                  Text(
+                    ProductCopy.modifyProgramLockedBody,
+                    style: GymTypography.body.copyWith(color: st.textSecondary),
                   ),
-                ),
-                SizedBox(height: 18.h),
-                GymButton(
-                  label: 'ساخت برنامه هوشمند شخصی',
-                  icon: LucideIcons.sparkles,
-                  fullWidth: true,
-                  onPressed: () {
-                    Navigator.of(ctx).pop();
-                    WorkoutProgramRequestNavigation.open(context);
-                  },
-                ),
-                SizedBox(height: 8.h),
-                TextButton(
-                  onPressed: () => Navigator.of(ctx).pop(),
-                  child: const Text('فعلاً نه'),
-                ),
-              ],
+                  const SizedBox(height: 18),
+                  GymButton(
+                    label: 'ساخت برنامه هوشمند شخصی',
+                    icon: LucideIcons.sparkles,
+                    fullWidth: true,
+                    onPressed: () {
+                      Navigator.of(ctx).pop();
+                      WorkoutProgramRequestNavigation.open(context);
+                    },
+                  ),
+                  const SizedBox(height: 8),
+                  TextButton(
+                    onPressed: () => Navigator.of(ctx).pop(),
+                    style: TextButton.styleFrom(
+                      foregroundColor: st.textSecondary,
+                      textStyle: GymTypography.control,
+                    ),
+                    child: const Text('فعلاً نه'),
+                  ),
+                ],
+              ),
             ),
           ),
         );
@@ -236,7 +230,7 @@ class _SessionAnalysisBodyState extends State<SessionAnalysisBody> {
             ],
           ),
         ),
-        SizedBox(height: widget.compact ? 24.h : 40.h),
+        SizedBox(height: widget.compact ? 24 : 40),
       ],
     );
   }
@@ -249,10 +243,21 @@ class SessionAnalysisHeroStats extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final t = context.tokens;
     final calories = snapshot.estimatedCaloriesKcal;
     final title = snapshot.sessionDay?.trim().isNotEmpty == true
         ? snapshot.sessionDay!.trim()
         : (snapshot.focus.isNotEmpty ? snapshot.focus : snapshot.programTitle);
+
+    final stats = <String>[
+      if (snapshot.durationMinutes >= 5) '${snapshot.durationMinutes} دقیقه',
+      '${snapshot.completedSets}/${snapshot.totalSets} ست',
+      '${snapshot.completedExercises}/${snapshot.plannedExercises} حرکت',
+      if (snapshot.totalVolumeKg > 0)
+        'حجم ${snapshot.totalVolumeKg.round()} کیلو',
+      if (calories != null) ProductCopy.estimatedCaloriesLabel(calories),
+    ];
+
     return GymCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -264,28 +269,18 @@ class SessionAnalysisHeroStats extends StatelessWidget {
             Text(snapshot.programTitle, style: context.lwCaption),
           ],
           GymSpacing.gapMd,
-          Wrap(
-            spacing: 8.w,
-            runSpacing: 8.h,
-            children: <Widget>[
-              if (snapshot.durationMinutes >= 5)
-                GymChip(label: '${snapshot.durationMinutes} دقیقه'),
-              GymChip(
-                label: '${snapshot.completedSets}/${snapshot.totalSets} ست',
-              ),
-              GymChip(
-                label:
-                    '${snapshot.completedExercises}/${snapshot.plannedExercises} حرکت',
-              ),
-              if (snapshot.totalVolumeKg > 0)
-                GymChip(
-                  label: 'حجم ${snapshot.totalVolumeKg.round()} کیلو',
-                ),
-              if (calories != null)
-                GymChip(
-                  label: ProductCopy.estimatedCaloriesLabel(calories),
-                ),
-            ],
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            decoration: BoxDecoration(
+              color: t.neutralFill,
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(color: t.borderSubtle),
+            ),
+            child: Text(
+              stats.join('  •  '),
+              style: GymTypography.metaStrong.copyWith(color: t.textPrimary),
+            ),
           ),
           if (snapshot.isIncomplete) ...<Widget>[
             GymSpacing.gapMd,
@@ -294,10 +289,7 @@ class SessionAnalysisHeroStats extends StatelessWidget {
                 completed: snapshot.completedExercises,
                 planned: snapshot.plannedExercises,
               ),
-              style: context.lwBody.copyWith(
-                color: context.gymWarning,
-                fontWeight: FontWeight.w600,
-              ),
+              style: GymTypography.metaStrong.copyWith(color: t.warning.fg),
             ),
           ],
         ],
@@ -313,6 +305,7 @@ class SessionAnalysisLoggedWorkSection extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final t = context.tokens;
     final rows = snapshot.comparisons
         .where((item) => item.todaySets.isNotEmpty)
         .toList(growable: false);
@@ -322,59 +315,64 @@ class SessionAnalysisLoggedWorkSection extends StatelessWidget {
     if (rows.isEmpty && skipped.isEmpty) return const SizedBox.shrink();
 
     return Padding(
-      padding: EdgeInsets.only(top: GymSpacing.md),
+      padding: const EdgeInsets.only(top: GymSpacing.md),
       child: GymCard(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: <Widget>[
-          Text(ProductCopy.sessionLoggedWorkTitle, style: context.lwTitle),
-          GymSpacing.gapSm,
-          for (final item in rows)
-            Padding(
-              padding: EdgeInsets.only(bottom: 6.h),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: <Widget>[
-                  Expanded(
-                    child: Text(
-                      item.exerciseName,
-                      style: context.lwCaption.copyWith(
-                        fontWeight: FontWeight.w700,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            Text(ProductCopy.sessionLoggedWorkTitle, style: context.lwTitle),
+            GymSpacing.gapSm,
+            for (var i = 0; i < rows.length; i++) ...<Widget>[
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 6),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    Expanded(
+                      child: Text(
+                        rows[i].exerciseName,
+                        style: GymTypography.metaStrong.copyWith(
+                          color: t.textPrimary,
+                        ),
                       ),
                     ),
-                  ),
-                  SizedBox(width: 8.w),
-                  Flexible(
-                    child: Text(
-                      _joinSets(item.todaySets),
-                      textAlign: TextAlign.left,
-                      style: context.lwCaption,
+                    const SizedBox(width: 8),
+                    Flexible(
+                      child: Text(
+                        _joinSets(rows[i].todaySets),
+                        textAlign: TextAlign.left,
+                        style: GymTypography.meta.copyWith(
+                          color: t.textSecondary,
+                        ),
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
-            ),
-          if (skipped.isNotEmpty) ...<Widget>[
-            GymSpacing.gapXs,
-            Text(
-              'نزدی: ${skipped.take(4).join('، ')}'
-              '${skipped.length > 4 ? '…' : ''}',
-              style: context.lwCaption.copyWith(color: context.gymWarning),
-            ),
-            GymSpacing.gapXs,
-            Text(
-              ProductCopy.skippedExercisesCoachNote,
-              style: context.lwCaption,
-            ),
+              if (i < rows.length - 1)
+                Divider(height: 1, color: t.borderSubtle),
+            ],
+            if (skipped.isNotEmpty) ...<Widget>[
+              GymSpacing.gapSm,
+              Text(
+                'انجام نشده: ${skipped.take(4).join('، ')}'
+                '${skipped.length > 4 ? '...' : ''}',
+                style: GymTypography.metaStrong.copyWith(color: t.warning.fg),
+              ),
+              GymSpacing.gapXs,
+              Text(
+                ProductCopy.skippedExercisesCoachNote,
+                style: context.lwCaption,
+              ),
+            ],
           ],
-        ],
-      ),
+        ),
       ),
     );
   }
 
   static String _joinSets(List<PreviousExerciseSet> sets) {
-    if (sets.isEmpty) return '—';
+    if (sets.isEmpty) return '-';
     final body = sets.map((s) => s.summaryLabel).join(' / ');
     return '\u2066$body\u2069';
   }
@@ -402,12 +400,13 @@ class SessionAnalysisCoachNarrativeCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final t = context.tokens;
     final uniqueBullets = <String>[];
     for (final b in fallbackBullets) {
-      final t = b.trim();
-      if (t.isEmpty) continue;
-      if (t == nextFocus.trim()) continue;
-      if (!uniqueBullets.contains(t)) uniqueBullets.add(t);
+      final trimmed = b.trim();
+      if (trimmed.isEmpty) continue;
+      if (trimmed == nextFocus.trim()) continue;
+      if (!uniqueBullets.contains(trimmed)) uniqueBullets.add(trimmed);
     }
 
     return GymCard(
@@ -425,16 +424,13 @@ class SessionAnalysisCoachNarrativeCard extends StatelessWidget {
           if (loading)
             Text(ProductCopy.sessionAnalysisThinking, style: context.lwCaption)
           else if (narrative != null && narrative!.trim().isNotEmpty)
-            Text(narrative!, style: context.lwBody.copyWith(height: 1.55))
+            Text(narrative!, style: context.lwBody)
           else ...<Widget>[
-            Text(
-              fallbackHeadline,
-              style: context.lwBody.copyWith(fontWeight: FontWeight.w700),
-            ),
+            Text(fallbackHeadline, style: context.lwBodyStrong),
             GymSpacing.gapSm,
             for (final bullet in uniqueBullets.take(5))
               Padding(
-                padding: EdgeInsets.only(bottom: 6.h),
+                padding: const EdgeInsets.only(bottom: 6),
                 child: Text('• $bullet', style: context.lwBody),
               ),
           ],
@@ -442,7 +438,7 @@ class SessionAnalysisCoachNarrativeCard extends StatelessWidget {
             GymSpacing.gapMd,
             Text(
               ProductCopy.nextFocusTitle,
-              style: context.lwCaption.copyWith(fontWeight: FontWeight.w800),
+              style: GymTypography.metaStrong.copyWith(color: t.inkAccent),
             ),
             GymSpacing.gapXs,
             Text(nextFocus, style: context.lwBody),
@@ -463,71 +459,74 @@ class SessionAnalysisComparisonsSection extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final t = context.tokens;
+    return GymCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Text(ProductCopy.sessionCompareTitle, style: context.lwTitle),
+          GymSpacing.gapMd,
+          for (var i = 0; i < comparisons.length; i++) ...<Widget>[
+            _ComparisonItemRow(item: comparisons[i]),
+            if (i < comparisons.length - 1)
+              Divider(height: 22, color: t.borderSubtle),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _ComparisonItemRow extends StatelessWidget {
+  const _ComparisonItemRow({required this.item});
+
+  final SessionExerciseComparison item;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
-        Text(ProductCopy.sessionCompareTitle, style: context.lwTitle),
-        GymSpacing.gapMd,
-        for (final item in comparisons) ...<Widget>[
-          GymCard(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: <Widget>[
-                Row(
-                  children: <Widget>[
-                    Expanded(
-                      child: Text(
-                        item.exerciseName,
-                        style: context.lwBody.copyWith(
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                    ),
-                    if (item.badge != null) GymChip(label: item.badge!),
-                  ],
-                ),
-                GymSpacing.gapSm,
-                Text(
-                  'امروز: ${_joinSets(item.todaySets)}',
-                  style: context.lwCaption,
-                ),
-                if (item.hasPreviousHistory)
-                  Text(
-                    'قبل${_dateSuffix(item.previousLogDate)}: '
-                    '${_joinSets(item.previousSets)}',
-                    style: context.lwCaption,
-                  )
-                else
-                  Text(
-                    'اولین ثبت این حرکت',
-                    style: context.lwCaption,
-                  ),
-                if (item.comparisonLine != null &&
-                    item.comparisonLine!.trim().isNotEmpty) ...<Widget>[
-                  GymSpacing.gapSm,
-                  Text(
-                    item.comparisonLine!,
-                    style: context.lwBody.copyWith(height: 1.55),
-                  ),
-                ],
-                if (item.decision?.targetLine != null) ...<Widget>[
-                  GymSpacing.gapSm,
-                  Text(
-                    item.decision!.targetLine!,
-                    style: context.lwBody.copyWith(fontWeight: FontWeight.w700),
-                  ),
-                ],
-              ],
+        Row(
+          children: <Widget>[
+            Expanded(
+              child: Text(item.exerciseName, style: context.lwBodyStrong),
             ),
-          ),
-          GymSpacing.gapSm,
+            if (item.badge != null) ...<Widget>[
+              const SizedBox(width: 8),
+              Text(
+                item.badge!,
+                style: GymTypography.metaStrong.copyWith(color: t.inkAccent),
+              ),
+            ],
+          ],
+        ),
+        GymSpacing.gapXs,
+        Text('امروز: ${_joinSets(item.todaySets)}', style: context.lwCaption),
+        if (item.hasPreviousHistory)
+          Text(
+            'قبل${_dateSuffix(item.previousLogDate)}: '
+            '${_joinSets(item.previousSets)}',
+            style: context.lwCaption,
+          )
+        else
+          Text('اولین ثبت این حرکت', style: context.lwCaption),
+        if (item.comparisonLine != null &&
+            item.comparisonLine!.trim().isNotEmpty) ...<Widget>[
+          GymSpacing.gapXs,
+          Text(item.comparisonLine!, style: context.lwBody),
+        ],
+        if (item.decision?.targetLine != null) ...<Widget>[
+          GymSpacing.gapXs,
+          Text(item.decision!.targetLine!, style: context.lwBodyStrong),
         ],
       ],
     );
   }
 
   static String _joinSets(List<PreviousExerciseSet> sets) {
-    if (sets.isEmpty) return '—';
+    if (sets.isEmpty) return '-';
     final body = sets.map((s) => s.summaryLabel).join(' / ');
     return '\u2066$body\u2069';
   }
@@ -555,15 +554,18 @@ class SessionAnalysisSuggestionsSection extends StatelessWidget {
         children: <Widget>[
           Text(ProductCopy.sessionSuggestionsTitle, style: context.lwTitle),
           GymSpacing.gapMd,
-          for (final item in suggestions.take(8)) ...<Widget>[
+          for (final item in suggestions.take(8))
             Padding(
-              padding: EdgeInsets.only(bottom: 8.h),
-              child: Text(
-                '${item.title} — ${item.body}',
-                style: context.lwBody.copyWith(height: 1.45),
+              padding: const EdgeInsets.only(bottom: 10),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  Text(item.title, style: context.lwBodyStrong),
+                  const SizedBox(height: 2),
+                  Text(item.body, style: context.lwBody),
+                ],
               ),
             ),
-          ],
         ],
       ),
     );
@@ -580,6 +582,7 @@ class SessionAnalysisObservationsSection extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final t = context.tokens;
     return GymCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -589,12 +592,7 @@ class SessionAnalysisObservationsSection extends StatelessWidget {
           for (final item in observations) ...<Widget>[
             Text(
               item.severityLabel,
-              style: TextStyle(
-                fontFamily: AppTheme.fontFamily,
-                fontSize: 11.sp,
-                fontWeight: FontWeight.w700,
-                color: AppTheme.goldColor,
-              ),
+              style: GymTypography.metaStrong.copyWith(color: t.inkAccent),
             ),
             GymSpacing.gapXs,
             Text(item.message, style: context.lwBody),

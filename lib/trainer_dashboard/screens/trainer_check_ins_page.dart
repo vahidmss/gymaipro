@@ -5,6 +5,7 @@ import 'package:gymaipro/trainer_dashboard/console/trainer_console_tokens.dart';
 import 'package:gymaipro/trainer_dashboard/console/trainer_module_hero.dart';
 import 'package:gymaipro/trainer_dashboard/models/trainer_console_models.dart';
 import 'package:gymaipro/trainer_dashboard/services/trainer_console_service.dart';
+import 'package:gymaipro/trainer_dashboard/widgets/trainer_checkin_review_sheet.dart';
 import 'package:gymaipro/utils/safe_set_state.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
@@ -27,6 +28,7 @@ class _TrainerCheckInsPageState extends State<TrainerCheckInsPage> {
   bool _loading = true;
   String? _error;
   String _statusFilter = 'pending';
+  int _knownPendingCount = 0;
   List<TrainerCheckInModel> _items = <TrainerCheckInModel>[];
 
   @override
@@ -46,6 +48,9 @@ class _TrainerCheckInsPageState extends State<TrainerCheckInsPage> {
       );
       SafeSetState.call(this, () {
         _items = list;
+        if (_statusFilter == 'pending' || _statusFilter == 'all') {
+          _knownPendingCount = list.where((i) => i.status == 'pending').length;
+        }
         _loading = false;
       });
     } catch (e) {
@@ -57,101 +62,16 @@ class _TrainerCheckInsPageState extends State<TrainerCheckInsPage> {
   }
 
   Future<void> _openReviewDialog(TrainerCheckInModel item) async {
-    final p = TrainerConsolePalette.of(context);
-    final controller = TextEditingController(text: item.trainerFeedback ?? '');
-    final confirmed = await showModalBottomSheet<bool>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: p.surface,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
-      builder: (ctx) => Padding(
-        padding: EdgeInsets.fromLTRB(
-          16,
-          16,
-          16,
-          MediaQuery.of(ctx).viewInsets.bottom + 20,
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text(
-              'ثبت بازخورد چک‌این ${item.athlete?.displayName ?? 'شاگرد'}',
-              style: TextStyle(
-                fontFamily: AppTheme.fontFamily,
-                fontSize: 15,
-                fontWeight: FontWeight.w800,
-                color: p.textPrimary,
-              ),
-            ),
-            const SizedBox(height: 10),
-            TextField(
-              controller: controller,
-              maxLines: 4,
-              style: TextStyle(
-                fontFamily: AppTheme.fontFamily,
-                fontSize: 13,
-                color: p.textPrimary,
-              ),
-              decoration: InputDecoration(
-                hintText:
-                    'مثلاً: پیشرفت وزنت عالیه! هفته بعد وزنه حرکات اصلی رو ۵ درصد افزایش بده...',
-                hintStyle: TextStyle(
-                  fontFamily: AppTheme.fontFamily,
-                  fontSize: 12.5,
-                  color: p.textTertiary,
-                ),
-                filled: true,
-                fillColor: p.surfaceElevated,
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
-                  borderSide: BorderSide(color: p.border),
-                ),
-                enabledBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
-                  borderSide: BorderSide(color: p.border),
-                ),
-              ),
-            ),
-            const SizedBox(height: 14),
-            FilledButton.icon(
-              onPressed: () => Navigator.pop(ctx, true),
-              style: FilledButton.styleFrom(
-                backgroundColor: p.accent,
-                foregroundColor: p.onAccent,
-                padding: const EdgeInsets.symmetric(vertical: 12),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12),
-                ),
-              ),
-              icon: const Icon(LucideIcons.checkCheck, size: 17),
-              label: const Text(
-                'ثبت بازخورد و تکمیل بررسی',
-                style: TextStyle(
-                  fontFamily: AppTheme.fontFamily,
-                  fontWeight: FontWeight.w800,
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
+    final result = await TrainerCheckInReviewSheet.show(
+      context,
+      checkIn: item,
     );
-
-    if (confirmed != true) {
-      controller.dispose();
-      return;
-    }
-
-    final feedback = controller.text.trim();
-    controller.dispose();
+    if (result == null || !mounted) return;
 
     try {
       await TrainerConsoleService.instance.reviewCheckIn(
         checkInId: item.id,
-        feedback: feedback.isEmpty ? null : feedback,
+        feedback: result.feedback,
       );
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -181,7 +101,9 @@ class _TrainerCheckInsPageState extends State<TrainerCheckInsPage> {
   Widget build(BuildContext context) {
     final width = MediaQuery.sizeOf(context).width;
     final horizontal = width >= 1100 ? 24.0 : 14.0;
-    final pendingCount = _items.where((i) => i.status == 'pending').length;
+    final pendingCount = _statusFilter == 'reviewed'
+        ? _knownPendingCount
+        : _items.where((i) => i.status == 'pending').length;
 
     return RefreshIndicator(
       onRefresh: _load,
@@ -299,27 +221,31 @@ class _CheckInCard extends StatelessWidget {
               ),
               const SizedBox(width: 10),
               Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      name,
-                      style: TextStyle(
-                        fontFamily: AppTheme.fontFamily,
-                        fontSize: 13.5,
-                        fontWeight: FontWeight.w800,
-                        color: p.textPrimary,
+                child: InkWell(
+                  onTap: onOpenClient,
+                  borderRadius: BorderRadius.circular(8),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        name,
+                        style: TextStyle(
+                          fontFamily: AppTheme.fontFamily,
+                          fontSize: 13.5,
+                          fontWeight: FontWeight.w800,
+                          color: p.textPrimary,
+                        ),
                       ),
-                    ),
-                    Text(
-                      '${TrainerConsoleFormat.jalaliDate(item.createdAt)} · ${TrainerConsoleFormat.relativeTime(item.createdAt)}',
-                      style: TextStyle(
-                        fontFamily: AppTheme.fontFamily,
-                        fontSize: 11,
-                        color: p.textSecondary,
+                      Text(
+                        '${TrainerConsoleFormat.jalaliDate(item.createdAt)} · ${TrainerConsoleFormat.relativeTime(item.createdAt)}',
+                        style: TextStyle(
+                          fontFamily: AppTheme.fontFamily,
+                          fontSize: 11,
+                          color: p.textSecondary,
+                        ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
               TrainerStatusPill(
@@ -369,6 +295,13 @@ class _CheckInCard extends StatelessWidget {
                   tone: item.sorenessLevel! >= 4
                       ? TrainerTone.danger
                       : TrainerTone.neutral,
+                  compact: true,
+                ),
+              if (item.photos.isNotEmpty)
+                TrainerStatusPill(
+                  label: '${TrainerConsoleFormat.count(item.photos.length)} تصویر',
+                  icon: LucideIcons.image,
+                  tone: TrainerTone.info,
                   compact: true,
                 ),
             ],

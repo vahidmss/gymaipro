@@ -94,9 +94,11 @@ class StoreTeaserBanner extends StatelessWidget {
                               'به‌زودی',
                               style: TextStyle(
                                 fontFamily: AppTheme.fontFamily,
-                                fontSize: 9.sp,
+                                fontSize: 10.sp,
                                 fontWeight: FontWeight.w800,
-                                color: AppTheme.goldColor,
+                                color: isDark
+                                    ? AppTheme.goldColor
+                                    : AppTheme.darkGold,
                               ),
                             ),
                           ),

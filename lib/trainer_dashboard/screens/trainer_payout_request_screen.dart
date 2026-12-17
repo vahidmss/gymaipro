@@ -1,11 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
+import 'package:gymaipro/core/errors/gym_error_copy.dart';
+import 'package:gymaipro/design_system/theme/gym_tokens.dart';
+import 'package:gymaipro/design_system/theme/gym_typography.dart';
 import 'package:gymaipro/payment/models/payout_request.dart';
 import 'package:gymaipro/payment/services/payout_service.dart';
 import 'package:gymaipro/payment/utils/card_input_formatter.dart';
 import 'package:gymaipro/payment/utils/payment_constants.dart';
 import 'package:gymaipro/theme/app_theme.dart';
+import 'package:gymaipro/trainer_dashboard/console/trainer_console_tokens.dart';
 import 'package:gymaipro/utils/widget_safety_utils.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:gymaipro/core/backend_client.dart';
@@ -68,15 +72,36 @@ class _TrainerPayoutRequestScreenState
         WidgetSafetyUtils.safeSetState(this, () => _isLoading = false);
         WidgetSafetyUtils.safeShowSnackBar(
           context,
-          'خطا در بارگذاری اطلاعات: $e',
-          backgroundColor: Colors.red,
+          GymErrorCopy.from(e),
+          backgroundColor: context.tokens.danger.fg,
         );
       }
     }
   }
 
+  String _normalizeDigits(String raw) {
+    const fa = '۰۱۲۳۴۵۶۷۸۹';
+    const ar = '٠١٢٣٤٥٦٧٨٩';
+    final buf = StringBuffer();
+    for (final code in raw.runes) {
+      final ch = String.fromCharCode(code);
+      final faIdx = fa.indexOf(ch);
+      if (faIdx >= 0) {
+        buf.write(faIdx);
+        continue;
+      }
+      final arIdx = ar.indexOf(ch);
+      if (arIdx >= 0) {
+        buf.write(arIdx);
+        continue;
+      }
+      if (code >= 48 && code <= 57) buf.write(ch);
+    }
+    return buf.toString();
+  }
+
   Future<void> _submitRequest() async {
-    final amount = int.tryParse(_amountController.text);
+    final amount = int.tryParse(_normalizeDigits(_amountController.text));
     
     if (amount == null || amount <= 0) {
       WidgetSafetyUtils.safeShowSnackBar(
@@ -427,38 +452,30 @@ class _TrainerPayoutRequestScreenState
                       // دکمه ارسال
                       SizedBox(
                         width: double.infinity,
-                        child: ElevatedButton(
+                        height: 50,
+                        child: FilledButton(
                           onPressed: _isSubmitting || _withdrawable == 0
                               ? null
                               : _submitRequest,
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: AppTheme.goldColor,
-                            foregroundColor: Colors.white,
-                            padding: EdgeInsets.symmetric(vertical: 16.h),
+                          style: FilledButton.styleFrom(
+                            backgroundColor: context.tokens.accent,
+                            foregroundColor: context.tokens.onAccent,
+                            elevation: 0,
                             shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(12.r),
+                              borderRadius: BorderRadius.circular(12),
                             ),
-                            disabledBackgroundColor: AppTheme.goldColor.withValues(alpha: 0.5),
+                            textStyle: GymTypography.control,
                           ),
                           child: _isSubmitting
                               ? SizedBox(
-                                  height: 20.h,
-                                  width: 20.w,
-                                  child: const CircularProgressIndicator(
+                                  height: 20,
+                                  width: 20,
+                                  child: CircularProgressIndicator(
                                     strokeWidth: 2,
-                                    valueColor: AlwaysStoppedAnimation<Color>(
-                                      Colors.white,
-                                    ),
+                                    color: context.tokens.onAccent,
                                   ),
                                 )
-                              : Text(
-                                  'ارسال درخواست',
-                                  style: TextStyle(
-    fontFamily: AppTheme.fontFamily,
-                                    fontSize: 16.sp,
-                                    fontWeight: FontWeight.bold,
-                                  ),
-                                ),
+                              : const Text('ارسال درخواست'),
                         ),
                       ),
                       
@@ -631,7 +648,10 @@ class _TrainerPayoutRequestScreenState
   }
 
   String _formatDate(DateTime date) {
-    return '${date.year}/${date.month.toString().padLeft(2, '0')}/${date.day.toString().padLeft(2, '0')} ${date.hour.toString().padLeft(2, '0')}:${date.minute.toString().padLeft(2, '0')}';
+    final time = TrainerConsoleFormat.toPersianDigits(
+      '${date.hour.toString().padLeft(2, '0')}:${date.minute.toString().padLeft(2, '0')}',
+    );
+    return '${TrainerConsoleFormat.jalaliDate(date)} · $time';
   }
 }
 

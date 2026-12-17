@@ -1,7 +1,11 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
-import 'package:flutter_screenutil/flutter_screenutil.dart';
-import 'package:gymaipro/auth/widgets/auth_gradient_background.dart';
-import 'package:gymaipro/theme/app_theme.dart';
+import 'package:flutter/services.dart';
+import 'package:gymaipro/design_system/layout/reading_column.dart';
+import 'package:gymaipro/design_system/theme/gym_motion.dart';
+import 'package:gymaipro/design_system/theme/gym_tokens.dart';
+import 'package:gymaipro/design_system/theme/gym_typography.dart';
 import 'package:gymaipro/widgets/app_remote_image.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
@@ -20,30 +24,29 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
 
   final List<_WelcomePageData> _pages = const [
     _WelcomePageData(
-      title: 'مربی هوشمند همیشه همراه تو',
+      title: 'تمرین دقیق، با مربی هوشمند',
       description:
-          'حرکاتت را زیر نظر بگیر، از اشتباهات جلوگیری کن و با پشتیبانی لحظه‌ای پیشرفت کن.',
+          'برنامه، ست‌ها و استراحت هر جلسه را منظم ثبت کنید و با تحلیل علمی پیشرفت کنید.',
       image: 'images/poster1.jpg',
       alignment: Alignment(0, -0.15),
     ),
     _WelcomePageData(
-      title: 'برنامه تمرینی و تغذیه شخصی',
+      title: 'برنامه تمرینی و تغذیه اختصاصی',
       description:
-          'مربیان واقعی و هوش مصنوعی با هم بهترین برنامه را برای بدن و هدفت می‌سازند.',
+          'مربیان تخصصی و هوش مصنوعی متناسب با بدن و هدف شما برنامه دقیق طراحی می‌کنند.',
       image: 'images/poster2.jpg',
     ),
     _WelcomePageData(
-      title: 'پیشرفتت را ببین',
+      title: 'پیشرفت واقعی در یک نگاه',
       description:
-          'با نمودارها و آمار دقیق، هر قدمی که جلو می‌روی ثبت و بررسی می‌شود.',
+          'روند وزن، رکوردهای شخصی و توزیع تمرین عضلات را شفاف و بدون شلوغی دنبال کنید.',
       image: 'images/poster3.jpg',
     ),
     _WelcomePageData(
-      title: 'مربیان واقعی، همیشه در دسترس',
+      title: 'همراهی مستقیم با مربیان تأییدشده',
       description:
-          'از بین بهترین‌ها انتخاب کن، رتبه‌بندی ببین و مستقیم با مربی کار کن.',
+          'مربی مناسب خود را انتخاب کنید، چک‌این هفتگی بفرستید و بازخورد مستقیم بگیرید.',
       image: 'images/poster5.jpg',
-      // گوشی گرافیکی سمت راست را از مرکز کادر دور کن
       alignment: Alignment(-0.4, -0.12),
     ),
   ];
@@ -68,7 +71,7 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
   void _precacheAround(int index) {
     for (final i in {index, index + 1}) {
       if (i < 0 || i >= _pages.length) continue;
-      precacheImage(AssetImage(_pages[i].image), context);
+      unawaited(precacheImage(AssetImage(_pages[i].image), context));
     }
   }
 
@@ -82,171 +85,235 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
   Widget build(BuildContext context) {
     final page = _pages[_currentPage];
     final isLast = _currentPage == _pages.length - 1;
+    // Full-bleed dark editorial photography uses Forged Carbon dark tokens for effortless contrast.
+    final heroAccent = GymTokens.dark.accent;
+    final heroOnAccent = GymTokens.dark.onAccent;
 
-    return Scaffold(
-      backgroundColor: context.backgroundColor,
-      body: Stack(
-        fit: StackFit.expand,
-        children: [
-          PageView.builder(
-            controller: _pageController,
-            onPageChanged: (index) {
-              setState(() => _currentPage = index);
-              _precacheAround(index);
-            },
-            itemCount: _pages.length,
-            itemBuilder: (context, index) {
-              final p = _pages[index];
-              return AppRemoteImage(
-                path: p.image,
-                fit: BoxFit.cover,
-                alignment: p.alignment,
-                errorWidget: ColoredBox(color: context.backgroundColor),
-              );
-            },
-          ),
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: SystemUiOverlayStyle.light,
+      child: Directionality(
+        textDirection: TextDirection.rtl,
+        child: Scaffold(
+          backgroundColor: GymTokens.dark.bg,
+          body: Stack(
+            fit: StackFit.expand,
+            children: [
+              PageView.builder(
+                controller: _pageController,
+                onPageChanged: (index) {
+                  setState(() => _currentPage = index);
+                  _precacheAround(index);
+                },
+                itemCount: _pages.length,
+                itemBuilder: (context, index) {
+                  final p = _pages[index];
+                  return AppRemoteImage(
+                    path: p.image,
+                    fit: BoxFit.cover,
+                    alignment: p.alignment,
+                    errorWidget: ColoredBox(color: GymTokens.dark.bg),
+                  );
+                },
+              ),
 
-          // اسکریم پایین قوی — متن/CTA روی ناحیهٔ تاریک
-          const IgnorePointer(
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
-                  colors: [
-                    Color(0x22000000),
-                    Color(0x00000000),
-                    Color(0x99000000),
-                    Color(0xE6000000),
-                  ],
-                  stops: [0.0, 0.28, 0.55, 1.0],
+              // Controlled top edge + lower-third clearing for crisp WCAG AA legibility.
+              const IgnorePointer(
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      colors: [
+                        Color(0x55090B0E),
+                        Color(0x00090B0E),
+                        Color(0xA6090B0E),
+                        Color(0xF5090B0E),
+                      ],
+                      stops: [0.0, 0.24, 0.62, 1.0],
+                    ),
+                  ),
                 ),
               ),
-            ),
-          ),
 
-          // یک ستون واحد تا دات روی متن نیفتد
-          Positioned(
-            left: 0,
-            right: 0,
-            bottom: 0,
-            child: SafeArea(
-              top: false,
-              child: Padding(
-                padding: EdgeInsets.fromLTRB(24.w, 0, 24.w, 18.h),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      page.title,
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        fontFamily: AppTheme.fontFamily,
-                        color: Colors.white,
-                        fontSize: 22.sp,
-                        fontWeight: FontWeight.w900,
-                        height: 1.35,
-                      ),
-                      maxLines: 3,
-                      overflow: TextOverflow.ellipsis,
+              // Borderless top header: brand wordmark + immediate Login shortcut.
+              Positioned(
+                top: 0,
+                left: 0,
+                right: 0,
+                child: SafeArea(
+                  bottom: false,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 20,
+                      vertical: 12,
                     ),
-                    SizedBox(height: 8.h),
-                    Text(
-                      page.description,
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        fontFamily: AppTheme.fontFamily,
-                        color: Colors.white.withValues(alpha: 0.88),
-                        fontSize: 13.5.sp,
-                        fontWeight: FontWeight.w500,
-                        height: 1.55,
-                      ),
-                      maxLines: 3,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                    SizedBox(height: 18.h),
-                    _PageDots(
-                      controller: _pageController,
-                      count: _pages.length,
-                      index: _currentPage,
-                    ),
-                    SizedBox(height: 18.h),
-                    if (isLast) ...[
-                      AuthPrimaryButton(
-                        label: 'شروع کنید',
-                        onPressed: () {
-                          Navigator.pushReplacementNamed(context, '/register');
-                        },
-                      ),
-                      SizedBox(height: 10.h),
-                      SizedBox(
-                        width: double.infinity,
-                        height: 48.h,
-                        child: OutlinedButton(
-                          onPressed: () {
-                            Navigator.pushReplacementNamed(context, '/login');
-                          },
-                          style: OutlinedButton.styleFrom(
-                            foregroundColor: Colors.white,
-                            side: BorderSide(
-                              color: Colors.white.withValues(alpha: 0.5),
-                            ),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(14.r),
-                            ),
-                          ),
-                          child: Text(
-                            'قبلاً ثبت‌نام کرده‌ام',
-                            style: TextStyle(
-                              fontFamily: AppTheme.fontFamily,
-                              fontSize: 13.5.sp,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
+                    child: Row(
+                      textDirection: TextDirection.rtl,
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Image.asset(
+                          'images/logofordarkmode.png',
+                          height: 24,
+                          fit: BoxFit.contain,
                         ),
-                      ),
-                    ] else
-                      SizedBox(
-                        width: double.infinity,
-                        height: 48.h,
-                        child: FilledButton(
-                          onPressed: () {
-                            _pageController.nextPage(
-                              duration: const Duration(milliseconds: 280),
-                              curve: Curves.easeOutCubic,
-                            );
-                          },
-                          style: FilledButton.styleFrom(
-                            backgroundColor: AppTheme.goldColor,
-                            foregroundColor: AppTheme.onGoldColor,
-                            elevation: 0,
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(14.r),
+                        if (!isLast)
+                          TextButton(
+                            onPressed: () => Navigator.pushReplacementNamed(
+                              context,
+                              '/login',
+                            ),
+                            style: TextButton.styleFrom(
+                              foregroundColor: Colors.white,
+                              minimumSize: const Size(44, 44),
+                            ),
+                            child: Text(
+                              'ورود',
+                              style: GymTypography.bodyStrong.copyWith(
+                                color: Colors.white,
+                              ),
                             ),
                           ),
-                          child: Row(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              Text(
-                                'ادامه',
-                                style: TextStyle(
-                                  fontFamily: AppTheme.fontFamily,
-                                  fontSize: 14.sp,
-                                  fontWeight: FontWeight.w800,
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+
+              // Lower-third editorial headline + 1 primary CTA.
+              Positioned(
+                left: 0,
+                right: 0,
+                bottom: 0,
+                child: SafeArea(
+                  top: false,
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(24, 0, 24, 20),
+                    child: ReadingColumn(
+                      maxWidth: 460,
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Text(
+                            page.title,
+                            textAlign: TextAlign.center,
+                            style: GymTypography.heroDisplay.copyWith(
+                              color: Colors.white,
+                            ),
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                          const SizedBox(height: 10),
+                          Text(
+                            page.description,
+                            textAlign: TextAlign.center,
+                            style: GymTypography.body.copyWith(
+                              color: Colors.white.withValues(alpha: 0.86),
+                            ),
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                          const SizedBox(height: 20),
+                          _PageDots(
+                            controller: _pageController,
+                            count: _pages.length,
+                            index: _currentPage,
+                            activeColor: heroAccent,
+                          ),
+                          const SizedBox(height: 20),
+                          if (isLast) ...[
+                            SizedBox(
+                              height: 52,
+                              child: FilledButton(
+                                onPressed: () {
+                                  Navigator.pushReplacementNamed(
+                                    context,
+                                    '/register',
+                                  );
+                                },
+                                style: FilledButton.styleFrom(
+                                  backgroundColor: heroAccent,
+                                  foregroundColor: heroOnAccent,
+                                  elevation: 0,
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(14),
+                                  ),
+                                  textStyle: GymTypography.control,
+                                ),
+                                child: const Text('شروع رایگان'),
+                              ),
+                            ),
+                            const SizedBox(height: 8),
+                            SizedBox(
+                              height: 44,
+                              child: TextButton(
+                                onPressed: () {
+                                  Navigator.pushReplacementNamed(
+                                    context,
+                                    '/login',
+                                  );
+                                },
+                                style: TextButton.styleFrom(
+                                  foregroundColor: Colors.white,
+                                ),
+                                child: Text(
+                                  'حساب کاربری دارید؟ ورود',
+                                  style: GymTypography.metaStrong.copyWith(
+                                    color: Colors.white.withValues(alpha: 0.92),
+                                  ),
                                 ),
                               ),
-                              SizedBox(width: 8.w),
-                              Icon(LucideIcons.chevronLeft, size: 18.sp),
-                            ],
-                          ),
-                        ),
+                            ),
+                          ] else
+                            SizedBox(
+                              height: 52,
+                              child: FilledButton(
+                                onPressed: () {
+                                  final dur = GymMotion.durationOf(
+                                    context,
+                                    GymMotion.emphasizedDuration,
+                                  );
+                                  if (dur == Duration.zero) {
+                                    _pageController.jumpToPage(
+                                      _currentPage + 1,
+                                    );
+                                  } else {
+                                    unawaited(
+                                      _pageController.nextPage(
+                                        duration: dur,
+                                        curve: GymMotion.curve,
+                                      ),
+                                    );
+                                  }
+                                },
+                                style: FilledButton.styleFrom(
+                                  backgroundColor: heroAccent,
+                                  foregroundColor: heroOnAccent,
+                                  elevation: 0,
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(14),
+                                  ),
+                                  textStyle: GymTypography.control,
+                                ),
+                                child: const Row(
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  children: [
+                                    Text('ادامه'),
+                                    SizedBox(width: 6),
+                                    Icon(LucideIcons.chevronLeft, size: 18),
+                                  ],
+                                ),
+                              ),
+                            ),
+                        ],
                       ),
-                  ],
+                    ),
+                  ),
                 ),
               ),
-            ),
+            ],
           ),
-        ],
+        ),
       ),
     );
   }
@@ -270,13 +337,17 @@ class _PageDots extends StatelessWidget {
     required this.controller,
     required this.count,
     required this.index,
+    required this.activeColor,
   });
+
   final PageController controller;
   final int count;
   final int index;
+  final Color activeColor;
 
   @override
   Widget build(BuildContext context) {
+    final dur = GymMotion.durationOf(context, GymMotion.interactive);
     return SizedBox(
       height: 10,
       child: AnimatedBuilder(
@@ -290,14 +361,15 @@ class _PageDots extends StatelessWidget {
             children: List.generate(count, (i) {
               final active = (page - i).abs() < 0.5;
               return AnimatedContainer(
-                duration: const Duration(milliseconds: 200),
-                width: active ? 18 : 7,
+                duration: dur,
+                curve: GymMotion.curveOf(context),
+                width: active ? 20 : 7,
                 height: 7,
                 margin: const EdgeInsets.symmetric(horizontal: 3),
                 decoration: BoxDecoration(
                   color: active
-                      ? AppTheme.goldColor
-                      : Colors.white.withValues(alpha: 0.4),
+                      ? activeColor
+                      : Colors.white.withValues(alpha: 0.38),
                   borderRadius: BorderRadius.circular(999),
                 ),
               );

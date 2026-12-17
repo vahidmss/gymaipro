@@ -31,6 +31,8 @@ gymaipro-web-release.zip
 !.vscode/launch.json.example
 !.vscode/tasks.json
 !.vscode/settings.json
+!.vscode/scripts/
+!.vscode/scripts/**
 
 # Flutter/Dart/Pub related
 **/doc/api/
@@ -89,3 +91,4 @@ secrets/
 Secret.docx
 *.docx
 Microsoft/
+.agents/

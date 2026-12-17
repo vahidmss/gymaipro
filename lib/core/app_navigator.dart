@@ -13,12 +13,13 @@ NavigatorState? get rootNavigator => appNavigatorKey.currentState;
 
 /// Sub-tab indices inside [MyClubMainScreen] (باشگاه من).
 abstract final class MyClubTabs {
-  static const int programs = 0;
-  static const int trainers = 1;
-  static const int friends = 2;
-  static const int points = 3;
-  static const int wallet = 4;
-  static const int confidential = 5;
+  static const int today = 0;
+  static const int programs = 1;
+  static const int trainers = 2;
+  static const int friends = 3;
+  static const int points = 4;
+  static const int wallet = 5;
+  static const int confidential = 6;
 }
 
 /// Closes routes pushed above [MainNavigationScreen] without removing the shell.
@@ -76,8 +77,8 @@ void goToMainApp([BuildContext? context]) {
   enterMainAppAfterAuth(context);
 }
 
-/// باشگاه من (تب برنامه‌ها به‌صورت پیش‌فرض) — داخل shell، نه صفحه جدا.
-void openMainMyClub({int initialTab = MyClubTabs.programs}) {
+/// باشگاه من (تب امروز به‌صورت پیش‌فرض) — داخل shell، نه صفحه جدا.
+void openMainMyClub({int initialTab = MyClubTabs.today}) {
   popRootNavigatorOverlays();
   MainNavigationScreen.navigateToMyClub(initialTab: initialTab);
 }
@@ -117,7 +118,14 @@ bool tryNavigateIntegratedRoute(
       openMainDashboard();
       return true;
     case '/my-club':
-      openMainMyClub(initialTab: subTab ?? MyClubTabs.programs);
+      final isProgramsAlias =
+          route.split('?').first.trim() == '/my-programs' ||
+          route.split('?').first.trim() == '/my_programs';
+      openMainMyClub(
+        initialTab:
+            subTab ??
+            (isProgramsAlias ? MyClubTabs.programs : MyClubTabs.today),
+      );
       return true;
     case '/achievements':
       final navigator = rootNavigator;

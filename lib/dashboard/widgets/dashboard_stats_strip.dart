@@ -1,12 +1,14 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_screenutil/flutter_screenutil.dart';
+import 'package:gymaipro/core/backend_client.dart';
 import 'package:gymaipro/dashboard/services/dashboard_cache_service.dart';
+import 'package:gymaipro/design_system/theme/gym_numbers.dart';
+import 'package:gymaipro/design_system/theme/gym_tokens.dart';
+import 'package:gymaipro/design_system/theme/gym_typography.dart';
 import 'package:gymaipro/services/fitness_calculator.dart';
 import 'package:gymaipro/services/weekly_weight_service.dart';
-import 'package:gymaipro/theme/app_theme.dart';
-import 'package:gymaipro/core/backend_client.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 
-/// آمار بدن — فشرده، عددی، بدون گیج.
+/// آمار بدن — نوار ۳ستونه خط‌کش‌دار با اعداد فارسی جدولی و بدون متن زیر ۱۳px.
 class DashboardStatsStrip extends StatefulWidget {
   const DashboardStatsStrip({required this.profileData, super.key});
 
@@ -67,8 +69,8 @@ class _DashboardStatsStripState extends State<DashboardStatsStrip> {
   static String _bmiLabel(String category) {
     return switch (category) {
       'Underweight' => 'کم‌وزن',
-      'Normal' => 'نرمال',
-      'Overweight' => 'بالای نرمال',
+      'Normal' => 'طبیعی',
+      'Overweight' => 'بالای طبیعی',
       'Obese' => 'نیاز به توجه',
       _ => category,
     };
@@ -76,24 +78,21 @@ class _DashboardStatsStripState extends State<DashboardStatsStrip> {
 
   @override
   Widget build(BuildContext context) {
+    final t = context.tokens;
     final m = _computeMetrics();
 
-    // Home فقط ۳ متریک روزمره؛ بقیه در پروفایل.
     final items = <_StatCell>[
       _StatCell(
-        label: 'وزن',
-        value: m.weight > 0 ? m.weight.toStringAsFixed(1) : '—',
-        hint: 'کیلوگرم',
+        label: 'وزن (ک‌گ)',
+        value: m.weight > 0 ? GymNumbers.decimal(m.weight) : 'ثبت نشده',
       ),
       _StatCell(
-        label: 'شاخص توده',
-        value: m.bmi > 0 ? m.bmi.toStringAsFixed(1) : '—',
-        hint: m.bmi > 0 ? _bmiLabel(m.bmiCategory) : '—',
+        label: m.bmi > 0 ? 'شاخص · ${_bmiLabel(m.bmiCategory)}' : 'شاخص توده',
+        value: m.bmi > 0 ? GymNumbers.decimal(m.bmi) : 'ثبت نشده',
       ),
       _StatCell(
         label: 'نیاز روزانه',
-        value: m.tdee > 0 ? m.tdee.round().toString() : '—',
-        hint: 'برای حفظ وزن',
+        value: m.tdee > 0 ? GymNumbers.integer(m.tdee) : 'ثبت نشده',
       ),
     ];
 
@@ -106,39 +105,43 @@ class _DashboardStatsStripState extends State<DashboardStatsStrip> {
             Expanded(
               child: Text(
                 'وضعیت بدن',
-                style: TextStyle(
-                  fontFamily: AppTheme.fontFamily,
-                  fontWeight: FontWeight.w800,
-                  fontSize: 15.sp,
-                  color: context.textColor,
-                  height: 1.2,
-                ),
+                style: GymTypography.bodyStrong.copyWith(color: t.textPrimary),
               ),
             ),
-            GestureDetector(
+            InkWell(
               onTap: () => Navigator.pushNamed(context, '/profile'),
-              behavior: HitTestBehavior.opaque,
+              borderRadius: BorderRadius.circular(8),
               child: Padding(
-                padding: EdgeInsets.symmetric(vertical: 4.h, horizontal: 2.w),
-                child: Text(
-                  'جزئیات',
-                  style: TextStyle(
-                    fontFamily: AppTheme.fontFamily,
-                    fontWeight: FontWeight.w600,
-                    fontSize: 12.sp,
-                    color: context.textSecondary,
-                  ),
+                padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 4),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  textDirection: TextDirection.rtl,
+                  children: [
+                    Text(
+                      'جزئیات',
+                      style: GymTypography.metaStrong.copyWith(
+                        color: t.inkAccent,
+                      ),
+                    ),
+                    const SizedBox(width: 2),
+                    Icon(
+                      LucideIcons.chevronLeft,
+                      size: 15,
+                      color: t.inkAccent,
+                    ),
+                  ],
                 ),
               ),
             ),
           ],
         ),
-        SizedBox(height: 8.h),
-        Container(
+        const SizedBox(height: 8),
+        DecoratedBox(
           decoration: BoxDecoration(
-            color: context.cardColor,
-            borderRadius: BorderRadius.circular(14.r),
-            border: Border.all(color: context.separatorColor),
+            border: Border(
+              top: BorderSide(color: t.borderSubtle),
+              bottom: BorderSide(color: t.borderSubtle),
+            ),
           ),
           child: _StatRow(left: items[0], middle: items[1], right: items[2]),
         ),
@@ -148,63 +151,63 @@ class _DashboardStatsStripState extends State<DashboardStatsStrip> {
 
   _BodyMetrics _computeMetrics() {
     final height =
-        double.tryParse((widget.profileData['height'] as String?) ?? '') ?? 0;
+        double.tryParse(widget.profileData['height']?.toString() ?? '') ?? 0;
     final weight =
         _latestWeight ??
-        double.tryParse((widget.profileData['weight'] as String?) ?? '') ??
+        double.tryParse(widget.profileData['weight']?.toString() ?? '') ??
         0;
-    final birthDateStr = widget.profileData['birth_date'] as String?;
-    final isMale = (widget.profileData['gender'] as String?) == 'male';
+    final arm =
+        double.tryParse(
+          widget.profileData['arm_circumference']?.toString() ?? '',
+        ) ??
+        0;
+    final chest =
+        double.tryParse(
+          widget.profileData['chest_circumference']?.toString() ?? '',
+        ) ??
+        0;
+    final waist =
+        double.tryParse(
+          widget.profileData['waist_circumference']?.toString() ?? '',
+        ) ??
+        0;
+    final hip =
+        double.tryParse(
+          widget.profileData['hip_circumference']?.toString() ?? '',
+        ) ??
+        0;
 
     var age = 25;
+    final birthDateStr = widget.profileData['birth_date'] as String?;
     if (birthDateStr != null && birthDateStr.isNotEmpty) {
       try {
         final birthDate = DateTime.parse(birthDateStr);
         final now = DateTime.now();
-        age = now.year -
-            birthDate.year -
-            ((now.month < birthDate.month ||
-                    (now.month == birthDate.month && now.day < birthDate.day))
-                ? 1
-                : 0);
+        age = now.year - birthDate.year;
+        if (now.month < birthDate.month ||
+            (now.month == birthDate.month && now.day < birthDate.day)) {
+          age--;
+        }
       } catch (_) {}
     }
 
-    final neck = double.tryParse(
-          (widget.profileData['neck_circumference'] as String?) ?? '',
-        ) ??
-        (isMale ? 35 : 32);
-    final waist = double.tryParse(
-          (widget.profileData['waist_circumference'] as String?) ?? '',
-        ) ??
-        0;
-    final hip = double.tryParse(
-          (widget.profileData['hip_circumference'] as String?) ?? '',
-        ) ??
-        0;
-
-    var bmi = 0.0;
-    var bmiCategory = 'Normal';
-    if (height > 0 && weight > 0) {
-      bmi = FitnessCalculator.calculateBMI(weight, height);
-      bmiCategory = FitnessCalculator.getBMICategory(bmi);
-    }
-
-    var bodyFat = 0.0;
-    if (height > 0 && weight > 0 && waist > 0) {
-      bodyFat = FitnessCalculator.calculateBodyFatPercentage(
-        waist,
-        neck,
-        height,
-        isMale,
-        hip,
-      );
-    }
-
-    var bmr = 0.0;
-    if (height > 0 && weight > 0 && age > 0) {
-      bmr = FitnessCalculator.calculateBMR(weight, height, age, isMale);
-    }
+    final isMale = (widget.profileData['gender'] as String? ?? 'male') == 'male';
+    final bmi = height > 0 && weight > 0
+        ? FitnessCalculator.calculateBMI(weight, height)
+        : 0.0;
+    final bmiCategory = bmi > 0 ? FitnessCalculator.getBMICategory(bmi) : '';
+    final bodyFat = height > 0 && weight > 0 && waist > 0
+        ? FitnessCalculator.calculateBodyFatPercentage(
+            waist,
+            arm > 0 ? arm * 0.9 : 35,
+            height,
+            isMale,
+            hip > 0 ? hip : (chest > 0 ? chest * 0.95 : 95),
+          )
+        : 0.0;
+    final bmr = height > 0 && weight > 0
+        ? FitnessCalculator.calculateBMR(weight, height, age, isMale)
+        : 0.0;
 
     var tdee = 0.0;
     if (bmr > 0) {
@@ -249,15 +252,10 @@ class _BodyMetrics {
 }
 
 class _StatCell {
-  const _StatCell({
-    required this.label,
-    required this.value,
-    required this.hint,
-  });
+  const _StatCell({required this.label, required this.value});
 
   final String label;
   final String value;
-  final String hint;
 }
 
 class _StatRow extends StatelessWidget {
@@ -273,21 +271,15 @@ class _StatRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final t = context.tokens;
     return IntrinsicHeight(
       child: Row(
+        textDirection: TextDirection.rtl,
         children: [
           Expanded(child: _StatCellView(cell: left)),
-          VerticalDivider(
-            width: 1,
-            thickness: 1,
-            color: context.separatorColor,
-          ),
+          VerticalDivider(width: 1, thickness: 1, color: t.borderSubtle),
           Expanded(child: _StatCellView(cell: middle)),
-          VerticalDivider(
-            width: 1,
-            thickness: 1,
-            color: context.separatorColor,
-          ),
+          VerticalDivider(width: 1, thickness: 1, color: t.borderSubtle),
           Expanded(child: _StatCellView(cell: right)),
         ],
       ),
@@ -302,46 +294,31 @@ class _StatCellView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final t = context.tokens;
+    final isEmpty = cell.value == 'ثبت نشده';
+
     return Padding(
-      padding: EdgeInsets.symmetric(horizontal: 8.w, vertical: 10.h),
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 14),
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
           Text(
             cell.value,
-            style: TextStyle(
-              fontFamily: AppTheme.fontFamily,
-              fontWeight: FontWeight.w800,
-              fontSize: 16.sp,
-              color: context.textColor,
-              height: 1.1,
-            ),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-          ),
-          SizedBox(height: 3.h),
-          Text(
-            cell.label,
-            style: TextStyle(
-              fontFamily: AppTheme.fontFamily,
-              fontWeight: FontWeight.w600,
-              fontSize: 10.sp,
-              color: context.textSecondary,
-              height: 1.1,
-            ),
+            style:
+                (isEmpty
+                        ? GymTypography.meta
+                        : GymTypography.heading.tabular.copyWith(fontSize: 21))
+                    .copyWith(color: isEmpty ? t.textTertiary : t.textPrimary),
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             textAlign: TextAlign.center,
           ),
-          SizedBox(height: 1.h),
+          const SizedBox(height: 4),
           Text(
-            cell.hint,
-            style: TextStyle(
-              fontFamily: AppTheme.fontFamily,
-              fontWeight: FontWeight.w500,
-              fontSize: 9.sp,
-              color: context.textSecondary.withValues(alpha: 0.8),
-              height: 1.1,
+            cell.label,
+            style: GymTypography.meta.copyWith(
+              fontSize: 12.5,
+              color: t.textSecondary,
             ),
             maxLines: 1,
             overflow: TextOverflow.ellipsis,

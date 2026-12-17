@@ -1,0 +1,6 @@
+# Development only: the browser calls its own origin; Flutter forwards API
+# requests over HTTPS to the live server. No local backend is required.
+server:
+  proxy:
+    - prefix: /api/
+      target: https://api.gymaipro.ir/

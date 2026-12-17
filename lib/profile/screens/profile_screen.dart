@@ -2,30 +2,35 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_screenutil/flutter_screenutil.dart';
+import 'package:gymaipro/achievements/services/achievement_service.dart';
+import 'package:gymaipro/auth/services/auth_service.dart';
+import 'package:gymaipro/core/errors/gym_error_copy.dart';
 import 'package:gymaipro/dashboard/services/dashboard_cache_service.dart';
 import 'package:gymaipro/dashboard/widgets/weight_chart.dart';
-import 'package:gymaipro/auth/services/auth_service.dart';
+import 'package:gymaipro/design_system/components/gym_error_state.dart';
+import 'package:gymaipro/design_system/icons/gym_icons.dart';
+import 'package:gymaipro/design_system/layout/reading_column.dart';
+import 'package:gymaipro/design_system/theme/gym_radius.dart';
+import 'package:gymaipro/design_system/theme/gym_spacing.dart';
+import 'package:gymaipro/design_system/theme/gym_tokens.dart';
+import 'package:gymaipro/design_system/theme/gym_typography.dart';
 import 'package:gymaipro/profile/models/picked_profile_image.dart';
 import 'package:gymaipro/profile/widgets/profile_birth_date_widget.dart';
 import 'package:gymaipro/profile/widgets/profile_form_widgets.dart';
 import 'package:gymaipro/profile/widgets/profile_image_widgets.dart';
+import 'package:gymaipro/profile/widgets/profile_new_widgets.dart';
 import 'package:gymaipro/profile/widgets/profile_weight_controls_widget.dart';
 import 'package:gymaipro/profile/widgets/weight_widgets.dart';
-import 'package:gymaipro/profile/widgets/profile_new_widgets.dart';
-import 'package:gymaipro/services/avatar_refresh_notifier.dart';
-import 'package:gymaipro/services/simple_profile_service.dart';
-import 'package:gymaipro/services/weekly_weight_service.dart';
-import 'package:gymaipro/theme/app_theme.dart';
-import 'package:gymaipro/utils/animation_utils.dart';
-import 'package:gymaipro/utils/safe_set_state.dart';
-import 'package:gymaipro/achievements/services/achievement_service.dart';
 import 'package:gymaipro/ranking/models/ranking_score_breakdown.dart';
 import 'package:gymaipro/ranking/models/user_ranking.dart';
 import 'package:gymaipro/ranking/services/ranking_score_service.dart';
 import 'package:gymaipro/ranking/services/ranking_service.dart';
+import 'package:gymaipro/services/avatar_refresh_notifier.dart';
+import 'package:gymaipro/services/simple_profile_service.dart';
+import 'package:gymaipro/services/weekly_weight_service.dart';
 import 'package:gymaipro/trainer_dashboard/screens/trainer_dashboard_screen.dart';
 import 'package:gymaipro/trainer_ranking/services/trainer_kpi_service.dart';
+import 'package:gymaipro/utils/safe_set_state.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:provider/provider.dart';
@@ -40,8 +45,7 @@ class ProfileScreen extends StatefulWidget {
   State<ProfileScreen> createState() => _ProfileScreenState();
 }
 
-class _ProfileScreenState extends State<ProfileScreen>
-    with TickerProviderStateMixin {
+class _ProfileScreenState extends State<ProfileScreen> {
   final _formKey = GlobalKey<FormState>();
 
   PickedProfileImage? _avatarPicked;
@@ -50,10 +54,6 @@ class _ProfileScreenState extends State<ProfileScreen>
   bool _isEditing = false;
   AvatarUploadStatus _avatarUploadStatus = AvatarUploadStatus.idle;
   String? _avatarUploadError;
-
-  late AnimationController _animationController;
-  late Animation<double> _fadeAnimation;
-  late Animation<Offset> _slideAnimation;
 
   final Map<String, dynamic> _profileData = {};
   final Map<String, dynamic> _originalData = {};
@@ -66,29 +66,34 @@ class _ProfileScreenState extends State<ProfileScreen>
   @override
   void initState() {
     super.initState();
-    _animationController = AnimationController(
-      duration: const Duration(milliseconds: 1000),
-      vsync: this,
-    );
-
-    _fadeAnimation = Tween<double>(begin: 0, end: 1).animate(
-      CurvedAnimation(parent: _animationController, curve: Curves.easeOut),
-    );
-
-    _slideAnimation = Tween<Offset>(begin: Offset(0.w, 0.3.h), end: Offset.zero)
-        .animate(
-          CurvedAnimation(parent: _animationController, curve: Curves.easeOut),
-        );
-
-    _animationController.safeForward();
     _loadProfileData();
   }
 
   @override
   void dispose() {
     _autoSaveDebounce?.cancel();
-    _animationController.dispose();
     super.dispose();
+  }
+
+  void _showSnackBar(String message, {bool isError = false}) {
+    if (!mounted) return;
+    final t = context.tokens;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          message,
+          style: GymTypography.meta.copyWith(
+            color: isError ? t.danger.fg : t.textPrimary,
+          ),
+        ),
+        backgroundColor: isError ? t.danger.bg : t.surfaceElevated,
+        behavior: SnackBarBehavior.floating,
+        shape: RoundedRectangleBorder(
+          borderRadius: GymRadius.radiusSm,
+          side: BorderSide(color: isError ? t.danger.border : t.border),
+        ),
+      ),
+    );
   }
 
   Future<void> _loadProfileData() async {
@@ -97,10 +102,7 @@ class _ProfileScreenState extends State<ProfileScreen>
     });
 
     try {
-      // تست کاربر فعلی
       await SimpleProfileService.testCurrentUser();
-
-      // استفاده از SimpleProfileService
       final profileData = await SimpleProfileService.getCurrentProfile();
 
       if (profileData != null) {
@@ -113,7 +115,6 @@ class _ProfileScreenState extends State<ProfileScreen>
           _originalData.addAll(profileData);
         });
 
-        // بررسی دستاورد تکمیل پروفایل (عکس پروفایل)
         final avatarUrl = profileData['avatar_url'];
         if (avatarUrl != null &&
             avatarUrl is String &&
@@ -124,14 +125,10 @@ class _ProfileScreenState extends State<ProfileScreen>
               context,
               listen: false,
             );
-            // دستاورد profile_complete را unlock کن (targetValue = 100)
             await achievementService.updateProgress('profile_complete', 100);
-          } catch (e) {
-            // بی‌صدا؛ اگر AchievementService در دسترس نبود
-          }
+          } catch (_) {}
         }
 
-        // بارگذاری آخرین وزن ثبت شده
         final userId = profileData['id'];
         if (userId != null) {
           final latestWeight = await WeeklyWeightService.getLatestWeight(
@@ -144,7 +141,6 @@ class _ProfileScreenState extends State<ProfileScreen>
           }
         }
 
-        // بارگذاری رتبه و تفکیک امتیاز برای نقش ورزشکار
         final role = (profileData['role'] ?? 'athlete').toString();
         if (role == 'athlete' && userId != null) {
           final profileId = userId as String;
@@ -152,8 +148,6 @@ class _ProfileScreenState extends State<ProfileScreen>
             final rankingService = RankingService();
             final scoreService = RankingScoreService();
 
-            // فقط ranking و breakdown رو بگیریم - بدون به‌روزرسانی سنگین
-            // به‌روزرسانی امتیاز در background انجام میشه
             final ranking = await rankingService.getUserRanking(profileId);
             final breakdown = await scoreService.getScoreBreakdown(profileId);
             if (mounted) {
@@ -163,11 +157,12 @@ class _ProfileScreenState extends State<ProfileScreen>
                 _trainerKpis = null;
               });
             }
-            // امتیاز ذخیره‌شده را با شمارش اصلاح‌شده هم‌تراز کن (پس‌زمینه)
             unawaited(
               scoreService.updateUserScore(profileId).then((_) async {
                 if (!mounted) return;
-                final refreshed = await rankingService.getUserRanking(profileId);
+                final refreshed = await rankingService.getUserRanking(
+                  profileId,
+                );
                 if (!mounted || refreshed == null) return;
                 SafeSetState.call(this, () {
                   _userRanking = refreshed;
@@ -240,7 +235,6 @@ class _ProfileScreenState extends State<ProfileScreen>
             _avatarUploadError = null;
           });
           AvatarRefreshNotifier.instance.notifyAvatarUpdated();
-          // بعد از نمایش چک‌مارک، عکس از سرور نمایش داده شود و وضعیت به idle برگردد
           await Future<void>.delayed(const Duration(milliseconds: 1800));
           if (!mounted) return;
           SafeSetState.call(this, () {
@@ -251,14 +245,17 @@ class _ProfileScreenState extends State<ProfileScreen>
           SafeSetState.call(this, () {
             _avatarUploadStatus = AvatarUploadStatus.error;
             _avatarUploadError =
-                'ذخیره انجام نشد. اتصال اینترنت را بررسی کنید.';
+                'ذخیره تصویر انجام نشد؛ اتصال اینترنت را بررسی کنید.';
           });
         }
       } catch (e) {
         if (!mounted) return;
         SafeSetState.call(this, () {
           _avatarUploadStatus = AvatarUploadStatus.error;
-          _avatarUploadError = e.toString().replaceFirst('Exception: ', '');
+          _avatarUploadError = GymErrorCopy.from(
+            e,
+            fallback: 'بارگذاری تصویر انجام نشد؛ دوباره تلاش کنید.',
+          );
         });
       }
     });
@@ -288,14 +285,18 @@ class _ProfileScreenState extends State<ProfileScreen>
       } else {
         SafeSetState.call(this, () {
           _avatarUploadStatus = AvatarUploadStatus.error;
-          _avatarUploadError = 'ذخیره انجام نشد. اتصال اینترنت را بررسی کنید.';
+          _avatarUploadError =
+              'ذخیره تصویر انجام نشد؛ اتصال اینترنت را بررسی کنید.';
         });
       }
     } catch (e) {
       if (!mounted) return;
       SafeSetState.call(this, () {
         _avatarUploadStatus = AvatarUploadStatus.error;
-        _avatarUploadError = e.toString().replaceFirst('Exception: ', '');
+        _avatarUploadError = GymErrorCopy.from(
+          e,
+          fallback: 'بارگذاری تصویر انجام نشد؛ دوباره تلاش کنید.',
+        );
       });
     }
   }
@@ -312,25 +313,15 @@ class _ProfileScreenState extends State<ProfileScreen>
         await _saveProfileData(context);
         if (!mounted) return;
         AvatarRefreshNotifier.instance.notifyAvatarUpdated();
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              'تصویر پروفایل حذف شد',
-              style: TextStyle(
-                fontFamily: AppTheme.fontFamily,
-                color: context.textColor,
-              ),
-            ),
-            backgroundColor: context.cardColor,
-          ),
-        );
+        _showSnackBar('تصویر پروفایل حذف شد');
       } catch (e) {
         if (!mounted) return;
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('خطا در حذف تصویر: $e'),
-            backgroundColor: context.cardColor,
+        _showSnackBar(
+          GymErrorCopy.from(
+            e,
+            fallback: 'حذف تصویر پروفایل انجام نشد؛ دوباره تلاش کنید.',
           ),
+          isError: true,
         );
       }
     });
@@ -355,11 +346,12 @@ class _ProfileScreenState extends State<ProfileScreen>
       WeightWidgets.showWeightHistoryDialog(context, weightHistory);
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('خطا در بارگذاری تاریخچه وزن: $e'),
-          backgroundColor: context.cardColor,
+      _showSnackBar(
+        GymErrorCopy.from(
+          e,
+          fallback: 'بارگذاری تاریخچه وزن انجام نشد؛ دوباره تلاش کنید.',
         ),
+        isError: true,
       );
     }
   }
@@ -369,17 +361,9 @@ class _ProfileScreenState extends State<ProfileScreen>
       final weight = WeeklyWeightService.parseWeightInput(weightStr);
       if (weight == null) {
         if (!mounted) return;
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              'وزن واردشده معتبر نیست (مثلاً ۷۵.۵)',
-              style: TextStyle(
-                fontFamily: AppTheme.fontFamily,
-                color: context.textColor,
-              ),
-            ),
-            backgroundColor: context.cardColor,
-          ),
+        _showSnackBar(
+          'وزن واردشده معتبر نیست (مثلاً ۷۵٫۵)',
+          isError: true,
         );
         return;
       }
@@ -403,62 +387,23 @@ class _ProfileScreenState extends State<ProfileScreen>
           _profileData['latest_weight'] = weight;
           _weightChartEpoch++;
         });
-
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              'وزن با موفقیت ثبت شد',
-              style: TextStyle(
-                fontFamily: AppTheme.fontFamily,
-                color: context.textColor,
-              ),
-            ),
-            backgroundColor: context.cardColor,
-          ),
-        );
+        _showSnackBar('وزن با موفقیت ثبت شد');
       } else {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              result.message ?? 'ثبت وزن انجام نشد. دوباره تلاش کنید.',
-              style: TextStyle(
-                fontFamily: AppTheme.fontFamily,
-                color: context.textColor,
-              ),
-            ),
-            backgroundColor: context.cardColor,
-          ),
+        _showSnackBar(
+          result.message ?? 'ثبت وزن انجام نشد؛ دوباره تلاش کنید.',
+          isError: true,
         );
       }
     } on TimeoutException {
       debugPrint('Timeout در _addWeightRecord');
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            'زمان ثبت وزن تمام شد. اتصال را بررسی کنید.',
-            style: TextStyle(
-              fontFamily: AppTheme.fontFamily,
-              color: context.textColor,
-            ),
-          ),
-          backgroundColor: context.cardColor,
-        ),
-      );
+      _showSnackBar(GymErrorCopy.timeoutError, isError: true);
     } catch (e) {
       debugPrint('خطا در _addWeightRecord: $e');
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            'خطا در ثبت وزن',
-            style: TextStyle(
-              fontFamily: AppTheme.fontFamily,
-              color: context.textColor,
-            ),
-          ),
-          backgroundColor: context.cardColor,
-        ),
+      _showSnackBar(
+        GymErrorCopy.from(e, fallback: 'خطا در ثبت وزن؛ دوباره تلاش کنید.'),
+        isError: true,
       );
     }
   }
@@ -497,7 +442,6 @@ class _ProfileScreenState extends State<ProfileScreen>
       }
 
       final cleanData = Map<String, dynamic>.from(_profileData);
-      // Client-only / non-column keys — never send to profiles table.
       cleanData.remove('latest_weight');
       for (final key in [
         'height',
@@ -525,8 +469,7 @@ class _ProfileScreenState extends State<ProfileScreen>
       return avatarSaved;
     } catch (e) {
       if (kDebugMode) {
-        // ignore: avoid_print
-        print('_saveProfileData error: $e');
+        debugPrint('_saveProfileData error: $e');
       }
       rethrow;
     }
@@ -539,7 +482,14 @@ class _ProfileScreenState extends State<ProfileScreen>
     _autoSaveDebounce?.cancel();
     _autoSaveDebounce = Timer(
       const Duration(milliseconds: 800),
-      _saveProfileData,
+      () {
+        unawaited(
+          _saveProfileData().catchError((Object e) {
+            debugPrint('Auto-save error: $e');
+            return false;
+          }),
+        );
+      },
     );
   }
 
@@ -569,7 +519,7 @@ class _ProfileScreenState extends State<ProfileScreen>
     );
   }
 
-  Widget _buildProfileForm() {
+  Widget _buildProfileForm(GymTokens t) {
     final userId = (_profileData['id'] ?? '').toString();
     return Form(
       key: _formKey,
@@ -577,7 +527,7 @@ class _ProfileScreenState extends State<ProfileScreen>
         children: [
           if (userId.isNotEmpty) ...[
             Padding(
-              padding: EdgeInsets.symmetric(horizontal: 16.w),
+              padding: const EdgeInsets.symmetric(horizontal: GymSpacing.lg),
               child: WeightChart(
                 key: ValueKey<String>('edit_chart_$_weightChartEpoch'),
                 userId: userId,
@@ -587,7 +537,7 @@ class _ProfileScreenState extends State<ProfileScreen>
                 minPointsExclusive: 0,
               ),
             ),
-            SizedBox(height: 8.h),
+            const SizedBox(height: GymSpacing.md),
           ],
           ProfileFormWidgets.buildFormSection('اطلاعات شخصی', [
             ProfileFormWidgets.buildTextField(
@@ -629,8 +579,7 @@ class _ProfileScreenState extends State<ProfileScreen>
               (value) => _onFieldChanged('bio', value),
             ),
           ]),
-
-          ProfileFormWidgets.buildFormSection('اطلاعات فیزیکی', [
+          ProfileFormWidgets.buildFormSection('اطلاعات فیزیکی و اندازه‌گیری', [
             ProfileWeightControlsWidget(
               onAddWeightPressed: _showWeightGuidanceDialog,
               onWeightHistoryPressed: _showWeightHistoryDialog,
@@ -696,12 +645,13 @@ class _ProfileScreenState extends State<ProfileScreen>
               ),
             ),
           ]),
-          SizedBox(height: 20.h),
+          const SizedBox(height: GymSpacing.lg),
           Padding(
-            padding: EdgeInsets.symmetric(horizontal: 16.w),
+            padding: const EdgeInsets.symmetric(horizontal: GymSpacing.lg),
             child: SizedBox(
               width: double.infinity,
-              child: ElevatedButton(
+              height: 50,
+              child: FilledButton(
                 onPressed: () async {
                   _autoSaveDebounce?.cancel();
                   try {
@@ -710,94 +660,54 @@ class _ProfileScreenState extends State<ProfileScreen>
                     setState(() => _isEditing = false);
                   } catch (e) {
                     if (!mounted) return;
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(
-                        content: Text(
-                          'خطا در ذخیره: $e',
-                          style: TextStyle(fontFamily: AppTheme.fontFamily),
-                        ),
-                        backgroundColor: context.cardColor,
+                    _showSnackBar(
+                      GymErrorCopy.from(
+                        e,
+                        fallback: 'ذخیره اطلاعات انجام نشد؛ دوباره تلاش کنید.',
                       ),
+                      isError: true,
                     );
                   }
                 },
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: AppTheme.goldColor,
-                  foregroundColor: AppTheme.onGoldColor,
-                  padding: EdgeInsets.symmetric(vertical: 14.h),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12.r),
+                style: FilledButton.styleFrom(
+                  backgroundColor: t.accent,
+                  foregroundColor: t.onAccent,
+                  elevation: 0,
+                  shape: const RoundedRectangleBorder(
+                    borderRadius: GymRadius.radiusSm,
                   ),
                 ),
                 child: Text(
                   'ذخیره و بازگشت',
-                  style: TextStyle(
-                    fontFamily: AppTheme.fontFamily,
-                    fontSize: 15.sp,
-                    fontWeight: FontWeight.w700,
-                    color: AppTheme.onGoldColor,
-                  ),
+                  style: GymTypography.control.copyWith(color: t.onAccent),
                 ),
               ),
             ),
           ),
-          SizedBox(height: 28.h),
+          const SizedBox(height: GymSpacing.xxxl),
         ],
       ),
     );
   }
 
-  Widget _buildLoadingView() {
-    return const Center(
-      child: CircularProgressIndicator(color: AppTheme.goldColor),
+  Widget _buildLoadingView(GymTokens t) {
+    return Center(
+      child: CircularProgressIndicator(color: t.accent),
     );
   }
 
   Widget _buildLoadErrorView() {
     return Center(
       child: Padding(
-        padding: EdgeInsets.symmetric(horizontal: 28.w),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(
-              LucideIcons.wifiOff,
-              size: 40.sp,
-              color: AppTheme.goldColor.withValues(alpha: 0.8),
-            ),
-            SizedBox(height: 16.h),
-            Text(
-              'پروفایل بارگذاری نشد',
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                fontFamily: AppTheme.fontFamily,
-                fontSize: 16.sp,
-                fontWeight: FontWeight.w700,
-                color: context.textColor,
-              ),
-            ),
-            SizedBox(height: 8.h),
-            Text(
-              'اتصال را بررسی کنید و دوباره تلاش کنید.',
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                fontFamily: AppTheme.fontFamily,
-                fontSize: 13.sp,
-                color: context.textSecondary,
-              ),
-            ),
-            SizedBox(height: 20.h),
-            FilledButton(
-              onPressed: () {
-                unawaited(_loadProfileData());
-              },
-              style: FilledButton.styleFrom(
-                backgroundColor: AppTheme.goldColor,
-                foregroundColor: AppTheme.onGoldColor,
-              ),
-              child: const Text('تلاش دوباره'),
-            ),
-          ],
+        padding: const EdgeInsets.all(GymSpacing.xxl),
+        child: ReadingColumn(
+          maxWidth: 440,
+          alignment: AlignmentDirectional.center,
+          child: GymErrorState(
+            title: 'پروفایل بارگذاری نشد',
+            message: 'اتصال اینترنت را بررسی کنید و دوباره تلاش کنید.',
+            onRetry: () => unawaited(_loadProfileData()),
+          ),
         ),
       ),
     );
@@ -805,193 +715,173 @@ class _ProfileScreenState extends State<ProfileScreen>
 
   @override
   Widget build(BuildContext context) {
+    final t = context.tokens;
     final role = (_profileData['role'] ?? 'athlete').toString();
     final canGoBack = Navigator.of(context).canPop();
-    return DecoratedBox(
-      decoration: context.pageDecoration,
-      child: Scaffold(
-        backgroundColor: Colors.transparent,
-        body: _isLoading && _profileData.isEmpty
-            ? _buildLoadingView()
-            : _loadFailed && _profileData.isEmpty
-            ? _buildLoadErrorView()
-            : Stack(
-                children: [
-                  SingleChildScrollView(
-                    child: FadeTransition(
-                      opacity: _fadeAnimation,
-                      child: SlideTransition(
-                        position: _slideAnimation,
-                        child: Column(
-                          children: [
-                            if (!_isEditing) ...[
-                              ModernProfileHeader(
-                                profileData: _profileData,
-                                avatarPreviewBytes: _avatarPicked?.bytes,
-                                avatarUploading:
-                                    _avatarUploadStatus ==
-                                    AvatarUploadStatus.uploading,
-                                avatarSuccess:
-                                    _avatarUploadStatus ==
-                                    AvatarUploadStatus.success,
-                                avatarError: _avatarUploadError,
-                                onImageTap:
-                                    (_avatarUploadStatus ==
-                                            AvatarUploadStatus.uploading ||
-                                        _avatarUploadStatus ==
-                                            AvatarUploadStatus.success)
-                                    ? () {}
-                                    : _pickImage,
-                                onRetryAvatar: _retryAvatarUpload,
-                                onEditTap: () =>
-                                    setState(() => _isEditing = true),
-                                onSettingsTap: () =>
-                                    Navigator.pushNamed(context, '/settings'),
-                                ranking: _userRanking,
-                              ),
-                              // فقط برای ورزشکاران (athletes) نمایش داده می‌شود
-                              if (role == 'athlete')
-                                ModernProfileActions(
-                                  onFriendsTap: () => Navigator.pushNamed(
-                                    context,
-                                    '/my-club',
-                                    arguments: {'initialTab': 2},
-                                  ),
-                                  onMessagesTap: () => Navigator.pushNamed(
-                                    context,
-                                    '/conversations',
-                                  ),
-                                  onRequestsTap: () => Navigator.pushNamed(
-                                    context,
-                                    '/my-club',
-                                    arguments: {'initialTab': 2},
-                                  ),
-                                ),
-                              // داشبورد مربی (بدون لیگ) - شبیه ModernGamificationStats
-                              if (role == 'trainer') ...[
-                                SizedBox(height: 20.h),
-                                ModernTrainerKpiDashboard(
-                                  profileData: _profileData,
-                                  kpis: _trainerKpis,
-                                  onOpenTrainerRanking: () =>
-                                      Navigator.pushNamed(
-                                    context,
-                                    '/trainer-ranking',
-                                  ),
-                                  onOpenTrainerDashboard: () => Navigator.push(
-                                    context,
-                                    MaterialPageRoute<void>(
-                                      builder: (_) =>
-                                          const TrainerDashboardScreen(),
-                                    ),
-                                  ),
-                                ),
-                              ],
 
-                              // فقط برای ورزشکاران (athletes) نمایش داده می‌شود
-                              if (role == 'athlete')
-                                ModernGamificationStats(
-                                  ranking: _userRanking,
-                                  breakdown: _scoreBreakdown,
-                                  onViewLeaderboard: () =>
-                                      Navigator.pushNamed(context, '/ranking'),
-                                ),
-                              ModernPhysicalStats(profileData: _profileData),
-                              if ((_profileData['id'] ?? '')
-                                  .toString()
-                                  .isNotEmpty) ...[
-                                SizedBox(height: 16.h),
-                                Padding(
-                                  padding: EdgeInsets.symmetric(
-                                    horizontal: 16.w,
-                                  ),
-                                  child: WeightChart(
-                                    key: ValueKey<int>(_weightChartEpoch),
-                                    userId: _profileData['id'].toString(),
-                                    currentWeight:
-                                        (_profileData['latest_weight'] as num?)
-                                            ?.toDouble() ??
-                                        double.tryParse(
-                                          (_profileData['weight'] ?? '')
-                                              .toString(),
-                                        ),
-                                    minPointsExclusive: 3,
-                                  ),
-                                ),
-                              ],
-                              SizedBox(height: 80.h), // Bottom padding
-                            ],
-                            if (_isEditing) ...[
-                              SizedBox(height: 48.h),
-                              Padding(
-                                padding: EdgeInsets.symmetric(horizontal: 16.w),
-                                child: Row(
-                                  children: [
-                                    Text(
-                                      'ویرایش پروفایل',
-                                      style: TextStyle(
-                                        fontFamily: AppTheme.fontFamily,
-                                        fontSize: 18.sp,
-                                        fontWeight: FontWeight.w700,
-                                        color: context.textColor,
-                                      ),
-                                    ),
-                                    const Spacer(),
-                                    IconButton(
-                                      onPressed: () async {
-                                        _autoSaveDebounce?.cancel();
-                                        try {
-                                          await _saveProfileData(context);
-                                        } catch (_) {}
-                                        if (!mounted) return;
-                                        setState(() => _isEditing = false);
-                                      },
-                                      icon: Icon(
-                                        LucideIcons.x,
-                                        color: context.textColor,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                              SizedBox(height: 12.h),
-                              _buildProfileForm(),
-                            ],
-                          ],
+    return Scaffold(
+      backgroundColor: t.bg,
+      body: _isLoading && _profileData.isEmpty
+          ? _buildLoadingView(t)
+          : _loadFailed && _profileData.isEmpty
+          ? _buildLoadErrorView()
+          : SingleChildScrollView(
+              child: Column(
+                children: [
+                  if (!_isEditing) ...[
+                    ModernProfileHeader(
+                      profileData: _profileData,
+                      avatarPreviewBytes: _avatarPicked?.bytes,
+                      avatarUploading:
+                          _avatarUploadStatus == AvatarUploadStatus.uploading,
+                      avatarSuccess:
+                          _avatarUploadStatus == AvatarUploadStatus.success,
+                      avatarError: _avatarUploadError,
+                      onBackTap: canGoBack
+                          ? () => Navigator.of(context).maybePop()
+                          : null,
+                      onImageTap:
+                          (_avatarUploadStatus ==
+                                  AvatarUploadStatus.uploading ||
+                              _avatarUploadStatus == AvatarUploadStatus.success)
+                          ? () {}
+                          : _pickImage,
+                      onRetryAvatar: _retryAvatarUpload,
+                      onEditTap: () => setState(() => _isEditing = true),
+                      onSettingsTap: () =>
+                          Navigator.pushNamed(context, '/settings'),
+                      ranking: _userRanking,
+                    ),
+                    if (role == 'athlete')
+                      ModernProfileActions(
+                        onFriendsTap: () => Navigator.pushNamed(
+                          context,
+                          '/my-club',
+                          arguments: {'initialTab': 2},
+                        ),
+                        onMessagesTap: () =>
+                            Navigator.pushNamed(context, '/conversations'),
+                        onRequestsTap: () => Navigator.pushNamed(
+                          context,
+                          '/my-club',
+                          arguments: {'initialTab': 2},
                         ),
                       ),
-                    ),
-                  ),
-                  if (canGoBack)
-                    SafeArea(
-                      child: Align(
-                        alignment: AlignmentDirectional.topStart,
-                        child: Padding(
-                          padding: EdgeInsetsDirectional.only(
-                            start: 4.w,
-                            top: 4.h,
-                          ),
-                          child: Material(
-                            color: Colors.black.withValues(alpha: 0.35),
-                            shape: const CircleBorder(),
-                            clipBehavior: Clip.antiAlias,
-                            child: IconButton(
-                              tooltip: 'بازگشت',
-                              onPressed: () =>
-                                  Navigator.of(context).maybePop(),
-                              icon: Icon(
-                                LucideIcons.arrowRight,
-                                color: Colors.white,
-                                size: 22.sp,
-                              ),
+                    if (role == 'trainer') ...[
+                      const SizedBox(height: GymSpacing.lg),
+                      Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: GymSpacing.lg,
+                        ),
+                        child: ModernTrainerKpiDashboard(
+                          profileData: _profileData,
+                          kpis: _trainerKpis,
+                          onOpenTrainerRanking: () =>
+                              Navigator.pushNamed(context, '/trainer-ranking'),
+                          onOpenTrainerDashboard: () => Navigator.push(
+                            context,
+                            MaterialPageRoute<void>(
+                              builder: (_) => const TrainerDashboardScreen(),
                             ),
                           ),
                         ),
                       ),
+                    ],
+                    if (role == 'athlete')
+                      ModernGamificationStats(
+                        ranking: _userRanking,
+                        breakdown: _scoreBreakdown,
+                        onViewLeaderboard: () =>
+                            Navigator.pushNamed(context, '/ranking'),
+                      ),
+                    ModernPhysicalStats(profileData: _profileData),
+                    if ((_profileData['id'] ?? '').toString().isNotEmpty) ...[
+                      const SizedBox(height: GymSpacing.md),
+                      Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: GymSpacing.lg,
+                        ),
+                        child: WeightChart(
+                          key: ValueKey<int>(_weightChartEpoch),
+                          userId: _profileData['id'].toString(),
+                          currentWeight:
+                              (_profileData['latest_weight'] as num?)
+                                  ?.toDouble() ??
+                              double.tryParse(
+                                (_profileData['weight'] ?? '').toString(),
+                              ),
+                          minPointsExclusive: 3,
+                        ),
+                      ),
+                    ],
+                    const SizedBox(height: 80),
+                  ],
+                  if (_isEditing) ...[
+                    SafeArea(
+                      bottom: false,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: GymSpacing.sm,
+                          vertical: GymSpacing.sm,
+                        ),
+                        decoration: BoxDecoration(
+                          color: t.surface,
+                          border: Border(
+                            bottom: BorderSide(color: t.borderSubtle),
+                          ),
+                        ),
+                        child: Row(
+                          children: [
+                            IconButton(
+                              tooltip: 'بازگشت',
+                              onPressed: () async {
+                                _autoSaveDebounce?.cancel();
+                                try {
+                                  await _saveProfileData(context);
+                                } catch (_) {}
+                                if (!mounted) return;
+                                setState(() => _isEditing = false);
+                              },
+                              icon: Icon(
+                                GymIcons.back,
+                                color: t.textPrimary,
+                                size: 22,
+                              ),
+                            ),
+                            const SizedBox(width: GymSpacing.xs),
+                            Text(
+                              'ویرایش پروفایل',
+                              style: GymTypography.heading.copyWith(
+                                color: t.textPrimary,
+                              ),
+                            ),
+                            const Spacer(),
+                            IconButton(
+                              tooltip: 'بستن',
+                              onPressed: () async {
+                                _autoSaveDebounce?.cancel();
+                                try {
+                                  await _saveProfileData(context);
+                                } catch (_) {}
+                                if (!mounted) return;
+                                setState(() => _isEditing = false);
+                              },
+                              icon: Icon(
+                                LucideIcons.x,
+                                color: t.textSecondary,
+                                size: 20,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
                     ),
+                    const SizedBox(height: GymSpacing.md),
+                    _buildProfileForm(t),
+                  ],
                 ],
               ),
-      ),
+            ),
     );
   }
 }

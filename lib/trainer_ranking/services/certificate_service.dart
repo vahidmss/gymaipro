@@ -68,6 +68,8 @@ class CertificateService {
     required String title,
     required CertificateType type,
     required String imageUrl,
+    String? issuingOrganization,
+    DateTime? issueDate,
   }) async {
     try {
       final user = _client.auth.currentUser;
@@ -82,6 +84,10 @@ class CertificateService {
             'certificate_url': imageUrl,
             'status': CertificateStatus.pending.name,
             'description': '',
+            if (issuingOrganization != null &&
+                issuingOrganization.trim().isNotEmpty)
+              'issuing_organization': issuingOrganization.trim(),
+            if (issueDate != null) 'issue_date': issueDate.toIso8601String(),
             'created_at': DateTime.now().toIso8601String(),
             'updated_at': DateTime.now().toIso8601String(),
           })

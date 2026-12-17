@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:gymaipro/design_system/theme/gym_spacing.dart';
-import 'package:gymaipro/design_system/theme/gym_theme_context.dart';
+import 'package:gymaipro/design_system/theme/gym_tokens.dart';
 import 'package:gymaipro/design_system/theme/gym_typography.dart';
 
-/// Section header with optional action.
+/// Section header with optional subtitle and action button.
 class GymSectionHeader extends StatelessWidget {
-  const GymSectionHeader({
+  const new({
     required this.title,
     this.subtitle,
     this.actionLabel,
@@ -20,6 +20,8 @@ class GymSectionHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final t = context.tokens;
+
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: GymSpacing.sm),
       child: Row(
@@ -30,17 +32,13 @@ class GymSectionHeader extends StatelessWidget {
               children: <Widget>[
                 Text(
                   title,
-                  style: GymTypography.title.copyWith(
-                    color: context.gymTextPrimary,
-                  ),
+                  style: GymTypography.heading.copyWith(color: t.textPrimary),
                 ),
                 if (subtitle != null) ...<Widget>[
                   const SizedBox(height: GymSpacing.xs),
                   Text(
                     subtitle!,
-                    style: GymTypography.caption.copyWith(
-                      color: context.gymTextTertiary,
-                    ),
+                    style: GymTypography.meta.copyWith(color: t.textSecondary),
                   ),
                 ],
               ],
@@ -49,11 +47,17 @@ class GymSectionHeader extends StatelessWidget {
           if (actionLabel != null)
             TextButton(
               onPressed: onActionTap,
+              style: TextButton.styleFrom(
+                foregroundColor: t.inkAccent,
+                minimumSize: const Size(0, 44),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: GymSpacing.md,
+                  vertical: GymSpacing.sm,
+                ),
+              ),
               child: Text(
                 actionLabel!,
-                style: GymTypography.caption.copyWith(
-                  color: context.gymPrimary,
-                ),
+                style: GymTypography.metaStrong.copyWith(color: t.inkAccent),
               ),
             ),
         ],

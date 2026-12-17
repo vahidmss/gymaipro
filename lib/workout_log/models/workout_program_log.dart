@@ -1,4 +1,4 @@
-﻿import 'package:uuid/uuid.dart';
+import 'package:uuid/uuid.dart';
 
 class WorkoutDailyLog {
   WorkoutDailyLog({
@@ -285,7 +285,14 @@ class SupersetItemLog {
 }
 
 class ExerciseSetLog {
-  ExerciseSetLog({this.reps, this.seconds, this.weight, this.rpe, this.notes});
+  ExerciseSetLog({
+    this.reps,
+    this.seconds,
+    this.weight,
+    this.rpe,
+    this.notes,
+    this.setType,
+  });
 
   factory ExerciseSetLog.fromJson(Map<String, dynamic> json) {
     return ExerciseSetLog(
@@ -304,6 +311,7 @@ class ExerciseSetLog {
           ? json['rpe'] as int?
           : int.tryParse(json['rpe']?.toString() ?? ''),
       notes: json['notes'] as String?,
+      setType: (json['set_type'] ?? json['setType']) as String?,
     );
   }
   int? reps;
@@ -311,6 +319,8 @@ class ExerciseSetLog {
   double? weight;
   int? rpe;
   String? notes;
+  /// نوع ست: normal | warmup | drop | failure
+  String? setType;
 
   Map<String, dynamic> toJson() {
     final Map<String, dynamic> data = {};
@@ -320,6 +330,9 @@ class ExerciseSetLog {
     if (weight != null) data['weight'] = weight;
     if (rpe != null) data['rpe'] = rpe;
     if (notes != null && notes!.isNotEmpty) data['notes'] = notes;
+    if (setType != null && setType!.isNotEmpty && setType != 'normal') {
+      data['set_type'] = setType;
+    }
 
     return data;
   }

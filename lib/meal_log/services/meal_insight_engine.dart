@@ -151,7 +151,7 @@ class MealInsightEngine {
       final word = targets.hasActiveGoal ? 'هدف' : 'نیاز روزانه';
       return MealInsightResult(
         message:
-            'امروز یکم بیشتر از $word رفتی — اشکال نداره، فردا سبک‌تر جبران کن',
+            'امروز کمی بیشتر از $word دریافت کرده‌اید؛ می‌توانید وعده بعدی یا فردا را سبک‌تر تنظیم کنید.',
         tone: MealInsightTone.warning,
         barGuidance: barGuidance,
         streakDays: streak,
@@ -170,7 +170,7 @@ class MealInsightEngine {
       );
       return MealInsightResult(
         message:
-            'پروتئین امروزت ${proteinGap.round()} گرم کمتره — برای $targetMeal یه گزینه پروتئینی بزن.',
+            'پروتئین امروز شما ${proteinGap.round()} گرم کمتر از هدف است؛ برای $targetMeal یک گزینه پروتئینی اضافه کنید.',
         tone: MealInsightTone.info,
         barGuidance: barGuidance,
         streakDays: streak,
@@ -179,11 +179,11 @@ class MealInsightEngine {
       );
     }
 
-    // وعده بعدی هنوز ثبت نشده — کارت فقط پیشنهاد؛ وضعیت در bar
+    // وعده بعدی هنوز ثبت نشده: کارت فقط پیشنهاد، وضعیت در bar
     if (!nextMealLogged && now.hour >= 7 && now.hour <= 22) {
       return MealInsightResult(
         message: proteinGap > 20
-            ? 'پروتئین ${proteinGap.round()}گ کمه — برای $nextMeal گزینه پروتئینی بزن.'
+            ? 'پروتئین ${proteinGap.round()} گرم کمتر از هدف است؛ برای $nextMeal گزینه پروتئینی انتخاب کنید.'
             : '',
         tone: MealInsightTone.tip,
         barGuidance: barGuidance,
@@ -205,19 +205,19 @@ class MealInsightEngine {
         proteinGap <= 15) {
       return MealInsightResult(
         message: streak > 1
-            ? '✨ $streak روز متوالی و امروز هم تقریباً کاملی — عالیه!'
-            : '✨ نزدیک نیاز روزانه‌ات هستی — همین‌طور ادامه بده!',
+            ? '$streak روز متوالی ثبت منظم داشته‌اید و امروز هم در محدوده هدف هستید.'
+            : 'نزدیک نیاز روزانه خود هستید؛ همین روند را ادامه دهید.',
         tone: MealInsightTone.success,
         barGuidance: barGuidance,
         streakDays: streak,
       );
     }
 
-    // پروتئین خوب، هنوز کالری جا داره
+    // پروتئین خوب، هنوز کالری جا دارد
     if (proteinGap <= 10 && calorieGap > targets.calorieTarget * 0.2) {
       return MealInsightResult(
         message:
-            'پروتئین خوبه ✓ — ${calorieGap.round()} کالری دیگه میتونی بخوری.',
+            'پروتئین در محدوده مناسب است و ${calorieGap.round()} کالری باقی‌مانده دارید.',
         tone: MealInsightTone.success,
         barGuidance: barGuidance,
         streakDays: streak,
@@ -226,8 +226,8 @@ class MealInsightEngine {
 
     return MealInsightResult(
       message: streak > 2
-          ? '🔥 $streak روز پشت سر هم — عادت داری شکل می‌گیره!'
-          : 'هر وعده‌ای که ثبت می‌کنی یه قدم جلوتره — ادامه بده!',
+          ? '$streak روز متوالی ثبت تغذیه داشته‌اید؛ عادت پایدار در حال شکل‌گیری است.'
+          : 'هر وعده‌ای که ثبت می‌کنید یک قدم به هدفتان نزدیک‌تر می‌شوید.',
       tone: MealInsightTone.info,
       barGuidance: barGuidance,
       streakDays: streak,
@@ -375,7 +375,7 @@ class MealInsightEngine {
       final proteinGoal = targets.proteinTarget.round();
       return MealCalorieBarGuidance(
         message:
-            '$ceilingWord $ref کالری · پروتئین حدود $proteinGoalگ — با $nextMeal شروع کن.',
+            '$ceilingWord $ref کالری · پروتئین حدود $proteinGoal گرم · با $nextMeal شروع کنید.',
         tone: MealInsightTone.tip,
       );
     }
@@ -383,7 +383,7 @@ class MealInsightEngine {
     if (calorieGap < 0) {
       final over = (-calorieGap).round();
       return MealCalorieBarGuidance(
-        message: '+$over کالری از $ceilingWord رد شدی — وعده بعدی رو سبک بگیر.',
+        message: '+$over کالری بیش از $ceilingWord؛ وعده بعدی را سبک‌تر تنظیم کنید.',
         tone: MealInsightTone.warning,
       );
     }
@@ -392,7 +392,7 @@ class MealInsightEngine {
       final targetMeal = !nextMealLogged ? nextMeal : 'وعده بعدی';
       return MealCalorieBarGuidance(
         message:
-            'پروتئین ${proteinGap.round()} گرم کمه — $targetMeal پروتئینی بزن.',
+            'پروتئین ${proteinGap.round()} گرم کمتر از هدف؛ برای $targetMeal گزینه پروتئینی اضافه کنید.',
         tone: MealInsightTone.info,
       );
     }
@@ -403,7 +403,7 @@ class MealInsightEngine {
 
     if (progress >= 0.85 && calorieGap > 0) {
       return MealCalorieBarGuidance(
-        message: 'از بودجه فقط ${calorieGap.round()} کالری مونده.',
+        message: 'از بودجه روزانه فقط ${calorieGap.round()} کالری باقی مانده است.',
         tone: MealInsightTone.info,
       );
     }
@@ -411,7 +411,7 @@ class MealInsightEngine {
     if (progress >= 0.5 && calorieGap > 0) {
       return MealCalorieBarGuidance(
         message:
-            '${calorieGap.round()} کالری جا داری | ${consumedProtein.round()} گرم پروتئین تا الان',
+            '${calorieGap.round()} کالری باقی‌مانده · ${consumedProtein.round()} گرم پروتئین ثبت‌شده',
         tone: MealInsightTone.info,
       );
     }
@@ -421,20 +421,20 @@ class MealInsightEngine {
         referenceTime.hour <= 22) {
       return MealCalorieBarGuidance(
         message:
-            '$nextMeal هنوز ثبت نشده — ${calorieGap.round()} کالری جا داری.',
+            '$nextMeal هنوز ثبت نشده است · ${calorieGap.round()} کالری باقی‌مانده.',
         tone: MealInsightTone.tip,
       );
     }
 
     if (calorieGap > targets.calorieTarget * 0.35) {
       return MealCalorieBarGuidance(
-        message: '${calorieGap.round()} کالری از $ceilingWord جا داری.',
+        message: '${calorieGap.round()} کالری از $ceilingWord باقی مانده است.',
         tone: MealInsightTone.info,
       );
     }
 
     return MealCalorieBarGuidance(
-      message: '${calorieGap.round()} کالری از $ceilingWord جا داری.',
+      message: '${calorieGap.round()} کالری از $ceilingWord باقی مانده است.',
       tone: MealInsightTone.info,
     );
   }
@@ -454,13 +454,13 @@ class MealInsightEngine {
     if (loggedFoodCount == 0) {
       if (isFuture) {
         return MealCalorieBarGuidance(
-          message: 'برای $dayLabel هنوز چیزی ثبت نشده.',
+          message: 'برای $dayLabel هنوز موردی ثبت نشده است.',
           tone: MealInsightTone.tip,
         );
       }
       return MealCalorieBarGuidance(
         message:
-            '$dayLabel ثبت نشده — اگه چیزی خورده بودی می‌تونی الان اضافه کنی.',
+            '$dayLabel ثبت نشده است؛ در صورت نیاز می‌توانید وعده‌ها را اضافه کنید.',
         tone: MealInsightTone.info,
       );
     }

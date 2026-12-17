@@ -9,12 +9,12 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 class Client360OverviewTab extends StatelessWidget {
   const Client360OverviewTab({
     required this.overview,
-    required this.onAddNote,
     super.key,
+    this.onAddNote,
   });
 
   final Client360Overview overview;
-  final VoidCallback onAddNote;
+  final VoidCallback? onAddNote;
 
   @override
   Widget build(BuildContext context) {
@@ -187,21 +187,11 @@ class Client360OverviewTab extends StatelessWidget {
                 )
               else
                 SizedBox(
-                  height: 150,
+                  height: 172,
                   child: _WeightTrendChart(points: overview.weightHistory),
                 ),
             ],
           ),
-        ),
-        const SizedBox(height: 16),
-
-        // Quick Add Note CTA
-        TrainerQuickActionTile(
-          title: 'افزودن یادداشت مربیگری',
-          subtitle: 'ثبت محدودیت حرکتی، آسیب، هدف یا نکته پیگیری برای این شاگرد',
-          icon: LucideIcons.stickyNote,
-          tone: TrainerTone.brand,
-          onTap: onAddNote,
         ),
       ],
     );
@@ -215,15 +205,39 @@ class _WeightTrendChart extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (points.isEmpty) return const SizedBox.shrink();
     final p = TrainerConsolePalette.of(context);
     final weights = points.map((e) => e.weight).toList();
     final minW = weights.reduce((a, b) => a < b ? a : b) - 1.5;
     final maxW = weights.reduce((a, b) => a > b ? a : b) + 1.5;
+    final lastIdx = points.length - 1;
+    final midIdx = points.length ~/ 2;
 
     return LineChart(
       LineChartData(
         minY: minW,
         maxY: maxW,
+        lineTouchData: LineTouchData(
+          touchTooltipData: LineTouchTooltipData(
+            getTooltipColor: (_) => p.surfaceElevated,
+            getTooltipItems: (touchedSpots) {
+              return touchedSpots.map((spot) {
+                final idx = spot.x.round().clamp(0, lastIdx);
+                final pt = points[idx];
+                final date = TrainerConsoleFormat.jalaliDate(pt.recordedAt);
+                return LineTooltipItem(
+                  '${TrainerConsoleFormat.toPersianDigits(pt.weight.toStringAsFixed(1))} ک‌گ\n$date',
+                  TextStyle(
+                    fontFamily: AppTheme.fontFamily,
+                    fontSize: 11,
+                    fontWeight: FontWeight.w700,
+                    color: p.textPrimary,
+                  ),
+                );
+              }).toList();
+            },
+          ),
+        ),
         gridData: FlGridData(
           drawVerticalLine: false,
           getDrawingHorizontalLine: (_) =>
@@ -233,7 +247,30 @@ class _WeightTrendChart extends StatelessWidget {
         titlesData: FlTitlesData(
           topTitles: const AxisTitles(),
           rightTitles: const AxisTitles(),
-          bottomTitles: const AxisTitles(),
+          bottomTitles: AxisTitles(
+            sideTitles: SideTitles(
+              showTitles: true,
+              reservedSize: 22,
+              interval: 1,
+              getTitlesWidget: (val, _) {
+                final idx = val.round();
+                if (idx < 0 || idx > lastIdx) return const SizedBox.shrink();
+                final show = idx == 0 || idx == lastIdx || (lastIdx >= 3 && idx == midIdx);
+                if (!show) return const SizedBox.shrink();
+                return Padding(
+                  padding: const EdgeInsets.only(top: 4),
+                  child: Text(
+                    TrainerConsoleFormat.jalaliDate(points[idx].recordedAt),
+                    style: TextStyle(
+                      fontFamily: AppTheme.fontFamily,
+                      fontSize: 9.5,
+                      color: p.textTertiary,
+                    ),
+                  ),
+                );
+              },
+            ),
+          ),
           leftTitles: AxisTitles(
             sideTitles: SideTitles(
               showTitles: true,
@@ -280,11 +317,13 @@ class Client360ProgramsTab extends StatelessWidget {
     required this.onAddCheckIn,
     required this.onReviewCheckIn,
     super.key,
+    this.onAssignTemplate,
   });
 
   final Client360Overview overview;
   final VoidCallback onCreateWorkout;
   final VoidCallback onCreateMeal;
+  final VoidCallback? onAssignTemplate;
   final ValueChanged<String> onEditWorkout;
   final ValueChanged<String> onEditMeal;
   final VoidCallback onAddCheckIn;
@@ -296,6 +335,16 @@ class Client360ProgramsTab extends StatelessWidget {
     return ListView(
       padding: const EdgeInsets.fromLTRB(14, 14, 14, 28),
       children: [
+        if (onAssignTemplate != null) ...[
+          TrainerQuickActionTile(
+            title: 'تخصیص یک‌کلیکی از بانک قالب‌ها',
+            subtitle: 'ارسال فوری برنامه تمرینی یا غذایی از قالب‌های آماده شما',
+            icon: LucideIcons.copyCheck,
+            tone: TrainerTone.violet,
+            onTap: onAssignTemplate!,
+          ),
+          const SizedBox(height: 16),
+        ],
         TrainerSectionHeader(
           title: 'برنامه‌های تمرینی',
           icon: LucideIcons.dumbbell,
@@ -540,8 +589,44 @@ class Client360ProgramsTab extends StatelessWidget {
                           tone: TrainerTone.info,
                           compact: true,
                         ),
+                      if (ci.photos.isNotEmpty)
+                        TrainerStatusPill(
+                          label:
+                              '${TrainerConsoleFormat.count(ci.photos.length)} تصویر',
+                          icon: LucideIcons.image,
+                          tone: TrainerTone.violet,
+                          compact: true,
+                        ),
                     ],
                   ),
+                  if (ci.photos.isNotEmpty) ...[
+                    const SizedBox(height: 8),
+                    SizedBox(
+                      height: 54,
+                      child: ListView.separated(
+                        scrollDirection: Axis.horizontal,
+                        itemCount: ci.photos.length,
+                        separatorBuilder: (_, __) => const SizedBox(width: 6),
+                        itemBuilder: (_, idx) => ClipRRect(
+                          borderRadius: BorderRadius.circular(8),
+                          child: Container(
+                            width: 54,
+                            height: 54,
+                            color: p.surfaceElevated,
+                            child: Image.network(
+                              ci.photos[idx],
+                              fit: BoxFit.cover,
+                              errorBuilder: (_, __, ___) => Icon(
+                                LucideIcons.imageOff,
+                                size: 16,
+                                color: p.textTertiary,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
                   if (ci.notes != null && ci.notes!.isNotEmpty) ...[
                     const SizedBox(height: 6),
                     Text(
@@ -583,10 +668,12 @@ class Client360NotesAndConfidentialTab extends StatelessWidget {
     required this.onTogglePin,
     required this.onDeleteNote,
     super.key,
+    this.onEditNote,
   });
 
   final Client360Overview overview;
   final VoidCallback onAddNote;
+  final ValueChanged<TrainerClientNoteModel>? onEditNote;
   final ValueChanged<TrainerClientNoteModel> onTogglePin;
   final ValueChanged<TrainerClientNoteModel> onDeleteNote;
 
@@ -676,6 +763,17 @@ class Client360NotesAndConfidentialTab extends StatelessWidget {
                         ),
                       ),
                       const Spacer(),
+                      if (onEditNote != null)
+                        IconButton(
+                          tooltip: 'ویرایش یادداشت',
+                          onPressed: () => onEditNote!(note),
+                          visualDensity: VisualDensity.compact,
+                          icon: Icon(
+                            LucideIcons.pencil,
+                            size: 15,
+                            color: p.textSecondary,
+                          ),
+                        ),
                       IconButton(
                         tooltip: note.isPinned ? 'برداشتن سنجاق' : 'سنجاق کردن',
                         onPressed: () => onTogglePin(note),
@@ -810,9 +908,14 @@ class Client360NotesAndConfidentialTab extends StatelessWidget {
 }
 
 class Client360SubscriptionsTab extends StatelessWidget {
-  const Client360SubscriptionsTab({required this.overview, super.key});
+  const Client360SubscriptionsTab({
+    required this.overview,
+    super.key,
+    this.onOpenChat,
+  });
 
   final Client360Overview overview;
+  final VoidCallback? onOpenChat;
 
   @override
   Widget build(BuildContext context) {
@@ -829,16 +932,33 @@ class Client360SubscriptionsTab extends StatelessWidget {
       );
     }
 
+    final now = DateTime.now();
+
     return ListView.separated(
       padding: const EdgeInsets.fromLTRB(14, 14, 14, 28),
       itemCount: overview.subscriptions.length,
       separatorBuilder: (_, __) => const SizedBox(height: 10),
       itemBuilder: (context, index) {
         final sub = overview.subscriptions[index];
+        final isConsulting = sub.serviceType == 'consulting';
+        final daysLeft = sub.expiryDate?.difference(now).inDays;
+        final isExpired = daysLeft != null && daysLeft < 0;
+        final isExpiringSoon = daysLeft != null && daysLeft >= 0 && daysLeft <= 7;
+
+        final (String statusLabel, TrainerTone statusTone) = isConsulting
+            ? (isExpired ? 'مشاوره پایان‌یافته' : 'مشاوره فعال',
+                isExpired ? TrainerTone.neutral : TrainerTone.info)
+            : (sub.programStatus == 'completed'
+                ? ('برنامه تحویل شد', TrainerTone.success)
+                : ('در انتظار برنامه', TrainerTone.warning));
+
         return TrainerPanel(
+          borderColor: (isExpired || isExpiringSoon)
+              ? p.tone(TrainerTone.warning).border
+              : p.border,
           padding: const EdgeInsets.all(14),
           child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Row(
                 children: [
@@ -854,12 +974,8 @@ class Client360SubscriptionsTab extends StatelessWidget {
                     ),
                   ),
                   TrainerStatusPill(
-                    label: sub.programStatus == 'completed'
-                        ? 'برنامه تحویل شد'
-                        : 'در انتظار برنامه',
-                    tone: sub.programStatus == 'completed'
-                        ? TrainerTone.success
-                        : TrainerTone.warning,
+                    label: statusLabel,
+                    tone: statusTone,
                     compact: true,
                   ),
                 ],
@@ -882,13 +998,45 @@ class Client360SubscriptionsTab extends StatelessWidget {
                     compact: true,
                   ),
                   TrainerStatusPill(
-                    label:
-                        'انقضا: ${TrainerConsoleFormat.jalaliDate(sub.expiryDate)}',
-                    tone: TrainerTone.info,
+                    label: isExpired
+                        ? 'منقضی‌شده (${TrainerConsoleFormat.jalaliDate(sub.expiryDate)})'
+                        : (daysLeft == 0
+                            ? 'امروز منقضی می‌شود'
+                            : (daysLeft != null
+                                ? '${TrainerConsoleFormat.count(daysLeft)} روز مانده · ${TrainerConsoleFormat.jalaliDate(sub.expiryDate)}'
+                                : 'انقضا: ${TrainerConsoleFormat.jalaliDate(sub.expiryDate)}')),
+                    tone: isExpired
+                        ? TrainerTone.danger
+                        : (isExpiringSoon
+                            ? TrainerTone.warning
+                            : TrainerTone.info),
                     compact: true,
                   ),
                 ],
               ),
+              if (onOpenChat != null && (isExpired || isExpiringSoon)) ...[
+                const SizedBox(height: 10),
+                OutlinedButton.icon(
+                  onPressed: onOpenChat,
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: p.accent,
+                    side: BorderSide(color: p.accentBorder),
+                    padding: const EdgeInsets.symmetric(vertical: 8),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                  ),
+                  icon: const Icon(LucideIcons.messageCircle, size: 15),
+                  label: const Text(
+                    'یادآوری تمدید در چت',
+                    style: TextStyle(
+                      fontFamily: AppTheme.fontFamily,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+              ],
             ],
           ),
         );

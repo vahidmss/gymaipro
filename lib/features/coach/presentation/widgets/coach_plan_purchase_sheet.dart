@@ -648,29 +648,34 @@ class _CoachPlanPurchaseSheetState extends State<CoachPlanPurchaseSheet> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      '${PaymentConstants.formatAmount(displayAmount)} / $days روز',
+                      '${PaymentConstants.formatAmount(displayAmount)} · ${days} روز',
                       style: TextStyle(
-                        fontSize: 15.sp,
-                        fontWeight: FontWeight.w800,
-                        color: context.gymPrimary,
+                        fontFamily: AppTheme.fontFamily,
+                        fontSize: 15,
+                        fontWeight: FontWeight.w700,
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                        color: context.gymTextPrimary,
                       ),
                     ),
                     if (perDay > 0) ...[
-                      SizedBox(height: 4.h),
+                      const SizedBox(height: 4),
                       Text(
-                        'فقط حدود ${PaymentConstants.formatAmount(perDay)} در روز — کمتر از یک‌دهم هزینه مربی خصوصی',
+                        'حدود ${PaymentConstants.formatAmount(perDay)} در روز، کمتر از یک‌دهم هزینه مربی خصوصی',
                         style: TextStyle(
-                          fontSize: 11.5.sp,
-                          fontWeight: FontWeight.w600,
-                          color: AppTheme.goldColor,
+                          fontFamily: AppTheme.fontFamily,
+                          fontSize: 13,
+                          fontWeight: FontWeight.w700,
+                          fontFeatures: const [FontFeature.tabularFigures()],
+                          color: context.gymPrimary,
                         ),
                       ),
                     ],
-                    SizedBox(height: 6.h),
+                    const SizedBox(height: 6),
                     Text(
-                      'بدون تمدید خودکار · شروع $days روز از لحظه تحویل برنامه',
+                      'بدون تمدید خودکار · شروع دوره $days روزه از لحظه تحویل برنامه',
                       style: TextStyle(
-                        fontSize: 11.sp,
+                        fontFamily: AppTheme.fontFamily,
+                        fontSize: 13,
                         color: context.gymTextSecondary,
                       ),
                     ),
@@ -678,34 +683,27 @@ class _CoachPlanPurchaseSheetState extends State<CoachPlanPurchaseSheet> {
                 );
               },
             ),
-            SizedBox(height: 6.h),
-            Text(
-              'اعتبار از آماده‌شدن برنامه شروع می‌شود؛ تمدید خودکار نداریم.',
-              style: TextStyle(
-                fontSize: 12.sp,
-                color: context.gymTextSecondary,
-              ),
-            ),
-            SizedBox(height: 8.h),
+            const SizedBox(height: 10),
             ...features
                 .take(6)
                 .map(
                   (f) => Padding(
-                    padding: EdgeInsets.only(bottom: 4.h),
+                    padding: const EdgeInsets.only(bottom: 6),
                     child: Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Icon(
                           LucideIcons.check,
-                          size: 14.sp,
+                          size: 16,
                           color: context.gymPrimary,
                         ),
-                        SizedBox(width: 6.w),
+                        const SizedBox(width: 8),
                         Expanded(
                           child: Text(
                             f,
                             style: TextStyle(
-                              fontSize: 12.sp,
+                              fontFamily: AppTheme.fontFamily,
+                              fontSize: 14,
                               color: context.gymTextPrimary,
                             ),
                           ),

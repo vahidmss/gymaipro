@@ -1,8 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
+import 'package:gymaipro/core/errors/gym_error_copy.dart';
 import 'package:gymaipro/core/web_interaction.dart';
+import 'package:gymaipro/design_system/components/gym_dialog.dart';
+import 'package:gymaipro/design_system/theme/gym_numbers.dart';
+import 'package:gymaipro/design_system/theme/gym_tokens.dart';
+import 'package:gymaipro/design_system/theme/gym_typography.dart';
 import 'package:gymaipro/my_club/my_programs_screen.dart';
 import 'package:gymaipro/my_club/screens/confidential_user_info_screen.dart';
+import 'package:gymaipro/my_club/screens/my_club_today_tab.dart';
 import 'package:gymaipro/my_club/screens/my_friends_screen.dart';
 import 'package:gymaipro/my_club/screens/my_points_screen.dart';
 import 'package:gymaipro/my_club/screens/my_wallet_screen.dart';
@@ -16,10 +22,17 @@ import 'package:gymaipro/utils/cache_service.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 class MyClubMainScreen extends StatefulWidget {
-  const MyClubMainScreen({super.key, this.initialTabIndex});
+  const MyClubMainScreen({
+    super.key,
+    this.initialTabIndex,
+    this.tabRequestSeq = 0,
+  });
 
-  /// ۰=برنامه‌ها، ۱=مربی‌ها، ۲=دوستان، ۳=امتیازات، ۴=مالی، ۵=اطلاعات محرمانه
+  /// ۰=امروز، ۱=برنامه‌ها، ۲=مربی‌ها، ۳=دوستان، ۴=امتیازات، ۵=مالی، ۶=اطلاعات محرمانه
   final int? initialTabIndex;
+
+  /// شمارنده افزایشی برای اطمینان از جابه‌جایی مجدد حتی پس از سوایپ دستی کاربر
+  final int tabRequestSeq;
 
   @override
   State<MyClubMainScreen> createState() => _MyClubMainScreenState();
@@ -33,9 +46,9 @@ class _MyClubMainScreenState extends State<MyClubMainScreen>
   @override
   void initState() {
     super.initState();
-    final initialIndex = (widget.initialTabIndex ?? 0).clamp(0, 5);
+    final initialIndex = (widget.initialTabIndex ?? 0).clamp(0, 6);
     _tabController = TabController(
-      length: 6,
+      length: 7,
       vsync: this,
       initialIndex: initialIndex,
     );
@@ -44,7 +57,8 @@ class _MyClubMainScreenState extends State<MyClubMainScreen>
   @override
   void didUpdateWidget(covariant MyClubMainScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (widget.initialTabIndex != oldWidget.initialTabIndex) {
+    if (widget.initialTabIndex != oldWidget.initialTabIndex ||
+        widget.tabRequestSeq != oldWidget.tabRequestSeq) {
       _applyInitialTab(widget.initialTabIndex);
     }
   }
@@ -93,135 +107,90 @@ class _MyClubMainScreenState extends State<MyClubMainScreen>
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final leadingColor = context.textColor;
+    final t = context.tokens;
 
     return Theme(
       data: Theme.of(context).copyWith(
-        scaffoldBackgroundColor: context.backgroundColor,
+        scaffoldBackgroundColor: t.bg,
         appBarTheme: AppTheme.pageAppBarTheme(
           context,
-          backgroundColor:
-              isDark ? context.backgroundColor : Colors.transparent,
+          backgroundColor: t.chrome,
         ),
       ),
-      child: DecoratedBox(
-        decoration: context.pageDecoration,
-        child: Scaffold(
-          backgroundColor: Colors.transparent,
-          appBar: AppBar(
-            systemOverlayStyle: context.systemOverlayStyle,
-            backgroundColor: isDark
-                ? context.backgroundColor
-                : Colors.transparent,
-            elevation: 0,
-            leading: IconButton(
-              icon: Icon(LucideIcons.arrowRight, color: leadingColor),
-              tooltip: 'بازگشت',
-              onPressed: _handleBack,
-            ),
-            title: Text(
-              'باشگاه من',
-              style: TextStyle(
-                fontWeight: FontWeight.w900,
-                fontSize: 19.sp,
-                color: context.textColor,
-                fontFamily: AppTheme.fontFamily,
-              ),
-            ),
-            centerTitle: true,
-            bottom: PreferredSize(
-              preferredSize: Size.fromHeight(54.h),
-              child: Column(
-                children: [
-                  Divider(
-                    height: 1,
-                    thickness: 1,
-                    color: isDark
-                        ? Colors.white.withValues(alpha: 0.06)
-                        : AppTheme.goldColor.withValues(alpha: 0.1),
+      child: Scaffold(
+        backgroundColor: t.bg,
+        appBar: AppBar(
+          systemOverlayStyle: context.systemOverlayStyle,
+          backgroundColor: t.chrome,
+          surfaceTintColor: Colors.transparent,
+          elevation: 0,
+          leading: IconButton(
+            icon: Icon(LucideIcons.arrowRight, color: t.textPrimary),
+            tooltip: 'بازگشت',
+            onPressed: _handleBack,
+          ),
+          title: Text(
+            'باشگاه من',
+            style: GymTypography.heading.copyWith(color: t.textPrimary),
+          ),
+          centerTitle: true,
+          bottom: PreferredSize(
+            preferredSize: const Size.fromHeight(44),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Divider(height: 1, thickness: 1, color: t.borderSubtle),
+                TabBar(
+                  controller: _tabController,
+                  isScrollable: true,
+                  tabAlignment: TabAlignment.start,
+                  indicator: UnderlineTabIndicator(
+                    borderSide: BorderSide(color: t.accent, width: 2.5),
+                    borderRadius: const BorderRadius.vertical(
+                      top: Radius.circular(2),
+                    ),
                   ),
-                  TabBar(
-                    controller: _tabController,
-                    isScrollable: true,
-                    tabAlignment: TabAlignment.start,
-                    indicator: BoxDecoration(
-                      color: AppTheme.goldColor.withValues(alpha: 0.13),
-                      borderRadius: BorderRadius.circular(12.r),
-                      border: Border.all(
-                        color: AppTheme.goldColor.withValues(alpha: 0.28),
-                      ),
-                    ),
-                    indicatorSize: TabBarIndicatorSize.tab,
-                    dividerColor: Colors.transparent,
-                    labelColor: isDark ? AppTheme.goldColor : context.textColor,
-                    unselectedLabelColor: context.textSecondary,
-                    labelStyle: TextStyle(
-                      fontWeight: FontWeight.w700,
-                      fontSize: 12.sp,
-                      fontFamily: AppTheme.fontFamily,
-                      height: 1.2,
-                    ),
-                    unselectedLabelStyle: TextStyle(
-                      fontWeight: FontWeight.w500,
-                      fontSize: 12.sp,
-                      fontFamily: AppTheme.fontFamily,
-                      height: 1.2,
-                    ),
-                    padding: EdgeInsets.symmetric(
-                      horizontal: 10.w,
-                      vertical: 4.h,
-                    ),
-                    labelPadding: EdgeInsets.symmetric(horizontal: 12.w),
-                    tabs: [
-                      Tab(
-                        height: 44.h,
-                        icon: Icon(LucideIcons.dumbbell, size: 17.sp),
-                        text: 'برنامه‌ها',
-                      ),
-                      Tab(
-                        height: 44.h,
-                        icon: Icon(LucideIcons.userCheck, size: 17.sp),
-                        text: 'مربی‌ها',
-                      ),
-                      Tab(
-                        height: 44.h,
-                        icon: Icon(LucideIcons.users, size: 17.sp),
-                        text: 'دوستان',
-                      ),
-                      Tab(
-                        height: 44.h,
-                        icon: Icon(LucideIcons.sparkles, size: 17.sp),
-                        text: 'امتیازات',
-                      ),
-                      Tab(
-                        height: 44.h,
-                        icon: Icon(LucideIcons.wallet, size: 17.sp),
-                        text: 'مالی',
-                      ),
-                      Tab(
-                        height: 44.h,
-                        icon: Icon(LucideIcons.shield, size: 17.sp),
-                        text: 'محرمانه',
-                      ),
-                    ],
-                  ),
-                ],
-              ),
+                  indicatorSize: TabBarIndicatorSize.label,
+                  dividerColor: t.borderSubtle,
+                  dividerHeight: 1,
+                  labelColor: t.textPrimary,
+                  unselectedLabelColor: t.textSecondary,
+                  labelStyle: GymTypography.metaStrong,
+                  unselectedLabelStyle: GymTypography.meta,
+                  padding: EdgeInsets.symmetric(horizontal: 8.w),
+                  labelPadding: EdgeInsets.symmetric(horizontal: 14.w),
+                  tabs: const [
+                    Tab(height: 42, text: 'امروز'),
+                    Tab(height: 42, text: 'برنامه‌ها'),
+                    Tab(height: 42, text: 'مربی‌ها'),
+                    Tab(height: 42, text: 'دوستان'),
+                    Tab(height: 42, text: 'امتیازات'),
+                    Tab(height: 42, text: 'مالی'),
+                    Tab(height: 42, text: 'محرمانه'),
+                  ],
+                ),
+              ],
             ),
           ),
-          body: TabBarView(
-            controller: _tabController,
-            physics: WebInteraction.tabBarViewPhysics,
-            children: const [
-              MyProgramsScreen(),
-              _MyTrainersTab(),
-              MyFriendsScreen(),
-              MyPointsScreen(),
-              MyWalletScreen(),
-              ConfidentialUserInfoScreen(embedded: true),
-            ],
-          ),
+        ),
+        body: TabBarView(
+          controller: _tabController,
+          physics: WebInteraction.tabBarViewPhysics,
+          children: [
+            MyClubTodayTab(
+              onJumpTab: (index) {
+                if (index >= 0 && index < _tabController.length) {
+                  _tabController.animateTo(index);
+                }
+              },
+            ),
+            const MyProgramsScreen(),
+            const _MyTrainersTab(),
+            const MyFriendsScreen(),
+            const MyPointsScreen(),
+            const MyWalletScreen(),
+            const ConfidentialUserInfoScreen(embedded: true),
+          ],
         ),
       ),
     );
@@ -270,7 +239,13 @@ class _MyTrainersTabState extends State<_MyTrainersTab> {
   }
 
   Future<void> _loadTrainers() async {
-    final cached = await CacheService.getJsonList('trainers_screen_cache');
+    final userId = await AuthHelper.getCurrentUserId();
+    if (userId == null) {
+      if (mounted) setState(() => _isLoading = false);
+      return;
+    }
+    final cacheKey = 'trainers_screen_cache_$userId';
+    final cached = await CacheService.getJsonList(cacheKey);
     if (cached != null && mounted) {
       setState(() {
         _trainers = _sortedTrainers(
@@ -283,22 +258,27 @@ class _MyTrainersTabState extends State<_MyTrainersTab> {
     }
 
     try {
-      final userId = await AuthHelper.getCurrentUserId();
-      if (userId == null) {
-        if (mounted) setState(() => _isLoading = false);
-        return;
-      }
       final trainers = await _trainerClientService.getClientTrainers(userId);
       final sorted = _sortedTrainers(trainers);
-      await CacheService.setJson('trainers_screen_cache', sorted);
+      await CacheService.setJson(cacheKey, sorted);
       if (mounted) {
         setState(() {
           _trainers = sorted;
           _isLoading = false;
         });
       }
-    } catch (_) {
-      if (mounted) setState(() => _isLoading = false);
+    } catch (e) {
+      if (mounted) {
+        setState(() => _isLoading = false);
+        if (_trainers.isEmpty) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('خطا در دریافت لیست مربی‌ها'),
+              backgroundColor: AppTheme.errorColor,
+            ),
+          );
+        }
+      }
     }
   }
 
@@ -325,70 +305,63 @@ class _MyTrainersTabState extends State<_MyTrainersTab> {
   }
 
   Future<void> _endRelationship(Map<String, dynamic> trainer) async {
+    final t = context.tokens;
     final name = MyClubTrainerCard.displayNameFor(trainer);
-    final confirmed = await showDialog<bool>(
+    final confirmed = await GymDialog.show<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: context.cardColor,
-        title: Text(
-          'پایان رابطه',
-          style: TextStyle(
-            fontFamily: AppTheme.fontFamily,
-            color: context.textColor,
-          ),
-        ),
-        content: Text(
+      title: 'پایان رابطه',
+      message:
           'رابطه با «$name» پایان می‌یابد. برنامه‌های قبلی در «برنامه‌های من» باقی می‌مانند.',
-          style: TextStyle(
-            fontFamily: AppTheme.fontFamily,
-            color: context.textSecondary,
-            height: 1.5,
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('انصراف'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            child: const Text(
-              'پایان رابطه',
-              style: TextStyle(
-                color: AppTheme.errorColor,
-                fontFamily: AppTheme.fontFamily,
-              ),
-            ),
-          ),
-        ],
-      ),
+      icon: LucideIcons.userMinus,
+      accentColor: t.danger.fg,
+      cancelLabel: 'انصراف',
+      onCancel: () => Navigator.pop(context, false),
+      primaryLabel: 'پایان رابطه',
+      onPrimary: () => Navigator.pop(context, true),
     );
 
     if (confirmed != true || !mounted) return;
 
     try {
+      final trainerId =
+          trainer['trainer_id']?.toString() ??
+          (trainer['trainer'] as Map<String, dynamic>?)?['id']?.toString();
+      final clientId =
+          trainer['client_id']?.toString() ??
+          await AuthHelper.getCurrentUserId();
+      if (trainerId == null ||
+          trainerId.isEmpty ||
+          clientId == null ||
+          clientId.isEmpty) {
+        throw Exception('شناسه مربی یا کاربر یافت نشد');
+      }
       await _trainerClientService.endRelationship(
-        trainerId: trainer['trainer_id'] as String,
-        clientId: trainer['client_id'] as String,
+        trainerId: trainerId,
+        clientId: clientId,
       );
       await _loadTrainers();
       if (mounted) {
+        final tokens = context.tokens;
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
               'رابطه با $name پایان یافت',
-              style: const TextStyle(fontFamily: AppTheme.fontFamily),
+              style: GymTypography.meta.copyWith(color: tokens.onAccent),
             ),
-            backgroundColor: AppTheme.successColor,
+            backgroundColor: tokens.success.fg,
           ),
         );
       }
     } catch (e) {
       if (mounted) {
+        final tokens = context.tokens;
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('خطا: $e'),
-            backgroundColor: AppTheme.errorColor,
+            content: Text(
+              GymErrorCopy.from(e),
+              style: GymTypography.meta.copyWith(color: Colors.white),
+            ),
+            backgroundColor: tokens.danger.fg,
           ),
         );
       }
@@ -397,20 +370,22 @@ class _MyTrainersTabState extends State<_MyTrainersTab> {
 
   @override
   Widget build(BuildContext context) {
+    final t = context.tokens;
+
     if (_isLoading && _trainers.isEmpty) {
-      return const Center(
-        child: CircularProgressIndicator(color: AppTheme.goldColor),
+      return Center(
+        child: CircularProgressIndicator(color: t.accent),
       );
     }
 
     if (_trainers.isEmpty) {
       return RefreshIndicator(
         onRefresh: _loadTrainers,
-        color: AppTheme.goldColor,
+        color: t.accent,
         child: ListView(
           physics: const AlwaysScrollableScrollPhysics(),
           children: [
-            SizedBox(height: MediaQuery.of(context).size.height * 0.1),
+            SizedBox(height: MediaQuery.sizeOf(context).height * 0.1),
             UnifiedEmptyState(
               icon: LucideIcons.userCheck,
               title: 'هنوز مربی‌ای ندارید',
@@ -425,11 +400,11 @@ class _MyTrainersTabState extends State<_MyTrainersTab> {
       );
     }
 
-    final activeCount = _trainers.where((t) => t['status'] == 'active').length;
+    final activeCount = _trainers.where((tr) => tr['status'] == 'active').length;
 
     return RefreshIndicator(
       onRefresh: _loadTrainers,
-      color: AppTheme.goldColor,
+      color: t.accent,
       child: ListView(
         padding: EdgeInsets.fromLTRB(16.w, 12.h, 16.w, 28.h),
         children: [
@@ -441,21 +416,16 @@ class _MyTrainersTabState extends State<_MyTrainersTab> {
                   children: [
                     Text(
                       'مربی‌های من',
-                      style: TextStyle(
-                        fontFamily: AppTheme.fontFamily,
-                        fontSize: 17.sp,
-                        fontWeight: FontWeight.w800,
-                        color: context.textColor,
+                      style: GymTypography.heading.copyWith(
+                        color: t.textPrimary,
                       ),
                     ),
                     SizedBox(height: 2.h),
                     Text(
-                      '$activeCount مربی فعال از ${_trainers.length}',
-                      style: TextStyle(
-                        fontFamily: AppTheme.fontFamily,
-                        fontSize: 12.sp,
-                        color: context.textSecondary,
-                      ),
+                      '${GymNumbers.integer(activeCount)} مربی فعال از ${GymNumbers.integer(_trainers.length)}',
+                      style: GymTypography.meta
+                          .copyWith(color: t.textSecondary)
+                          .tabular,
                     ),
                   ],
                 ),
@@ -463,24 +433,15 @@ class _MyTrainersTabState extends State<_MyTrainersTab> {
               TextButton.icon(
                 onPressed: () =>
                     Navigator.pushNamed(context, '/trainer-ranking'),
-                icon: Icon(
-                  LucideIcons.plus,
-                  size: 16.sp,
-                  color: AppTheme.goldColor,
-                ),
+                icon: Icon(LucideIcons.plus, size: 16, color: t.inkAccent),
                 label: Text(
                   'مربی جدید',
-                  style: TextStyle(
-                    fontFamily: AppTheme.fontFamily,
-                    fontSize: 12.5.sp,
-                    fontWeight: FontWeight.w600,
-                    color: AppTheme.goldColor,
-                  ),
+                  style: GymTypography.metaStrong.copyWith(color: t.inkAccent),
                 ),
               ),
             ],
           ),
-          SizedBox(height: 8.h),
+          SizedBox(height: 10.h),
           ..._trainers.map(
             (trainer) => MyClubTrainerCard(
               trainer: trainer,

@@ -2,23 +2,47 @@
   "version": "2.0.0",
   "tasks": [
     {
-      "label": "GymAI: ensure local backend",
-      "type": "process",
-      "command": "powershell.exe",
-      "args": ["-NoProfile", "-File", "${workspaceFolder}/scripts/ensure-local-backend.ps1"],
-      "options": { "cwd": "${workspaceFolder}" },
+      "label": "flutter select usb phone device",
+      "type": "shell",
+      "command": "powershell -NoProfile -ExecutionPolicy Bypass -File \"${workspaceFolder}/.vscode/scripts/patch-usb-flutter-device.ps1\"",
       "problemMatcher": [],
-      "presentation": { "reveal": "silent", "panel": "dedicated", "clear": true }
+      "presentation": {
+        "reveal": "silent",
+        "panel": "dedicated",
+        "clear": true
+      }
     },
     {
-      "label": "GymAI: local backend + adb reverse",
-      "type": "process",
-      "command": "powershell.exe",
-      "args": ["-NoProfile", "-File", "${workspaceFolder}/scripts/forward-local-api.ps1"],
-      "options": { "cwd": "${workspaceFolder}" },
-      "dependsOn": ["GymAI: ensure local backend"],
+      "label": "backend ensure running (server db)",
+      "type": "shell",
+      "command": "powershell -NoProfile -ExecutionPolicy Bypass -File \"${workspaceFolder}/.vscode/scripts/ensure-server-db-backend.ps1\"",
       "problemMatcher": [],
-      "presentation": { "reveal": "silent", "panel": "dedicated", "clear": true }
+      "presentation": {
+        "reveal": "silent",
+        "panel": "dedicated",
+        "clear": true
+      }
+    },
+    {
+      "label": "adb reverse usb phone tcp:3001",
+      "type": "shell",
+      "command": "powershell -NoProfile -ExecutionPolicy Bypass -File \"${workspaceFolder}/.vscode/scripts/adb-reverse-phone.ps1\"",
+      "problemMatcher": [],
+      "presentation": {
+        "reveal": "silent",
+        "panel": "dedicated",
+        "clear": true
+      }
+    },
+    {
+      "label": "usb phone launch (local api)",
+      "dependsOn": [
+        "flutter select usb phone device",
+        "backend ensure running (server db)",
+        "adb reverse usb phone tcp:3001"
+      ],
+      "dependsOrder": "sequence",
+      "problemMatcher": []
     }
   ]
 }

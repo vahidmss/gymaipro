@@ -169,7 +169,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
           IconButton(
             icon: Icon(
               LucideIcons.arrowRight,
-              color: AppTheme.goldColor,
+              color: context.textColor,
               size: 24.sp,
             ),
             onPressed: () => Navigator.pop(context),
@@ -178,7 +178,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
             child: Text(
               'اعلان‌ها',
               style: TextStyle(
-    fontFamily: AppTheme.fontFamily,
+                fontFamily: AppTheme.fontFamily,
                 color: context.textColor,
                 fontWeight: FontWeight.bold,
                 fontSize: 18.sp,
@@ -191,7 +191,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
               return PopupMenuButton<String>(
                 icon: Icon(
                   LucideIcons.moreVertical,
-                  color: AppTheme.goldColor,
+                  color: context.textColor,
                   size: 22.sp,
                 ),
                 color: context.cardColor,
@@ -842,7 +842,10 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
       _safeNavigate('/workout-log', arguments: {'programId': programId});
       return;
     }
-    _safeNavigate('/my-club', arguments: const {'initialTab': 0});
+    _safeNavigate(
+      '/my-club',
+      arguments: const {'initialTab': MyClubTabs.programs},
+    );
   }
 
   void _navigateAchievementNotification(Map<String, dynamic> data) {
@@ -864,13 +867,19 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
     final programType = data['type']?.toString();
     if (programType == 'friend_request' ||
         programType == 'friend_request_accepted') {
-      _safeNavigate('/my-club', arguments: const {'initialTab': 2});
+      _safeNavigate(
+        '/my-club',
+        arguments: const {'initialTab': MyClubTabs.friends},
+      );
       return;
     }
     if (programType == 'diet_program' ||
         programType == 'workout_program' ||
         programType == 'workout_program_ready') {
-      _safeNavigate('/my-club', arguments: const {'initialTab': 0});
+      _safeNavigate(
+        '/my-club',
+        arguments: const {'initialTab': MyClubTabs.programs},
+      );
       return;
     }
 

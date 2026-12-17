@@ -223,4 +223,10 @@ export class AssignProgramTemplateDto {
   @IsString()
   @MaxLength(200)
   customTitle?: string;
+
+  @ApiProperty({ required: false, description: 'Optional paid TrainerPurchase ID to link and fulfill' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(100)
+  subscriptionId?: string;
 }

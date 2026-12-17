@@ -2,6 +2,11 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
+import 'package:gymaipro/core/errors/gym_error_copy.dart';
+import 'package:gymaipro/design_system/theme/gym_numbers.dart';
+import 'package:gymaipro/design_system/theme/gym_radius.dart';
+import 'package:gymaipro/design_system/theme/gym_tokens.dart';
+import 'package:gymaipro/design_system/theme/gym_typography.dart';
 import 'package:gymaipro/models/friendship_models.dart';
 import 'package:gymaipro/my_club/services/friendship_service.dart';
 import 'package:gymaipro/theme/app_theme.dart';
@@ -82,13 +87,14 @@ class _FriendshipSearchScreenState extends State<FriendshipSearchScreen> {
     } catch (e) {
       if (!mounted || _activeQuery != query) return;
       SafeSetState.call(this, () => _isLoading = false);
+      final t = context.tokens;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            'خطا در جستجو: $e',
-            style: const TextStyle(fontFamily: AppTheme.fontFamily),
+            GymErrorCopy.from(e),
+            style: GymTypography.meta.copyWith(color: Colors.white),
           ),
-          backgroundColor: AppTheme.errorColor,
+          backgroundColor: t.danger.fg,
         ),
       );
     }
@@ -108,118 +114,82 @@ class _FriendshipSearchScreenState extends State<FriendshipSearchScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final t = context.tokens;
     final typed = _searchController.text.trim();
     final needsMoreChars =
         typed.isNotEmpty && typed.length < FriendshipService.searchMinLength;
 
     return Directionality(
       textDirection: TextDirection.rtl,
-      child: DecoratedBox(
-        decoration: context.pageDecoration,
-        child: Scaffold(
-          backgroundColor: Colors.transparent,
-          appBar: AppBar(
-            backgroundColor: isDark
-                ? context.backgroundColor
-                : Colors.transparent,
-            elevation: 0,
-            title: Text(
-              'جستجوی دوستان',
-              style: TextStyle(
-                fontWeight: FontWeight.bold,
-                fontSize: 18.sp,
-                color: isDark ? AppTheme.goldColor : context.textColor,
-                fontFamily: AppTheme.fontFamily,
-              ),
-            ),
-            centerTitle: true,
-            leading: IconButton(
-              icon: Icon(
-                LucideIcons.arrowRight,
-                color: isDark ? AppTheme.goldColor : context.textColor,
-              ),
-              onPressed: () => Navigator.pop(context),
-            ),
+      child: Scaffold(
+        backgroundColor: t.bg,
+        appBar: AppBar(
+          backgroundColor: t.chrome,
+          surfaceTintColor: Colors.transparent,
+          elevation: 0,
+          title: Text(
+            'جستجوی دوستان',
+            style: GymTypography.heading.copyWith(color: t.textPrimary),
           ),
-          body: Column(
-            children: [
-              Padding(
-                padding: EdgeInsets.fromLTRB(16.w, 8.h, 16.w, 12.h),
-                child: TextField(
-                  controller: _searchController,
-                  focusNode: _focusNode,
-                  onChanged: _onQueryChanged,
-                  textInputAction: TextInputAction.search,
-                  style: TextStyle(
-                    color: context.textColor,
-                    fontFamily: AppTheme.fontFamily,
-                    fontSize: 15.sp,
+          centerTitle: true,
+          leading: IconButton(
+            icon: Icon(LucideIcons.arrowRight, color: t.textPrimary),
+            onPressed: () => Navigator.pop(context),
+          ),
+        ),
+        body: Column(
+          children: [
+            Padding(
+              padding: EdgeInsets.fromLTRB(16.w, 10.h, 16.w, 12.h),
+              child: TextField(
+                controller: _searchController,
+                focusNode: _focusNode,
+                onChanged: _onQueryChanged,
+                textInputAction: TextInputAction.search,
+                style: GymTypography.body.copyWith(color: t.textPrimary),
+                decoration: InputDecoration(
+                  hintText: 'نام کاربری را وارد کنید...',
+                  hintStyle: GymTypography.body.copyWith(color: t.textTertiary),
+                  prefixIcon: Icon(LucideIcons.search, color: t.inkAccent),
+                  suffixIcon: typed.isNotEmpty
+                      ? IconButton(
+                          icon: Icon(
+                            LucideIcons.x,
+                            color: t.textSecondary,
+                            size: 18,
+                          ),
+                          onPressed: _clearSearch,
+                        )
+                      : null,
+                  filled: true,
+                  fillColor: t.surface,
+                  contentPadding: EdgeInsets.symmetric(
+                    horizontal: 14.w,
+                    vertical: 14.h,
                   ),
-                  decoration: InputDecoration(
-                    hintText: 'نام کاربری را وارد کنید...',
-                    hintStyle: TextStyle(
-                      fontFamily: AppTheme.fontFamily,
-                      color: context.textSecondary.withValues(alpha: 0.7),
-                      fontSize: 14.sp,
-                    ),
-                    prefixIcon: const Icon(
-                      LucideIcons.search,
-                      color: AppTheme.goldColor,
-                    ),
-                    suffixIcon: typed.isNotEmpty
-                        ? IconButton(
-                            icon: Icon(
-                              LucideIcons.x,
-                              color: context.textSecondary,
-                              size: 18.sp,
-                            ),
-                            onPressed: _clearSearch,
-                          )
-                        : null,
-                    filled: true,
-                    fillColor: context.cardColor,
-                    contentPadding: EdgeInsets.symmetric(
-                      horizontal: 14.w,
-                      vertical: 14.h,
-                    ),
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(14.r),
-                      borderSide: BorderSide(
-                        color: AppTheme.goldColor.withValues(alpha: 0.2),
-                      ),
-                    ),
-                    enabledBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(14.r),
-                      borderSide: BorderSide(
-                        color: isDark
-                            ? Colors.white12
-                            : AppTheme.lightDividerColor.withValues(
-                                alpha: 0.6,
-                              ),
-                      ),
-                    ),
-                    focusedBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(14.r),
-                      borderSide: const BorderSide(
-                        color: AppTheme.goldColor,
-                        width: 1.5,
-                      ),
-                    ),
-                    helperText: needsMoreChars
-                        ? 'حداقل ${FriendshipService.searchMinLength} کاراکتر وارد کنید'
-                        : null,
-                    helperStyle: TextStyle(
-                      fontFamily: AppTheme.fontFamily,
-                      color: AppTheme.goldColor.withValues(alpha: 0.85),
-                      fontSize: 12.sp,
-                    ),
+                  border: OutlineInputBorder(
+                    borderRadius: GymRadius.radiusMd,
+                    borderSide: BorderSide(color: t.borderSubtle),
                   ),
+                  enabledBorder: OutlineInputBorder(
+                    borderRadius: GymRadius.radiusMd,
+                    borderSide: BorderSide(color: t.border),
+                  ),
+                  focusedBorder: OutlineInputBorder(
+                    borderRadius: GymRadius.radiusMd,
+                    borderSide: BorderSide(color: t.accent, width: 1.5),
+                  ),
+                  helperText: needsMoreChars
+                      ? 'حداقل ${GymNumbers.integer(FriendshipService.searchMinLength)} کاراکتر وارد کنید'
+                      : null,
+                  helperStyle: GymTypography.meta
+                      .copyWith(color: t.inkAccent)
+                      .tabular,
                 ),
               ),
-              Expanded(child: _buildContent(needsMoreChars: needsMoreChars)),
-            ],
-          ),
+            ),
+            Expanded(child: _buildContent(needsMoreChars: needsMoreChars)),
+          ],
         ),
       ),
     );
@@ -396,23 +366,18 @@ class _UserCardState extends State<_UserCard> {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: widget.onViewProfile,
-        borderRadius: BorderRadius.circular(14.r),
-        child: Container(
-          margin: EdgeInsets.only(bottom: 10.h),
-          decoration: BoxDecoration(
-            color: context.cardColor,
-            borderRadius: BorderRadius.circular(14.r),
-            border: Border.all(
-              color: isDark
-                  ? Colors.white12
-                  : AppTheme.lightDividerColor.withValues(alpha: 0.5),
-            ),
-          ),
+    final t = context.tokens;
+    return Padding(
+      padding: EdgeInsets.only(bottom: 10.h),
+      child: Material(
+        color: t.surface,
+        shape: RoundedRectangleBorder(
+          borderRadius: GymRadius.radiusMd,
+          side: BorderSide(color: t.borderSubtle),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: widget.onViewProfile,
           child: Padding(
             padding: EdgeInsets.symmetric(horizontal: 14.w, vertical: 12.h),
             child: Row(
@@ -420,18 +385,16 @@ class _UserCardState extends State<_UserCard> {
                 Stack(
                   children: [
                     CircleAvatar(
-                      radius: 24.r,
-                      backgroundColor: AppTheme.goldColor.withValues(
-                        alpha: 0.2,
-                      ),
+                      radius: 24,
+                      backgroundColor: t.accentSoft,
                       backgroundImage: widget.user.avatarUrl != null
                           ? NetworkImage(widget.user.avatarUrl!)
                           : null,
                       child: widget.user.avatarUrl == null
                           ? Icon(
                               LucideIcons.user,
-                              color: context.textSecondary,
-                              size: 20.sp,
+                              color: t.inkAccent,
+                              size: 20,
                             )
                           : null,
                     ),
@@ -440,15 +403,12 @@ class _UserCardState extends State<_UserCard> {
                         right: 0,
                         bottom: 0,
                         child: Container(
-                          width: 11.w,
-                          height: 11.w,
+                          width: 11,
+                          height: 11,
                           decoration: BoxDecoration(
-                            color: Colors.green,
+                            color: t.success.fg,
                             shape: BoxShape.circle,
-                            border: Border.all(
-                              color: context.cardColor,
-                              width: 2,
-                            ),
+                            border: Border.all(color: t.surface, width: 2),
                           ),
                         ),
                       ),
@@ -461,11 +421,8 @@ class _UserCardState extends State<_UserCard> {
                     children: [
                       Text(
                         widget.user.fullName ?? widget.user.username,
-                        style: TextStyle(
-                          fontWeight: FontWeight.w700,
-                          fontSize: 15.sp,
-                          color: context.textColor,
-                          fontFamily: AppTheme.fontFamily,
+                        style: GymTypography.bodyStrong.copyWith(
+                          color: t.textPrimary,
                         ),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
@@ -473,10 +430,8 @@ class _UserCardState extends State<_UserCard> {
                       SizedBox(height: 2.h),
                       Text(
                         '@${widget.user.username}',
-                        style: TextStyle(
-                          color: context.textSecondary,
-                          fontSize: 13.sp,
-                          fontFamily: AppTheme.fontFamily,
+                        style: GymTypography.meta.copyWith(
+                          color: t.textSecondary,
                         ),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
@@ -484,7 +439,7 @@ class _UserCardState extends State<_UserCard> {
                     ],
                   ),
                 ),
-                _buildActionButton(),
+                _buildActionButton(t),
               ],
             ),
           ),
@@ -493,118 +448,103 @@ class _UserCardState extends State<_UserCard> {
     );
   }
 
-  Widget _buildActionButton() {
+  Widget _buildActionButton(GymTokens t) {
     if (_isLoading) {
       return SizedBox(
-        width: 20.w,
-        height: 20.w,
-        child: const CircularProgressIndicator(
-          color: AppTheme.goldColor,
-          strokeWidth: 2,
-        ),
+        width: 20,
+        height: 20,
+        child: CircularProgressIndicator(color: t.accent, strokeWidth: 2),
       );
     }
 
     switch (_friendshipStatus) {
       case FriendshipStatus.none:
-        return _pillButton(
+        return _actionButton(
           label: 'افزودن',
           icon: LucideIcons.userPlus,
+          bg: t.accent,
+          fg: t.onAccent,
           filled: true,
           onPressed: _sendFriendRequest,
         );
       case FriendshipStatus.friends:
-        return _pillButton(
+        return _actionButton(
           label: 'دوست',
           icon: LucideIcons.userCheck,
-          color: Colors.green,
+          fg: t.success.fg,
+          borderColor: t.success.border,
           onPressed: widget.onViewProfile,
         );
       case FriendshipStatus.requestSent:
-        return _pillButton(
+        return _actionButton(
           label: 'ارسال شد',
           icon: LucideIcons.clock,
-          color: Colors.orange,
+          fg: t.warning.fg,
+          borderColor: t.warning.border,
         );
       case FriendshipStatus.requestReceived:
-        return _pillButton(
-          label: 'تایید',
+        return _actionButton(
+          label: 'تأیید',
           icon: LucideIcons.check,
+          bg: t.success.fg,
+          fg: Colors.white,
           filled: true,
-          color: Colors.green,
           onPressed: _acceptFriendRequest,
         );
       case FriendshipStatus.requestRejected:
-        return _pillButton(
+        return _actionButton(
           label: 'ارسال مجدد',
           icon: LucideIcons.userPlus,
+          bg: t.accent,
+          fg: t.onAccent,
           filled: true,
           onPressed: _sendFriendRequest,
         );
       case FriendshipStatus.blocked:
-        return _pillButton(
+        return _actionButton(
           label: 'مسدود',
           icon: LucideIcons.userX,
-          color: AppTheme.errorColor,
+          fg: t.danger.fg,
+          borderColor: t.danger.border,
         );
     }
   }
 
-  Widget _pillButton({
+  Widget _actionButton({
     required String label,
     required IconData icon,
-    Color color = AppTheme.goldColor,
+    required Color fg,
+    Color? bg,
+    Color? borderColor,
     bool filled = false,
     VoidCallback? onPressed,
   }) {
     if (filled) {
-      return ElevatedButton.icon(
+      return FilledButton.icon(
         onPressed: onPressed,
-        icon: Icon(icon, size: 14.sp),
-        label: Text(
-          label,
-          style: TextStyle(
-            fontFamily: AppTheme.fontFamily,
-            fontSize: 12.sp,
-            fontWeight: FontWeight.w600,
-          ),
-        ),
-        style: ElevatedButton.styleFrom(
-          backgroundColor: color,
-          foregroundColor: color == AppTheme.goldColor
-              ? AppTheme.onGoldColor
-              : Colors.white,
-          padding: EdgeInsets.symmetric(horizontal: 10.w, vertical: 8.h),
-          minimumSize: Size.zero,
-          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+        icon: Icon(icon, size: 15),
+        label: Text(label, style: GymTypography.metaStrong.copyWith(color: fg)),
+        style: FilledButton.styleFrom(
+          backgroundColor: bg,
+          foregroundColor: fg,
+          padding: EdgeInsets.symmetric(horizontal: 12.w, vertical: 10.h),
+          minimumSize: const Size(0, 40),
           elevation: 0,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(10.r),
-          ),
+          shape: const RoundedRectangleBorder(borderRadius: GymRadius.radiusSm),
         ),
       );
     }
 
     return OutlinedButton.icon(
       onPressed: onPressed,
-      icon: Icon(icon, size: 14.sp),
-      label: Text(
-        label,
-        style: TextStyle(
-          fontFamily: AppTheme.fontFamily,
-          fontSize: 12.sp,
-          fontWeight: FontWeight.w600,
-        ),
-      ),
+      icon: Icon(icon, size: 15),
+      label: Text(label, style: GymTypography.metaStrong.copyWith(color: fg)),
       style: OutlinedButton.styleFrom(
-        foregroundColor: color,
-        side: BorderSide(color: color.withValues(alpha: 0.6)),
-        padding: EdgeInsets.symmetric(horizontal: 10.w, vertical: 8.h),
-        minimumSize: Size.zero,
-        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(10.r),
-        ),
+        foregroundColor: fg,
+        side: BorderSide(color: borderColor ?? fg),
+        padding: EdgeInsets.symmetric(horizontal: 12.w, vertical: 10.h),
+        minimumSize: const Size(0, 40),
+        shape: const RoundedRectangleBorder(borderRadius: GymRadius.radiusSm),
       ),
     );
   }
@@ -616,25 +556,27 @@ class _UserCardState extends State<_UserCard> {
         _friendshipStatus = FriendshipStatus.requestSent;
       });
       if (mounted) {
+        final t = context.tokens;
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
               'درخواست دوستی به ${widget.user.username} ارسال شد',
-              style: const TextStyle(fontFamily: AppTheme.fontFamily),
+              style: GymTypography.meta.copyWith(color: Colors.white),
             ),
-            backgroundColor: AppTheme.successColor,
+            backgroundColor: t.success.fg,
           ),
         );
       }
     } catch (e) {
       if (mounted) {
+        final t = context.tokens;
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
-              'خطا در ارسال درخواست: $e',
-              style: const TextStyle(fontFamily: AppTheme.fontFamily),
+              GymErrorCopy.from(e),
+              style: GymTypography.meta.copyWith(color: Colors.white),
             ),
-            backgroundColor: AppTheme.errorColor,
+            backgroundColor: t.danger.fg,
           ),
         );
       }
@@ -648,25 +590,27 @@ class _UserCardState extends State<_UserCard> {
         _friendshipStatus = FriendshipStatus.friends;
       });
       if (mounted) {
+        final t = context.tokens;
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
+          SnackBar(
             content: Text(
               'درخواست دوستی پذیرفته شد',
-              style: TextStyle(fontFamily: AppTheme.fontFamily),
+              style: GymTypography.meta.copyWith(color: Colors.white),
             ),
-            backgroundColor: AppTheme.successColor,
+            backgroundColor: t.success.fg,
           ),
         );
       }
     } catch (e) {
       if (mounted) {
+        final t = context.tokens;
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
-              'خطا در تایید درخواست: $e',
-              style: const TextStyle(fontFamily: AppTheme.fontFamily),
+              GymErrorCopy.from(e),
+              style: GymTypography.meta.copyWith(color: Colors.white),
             ),
-            backgroundColor: AppTheme.errorColor,
+            backgroundColor: t.danger.fg,
           ),
         );
       }

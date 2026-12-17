@@ -1,14 +1,13 @@
 import 'dart:async';
-import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:gymaipro/design_system/theme/gym_spacing.dart';
-import 'package:gymaipro/design_system/theme/gym_theme_context.dart';
+import 'package:gymaipro/design_system/theme/gym_tokens.dart';
+import 'package:gymaipro/design_system/theme/gym_typography.dart';
 import 'package:gymaipro/features/coach/presentation/widgets/coach_presence_core.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
-/// One action on the coach orbit ring.
+/// One action in the coach orbital command stage.
 class CoachOrbitAction {
   const CoachOrbitAction({
     required this.id,
@@ -27,11 +26,11 @@ class CoachOrbitAction {
   final String? lockedHint;
 }
 
-/// Central coach presence with four orbit actions (program / today / meal / chat).
-class CoachOrbitMenu extends StatefulWidget {
+/// استیج فرماندهی مربی هوشمند: پس‌زمینه دارک‌روم استودیویی + هسته زنده کرنومتری طلایی + اکشن‌های مداری.
+class CoachOrbitMenu extends StatelessWidget {
   const CoachOrbitMenu({
     required this.actions,
-    this.coreSize = 140,
+    this.coreSize = 128,
     this.orbitRadius = 110,
     super.key,
   });
@@ -40,235 +39,219 @@ class CoachOrbitMenu extends StatefulWidget {
   final double coreSize;
   final double orbitRadius;
 
-  @override
-  State<CoachOrbitMenu> createState() => _CoachOrbitMenuState();
-}
-
-class _CoachOrbitMenuState extends State<CoachOrbitMenu>
-    with TickerProviderStateMixin {
-  late final AnimationController _controller;
-  late final Animation<double> _fade;
-  late final Animation<double> _scale;
-  late final AnimationController _ringSpin;
-
-  @override
-  void initState() {
-    super.initState();
-    _controller = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 820),
-    );
-    _fade = CurvedAnimation(parent: _controller, curve: Curves.easeOutCubic);
-    _scale = Tween<double>(begin: 0.88, end: 1).animate(
-      CurvedAnimation(parent: _controller, curve: Curves.easeOutBack),
-    );
-    _ringSpin = AnimationController(
-      vsync: this,
-      duration: const Duration(seconds: 48),
-    );
-    unawaited(_ringSpin.repeat());
-    unawaited(_controller.forward());
-  }
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    _ringSpin.dispose();
-    super.dispose();
-  }
+  static const _stageBackdrop = 'images/ai_coach_stage_v2.jpg';
+  static const _goldAccent = Color(0xFFF2B738);
+  static const _goldInk = Color(0xFFF5C249);
+  static const _heroWhite = Color(0xFFF5F4EF);
 
   @override
   Widget build(BuildContext context) {
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final maxWidth = constraints.maxWidth.isFinite
-            ? constraints.maxWidth
-            : (widget.orbitRadius + 64) * 2;
-        final desiredSize = (widget.orbitRadius + 64) * 2;
-        final size = math.min(desiredSize, maxWidth).clamp(240.0, desiredSize);
-        final scaleRatio = size / desiredSize;
-        final effectiveRadius = widget.orbitRadius * scaleRatio;
-        final effectiveCore = widget.coreSize * scaleRatio.clamp(0.82, 1.0);
-        final center = size / 2;
+    final t = context.tokens;
+    final items = actions.take(4).toList();
+    if (items.isEmpty) return const SizedBox.shrink();
 
-        return FadeTransition(
-          opacity: _fade,
-          child: ScaleTransition(
-            scale: _scale,
-            child: SizedBox(
-              width: size,
-              height: size,
-              child: Stack(
-                clipBehavior: Clip.none,
-                children: <Widget>[
-                  AnimatedBuilder(
-                    animation: _ringSpin,
-                    builder: (context, _) {
-                      return CustomPaint(
-                        size: Size(size, size),
-                        painter: _OrbitRingPainter(
-                          color: context.gymBorder.withValues(alpha: 0.5),
-                          accent: context.gymPrimary.withValues(alpha: 0.35),
-                          radius: effectiveRadius,
-                          rotation: _ringSpin.value * math.pi * 2,
-                        ),
-                      );
-                    },
-                  ),
-                  ..._buildOrbitItems(center, effectiveRadius),
-                  Align(
-                    child: CoachPresenceCore(size: effectiveCore),
-                  ),
-                ],
-              ),
+    final stageBorder = t.isDark
+        ? const Color(0x4DF2B738)
+        : const Color(0x5CC79221);
+
+    return Container(
+      decoration: BoxDecoration(
+        color: const Color(0xFF08090B),
+        borderRadius: BorderRadius.circular(24),
+        border: Border.all(color: stageBorder),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: t.isDark ? 0.42 : 0.16),
+            blurRadius: 24,
+            offset: const Offset(0, 10),
+          ),
+        ],
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Stack(
+        children: [
+          // پس‌زمینه استیج دارک‌روم با نور طلایی متمرکز روی هسته
+          Positioned.fill(
+            child: Image.asset(
+              _stageBackdrop,
+              fit: BoxFit.cover,
+              alignment: Alignment.topCenter,
+              filterQuality: FilterQuality.high,
+              errorBuilder: (_, _, _) =>
+                  const ColoredBox(color: Color(0xFF08090B)),
             ),
           ),
-        );
-      },
-    );
-  }
 
-  List<Widget> _buildOrbitItems(double center, double radius) {
-    final actions = widget.actions.take(4).toList();
-    // Symmetrical 120-degree layout for 3 actions (top, bottom-right, bottom-left)
-    // and classic 4-point clock layout when 4 actions are provided.
-    final anglesDeg = actions.length == 3
-        ? const <double>[-90, 30, 150]
-        : const <double>[-90, 0, 90, 180];
-
-    return List<Widget>.generate(actions.length, (index) {
-      final action = actions[index];
-      final rad = anglesDeg[index] * math.pi / 180;
-      final dx = math.cos(rad) * radius;
-      final dy = math.sin(rad) * radius;
-      const itemWidth = 86.0;
-      const itemHeight = 82.0;
-      final delay = 0.12 + index * 0.07;
-
-      return Positioned(
-        left: center + dx - itemWidth / 2,
-        top: center + dy - itemHeight / 2,
-        width: itemWidth,
-        height: itemHeight,
-        child: FadeTransition(
-          opacity: CurvedAnimation(
-            parent: _controller,
-            curve: Interval(delay, (delay + 0.35).clamp(0.0, 1.0),
-                curve: Curves.easeOut),
-          ),
-          child: SlideTransition(
-            position: Tween<Offset>(
-              begin: const Offset(0, 0.18),
-              end: Offset.zero,
-            ).animate(
-              CurvedAnimation(
-                parent: _controller,
-                curve: Interval(
-                  delay,
-                  (delay + 0.4).clamp(0.0, 1.0),
-                  curve: Curves.easeOutCubic,
+          // سایه‌پردازی کنترل‌شده پایین استیج برای خوانایی ۱۰۰٪ اکشن‌ها
+          const Positioned.fill(
+            child: IgnorePointer(
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: [
+                      Color(0x2608090B),
+                      Color(0x5208090B),
+                      Color(0xEB08090B),
+                    ],
+                    stops: [0.0, 0.56, 1.0],
+                  ),
                 ),
               ),
             ),
-            child: _OrbitItemChip(action: action),
           ),
-        ),
-      );
-    });
+
+          Padding(
+            padding: const EdgeInsets.fromLTRB(14, 16, 14, 14),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                // برچسب زنده بالای استیج
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  textDirection: TextDirection.rtl,
+                  children: [
+                    Container(
+                      width: 7,
+                      height: 7,
+                      decoration: const BoxDecoration(
+                        color: _goldAccent,
+                        shape: BoxShape.circle,
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                    Text(
+                      'هسته هوشمند مربیگری',
+                      style: GymTypography.metaStrong.copyWith(
+                        fontSize: 12,
+                        color: _goldInk,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 14),
+
+                // هسته زنده کرنومتری طلایی وسط نور صحنه
+                CoachPresenceCore(
+                  size: coreSize.clamp(116.0, 136.0),
+                  onDarkStage: true,
+                ),
+                const SizedBox(height: 18),
+
+                // پادهای اکشن مداری با شیشه تیره کربنی و حاشیه طلایی ظریف
+                Row(
+                  textDirection: TextDirection.rtl,
+                  children: [
+                    for (var i = 0; i < items.length; i++) ...[
+                      if (i > 0) const SizedBox(width: 8),
+                      Expanded(
+                        child: _OrbitalPod(
+                          action: items[i],
+                          heroWhite: _heroWhite,
+                          goldInk: _goldInk,
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
   }
 }
 
-class _OrbitItemChip extends StatelessWidget {
-  const _OrbitItemChip({required this.action});
+class _OrbitalPod extends StatelessWidget {
+  const _OrbitalPod({
+    required this.action,
+    required this.heroWhite,
+    required this.goldInk,
+  });
 
   final CoachOrbitAction action;
+  final Color heroWhite;
+  final Color goldInk;
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final locked = action.locked;
-    final accent = locked ? context.gymTextTertiary : context.gymPrimary;
-
     return Material(
-      color: Colors.transparent,
+      color: const Color(0xD912151C),
+      borderRadius: BorderRadius.circular(15),
+      clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: () {
           unawaited(HapticFeedback.selectionClick());
           action.onTap();
         },
-        borderRadius: BorderRadius.circular(16),
-        child: Opacity(
-          opacity: locked ? 0.72 : 1,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 12),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(15),
+            border: Border.all(
+              color: action.locked
+                  ? const Color(0x28FFFFFF)
+                  : const Color(0x47F2B738),
+            ),
+          ),
           child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: <Widget>[
+            mainAxisSize: MainAxisSize.min,
+            children: [
               Stack(
                 clipBehavior: Clip.none,
-                children: <Widget>[
+                children: [
                   Container(
-                    width: 44,
-                    height: 44,
+                    width: 40,
+                    height: 40,
                     decoration: BoxDecoration(
+                      color: action.locked
+                          ? const Color(0x18FFFFFF)
+                          : const Color(0x26F2B738),
                       shape: BoxShape.circle,
-                      color: isDark
-                          ? const Color(0xFF1A1A1F)
-                          : context.gymCard,
                       border: Border.all(
-                        color: accent.withValues(alpha: locked ? 0.35 : 0.55),
-                        width: 1.4,
+                        color: action.locked
+                            ? const Color(0x26FFFFFF)
+                            : const Color(0x52F2B738),
                       ),
-                      boxShadow: locked
-                          ? null
-                          : <BoxShadow>[
-                              BoxShadow(
-                                color: Colors.black.withValues(
-                                  alpha: isDark ? 0.35 : 0.08,
-                                ),
-                                blurRadius: 8,
-                                offset: const Offset(0, 3),
-                              ),
-                            ],
                     ),
-                    child: Icon(action.icon, size: 20, color: accent),
+                    child: Icon(
+                      action.icon,
+                      size: 19,
+                      color: action.locked ? const Color(0xFF828791) : goldInk,
+                    ),
                   ),
-                  if (locked)
+                  if (action.locked)
                     Positioned(
-                      right: -2,
-                      bottom: -2,
+                      right: -3,
+                      top: -3,
                       child: Container(
-                        width: 18,
-                        height: 18,
+                        width: 16,
+                        height: 16,
                         decoration: BoxDecoration(
                           shape: BoxShape.circle,
-                          color: isDark
-                              ? const Color(0xFF1A1A1F)
-                              : context.gymCard,
-                          border: Border.all(
-                            color: context.gymBorderSubtle,
-                          ),
+                          color: const Color(0xFF1A1D24),
+                          border: Border.all(color: const Color(0x40FFFFFF)),
                         ),
-                        child: Icon(
+                        child: const Icon(
                           LucideIcons.lock,
-                          size: 10,
-                          color: context.gymTextTertiary,
+                          size: 9,
+                          color: Color(0xFFA4A8B0),
                         ),
                       ),
                     ),
                 ],
               ),
-              const SizedBox(height: GymSpacing.xs),
+              const SizedBox(height: 8),
               Text(
                 action.label,
-                textAlign: TextAlign.center,
-                maxLines: 2,
+                maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: context.gymTextStyle(
-                  fontSize: 10.5,
-                  fontWeight: FontWeight.w700,
-                  height: 1.2,
-                  color: locked
-                      ? context.gymTextTertiary
-                      : context.gymTextSecondary,
+                textAlign: TextAlign.center,
+                style: GymTypography.metaStrong.copyWith(
+                  fontSize: 12,
+                  color: action.locked ? const Color(0xFFA4A8B0) : heroWhite,
                 ),
               ),
             ],
@@ -276,57 +259,5 @@ class _OrbitItemChip extends StatelessWidget {
         ),
       ),
     );
-  }
-}
-
-class _OrbitRingPainter extends CustomPainter {
-  _OrbitRingPainter({
-    required this.color,
-    required this.accent,
-    required this.radius,
-    required this.rotation,
-  });
-
-  final Color color;
-  final Color accent;
-  final double radius;
-  final double rotation;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final center = Offset(size.width / 2, size.height / 2);
-    final paint = Paint()
-      ..color = color
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.15
-      ..strokeCap = StrokeCap.round;
-
-    const dash = 4.5;
-    const gap = 5.5;
-    final circumference = 2 * math.pi * radius;
-    final count = (circumference / (dash + gap)).floor();
-    final sweep = (2 * math.pi) / count;
-
-    for (var i = 0; i < count; i++) {
-      final start = rotation + i * sweep;
-      final isAccent = i % 7 == 0;
-      paint.color = isAccent ? accent : color;
-      paint.strokeWidth = isAccent ? 1.6 : 1.15;
-      canvas.drawArc(
-        Rect.fromCircle(center: center, radius: radius),
-        start,
-        sweep * (dash / (dash + gap)),
-        false,
-        paint,
-      );
-    }
-  }
-
-  @override
-  bool shouldRepaint(covariant _OrbitRingPainter oldDelegate) {
-    return oldDelegate.color != color ||
-        oldDelegate.accent != accent ||
-        oldDelegate.radius != radius ||
-        oldDelegate.rotation != rotation;
   }
 }

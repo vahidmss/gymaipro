@@ -7,6 +7,10 @@ import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:gymaipro/announcements/models/in_app_announcement.dart';
 import 'package:gymaipro/announcements/services/in_app_announcement_service.dart';
 import 'package:gymaipro/academy/services/cover_upload_service.dart';
+import 'package:gymaipro/core/errors/gym_error_copy.dart';
+import 'package:gymaipro/design_system/components/gym_dialog.dart';
+import 'package:gymaipro/design_system/theme/gym_tokens.dart';
+import 'package:gymaipro/design_system/theme/gym_typography.dart';
 import 'package:gymaipro/services/coach_video_upload_service.dart';
 import 'package:gymaipro/theme/app_theme.dart';
 import 'package:gymaipro/trainer_dashboard/widgets/upload_progress_dialog.dart';
@@ -40,10 +44,10 @@ class _AdminAnnouncementsScreenState extends State<AdminAnnouncementsScreen> {
         _announcements = items;
         _isLoading = false;
       });
-    } catch (e) {
+    } on Object catch (e) {
       if (!mounted) return;
       setState(() => _isLoading = false);
-      _showMessage('خطا در دریافت اطلاعیه‌ها: $e', isError: true);
+      _showMessage(GymErrorCopy.from(e), isError: true);
     }
   }
 
@@ -58,24 +62,24 @@ class _AdminAnnouncementsScreenState extends State<AdminAnnouncementsScreen> {
   }
 
   Future<void> _deleteAnnouncement(InAppAnnouncement announcement) async {
-    final confirmed = await showDialog<bool>(
+    final confirmed = await GymDialog.show<bool>(
       context: context,
-      builder: (context) {
-        return AlertDialog(
-          title: const Text('حذف اطلاعیه'),
-          content: Text('آیا از حذف "${announcement.title}" مطمئن هستید؟'),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context, false),
-              child: const Text('انصراف'),
-            ),
-            FilledButton(
-              onPressed: () => Navigator.pop(context, true),
-              child: const Text('حذف'),
-            ),
-          ],
-        );
-      },
+      title: 'حذف اطلاعیه',
+      message: 'آیا از حذف «${announcement.title}» مطمئن هستید؟',
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context, false),
+          child: const Text('انصراف'),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.pop(context, true),
+          style: FilledButton.styleFrom(
+            backgroundColor: context.tokens.danger.fg,
+            foregroundColor: Colors.white,
+          ),
+          child: const Text('حذف'),
+        ),
+      ],
     );
 
     if (confirmed != true) return;
@@ -84,76 +88,94 @@ class _AdminAnnouncementsScreenState extends State<AdminAnnouncementsScreen> {
       await _service.deleteAnnouncement(announcement.id);
       _showMessage('اطلاعیه حذف شد');
       await _loadAnnouncements();
-    } catch (e) {
-      _showMessage('حذف انجام نشد: $e', isError: true);
+    } on Object catch (e) {
+      _showMessage(GymErrorCopy.from(e), isError: true);
     }
   }
 
   void _showMessage(String message, {bool isError = false}) {
+    final t = context.tokens;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(message),
-        backgroundColor: isError ? Colors.red : Colors.green,
+        backgroundColor: isError ? t.danger.fg : t.success.fg,
       ),
     );
   }
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    return Scaffold(
-      backgroundColor: isDark
-          ? AppTheme.darkBackgroundColor
-          : AppTheme.lightBackgroundColor,
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: _showAnnouncementForm,
-        backgroundColor: AppTheme.goldColor,
-        foregroundColor: AppTheme.onGoldColor,
-        icon: const Icon(LucideIcons.plus),
-        label: const Text('اطلاعیه جدید'),
-      ),
-      body: _isLoading
-          ? const Center(
-              child: CircularProgressIndicator(color: AppTheme.goldColor),
-            )
-          : RefreshIndicator(
-              onRefresh: _loadAnnouncements,
-              child: _announcements.isEmpty
-                  ? ListView(
-                      children: [
-                        SizedBox(height: 120.h),
-                        Icon(
-                          LucideIcons.megaphone,
-                          size: 56.sp,
-                          color: isDark
-                              ? AppTheme.darkTextColor.withValues(alpha: 0.4)
-                              : AppTheme.lightTextSecondary,
-                        ),
-                        SizedBox(height: 12.h),
-                        Center(
-                          child: Text(
-                            'هنوز اطلاعیه‌ای ثبت نشده است',
-                            style: TextStyle(
-                              fontSize: 14.sp,
-                              color: isDark
-                                  ? AppTheme.darkTextColor.withValues(
-                                      alpha: 0.7,
-                                    )
-                                  : AppTheme.lightTextSecondary,
+    final t = context.tokens;
+    return Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+          child: Row(
+            children: [
+              Expanded(
+                child: Text(
+                  'اطلاعیه‌های درون‌برنامه‌ای',
+                  style: GymTypography.heading.copyWith(color: t.textPrimary),
+                ),
+              ),
+              FilledButton.icon(
+                onPressed: _showAnnouncementForm,
+                style: FilledButton.styleFrom(
+                  backgroundColor: t.accent,
+                  foregroundColor: t.onAccent,
+                  elevation: 0,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(11),
+                  ),
+                  textStyle: GymTypography.metaStrong,
+                ),
+                icon: const Icon(LucideIcons.plus, size: 16),
+                label: const Text('اطلاعیه جدید'),
+              ),
+            ],
+          ),
+        ),
+        Expanded(
+          child: _isLoading
+              ? Center(
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2.5,
+                    color: t.accent,
+                  ),
+                )
+              : RefreshIndicator(
+                  onRefresh: _loadAnnouncements,
+                  child: _announcements.isEmpty
+                      ? ListView(
+                          children: [
+                            const SizedBox(height: 100),
+                            Icon(
+                              LucideIcons.megaphone,
+                              size: 48,
+                              color: t.textTertiary,
                             ),
-                          ),
+                            const SizedBox(height: 12),
+                            Center(
+                              child: Text(
+                                'هنوز اطلاعیه‌ای ثبت نشده است',
+                                style: GymTypography.body.copyWith(
+                                  color: t.textSecondary,
+                                ),
+                              ),
+                            ),
+                          ],
+                        )
+                      : ListView.builder(
+                          padding: const EdgeInsets.fromLTRB(16, 4, 16, 20),
+                          itemCount: _announcements.length,
+                          itemBuilder: (context, index) {
+                            final item = _announcements[index];
+                            return _buildCard(item, t.isDark);
+                          },
                         ),
-                      ],
-                    )
-                  : ListView.builder(
-                      padding: EdgeInsets.all(16.w),
-                      itemCount: _announcements.length,
-                      itemBuilder: (context, index) {
-                        final item = _announcements[index];
-                        return _buildCard(item, isDark);
-                      },
-                    ),
-            ),
+                ),
+        ),
+      ],
     );
   }
 

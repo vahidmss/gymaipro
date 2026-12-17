@@ -2,7 +2,6 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:gymaipro/design_system/animations/stagger_column.dart';
 import 'package:gymaipro/design_system/components/gym_button.dart';
 import 'package:gymaipro/design_system/components/gym_card.dart';
 import 'package:gymaipro/design_system/components/gym_empty_state.dart';
@@ -205,26 +204,37 @@ class _WorkoutTodayScreenState extends State<WorkoutTodayScreen> {
                     GymSpacing.lg,
                     GymSpacing.massive,
                   ),
-                  child: GymStaggerColumn(
-                    gap: GymSpacing.md,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: <Widget>[
-                      if (data.activeProgram != null)
+                      if (data.activeProgram != null) ...<Widget>[
                         ActiveProgramSelectorBar(
                           program: data.activeProgram,
                           onProgramChanged: _handleProgramChanged,
                         ),
+                        GymSpacing.gapMd,
+                      ],
                       WorkoutSessionDayPicker(
                         sessions: data.sessionContext.sessions,
                         selectedSessionDay:
                             data.sessionContext.selectedSessionDay,
                         onSessionDaySelected: _handleSessionDaySelected,
                       ),
-                      if (_hasDraft) const _ResumeDraftBanner(),
+                      GymSpacing.gapMd,
+                      if (_hasDraft) ...<Widget>[
+                        const _ResumeDraftBanner(),
+                        GymSpacing.gapMd,
+                      ],
                       WorkoutHeroCard(workout: workout),
+                      GymSpacing.gapMd,
                       ExerciseTimelineCard(exercises: workout.exercises),
+                      GymSpacing.gapMd,
                       MuscleCard(muscles: workout.muscleGroups),
+                      GymSpacing.gapMd,
                       CoachNotesCard(notes: workout.coachNotes),
+                      GymSpacing.gapMd,
                       WorkoutExplainabilityCard(reasons: workout.reasons),
+                      GymSpacing.gapMd,
                       QuickActionsCard(
                         actions: data.quickActions,
                         onActionTap: _handleQuickAction,

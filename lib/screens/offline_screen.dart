@@ -3,15 +3,17 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter_screenutil/flutter_screenutil.dart';
+import 'package:gymaipro/auth/services/auth_state_service.dart';
 import 'package:gymaipro/core/app_initializer.dart';
 import 'package:gymaipro/core/app_navigator.dart';
-import 'package:gymaipro/auth/services/auth_state_service.dart';
-import 'package:gymaipro/services/connectivity_service.dart';
-import 'package:gymaipro/services/backend_reachability_service.dart';
+import 'package:gymaipro/design_system/layout/reading_column.dart';
+import 'package:gymaipro/design_system/theme/gym_motion.dart';
+import 'package:gymaipro/design_system/theme/gym_tokens.dart';
+import 'package:gymaipro/design_system/theme/gym_typography.dart';
 import 'package:gymaipro/navigation/screens/main_navigation_screen.dart';
+import 'package:gymaipro/services/backend_reachability_service.dart';
+import 'package:gymaipro/services/connectivity_service.dart';
 import 'package:gymaipro/services/route_service.dart';
-import 'package:gymaipro/theme/app_theme.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 class OfflineScreen extends StatefulWidget {
@@ -23,52 +25,46 @@ class OfflineScreen extends StatefulWidget {
   State<OfflineScreen> createState() => _OfflineScreenState();
 }
 
-class _OfflineScreenState extends State<OfflineScreen>
-    with SingleTickerProviderStateMixin {
+class _OfflineScreenState extends State<OfflineScreen> {
   bool _checking = false;
   String? _statusMessage;
   DateTime? _lastBackPressed;
   StreamSubscription<bool>? _connectivitySub;
-  late final AnimationController _pulseController;
 
   @override
   void initState() {
     super.initState();
-    _pulseController = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 2400),
-    )..repeat(reverse: true);
-
     _connectivitySub = ConnectivityService.instance.isConnectedStream.listen((
       online,
     ) {
       if (online && !_checking) {
-        _tryReconnect();
+        unawaited(_tryReconnect());
       }
     });
   }
 
   @override
   void dispose() {
-    _pulseController.dispose();
-    _connectivitySub?.cancel();
+    unawaited(_connectivitySub?.cancel());
     super.dispose();
   }
 
   void _showSnack(String message) {
     if (!mounted) return;
+    final t = context.tokens;
     ScaffoldMessenger.of(context).hideCurrentSnackBar();
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(
           message,
-          style: TextStyle(fontFamily: AppTheme.fontFamily, fontSize: 13.sp),
+          style: GymTypography.meta.copyWith(color: t.textPrimary),
         ),
         duration: const Duration(seconds: 3),
-        backgroundColor: context.surfaceElevated,
+        backgroundColor: t.surfaceElevated,
         behavior: SnackBarBehavior.floating,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(12.r),
+          borderRadius: BorderRadius.circular(12),
+          side: BorderSide(color: t.border),
         ),
       ),
     );
@@ -85,7 +81,7 @@ class _OfflineScreenState extends State<OfflineScreen>
       final online = await ConnectivityService.instance.checkNow();
       if (!online) {
         setState(() => _statusMessage = null);
-        _showSnack('اینترنت برقرار نیست. لطفاً اتصال را بررسی کنید.');
+        _showSnack('اینترنت برقرار نیست. لطفاً اتصال خود را بررسی کنید.');
         return;
       }
 
@@ -95,7 +91,7 @@ class _OfflineScreenState extends State<OfflineScreen>
           await BackendReachabilityService.isBackendReachable();
       if (!backendReachable) {
         setState(() => _statusMessage = null);
-        _showSnack('سرور در دسترس نیست. چند لحظه صبر کنید و دوباره تلاش کنید.');
+        _showSnack('سرور در دسترس نیست. لطفاً چند لحظه بعد دوباره تلاش کنید.');
         return;
       }
 
@@ -106,7 +102,7 @@ class _OfflineScreenState extends State<OfflineScreen>
 
       if (!AppInitializer.isGymBackendReady) {
         setState(() => _statusMessage = null);
-        _showSnack('اتصال به سرور برقرار نشد. دوباره تلاش کنید.');
+        _showSnack('اتصال به سرور برقرار نشد. لطفاً دوباره تلاش کنید.');
         return;
       }
 
@@ -133,7 +129,7 @@ class _OfflineScreenState extends State<OfflineScreen>
       }
       if (mounted) {
         setState(() => _statusMessage = null);
-        _showSnack('خطایی رخ داد. لطفاً دوباره تلاش کنید.');
+        _showSnack('مشکلی در برقراری اتصال پیش آمد. لطفاً دوباره تلاش کنید.');
       }
     } finally {
       if (mounted) {
@@ -147,6 +143,8 @@ class _OfflineScreenState extends State<OfflineScreen>
 
   @override
   Widget build(BuildContext context) {
+    final t = context.tokens;
+
     return PopScope(
       canPop: false,
       onPopInvokedWithResult: (didPop, _) async {
@@ -156,124 +154,115 @@ class _OfflineScreenState extends State<OfflineScreen>
             now.difference(_lastBackPressed!) > const Duration(seconds: 2)) {
           _lastBackPressed = now;
           if (mounted) {
-            _showSnack('برای خروج، دوباره دکمه بازگشت را بزنید');
+            _showSnack('برای خروج، دوباره دکمه بازگشت را بزنید.');
           }
           return;
         }
         await SystemNavigator.pop();
       },
-      child: Scaffold(
-        backgroundColor: context.backgroundColor,
-        body: SafeArea(
-          child: Center(
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 28),
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  FadeTransition(
-                    opacity: Tween<double>(begin: 0.55, end: 1).animate(
-                      CurvedAnimation(
-                        parent: _pulseController,
-                        curve: Curves.easeInOut,
-                      ),
-                    ),
-                    child: Container(
-                      width: 120.w,
-                      height: 120.w,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        color: AppTheme.goldColor.withValues(alpha: 0.06),
-                        border: Border.all(
-                          color: AppTheme.goldColor.withValues(alpha: 0.18),
+      child: Directionality(
+        textDirection: TextDirection.rtl,
+        child: Scaffold(
+          backgroundColor: t.bg,
+          body: SafeArea(
+            child: Center(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 28),
+                child: ReadingColumn(
+                  maxWidth: 420,
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Container(
+                        width: 72,
+                        height: 72,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: t.neutralFill,
+                          border: Border.all(color: t.border),
+                        ),
+                        child: Icon(
+                          LucideIcons.wifiOff,
+                          color: t.textPrimary,
+                          size: 32,
                         ),
                       ),
-                      child: Icon(
-                        LucideIcons.wifiOff,
-                        color: context.inkAccent,
-                        size: 48.sp,
-                      ),
-                    ),
-                  ),
-                  SizedBox(height: 32.h),
-                  Text(
-                    'اتصال برقرار نیست',
-                    style: TextStyle(
-                      fontFamily: AppTheme.fontFamily,
-                      color: context.textColor,
-                      fontSize: 20.sp,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                  SizedBox(height: 10.h),
-                  Text(
-                    'اینترنت یا دسترسی به سرور را بررسی کنید.\nبعد از وصل شدن، دوباره تلاش کنید.',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      fontFamily: AppTheme.fontFamily,
-                      color: context.textSecondary,
-                      fontSize: 14.sp,
-                      height: 1.6,
-                    ),
-                  ),
-                  SizedBox(height: 36.h),
-                  SizedBox(
-                    width: double.infinity,
-                    child: FilledButton(
-                      style: FilledButton.styleFrom(
-                        backgroundColor: AppTheme.goldColor,
-                        foregroundColor: AppTheme.onGoldColor,
-                        disabledBackgroundColor: AppTheme.goldColor.withValues(
-                          alpha: 0.35,
+                      const SizedBox(height: 24),
+                      Text(
+                        'اتصال برقرار نیست',
+                        style: GymTypography.heading.copyWith(
+                          color: t.textPrimary,
                         ),
-                        disabledForegroundColor: AppTheme.onGoldColor
-                            .withValues(alpha: 0.5),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(16.r),
+                      ),
+                      const SizedBox(height: 8),
+                      Text(
+                        'اتصال اینترنت یا دسترسی به سرور را بررسی کنید و سپس دوباره تلاش کنید.',
+                        textAlign: TextAlign.center,
+                        style: GymTypography.body.copyWith(
+                          color: t.textSecondary,
                         ),
-                        padding: EdgeInsets.symmetric(vertical: 14.h),
-                        minimumSize: Size.fromHeight(48.h),
-                        elevation: 0,
                       ),
-                      onPressed: _checking ? null : _tryReconnect,
-                      child: AnimatedSwitcher(
-                        duration: const Duration(milliseconds: 200),
-                        child: _checking
-                            ? SizedBox(
-                                key: const ValueKey('loading'),
-                                height: 20.h,
-                                width: 20.w,
-                                child: const CircularProgressIndicator(
-                                  strokeWidth: 2,
-                                  color: AppTheme.onGoldColor,
-                                ),
-                              )
-                            : Text(
-                                'تلاش مجدد',
-                                key: const ValueKey('text'),
-                                style: TextStyle(
-                                  fontFamily: AppTheme.fontFamily,
-                                  fontSize: 15.sp,
-                                  fontWeight: FontWeight.w700,
-                                ),
-                              ),
+                      const SizedBox(height: 28),
+                      SizedBox(
+                        width: double.infinity,
+                        height: 48,
+                        child: FilledButton(
+                          style: FilledButton.styleFrom(
+                            backgroundColor: t.accent,
+                            foregroundColor: t.onAccent,
+                            disabledBackgroundColor: t.accent.withValues(
+                              alpha: 0.4,
+                            ),
+                            disabledForegroundColor: t.onAccent.withValues(
+                              alpha: 0.65,
+                            ),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(14),
+                            ),
+                            elevation: 0,
+                          ),
+                          onPressed: _checking ? null : _tryReconnect,
+                          child: AnimatedSwitcher(
+                            duration: GymMotion.durationOf(
+                              context,
+                              GymMotion.standardDuration,
+                            ),
+                            child: _checking
+                                ? SizedBox(
+                                    key: const ValueKey('loading'),
+                                    height: 20,
+                                    width: 20,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                      color: t.onAccent,
+                                    ),
+                                  )
+                                : const Text(
+                                    'تلاش مجدد',
+                                    key: ValueKey('text'),
+                                    style: GymTypography.control,
+                                  ),
+                          ),
+                        ),
                       ),
-                    ),
+                      const SizedBox(height: 14),
+                      AnimatedOpacity(
+                        opacity: _statusMessage != null ? 1.0 : 0.0,
+                        duration: GymMotion.durationOf(
+                          context,
+                          GymMotion.standardDuration,
+                        ),
+                        curve: GymMotion.curveOf(context),
+                        child: Text(
+                          _statusMessage ?? '',
+                          style: GymTypography.meta.copyWith(
+                            color: t.textSecondary,
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
-                  SizedBox(height: 16.h),
-                  AnimatedOpacity(
-                    opacity: _statusMessage != null ? 1.0 : 0.0,
-                    duration: const Duration(milliseconds: 250),
-                    child: Text(
-                      _statusMessage ?? '',
-                      style: TextStyle(
-                        fontFamily: AppTheme.fontFamily,
-                        color: context.textSecondary,
-                        fontSize: 12.sp,
-                      ),
-                    ),
-                  ),
-                ],
+                ),
               ),
             ),
           ),

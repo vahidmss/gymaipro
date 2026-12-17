@@ -1,19 +1,19 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:gymaipro/core/gamification_labels.dart';
+import 'package:gymaipro/design_system/theme/gym_numbers.dart';
+import 'package:gymaipro/design_system/theme/gym_tokens.dart';
+import 'package:gymaipro/design_system/theme/gym_typography.dart';
 import 'package:gymaipro/ranking/models/league.dart';
 import 'package:gymaipro/ranking/models/user_ranking.dart';
 import 'package:gymaipro/ranking/screens/leaderboard_screen.dart';
 import 'package:gymaipro/ranking/services/ranking_service.dart';
 import 'package:gymaipro/services/score_service.dart';
-import 'package:gymaipro/theme/app_theme.dart';
-import 'package:gymaipro/trainer_ranking/utils/format_utils.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:provider/provider.dart';
 
-/// چیپ فشرده امتیاز / لیگ / رتبه روی داشبورد.
+/// متای فشرده امتیاز، لیگ و رتبه روی داشبورد (۱۳px جدولی).
 class DashboardRankChip extends StatefulWidget {
   const DashboardRankChip({super.key});
 
@@ -63,6 +63,7 @@ class _DashboardRankChipState extends State<DashboardRankChip> {
 
   @override
   Widget build(BuildContext context) {
+    final t = context.tokens;
     final scoreService = context.watch<ScoreService>();
     final score = scoreService.rankingScore > 0
         ? scoreService.rankingScore
@@ -74,16 +75,9 @@ class _DashboardRankChipState extends State<DashboardRankChip> {
       return const SizedBox.shrink();
     }
 
-    final parts = <String>[
-      FormatUtils.toPersianDigits('$score'),
-      GamificationLabels.points,
-      '·',
-      'لیگ ${league.nameFa}',
-      if (rank != null && rank > 0) ...[
-        '·',
-        'رتبه ${FormatUtils.toPersianDigits('$rank')}',
-      ],
-    ];
+    final label = rank != null && rank > 0
+        ? 'رتبه ${GymNumbers.integer(rank)} ${league.nameFa} · ${GymNumbers.integer(score)} ${GamificationLabels.points}'
+        : 'لیگ ${league.nameFa} · ${GymNumbers.integer(score)} ${GamificationLabels.points}';
 
     return GestureDetector(
       onTap: _openLeaderboard,
@@ -92,32 +86,19 @@ class _DashboardRankChipState extends State<DashboardRankChip> {
         mainAxisSize: MainAxisSize.min,
         textDirection: TextDirection.rtl,
         children: [
-          Icon(
-            GamificationLabels.rankingIcon,
-            size: 13.sp,
-            color: context.textSecondary,
-          ),
-          SizedBox(width: 4.w),
+          Icon(GamificationLabels.rankingIcon, size: 15, color: t.inkAccent),
+          const SizedBox(width: 4),
           Flexible(
             child: Text(
-              parts.join(' '),
-              style: TextStyle(
-                fontFamily: AppTheme.fontFamily,
-                fontWeight: FontWeight.w500,
-                fontSize: 12.sp,
-                color: context.textSecondary,
-              ),
+              label,
+              style: GymTypography.meta.tabular.copyWith(color: t.textSecondary),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               textDirection: TextDirection.rtl,
             ),
           ),
-          SizedBox(width: 2.w),
-          Icon(
-            LucideIcons.chevronLeft,
-            size: 12.sp,
-            color: context.textSecondary.withValues(alpha: 0.55),
-          ),
+          const SizedBox(width: 2),
+          Icon(LucideIcons.chevronLeft, size: 14, color: t.textTertiary),
         ],
       ),
     );

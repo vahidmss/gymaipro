@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
+import 'package:gymaipro/design_system/theme/gym_tokens.dart';
 import 'package:gymaipro/profile/models/user_profile.dart';
 import 'package:gymaipro/theme/app_theme.dart';
 import 'package:gymaipro/trainer_ranking/utils/format_utils.dart';
@@ -115,9 +116,9 @@ class TrainerCardWidget extends StatelessWidget {
                           ),
                           if (trainer.isGymOwner ?? false) ...[
                             SizedBox(width: 6.w),
-                            const _MetaChip(
+                            _MetaChip(
                               label: 'باشگاه',
-                              color: AppTheme.goldColor,
+                              color: context.tokens.inkAccent,
                             ),
                           ],
                         ],
@@ -212,7 +213,7 @@ class _IndexBadge extends StatelessWidget {
             fontFamily: AppTheme.fontFamily,
             fontSize: 13.sp,
             fontWeight: FontWeight.w800,
-            color: emphasize ? AppTheme.goldColor : context.textColor,
+            color: emphasize ? context.tokens.inkAccent : context.textColor,
           ),
         ),
       );
@@ -388,10 +389,11 @@ class _RatingLine extends StatelessWidget {
       );
     }
 
+    final ink = context.tokens.inkAccent;
     return Row(
       textDirection: TextDirection.rtl,
       children: [
-        Icon(LucideIcons.star, size: 13.sp, color: AppTheme.goldColor),
+        Icon(LucideIcons.star, size: 13.sp, color: ink),
         SizedBox(width: 4.w),
         Text(
           FormatUtils.toPersianDigits(rating.toStringAsFixed(1)),
@@ -399,7 +401,7 @@ class _RatingLine extends StatelessWidget {
             fontFamily: AppTheme.fontFamily,
             fontSize: 12.5.sp,
             fontWeight: FontWeight.w800,
-            color: AppTheme.goldColor,
+            color: ink,
           ),
         ),
         SizedBox(width: 6.w),

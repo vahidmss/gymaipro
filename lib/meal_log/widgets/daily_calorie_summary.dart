@@ -3,6 +3,8 @@ import 'dart:math' as math;
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
+import 'package:gymaipro/design_system/components/gym_progress_ring.dart';
+import 'package:gymaipro/design_system/theme/gym_motion.dart';
 import 'package:gymaipro/meal_log/models/food_meal_log.dart';
 import 'package:gymaipro/meal_log/services/meal_insight_engine.dart';
 import 'package:gymaipro/meal_log/utils/meal_log_utils.dart';
@@ -107,7 +109,7 @@ class _DailyCalorieSummaryState extends State<DailyCalorieSummary>
     super.initState();
     _progressAnim = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 720),
+      duration: GymMotion.emphasizedDuration,
     )..forward();
   }
 
@@ -121,9 +123,13 @@ class _DailyCalorieSummaryState extends State<DailyCalorieSummary>
         _profileNutritionSignature(oldWidget.profileData) !=
         _profileNutritionSignature(widget.profileData);
     if (mealsChanged || targetChanged) {
-      _progressAnim
-        ..reset()
-        ..forward();
+      if (GymMotion.reduceMotion(context)) {
+        _progressAnim.value = 1;
+      } else {
+        _progressAnim
+          ..reset()
+          ..forward();
+      }
     }
   }
 
@@ -228,10 +234,22 @@ class _DailyCalorieSummaryState extends State<DailyCalorieSummary>
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Padding(
-            padding: EdgeInsets.fromLTRB(14.w, 12.h, 14.w, 0),
+            padding: EdgeInsets.fromLTRB(14.w, 14.h, 14.w, 0),
             child: Row(
-              crossAxisAlignment: CrossAxisAlignment.end,
+              crossAxisAlignment: CrossAxisAlignment.center,
               children: [
+                GymProgressRing(
+                  value: progress,
+                  size: 62,
+                  strokeWidth: 6.5,
+                  color: isOver
+                      ? MealLogColors.errorText(context)
+                      : MealLogColors.accent(context),
+                  label: MealLogUtils.convertToPersianNumbers(
+                    '${metrics.percentage}٪',
+                  ),
+                ),
+                SizedBox(width: 12.w),
                 Expanded(
                   flex: 11,
                   child: Column(
@@ -258,8 +276,8 @@ class _DailyCalorieSummaryState extends State<DailyCalorieSummary>
                                     context,
                                     color: isOver
                                         ? MealLogColors.errorText(context)
-                                        : MealLogColors.accent(context),
-                                  ).copyWith(fontSize: 28.sp),
+                                        : MealLogColors.labelAccent(context),
+                                  ).copyWith(fontSize: 26.sp),
                                 ),
                                 TextSpan(
                                   text: ' کالری',
@@ -283,7 +301,7 @@ class _DailyCalorieSummaryState extends State<DailyCalorieSummary>
                           color: isOver
                               ? MealLogColors.errorText(context)
                               : MealLogColors.mutedText(context),
-                        ).copyWith(fontSize: 10.sp),
+                        ).copyWith(fontSize: 11.sp),
                       ),
                     ],
                   ),
@@ -293,9 +311,9 @@ class _DailyCalorieSummaryState extends State<DailyCalorieSummary>
                   height: 44.h,
                   color: MealLogColors.inputBorder(context),
                 ),
-                SizedBox(width: 12.w),
+                SizedBox(width: 10.w),
                 Expanded(
-                  flex: 9,
+                  flex: 8,
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
@@ -334,10 +352,10 @@ class _DailyCalorieSummaryState extends State<DailyCalorieSummary>
                                     style: MealLogTypography.caption(
                                       context,
                                       color: hasActiveGoal
-                                          ? MealLogColors.accent(context)
+                                          ? MealLogColors.labelAccent(context)
                                           : MealLogColors.mutedText(context),
                                       fontWeight: FontWeight.w500,
-                                    ).copyWith(fontSize: 10.sp),
+                                    ).copyWith(fontSize: 11.sp),
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
                                   ),

@@ -1,13 +1,11 @@
-import 'dart:async';
-
 import 'package:flutter/material.dart';
 import 'package:gymaipro/design_system/theme/gym_motion.dart';
 import 'package:gymaipro/design_system/theme/gym_radius.dart';
-import 'package:gymaipro/design_system/theme/gym_theme_context.dart';
+import 'package:gymaipro/design_system/theme/gym_tokens.dart';
 
-/// Shimmer loading effect overlay.
+/// Shimmer loading effect overlay that stops its ticker under reduced motion.
 class GymShimmer extends StatefulWidget {
-  const GymShimmer({
+  const new({
     required this.child,
     this.baseColor,
     this.highlightColor,
@@ -32,17 +30,27 @@ class _GymShimmerState extends State<GymShimmer>
   void initState() {
     super.initState();
     _controller = AnimationController(vsync: this, duration: GymMotion.shimmer);
-    if (widget.enabled) {
-      unawaited(_controller.repeat());
-    }
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _syncAnimation();
   }
 
   @override
   void didUpdateWidget(covariant GymShimmer oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (widget.enabled && !_controller.isAnimating) {
-      unawaited(_controller.repeat());
-    } else if (!widget.enabled) {
+    _syncAnimation();
+  }
+
+  void _syncAnimation() {
+    final shouldAnimate = widget.enabled && !GymMotion.reduceMotion(context);
+    if (shouldAnimate) {
+      if (!_controller.isAnimating) {
+        _controller.repeat();
+      }
+    } else if (_controller.isAnimating) {
       _controller.stop();
     }
   }
@@ -57,8 +65,17 @@ class _GymShimmerState extends State<GymShimmer>
   Widget build(BuildContext context) {
     if (!widget.enabled) return widget.child;
 
-    final base = widget.baseColor ?? context.gymSkeletonBase;
-    final highlight = widget.highlightColor ?? context.gymSkeletonHighlight;
+    final t = context.tokens;
+    final base = widget.baseColor ?? t.skeletonBase;
+
+    if (GymMotion.reduceMotion(context)) {
+      return ColorFiltered(
+        colorFilter: ColorFilter.mode(base, BlendMode.srcATop),
+        child: widget.child,
+      );
+    }
+
+    final highlight = widget.highlightColor ?? t.skeletonHighlight;
 
     return AnimatedBuilder(
       animation: _controller,
@@ -83,7 +100,7 @@ class _GymShimmerState extends State<GymShimmer>
 
 /// Shimmer block with design-system radius.
 class GymShimmerBlock extends StatelessWidget {
-  const GymShimmerBlock({
+  const new({
     this.width,
     this.height = 16,
     this.radius = GymRadius.md,
@@ -96,15 +113,20 @@ class GymShimmerBlock extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return GymShimmer(
-      child: Container(
-        width: width,
-        height: height,
+    final t = context.tokens;
+    final box = SizedBox(
+      width: width,
+      height: height,
+      child: DecoratedBox(
         decoration: BoxDecoration(
-          color: context.gymSkeletonBase,
+          color: t.skeletonBase,
           borderRadius: BorderRadius.circular(radius),
         ),
       ),
     );
+    if (GymMotion.reduceMotion(context)) {
+      return box;
+    }
+    return GymShimmer(child: box);
   }
 }

@@ -1,14 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:gymaipro/design_system/components/gym_button.dart';
-import 'package:gymaipro/design_system/components/gym_card.dart';
 import 'package:gymaipro/design_system/icons/gym_icons.dart';
+import 'package:gymaipro/design_system/theme/gym_radius.dart';
 import 'package:gymaipro/design_system/theme/gym_spacing.dart';
-import 'package:gymaipro/design_system/theme/gym_theme_context.dart';
+import 'package:gymaipro/design_system/theme/gym_tokens.dart';
 import 'package:gymaipro/design_system/theme/gym_typography.dart';
 
 /// Error state card with retry action.
 class GymErrorState extends StatelessWidget {
-  const GymErrorState({
+  const new({
     required this.message,
     this.title = 'خطا',
     this.onRetry,
@@ -23,33 +23,44 @@ class GymErrorState extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return GymCard(
-      variant: GymCardVariant.warning,
+    final t = context.tokens;
+
+    return Container(
+      width: double.infinity,
+      padding: GymSpacing.card,
+      decoration: BoxDecoration(
+        color: t.danger.bg,
+        borderRadius: GymRadius.radiusMd,
+        border: Border.all(color: t.danger.border),
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
         children: <Widget>[
           Row(
             children: <Widget>[
-              Icon(GymIcons.error, color: context.gymDanger, size: 20),
+              Icon(GymIcons.error, color: t.danger.fg, size: 20),
               const SizedBox(width: GymSpacing.sm),
-              Text(
-                title,
-                style: GymTypography.title.copyWith(
-                  color: context.gymTextPrimary,
+              Expanded(
+                child: Text(
+                  title,
+                  style: GymTypography.heading.copyWith(color: t.textPrimary),
                 ),
               ),
             ],
           ),
-          const SizedBox(height: GymSpacing.md),
+          const SizedBox(height: GymSpacing.sm),
           Text(
             message,
-            style: GymTypography.body.copyWith(color: context.gymTextSecondary),
+            textAlign: TextAlign.start,
+            style: GymTypography.body.copyWith(color: t.textSecondary),
           ),
           if (onRetry != null) ...<Widget>[
             const SizedBox(height: GymSpacing.lg),
             GymButton(
               label: retryLabel,
-              variant: GymButtonVariant.ghost,
+              variant: GymButtonVariant.secondary,
+              size: GymButtonSize.compact,
               onPressed: onRetry,
             ),
           ],

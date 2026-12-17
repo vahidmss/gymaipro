@@ -1,4 +1,4 @@
-﻿import 'package:cached_network_image/cached_network_image.dart';
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:gymaipro/screens/food_detail_screen.dart';
@@ -138,15 +138,14 @@ class _FavoriteFoodsScreenState extends State<FavoriteFoodsScreen> {
           ),
         ),
         centerTitle: true,
-        actions: [
-          if (_favoriteFoods.isNotEmpty)
-            IconButton(
-              icon: Icon(LucideIcons.search, color: context.textColor),
-              onPressed: () {
-                // Toggle search bar visibility by focusing/unfocusing
-              },
-            ),
-        ],
+        bottom: PreferredSize(
+          preferredSize: const Size.fromHeight(1),
+          child: Divider(
+            height: 1,
+            thickness: 1,
+            color: context.separatorColor,
+          ),
+        ),
       ),
       body: Column(
         children: [
@@ -428,82 +427,57 @@ class _FavoriteFoodsScreenState extends State<FavoriteFoodsScreen> {
                       ? CachedNetworkImage(
                           imageUrl: imageUrl,
                           fit: BoxFit.cover,
-                          placeholder: (context, url) => Container(
-                            color: Colors.grey[800],
-                            child: const Center(
+                          placeholder: (context, url) => ColoredBox(
+                            color: context.surfaceElevated,
+                            child: Center(
                               child: CircularProgressIndicator(
-                                color: AppTheme.goldColor,
+                                color: context.inkAccent,
                                 strokeWidth: 2,
                               ),
                             ),
                           ),
-                          errorWidget: (context, url, error) => Container(
-                            color: Colors.grey[800],
+                          errorWidget: (context, url, error) => ColoredBox(
+                            color: context.surfaceElevated,
                             child: Icon(
                               LucideIcons.utensils,
-                              color: AppTheme.goldColor,
-                              size: 32.sp,
+                              color: context.textSecondary,
+                              size: 28,
                             ),
                           ),
                         )
-                      : Container(
-                          color: Colors.grey[800],
+                      : ColoredBox(
+                          color: context.surfaceElevated,
                           child: Icon(
                             LucideIcons.utensils,
-                            color: AppTheme.goldColor,
-                            size: 32.sp,
+                            color: context.textSecondary,
+                            size: 28,
                           ),
                         ),
                 ),
               ),
-              const SizedBox(width: 16),
+              const SizedBox(width: 14),
               // Food Info
               Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      title,
-                      style: TextStyle(
-                        color: context.textColor,
-                        fontSize: 16.sp,
-                        fontWeight: FontWeight.bold,
-                        fontFamily: AppTheme.fontFamily,
-                      ),
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      textDirection: TextDirection.rtl,
-                    ),
-                    const SizedBox(height: 8),
-                    Row(
-                      textDirection: TextDirection.rtl,
-                      children: [
-                        Icon(
-                          LucideIcons.heart,
-                          size: 16.sp,
-                          color: AppTheme.goldColor,
-                        ),
-                        const SizedBox(width: 4),
-                        Text(
-                          'مورد علاقه',
-                          style: TextStyle(
-                            color: context.textSecondary,
-                            fontSize: 12.sp,
-                            fontFamily: AppTheme.fontFamily,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
+                child: Text(
+                  title,
+                  style: TextStyle(
+                    color: context.textColor,
+                    fontSize: 15,
+                    fontWeight: FontWeight.w700,
+                    fontFamily: AppTheme.fontFamily,
+                  ),
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  textDirection: TextDirection.rtl,
                 ),
               ),
               // Remove button
               IconButton(
                 onPressed: () => _showRemoveConfirmation(foodId, title),
-                icon: Icon(
+                icon: const Icon(
                   LucideIcons.heartOff,
-                  color: Colors.red[300],
-                  size: 20.sp,
+                  color: AppTheme.errorColor,
+                  size: 20,
                 ),
                 tooltip: 'حذف از مورد علاقه‌ها',
               ),

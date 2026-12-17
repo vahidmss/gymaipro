@@ -749,7 +749,8 @@ class _ChannelsAndReviewsModerationTabState
                                 ),
                                 const SizedBox(width: 6),
                                 TrainerStatusPill(
-                                  label: '★ ${TrainerConsoleFormat.count(rev.rating)}',
+                                  label: TrainerConsoleFormat.count(rev.rating),
+                                  icon: LucideIcons.star,
                                   tone: TrainerTone.brand,
                                   compact: true,
                                 ),

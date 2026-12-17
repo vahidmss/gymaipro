@@ -54,6 +54,22 @@ export class ClientService {
       league: p.league,
       active_program_id: p.activeWorkoutProgramId,
       active_session_date: p.activeSessionDate?.toISOString().slice(0, 10) ?? null,
+      ...(user.trainerDetail
+        ? {
+            experience_years:
+              user.trainerDetail.experienceYears ??
+              (p.clientDetails as any)?.experience_years ??
+              0,
+            specializations: Array.isArray((p.clientDetails as any)?.specializations)
+              ? (p.clientDetails as any).specializations
+              : user.trainerDetail.specializations
+                ? String(user.trainerDetail.specializations)
+                    .split(',')
+                    .map((s: string) => s.trim())
+                    .filter(Boolean)
+                : [],
+          }
+        : {}),
       created_at: p.createdAt,
       updated_at: p.updatedAt,
     };
@@ -61,7 +77,7 @@ export class ClientService {
 
   async profiles(userId: string, query: Query = {}) {
     if (Object.keys(query).length) return this.publicProfiles(userId, query);
-    const user = await this.prisma.user.findUnique({ where: { id: userId }, include: { profile: true } });
+    const user = await this.prisma.user.findUnique({ where: { id: userId }, include: { profile: true, trainerDetail: true } });
     if (!user) throw new NotFoundException('کاربر یافت نشد');
     const row = this.profileRow(user);
     for (const field of ['id', 'auth_user_id', 'phone_number', 'username']) {
@@ -170,10 +186,32 @@ export class ClientService {
     }
     const priceFields = ['monthly_training_cost', 'monthly_diet_cost', 'monthly_consulting_cost', 'package_discount_pct', 'package_final_cost'];
     const serviceFields = ['service_training_enabled', 'service_diet_enabled', 'service_consulting_enabled', 'service_package_enabled'];
+    const trainerMetaUpdated = body.experience_years !== undefined || body.specializations !== undefined;
     const pricingUpdated = [...priceFields, ...serviceFields].some(field => body[field] !== undefined);
-    if (pricingUpdated) {
+    let parsedExperienceYears: number | undefined;
+    let parsedSpecializationsList: string[] | undefined;
+
+    if (pricingUpdated || trainerMetaUpdated) {
       const owner = await this.prisma.user.findUniqueOrThrow({ where: { id: userId } });
-      if (owner.role !== 'TRAINER' || owner.isSystem) throw new ForbiddenException('قیمت‌گذاری فقط برای مربی مجاز است');
+      if (owner.role !== 'TRAINER' || owner.isSystem) throw new ForbiddenException('تنظیمات مربی فقط برای مربی مجاز است');
+      if (body.experience_years !== undefined) {
+        const exp = Number(body.experience_years);
+        if (!Number.isFinite(exp) || exp < 0 || exp > 60) throw new BadRequestException('سابقه مربیگری نامعتبر است');
+        parsedExperienceYears = Math.floor(exp);
+        details.experience_years = parsedExperienceYears;
+      }
+      if (body.specializations !== undefined) {
+        const list = Array.isArray(body.specializations)
+          ? body.specializations.map(String).map(s => s.trim()).filter(Boolean)
+          : typeof body.specializations === 'string'
+            ? body.specializations.split(',').map(s => s.trim()).filter(Boolean)
+            : null;
+        if (!list) throw new BadRequestException('تخصص‌های مربی نامعتبر است');
+        parsedSpecializationsList = list.slice(0, 12);
+        details.specializations = parsedSpecializationsList;
+      }
+    }
+    if (pricingUpdated) {
       for (const field of priceFields) {
         if (body[field] === undefined) continue;
         const value = body[field];
@@ -209,9 +247,21 @@ export class ClientService {
         if (data.activeSessionDate && !(data.activeWorkoutProgramId === undefined ? existing.activeWorkoutProgramId : data.activeWorkoutProgramId)) throw new BadRequestException('ابتدا یک برنامه را فعال کنید');
       }
       await tx.profile.update({ where: { userId }, data });
-      if (pricingUpdated) {
+      if (pricingUpdated || trainerMetaUpdated) {
         const trainingFee = Number(details.monthly_training_cost || 0);
         const dietFee = Number(details.monthly_diet_cost || 0);
+        const trainerPatch: Record<string, any> = {};
+        if (pricingUpdated) {
+          trainerPatch.monthlyFee = trainingFee;
+          trainerPatch.workoutProgramFee = trainingFee;
+          trainerPatch.mealPlanFee = dietFee;
+        }
+        if (parsedExperienceYears !== undefined) {
+          trainerPatch.experienceYears = parsedExperienceYears;
+        }
+        if (parsedSpecializationsList !== undefined) {
+          trainerPatch.specializations = parsedSpecializationsList.join(', ');
+        }
         await tx.trainerDetail.upsert({
           where: { userId },
           create: {
@@ -219,12 +269,10 @@ export class ClientService {
             monthlyFee: trainingFee,
             workoutProgramFee: trainingFee,
             mealPlanFee: dietFee,
+            ...(parsedExperienceYears !== undefined ? { experienceYears: parsedExperienceYears } : {}),
+            ...(parsedSpecializationsList !== undefined ? { specializations: parsedSpecializationsList.join(', ') } : {}),
           },
-          update: {
-            monthlyFee: trainingFee,
-            workoutProgramFee: trainingFee,
-            mealPlanFee: dietFee,
-          },
+          update: trainerPatch,
         });
       }
       if (body.username !== undefined) await tx.user.update({ where: { id: userId }, data: { username: body.username as string } });
@@ -252,13 +300,33 @@ export class ClientService {
     }));
   }
 
-  async foods(query: Query = {}) {
-    const rows = await this.prisma.food.findMany({ where: query.id ? { id: Number(query.id) } : {},
-      orderBy: { id: 'asc' }, take: Math.min(1000, Math.max(1, Number(query.limit) || 1000)) });
-    return rows.map(r => ({ ...(r.catalogData as object || {}), id: r.id, slug: r.slug,
-      title: { rendered: r.name }, featured_image: r.imageUrl || '',
-      meta: { ...((r.catalogData as any)?.meta || {}), calories: r.calories, protein: r.protein,
-        carbohydrates: r.carbs, fat: r.fat, serving_size_grams: r.servingSize },
+  async foods(query: Query = {}, userId?: string) {
+    const where: Record<string, any> = userId
+      ? { OR: [{ isCustom: false }, { createdByUserId: userId }] }
+      : { isCustom: false };
+    if (query.id) where.id = Number(query.id);
+    const rows = await this.prisma.food.findMany({
+      where,
+      orderBy: { id: 'asc' },
+      take: Math.min(2000, Math.max(1, Number(query.limit) || 2000)),
+    });
+    return rows.map(r => ({
+      ...(r.catalogData as object || {}),
+      id: r.id,
+      slug: r.slug,
+      is_custom: r.isCustom,
+      created_by_user_id: r.createdByUserId,
+      title: { rendered: r.name },
+      featured_image: r.imageUrl || '',
+      meta: {
+        ...((r.catalogData as any)?.meta || {}),
+        calories: r.calories,
+        protein: r.protein,
+        carbohydrates: r.carbs,
+        fat: r.fat,
+        serving_size_grams: r.servingSize,
+        serving_unit: r.servingUnit,
+      },
     }));
   }
 
@@ -368,6 +436,43 @@ export class ClientService {
     return rows.map((row: any) => this.logRow(kind, row));
   }
 
+  private hasMeaningfulDailyLogContent(kind: LogKind, data: Record<string, any>): boolean {
+    if (kind === 'workout') {
+      const sessions = Array.isArray(data.sessions) ? data.sessions : [];
+      return sessions.some((s: any) => Array.isArray(s?.exercises) && s.exercises.length > 0);
+    }
+    const meals = Array.isArray(data.meals) ? data.meals : [];
+    const supplements = Array.isArray(data.supplements) ? data.supplements : [];
+    return meals.some((m: any) => Array.isArray(m?.foods) && m.foods.length > 0) ||
+      supplements.some((s: any) => s?.followedPlan === true || s?.followed_plan === true);
+  }
+
+  private async touchDailyStreak(userId: string, logDate: Date, kind: LogKind) {
+    try {
+      const profile = await this.prisma.profile.findUnique({
+        where: { userId },
+        select: { streakDays: true, lastActivityDate: true },
+      });
+      if (!profile) return;
+      const dayIso = logDate.toISOString().slice(0, 10);
+      const lastIso = profile.lastActivityDate?.toISOString().slice(0, 10);
+      if (lastIso === dayIso) return;
+      const prevDay = new Date(logDate.getTime() - 86400000).toISOString().slice(0, 10);
+      const nextStreak = lastIso === prevDay ? (profile.streakDays || 0) + 1 : 1;
+      const bonusPoints = kind === 'workout' ? 20 : 5;
+      await this.prisma.profile.update({
+        where: { userId },
+        data: {
+          streakDays: nextStreak,
+          lastActivityDate: logDate,
+          points: { increment: bonusPoints },
+        },
+      });
+    } catch {
+      // Streak sync is best-effort and must never fail log persistence
+    }
+  }
+
   async saveDailyLog(kind: LogKind, userId: string, dto: DailyLogDto, id?: string) {
     if (dto.user_id && dto.user_id !== userId) throw new ForbiddenException();
     const model = this.logs(kind);
@@ -379,7 +484,11 @@ export class ClientService {
       if (dto.log_date) data.logDate = this.date(dto.log_date);
       const result = await model.updateMany({ where: { id, userId }, data });
       if (result.count !== 1) throw new NotFoundException();
-      return this.logRow(kind, await model.findFirstOrThrow({ where: { id, userId } }));
+      const updated = await model.findFirstOrThrow({ where: { id, userId } });
+      if (this.hasMeaningfulDailyLogContent(kind, data)) {
+        await this.touchDailyStreak(userId, updated.logDate, kind);
+      }
+      return this.logRow(kind, updated);
     }
     if (!dto.log_date || (kind === 'workout' ? !dto.sessions : !dto.meals)) {
       throw new BadRequestException('تاریخ و محتوای روز الزامی است');
@@ -390,6 +499,9 @@ export class ClientService {
       create: { ...data, ...(dto.id ? { id: dto.id } : {}), userId, logDate },
       update: data,
     });
+    if (this.hasMeaningfulDailyLogContent(kind, data)) {
+      await this.touchDailyStreak(userId, logDate, kind);
+    }
     return this.logRow(kind, row);
   }
 
@@ -397,6 +509,20 @@ export class ClientService {
     const result = await this.logs(kind).deleteMany({ where: { id, userId } });
     if (result.count !== 1) throw new NotFoundException();
     return { id };
+  }
+
+  async deleteDailyLogByQuery(kind: LogKind, userId: string, query: Query = {}) {
+    if (query.user_id && query.user_id !== userId) throw new ForbiddenException();
+    const where: Record<string, any> = { userId };
+    if (query.id) {
+      where.id = query.id;
+    } else if (query.log_date) {
+      where.logDate = this.date(query.log_date);
+    } else {
+      throw new BadRequestException('شناسه یا تاریخ لاگ الزامی است');
+    }
+    const result = await this.logs(kind).deleteMany({ where });
+    return { deleted: result.count };
   }
 
   private programs(kind: LogKind): any {

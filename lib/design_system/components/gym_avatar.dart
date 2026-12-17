@@ -1,13 +1,12 @@
 import 'package:flutter/material.dart';
-import 'package:gymaipro/design_system/theme/gym_colors.dart';
-import 'package:gymaipro/design_system/theme/gym_theme_context.dart';
+import 'package:gymaipro/design_system/theme/gym_tokens.dart';
 import 'package:gymaipro/design_system/theme/gym_typography.dart';
 
 enum GymAvatarSize { sm, md, lg }
 
 /// Circular avatar with optional image, icon, or initials.
 class GymAvatar extends StatelessWidget {
-  const GymAvatar({
+  const new({
     this.imageUrl,
     this.initials,
     this.icon,
@@ -30,8 +29,9 @@ class GymAvatar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final t = context.tokens;
     final dimension = _dimension;
-    Widget content;
+    final Widget content;
     if (imageUrl != null && imageUrl!.isNotEmpty) {
       content = ClipOval(
         child: Image.network(
@@ -39,11 +39,11 @@ class GymAvatar extends StatelessWidget {
           width: dimension,
           height: dimension,
           fit: BoxFit.cover,
-          errorBuilder: (_, _, _) => _fallback(dimension),
+          errorBuilder: (_, _, _) => _fallback(t, dimension),
         ),
       );
     } else {
-      content = _fallback(dimension);
+      content = _fallback(t, dimension);
     }
 
     return Stack(
@@ -51,16 +51,18 @@ class GymAvatar extends StatelessWidget {
       children: <Widget>[
         content,
         if (showOnline)
-          Positioned(
-            right: 0,
+          PositionedDirectional(
+            end: 0,
             bottom: 0,
-            child: Container(
+            child: SizedBox(
               width: dimension * 0.28,
               height: dimension * 0.28,
-              decoration: BoxDecoration(
-                color: context.gymSuccess,
-                shape: BoxShape.circle,
-                border: Border.all(color: context.gymBackground, width: 2),
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  color: t.success.fg,
+                  shape: BoxShape.circle,
+                  border: Border.all(color: t.bg, width: 2),
+                ),
               ),
             ),
           ),
@@ -68,24 +70,23 @@ class GymAvatar extends StatelessWidget {
     );
   }
 
-  Widget _fallback(double dimension) {
+  Widget _fallback(GymTokens t, double dimension) {
     return Container(
       width: dimension,
       height: dimension,
-      decoration: const BoxDecoration(
+      decoration: BoxDecoration(
         shape: BoxShape.circle,
-        gradient: LinearGradient(
-          colors: <Color>[GymColors.primary, GymColors.primaryDark],
-        ),
+        color: t.accentSoft,
+        border: Border.all(color: t.accentBorder),
       ),
       alignment: Alignment.center,
       child: icon != null
-          ? Icon(icon, color: GymColors.onPrimary, size: dimension * 0.45)
+          ? Icon(icon, color: t.inkAccent, size: dimension * 0.45)
           : Text(
               initials ?? '?',
-              style: GymTypography.title.copyWith(
-                color: GymColors.onPrimary,
-                fontSize: dimension * 0.34,
+              style: GymTypography.heading.copyWith(
+                color: t.inkAccent,
+                fontSize: (dimension * 0.36).clamp(12.0, 24.0),
               ),
             ),
     );
