@@ -728,9 +728,10 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
   }
 
   Map<String, dynamic>? _argumentsFromData(Map<String, dynamic> data) {
-    final initialTab = data['initialTab'] as int? ??
-        data['initialTabIndex'] as int? ??
-        data['subTab'] as int?;
+    final raw = data['initialTab'] ?? data['initialTabIndex'] ?? data['subTab'];
+    final initialTab = raw is num
+        ? raw.toInt()
+        : (raw is String ? int.tryParse(raw.trim()) : null);
     if (initialTab == null) return null;
     return {'initialTab': initialTab};
   }
@@ -755,15 +756,9 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
 
       if (notification.actionUrl != null &&
           notification.actionUrl!.isNotEmpty) {
-        if (notification.actionUrl == '/my-club' &&
-            data.containsKey('initialTab')) {
-          _safeNavigate(
-            notification.actionUrl!,
-            arguments: _argumentsFromData(data),
-          );
-          return;
-        }
-        _safeNavigate(notification.actionUrl!);
+        final args = _argumentsFromData(data) ??
+            (data.isNotEmpty ? data : null);
+        _safeNavigate(notification.actionUrl!, arguments: args);
         return;
       }
       switch (notification.type) {

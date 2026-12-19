@@ -86,7 +86,7 @@ class AdminBroadcastService {
           .toList();
     } catch (e) {
       debugPrint('Error in getBroadcastHistory: $e');
-      return [];
+      rethrow;
     }
   }
 

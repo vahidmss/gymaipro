@@ -15,22 +15,6 @@ class TrainerFinanceService {
 
   static const _paidStatuses = {'paid', 'active', 'completed'};
 
-  Map<String, dynamic> _emptyBalances() => {
-        'available': 0,
-        'onHold': 0,
-        'frozen': 0,
-        'total': 0,
-        'withdrawable': 0,
-        'pendingProgram': 0,
-        'pendingProgramCount': 0,
-        'inEditWindow': 0,
-        'inEditWindowCount': 0,
-        'pendingPayouts': 0,
-        'holdDays': 3,
-        'editWindowDays': 3,
-        'commissionPercentage': 0.0,
-      };
-
   /// نمای کامل مالی برای تب مالی مربی
   Future<Map<String, dynamic>> getTrainerFinanceOverview(
     String trainerId,
@@ -64,16 +48,8 @@ class TrainerFinanceService {
         ),
         'allEarnings': allEarnings,
       };
-    } catch (_) {
-      return {
-        ..._emptyBalances(),
-        'lifetimeNetEarnings': 0,
-        'lifetimeRevenue': 0,
-        'lifetimeCommission': 0,
-        'monthly': <String, int>{},
-        'monthlySubscriptions': <String, int>{},
-        'allEarnings': <Map<String, dynamic>>[],
-      };
+    } catch (e) {
+      rethrow;
     }
   }
 
@@ -416,18 +392,23 @@ class TrainerFinanceService {
     if (ids.isEmpty) return {};
 
     try {
-      final orExpr = ids.map((id) => 'subscription_id.eq.$id').join(',');
-      final rows = await _client
-          .from('platform_revenue')
-          .select('subscription_id, amount')
-          .or(orExpr);
-
       final map = <String, int>{};
-      for (final row in (rows as List)) {
-        final subId = row['subscription_id'] as String?;
-        final amount = (row['amount'] as num?)?.toInt() ?? 0;
-        if (subId != null && amount > 0) {
-          map[subId] = amount;
+      const chunkSize = 80;
+      for (var i = 0; i < ids.length; i += chunkSize) {
+        final chunk = ids.sublist(
+          i,
+          i + chunkSize > ids.length ? ids.length : i + chunkSize,
+        );
+        final rows = await _client
+            .from('platform_revenue')
+            .select('subscription_id, amount')
+            .inFilter('subscription_id', chunk);
+        for (final row in (rows as List)) {
+          final subId = row['subscription_id'] as String?;
+          final amount = (row['amount'] as num?)?.toInt() ?? 0;
+          if (subId != null && amount > 0) {
+            map[subId] = amount;
+          }
         }
       }
       return map;
@@ -447,17 +428,22 @@ class TrainerFinanceService {
     if (txIds.isEmpty) return {};
 
     try {
-      final orExpr = txIds.map((id) => 'id.eq.$id').join(',');
-      final rows = await _client
-          .from('payment_transactions')
-          .select('id, amount, final_amount, payment_method, gateway, status')
-          .or(orExpr);
-
       final map = <String, Map<String, dynamic>>{};
-      for (final row in (rows as List)) {
-        final id = row['id'] as String?;
-        if (id != null) {
-          map[id] = Map<String, dynamic>.from(row as Map);
+      const chunkSize = 80;
+      for (var i = 0; i < txIds.length; i += chunkSize) {
+        final chunk = txIds.sublist(
+          i,
+          i + chunkSize > txIds.length ? txIds.length : i + chunkSize,
+        );
+        final rows = await _client
+            .from('payment_transactions')
+            .select('id, amount, final_amount, payment_method, gateway, status')
+            .inFilter('id', chunk);
+        for (final row in (rows as List)) {
+          final id = row['id'] as String?;
+          if (id != null) {
+            map[id] = Map<String, dynamic>.from(row as Map);
+          }
         }
       }
       return map;

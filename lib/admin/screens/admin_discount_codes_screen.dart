@@ -2,13 +2,47 @@ import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:gymaipro/admin/services/admin_console_service.dart';
 import 'package:gymaipro/admin/services/admin_service.dart';
+import 'package:gymaipro/core/errors/gym_error_copy.dart';
 import 'package:gymaipro/trainer_dashboard/console/trainer_console_tokens.dart';
 import 'package:gymaipro/theme/app_theme.dart';
+import 'package:gymaipro/utils/version_utils.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 /// صفحه مدیریت کدهای تخفیف
 class AdminDiscountCodesScreen extends StatefulWidget {
   const AdminDiscountCodesScreen({super.key});
+
+  /// فرمت مجاز کد تخفیف همسو با سرور (`finance.resources.ts`)
+  static final RegExp codePattern = RegExp(r'^[A-Z0-9_-]{3,64}$');
+
+  static String? validateDiscountInput({
+    required String code,
+    required String type,
+    required int? rawValue,
+    int? maxUsage,
+    DateTime? expiryDate,
+    DateTime? now,
+  }) {
+    final normalizedCode = code.trim().toUpperCase();
+    if (!codePattern.hasMatch(normalizedCode)) {
+      return 'کد تخفیف باید ۳ تا ۶۴ کاراکتر انگلیسی، عدد، - یا _ باشد';
+    }
+    if (rawValue == null || rawValue <= 0) {
+      return type == 'percentage'
+          ? 'درصد تخفیف باید بین ۱ تا ۱۰۰ باشد'
+          : 'مبلغ تخفیف باید بیشتر از صفر باشد';
+    }
+    if (type == 'percentage' && rawValue > 100) {
+      return 'درصد تخفیف باید بین ۱ تا ۱۰۰ باشد';
+    }
+    if (maxUsage != null && maxUsage <= 0) {
+      return 'حداکثر تعداد استفاده باید عدد مثبت باشد';
+    }
+    if (expiryDate != null && !expiryDate.isAfter(now ?? DateTime.now())) {
+      return 'تاریخ انقضا باید در آینده باشد';
+    }
+    return null;
+  }
 
   @override
   State<AdminDiscountCodesScreen> createState() => _AdminDiscountCodesScreenState();
@@ -16,6 +50,7 @@ class AdminDiscountCodesScreen extends StatefulWidget {
 
 class _AdminDiscountCodesScreenState extends State<AdminDiscountCodesScreen> {
   final AdminService _adminService = AdminService();
+  final Set<String> _busyIds = <String>{};
   List<Map<String, dynamic>> _codes = [];
   bool _isLoading = false;
 
@@ -40,7 +75,7 @@ class _AdminDiscountCodesScreenState extends State<AdminDiscountCodesScreen> {
         setState(() => _isLoading = false);
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('خطا در بارگذاری کدهای تخفیف: $e'),
+            content: Text(GymErrorCopy.from(e)),
             backgroundColor: Colors.red,
           ),
         );
@@ -54,6 +89,7 @@ class _AdminDiscountCodesScreenState extends State<AdminDiscountCodesScreen> {
     final maxUsageController = TextEditingController();
     String selectedType = 'percentage';
     bool isActive = true;
+    DateTime? expiryDate;
 
     final confirmed = await showDialog<bool>(
       context: context,
@@ -67,7 +103,8 @@ class _AdminDiscountCodesScreenState extends State<AdminDiscountCodesScreen> {
                 TextField(
                   controller: codeController,
                   decoration: const InputDecoration(
-                    labelText: 'کد تخفیف',
+                    labelText: 'کد تخفیف (حروف انگلیسی و عدد)',
+                    hintText: 'مثال: NOWRUZ20',
                     border: OutlineInputBorder(),
                   ),
                 ),
@@ -80,7 +117,7 @@ class _AdminDiscountCodesScreenState extends State<AdminDiscountCodesScreen> {
                   ),
                   items: const [
                     DropdownMenuItem(value: 'percentage', child: Text('درصدی')),
-                    DropdownMenuItem(value: 'fixed', child: Text('مبلغ ثابت')),
+                    DropdownMenuItem(value: 'fixed', child: Text('مبلغ ثابت (تومان)')),
                   ],
                   onChanged: (value) {
                     if (value != null) {
@@ -92,7 +129,9 @@ class _AdminDiscountCodesScreenState extends State<AdminDiscountCodesScreen> {
                 TextField(
                   controller: valueController,
                   decoration: InputDecoration(
-                    labelText: selectedType == 'percentage' ? 'درصد تخفیف' : 'مبلغ تخفیف',
+                    labelText: selectedType == 'percentage'
+                        ? 'درصد تخفیف (۱ تا ۱۰۰)'
+                        : 'مبلغ تخفیف (تومان)',
                     border: const OutlineInputBorder(),
                   ),
                   keyboardType: TextInputType.number,
@@ -106,7 +145,52 @@ class _AdminDiscountCodesScreenState extends State<AdminDiscountCodesScreen> {
                   ),
                   keyboardType: TextInputType.number,
                 ),
-                SizedBox(height: 16.h),
+                SizedBox(height: 12.h),
+                Row(
+                  children: [
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        onPressed: () async {
+                          final now = DateTime.now();
+                          final tomorrow = DateTime(now.year, now.month, now.day + 1);
+                          final picked = await showDatePicker(
+                            context: context,
+                            firstDate: tomorrow,
+                            lastDate: DateTime(now.year + 5),
+                            initialDate: expiryDate != null && expiryDate!.isAfter(now)
+                                ? expiryDate!
+                                : tomorrow.add(const Duration(days: 29)),
+                          );
+                          if (picked != null) {
+                            setDialogState(() {
+                              expiryDate = DateTime(
+                                picked.year,
+                                picked.month,
+                                picked.day,
+                                23,
+                                59,
+                                59,
+                              );
+                            });
+                          }
+                        },
+                        icon: const Icon(LucideIcons.calendar, size: 16),
+                        label: Text(
+                          expiryDate == null
+                              ? 'تاریخ انقضا (اختیاری)'
+                              : 'انقضا: ${TrainerConsoleFormat.jalaliDate(expiryDate)}',
+                        ),
+                      ),
+                    ),
+                    if (expiryDate != null)
+                      IconButton(
+                        tooltip: 'حذف تاریخ انقضا',
+                        onPressed: () => setDialogState(() => expiryDate = null),
+                        icon: const Icon(LucideIcons.x, size: 16),
+                      ),
+                  ],
+                ),
+                SizedBox(height: 8.h),
                 SwitchListTile(
                   title: const Text('فعال'),
                   value: isActive,
@@ -124,7 +208,8 @@ class _AdminDiscountCodesScreenState extends State<AdminDiscountCodesScreen> {
             ),
             TextButton(
               onPressed: () {
-                if (codeController.text.isNotEmpty && valueController.text.isNotEmpty) {
+                if (codeController.text.trim().isNotEmpty &&
+                    valueController.text.trim().isNotEmpty) {
                   Navigator.pop(context, true);
                 }
               },
@@ -135,55 +220,63 @@ class _AdminDiscountCodesScreenState extends State<AdminDiscountCodesScreen> {
       ),
     );
 
-    final rawValue = int.tryParse(valueController.text.trim()) ?? 0;
+    final normalizedVal = VersionUtils.normalizeDigits(valueController.text).trim();
+    final rawValue = int.tryParse(normalizedVal);
     final normalizedCode = codeController.text.trim().toUpperCase();
-    final maxUsage = maxUsageController.text.isNotEmpty
-        ? int.tryParse(maxUsageController.text.trim())
-        : null;
-    if (confirmed == true &&
-        selectedType == 'percentage' &&
-        (rawValue <= 0 || rawValue > 100)) {
-      codeController.dispose();
-      valueController.dispose();
-      maxUsageController.dispose();
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('درصد تخفیف باید بین ۱ تا ۱۰۰ باشد'),
-            backgroundColor: Colors.red,
-          ),
-        );
-      }
+    final normalizedMax = VersionUtils.normalizeDigits(maxUsageController.text).trim();
+    final maxUsage = normalizedMax.isNotEmpty ? int.tryParse(normalizedMax) : null;
+    final hasInvalidMax = normalizedMax.isNotEmpty && maxUsage == null;
+
+    codeController.dispose();
+    valueController.dispose();
+    maxUsageController.dispose();
+
+    if (confirmed != true || !mounted) return;
+
+    final validationError = hasInvalidMax
+        ? 'حداکثر تعداد استفاده باید عدد صحیح باشد'
+        : AdminDiscountCodesScreen.validateDiscountInput(
+            code: normalizedCode,
+            type: selectedType,
+            rawValue: rawValue,
+            maxUsage: maxUsage,
+            expiryDate: expiryDate,
+          );
+    if (validationError != null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(validationError),
+          backgroundColor: Colors.red,
+        ),
+      );
       return;
     }
+
     final codeData = <String, dynamic>{
       'code': normalizedCode,
       'title': 'کد تخفیف $normalizedCode',
       'type': selectedType,
       // Backend expects fixed discount value in Rials (Tomans * 10).
-      'value': selectedType == 'fixed' ? rawValue * 10 : rawValue,
+      'value': selectedType == 'fixed' ? rawValue! * 10 : rawValue!,
       'max_total_usage': maxUsage,
+      if (expiryDate != null) 'expiry_date': expiryDate!.toIso8601String(),
       'status': isActive ? 'active' : 'inactive',
       'is_active': isActive,
     };
-    codeController.dispose();
-    valueController.dispose();
-    maxUsageController.dispose();
 
-    if (confirmed != true) return;
-
-    final success = await _adminService.createDiscountCode(codeData);
-    if (success) {
-      await AdminConsoleService.instance.recordAudit(
-        module: 'pricing',
-        action: 'DISCOUNT_CREATED',
-        targetType: 'discount',
-        targetId: normalizedCode,
-        summary: 'ایجاد کد تخفیف $normalizedCode',
-        afterState: codeData,
-      );
-    }
-    if (mounted) {
+    try {
+      final success = await _adminService.createDiscountCode(codeData);
+      if (success) {
+        await AdminConsoleService.instance.recordAudit(
+          module: 'pricing',
+          action: 'DISCOUNT_CREATED',
+          targetType: 'discount',
+          targetId: normalizedCode,
+          summary: 'ایجاد کد تخفیف $normalizedCode',
+          afterState: codeData,
+        );
+      }
+      if (!mounted) return;
       if (success) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
@@ -191,7 +284,7 @@ class _AdminDiscountCodesScreenState extends State<AdminDiscountCodesScreen> {
             backgroundColor: Colors.green,
           ),
         );
-        _loadCodes();
+        await _loadCodes();
       } else {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
@@ -200,36 +293,72 @@ class _AdminDiscountCodesScreenState extends State<AdminDiscountCodesScreen> {
           ),
         );
       }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(GymErrorCopy.from(e)),
+            backgroundColor: Colors.red,
+          ),
+        );
+      }
     }
   }
 
   Future<void> _toggleCodeStatus(String codeId, bool currentStatus) async {
+    if (_busyIds.contains(codeId)) return;
     final nextActive = !currentStatus;
-    final success = await _adminService.updateDiscountCode(
-      codeId,
-      {
-        'status': nextActive ? 'active' : 'inactive',
-        'is_active': nextActive,
-      },
-    );
-    if (success) {
-      await AdminConsoleService.instance.recordAudit(
-        module: 'pricing',
-        action: nextActive ? 'DISCOUNT_ENABLED' : 'DISCOUNT_DISABLED',
-        targetType: 'discount',
-        targetId: codeId,
-        summary: nextActive ? 'فعال‌سازی کد تخفیف' : 'غیرفعال‌سازی کد تخفیف',
+    if (!nextActive) {
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: const Text('غیرفعال‌سازی کد تخفیف'),
+          content: const Text(
+            'آیا مطمئن هستید که می‌خواهید این کد تخفیف را غیرفعال کنید؟ کاربران دیگر نمی‌توانند از آن استفاده کنند.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('لغو'),
+            ),
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              style: TextButton.styleFrom(foregroundColor: Colors.red),
+              child: const Text('غیرفعال کن'),
+            ),
+          ],
+        ),
       );
+      if (confirmed != true || !mounted) return;
     }
-    if (mounted) {
+
+    setState(() => _busyIds.add(codeId));
+    try {
+      final success = await _adminService.updateDiscountCode(
+        codeId,
+        {
+          'status': nextActive ? 'active' : 'inactive',
+          'is_active': nextActive,
+        },
+      );
+      if (success) {
+        await AdminConsoleService.instance.recordAudit(
+          module: 'pricing',
+          action: nextActive ? 'DISCOUNT_ENABLED' : 'DISCOUNT_DISABLED',
+          targetType: 'discount',
+          targetId: codeId,
+          summary: nextActive ? 'فعال‌سازی کد تخفیف' : 'غیرفعال‌سازی کد تخفیف',
+        );
+      }
+      if (!mounted) return;
       if (success) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text(!currentStatus ? 'کد تخفیف فعال شد' : 'کد تخفیف غیرفعال شد'),
+            content: Text(nextActive ? 'کد تخفیف فعال شد' : 'کد تخفیف غیرفعال شد'),
             backgroundColor: Colors.green,
           ),
         );
-        _loadCodes();
+        await _loadCodes();
       } else {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
@@ -238,15 +367,29 @@ class _AdminDiscountCodesScreenState extends State<AdminDiscountCodesScreen> {
           ),
         );
       }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(GymErrorCopy.from(e)),
+            backgroundColor: Colors.red,
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _busyIds.remove(codeId));
     }
   }
 
   Future<void> _deleteCode(String codeId) async {
+    if (_busyIds.contains(codeId)) return;
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('حذف کد تخفیف'),
-        content: const Text('آیا مطمئن هستید که می‌خواهید این کد تخفیف را حذف کنید؟'),
+        title: const Text('بایگانی و غیرفعال‌سازی کد تخفیف'),
+        content: const Text(
+          'سوابق مالی حذف نمی‌شوند؛ این کد به حالت غیرفعال (بایگانی) تغییر وضعیت می‌دهد. ادامه می‌دهید؟',
+        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
@@ -255,32 +398,55 @@ class _AdminDiscountCodesScreenState extends State<AdminDiscountCodesScreen> {
           TextButton(
             onPressed: () => Navigator.pop(context, true),
             style: TextButton.styleFrom(foregroundColor: Colors.red),
-            child: const Text('حذف'),
+            child: const Text('غیرفعال و بایگانی'),
           ),
         ],
       ),
     );
 
-    if (confirmed != true) return;
+    if (confirmed != true || !mounted) return;
 
-    final success = await _adminService.deleteDiscountCode(codeId);
-    if (mounted) {
+    setState(() => _busyIds.add(codeId));
+    try {
+      final success = await _adminService.deleteDiscountCode(codeId);
+      if (success) {
+        await AdminConsoleService.instance.recordAudit(
+          module: 'pricing',
+          action: 'DISCOUNT_ARCHIVED',
+          severity: 'warning',
+          targetType: 'discount',
+          targetId: codeId,
+          summary: 'غیرفعال‌سازی و بایگانی کد تخفیف',
+        );
+      }
+      if (!mounted) return;
       if (success) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
-            content: Text('کد تخفیف با موفقیت حذف شد'),
+            content: Text('کد تخفیف با موفقیت غیرفعال و بایگانی شد'),
             backgroundColor: Colors.green,
           ),
         );
-        _loadCodes();
+        await _loadCodes();
       } else {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
-            content: Text('خطا در حذف کد تخفیف'),
+            content: Text('خطا در بایگانی کد تخفیف'),
             backgroundColor: Colors.red,
           ),
         );
       }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(GymErrorCopy.from(e)),
+            backgroundColor: Colors.red,
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _busyIds.remove(codeId));
     }
   }
 

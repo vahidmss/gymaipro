@@ -970,6 +970,19 @@ export class TrainerConsoleService {
     return this.serializeCheckIn(saved);
   }
 
+  async getMyCheckInsAsAthlete(athleteId: string, trainerId?: string) {
+    const rows = await this.prisma.trainerCheckIn.findMany({
+      where: {
+        athleteId,
+        ...(trainerId ? { trainerId } : {}),
+      },
+      orderBy: { createdAt: 'desc' },
+      take: 50,
+      include: { athlete: { select: identitySelect } },
+    });
+    return rows.map((r) => this.serializeCheckIn(r));
+  }
+
   async reviewCheckIn(trainerId: string, checkInId: string, dto: ReviewCheckInDto) {
     await this.assertTrainer(trainerId);
     const existing = await this.prisma.trainerCheckIn.findFirst({
@@ -1134,6 +1147,7 @@ export class TrainerConsoleService {
               user_id: dto.athleteId,
               source_template_id: template.id,
               sent_at: now.toISOString(),
+              editable_until: new Date(now.getTime() + 3 * 86400 * 1000).toISOString(),
               expiry_date: endDate.toISOString(),
               is_deleted: false,
             },

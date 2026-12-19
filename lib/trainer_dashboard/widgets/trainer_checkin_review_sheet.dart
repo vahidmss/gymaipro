@@ -1,8 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:gymaipro/core/errors/gym_error_copy.dart';
 import 'package:gymaipro/theme/app_theme.dart';
 import 'package:gymaipro/trainer_dashboard/console/trainer_console_components.dart';
 import 'package:gymaipro/trainer_dashboard/console/trainer_console_tokens.dart';
 import 'package:gymaipro/trainer_dashboard/models/trainer_console_models.dart';
+import 'package:gymaipro/trainer_dashboard/services/trainer_console_service.dart';
+import 'package:gymaipro/widgets/gymai_network_image.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 class TrainerCheckInReviewResult {
@@ -50,6 +53,8 @@ class _TrainerCheckInReviewSheetState extends State<TrainerCheckInReviewSheet> {
   ];
 
   late final TextEditingController _feedbackCtrl;
+  bool _submitting = false;
+  String? _submitError;
 
   @override
   void initState() {
@@ -83,10 +88,10 @@ class _TrainerCheckInReviewSheetState extends State<TrainerCheckInReviewSheet> {
         child: Stack(
           children: [
             InteractiveViewer(
-              child: Image.network(
-                url,
+              child: GymaiNetworkImage(
+                imageUrl: url,
                 fit: BoxFit.contain,
-                errorBuilder: (_, __, ___) => const Padding(
+                errorWidget: const Padding(
                   padding: EdgeInsets.all(32),
                   child: Icon(
                     LucideIcons.imageOff,
@@ -111,11 +116,30 @@ class _TrainerCheckInReviewSheetState extends State<TrainerCheckInReviewSheet> {
     );
   }
 
-  void _submit() {
+  Future<void> _submit() async {
+    if (_submitting) return;
     final trimmed = _feedbackCtrl.text.trim();
-    Navigator.of(context).pop(
-      TrainerCheckInReviewResult(feedback: trimmed.isEmpty ? null : trimmed),
-    );
+    final feedback = trimmed.isEmpty ? null : trimmed;
+    setState(() {
+      _submitting = true;
+      _submitError = null;
+    });
+    try {
+      await TrainerConsoleService.instance.reviewCheckIn(
+        checkInId: widget.checkIn.id,
+        feedback: feedback,
+      );
+      if (!mounted) return;
+      Navigator.of(context).pop(
+        TrainerCheckInReviewResult(feedback: feedback),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _submitting = false;
+        _submitError = GymErrorCopy.from(e);
+      });
+    }
   }
 
   @override
@@ -274,10 +298,12 @@ class _TrainerCheckInReviewSheetState extends State<TrainerCheckInReviewSheet> {
                           width: 78,
                           height: 78,
                           color: p.surfaceElevated,
-                          child: Image.network(
-                            url,
+                          child: GymaiNetworkImage(
+                            imageUrl: url,
+                            width: 78,
+                            height: 78,
                             fit: BoxFit.cover,
-                            errorBuilder: (_, __, ___) => Center(
+                            errorWidget: Center(
                               child: Icon(
                                 LucideIcons.imageOff,
                                 size: 20,
@@ -354,9 +380,22 @@ class _TrainerCheckInReviewSheetState extends State<TrainerCheckInReviewSheet> {
                 ),
               ),
             ),
+            if (_submitError != null) ...[
+              const SizedBox(height: 10),
+              Text(
+                _submitError!,
+                textDirection: TextDirection.rtl,
+                style: TextStyle(
+                  fontFamily: AppTheme.fontFamily,
+                  fontSize: 12,
+                  color: p.tone(TrainerTone.danger).fg,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ],
             const SizedBox(height: 14),
             FilledButton.icon(
-              onPressed: _submit,
+              onPressed: _submitting ? null : _submit,
               style: FilledButton.styleFrom(
                 backgroundColor: p.accent,
                 foregroundColor: p.onAccent,
@@ -365,10 +404,19 @@ class _TrainerCheckInReviewSheetState extends State<TrainerCheckInReviewSheet> {
                   borderRadius: BorderRadius.circular(12),
                 ),
               ),
-              icon: const Icon(LucideIcons.checkCheck, size: 17),
-              label: const Text(
-                'ثبت بازخورد و تکمیل بررسی',
-                style: TextStyle(
+              icon: _submitting
+                  ? SizedBox(
+                      width: 16,
+                      height: 16,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: p.onAccent,
+                      ),
+                    )
+                  : const Icon(LucideIcons.checkCheck, size: 17),
+              label: Text(
+                _submitting ? 'در حال ثبت...' : 'ثبت بازخورد و تکمیل بررسی',
+                style: const TextStyle(
                   fontFamily: AppTheme.fontFamily,
                   fontWeight: FontWeight.w800,
                 ),

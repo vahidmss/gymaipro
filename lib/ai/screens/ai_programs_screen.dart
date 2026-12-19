@@ -33,20 +33,6 @@ class _AIProgramsScreenState extends State<AIProgramsScreen> {
     _loadAIPrograms();
   }
 
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    // بارگذاری مجدد برنامه‌ها وقتی صفحه دوباره نمایش داده می‌شود
-    // فقط اگر در حال بارگذاری نیستیم
-    if (!_isLoading) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) {
-          _loadAIPrograms();
-        }
-      });
-    }
-  }
-
   Future<void> _loadAIPrograms() async {
     try {
       debugPrint('\n=== بارگذاری برنامه‌های AI ===');

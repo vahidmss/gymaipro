@@ -217,28 +217,32 @@ class _ChatConversationsScreenState extends State<ChatConversationsScreen>
           ? '${newConversation.user1Id}_${newConversation.user2Id}'
           : '${newConversation.user2Id}_${newConversation.user1Id}';
 
-      // حذف مکالمات قدیمی با همان کلید
-      _conversations.removeWhere((conv) {
+      // Compute previous snapshot before removing old entry with same pair key
+      final prevIndex = _conversations.indexWhere((conv) {
         final convKey = conv.user1Id.compareTo(conv.user2Id) < 0
             ? '${conv.user1Id}_${conv.user2Id}'
             : '${conv.user2Id}_${conv.user1Id}';
-        return convKey == newKey;
+        return convKey == newKey || conv.id == newConversation.id;
       });
-
-      // به‌روزرسانی وقتی پیام جدید است یا شمارندهٔ نخوانده عوض شده (مثلاً خوانده شد)
-      final existingIndex = _conversations.indexWhere(
-        (c) => c.id == newConversation.id,
-      );
-      final int oldUnread = existingIndex == -1
+      final DateTime? prevLastTime = prevIndex == -1
+          ? null
+          : _conversations[prevIndex].lastMessageDateTime;
+      final int oldUnread = prevIndex == -1
           ? -1
-          : _conversations[existingIndex].getUnreadCount(currentUserId);
+          : _conversations[prevIndex].getUnreadCount(currentUserId);
       final int newUnread = newConversation.getUnreadCount(currentUserId);
       final bool shouldUpdate =
-          existingIndex == -1 ||
-          _conversations[existingIndex].lastMessageDateTime !=
-              newConversation.lastMessageDateTime ||
+          prevIndex == -1 ||
+          prevLastTime != newConversation.lastMessageDateTime ||
           oldUnread != newUnread;
+
       if (shouldUpdate) {
+        _conversations.removeWhere((conv) {
+          final convKey = conv.user1Id.compareTo(conv.user2Id) < 0
+              ? '${conv.user1Id}_${conv.user2Id}'
+              : '${conv.user2Id}_${conv.user1Id}';
+          return convKey == newKey || conv.id == newConversation.id;
+        });
         _conversations.add(newConversation);
         _conversations.sort(
           (a, b) => b.lastMessageDateTime.compareTo(a.lastMessageDateTime),
@@ -259,12 +263,20 @@ class _ChatConversationsScreenState extends State<ChatConversationsScreen>
     // اعمال جستجو
     if (_searchQuery.isNotEmpty) {
       final query = _searchQuery.toLowerCase();
+      final currentUserId = GymBackend.instance.client.auth.currentUser?.id;
       filtered = filtered
           .where(
-            (c) =>
-                c.otherUserName.toLowerCase().contains(query) ||
-                (c.lastMessageText?.toLowerCase().contains(query) ??
-                    false),
+            (c) {
+              final otherId = currentUserId == null
+                  ? c.user2Id
+                  : c.getOtherUserId(currentUserId);
+              final resolvedName = _nameCache[otherId] ??
+                  (currentUserId == null
+                      ? c.otherUserName
+                      : c.getOtherUserName(currentUserId));
+              return resolvedName.toLowerCase().contains(query) ||
+                  (c.lastMessageText?.toLowerCase().contains(query) ?? false);
+            },
           )
           .toList();
     }

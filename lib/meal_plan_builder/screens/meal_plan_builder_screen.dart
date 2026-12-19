@@ -21,6 +21,7 @@ import 'package:gymaipro/meal_log/utils/meal_nutrition_targets.dart';
 import 'package:gymaipro/services/food_service.dart';
 import 'package:gymaipro/theme/app_theme.dart';
 import 'package:gymaipro/user_profile/services/user_profile_service.dart';
+import 'package:gymaipro/utils/food_amount_utils.dart';
 import 'package:gymaipro/utils/safe_set_state.dart';
 import 'package:gymaipro/utils/widget_safety_utils.dart';
 import 'package:gymaipro/utils/date_utils.dart';
@@ -637,17 +638,20 @@ class _MealPlanBuilderScreenState extends State<MealPlanBuilderScreen> {
         (f) => f.id == mf.foodId,
         orElse: () => defaultFood(mf.foodId),
       );
-      final nutrition = food.nutrition;
-      final factor = mf.amount / 100.0;
+      final scaled = FoodAmountUtils.scaledNutrition(
+        food,
+        mf.amount,
+        mf.unit ?? 'گرم',
+      );
       switch (field) {
         case 'calories':
-          sum += (double.tryParse(nutrition.calories) ?? 0) * factor;
+          sum += scaled['calories'] ?? 0;
         case 'protein':
-          sum += (double.tryParse(nutrition.protein) ?? 0) * factor;
+          sum += scaled['protein'] ?? 0;
         case 'carbs':
-          sum += (double.tryParse(nutrition.carbohydrates) ?? 0) * factor;
+          sum += scaled['carbs'] ?? 0;
         case 'fat':
-          sum += (double.tryParse(nutrition.fat) ?? 0) * factor;
+          sum += scaled['fat'] ?? 0;
       }
     }
     return sum;
@@ -979,6 +983,8 @@ class _MealPlanBuilderScreenState extends State<MealPlanBuilderScreen> {
                                                     _calcMealNutrition,
                                                 dailyCalorieTarget:
                                                     _dailyCalorieTarget,
+                                                onFoodEdited: () =>
+                                                    unawaited(_autoSavePlan()),
                                                 onMoveUp: itemIdx > 0
                                                     ? () {
                                                         setState(() {
@@ -991,6 +997,9 @@ class _MealPlanBuilderScreenState extends State<MealPlanBuilderScreen> {
                                                             item,
                                                           );
                                                         });
+                                                        unawaited(
+                                                          _autoSavePlan(),
+                                                        );
                                                       }
                                                     : null,
                                                 onMoveDown:
@@ -1007,6 +1016,9 @@ class _MealPlanBuilderScreenState extends State<MealPlanBuilderScreen> {
                                                             item,
                                                           );
                                                         });
+                                                        unawaited(
+                                                          _autoSavePlan(),
+                                                        );
                                                       }
                                                     : null,
                                               )
@@ -1028,6 +1040,7 @@ class _MealPlanBuilderScreenState extends State<MealPlanBuilderScreen> {
                                                         .items
                                                         .removeAt(itemIdx);
                                                   });
+                                                  unawaited(_autoSavePlan());
                                                 },
                                               )
                                             : SizedBox.shrink(

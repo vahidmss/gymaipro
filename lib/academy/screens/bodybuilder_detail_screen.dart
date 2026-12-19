@@ -11,11 +11,29 @@ class BodybuilderDetailScreen extends StatelessWidget {
 
   final ProfessionalBodybuilder bodybuilder;
 
-  Future<void> _launchUrl(String url) async {
-    final uri = Uri.parse(url);
-    if (await canLaunchUrl(uri)) {
-      await launchUrl(uri, mode: LaunchMode.externalApplication);
-    }
+  Future<void> _launchUrl(BuildContext context, String url) async {
+    try {
+      final trimmed = url.trim();
+      if (trimmed.isEmpty) return;
+      final normalized =
+          trimmed.startsWith('http://') || trimmed.startsWith('https://')
+          ? trimmed
+          : 'https://$trimmed';
+      final uri = Uri.parse(normalized);
+      if (await canLaunchUrl(uri)) {
+        await launchUrl(uri, mode: LaunchMode.externalApplication);
+        return;
+      }
+    } catch (_) {}
+    if (!context.mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text(
+          'باز کردن لینک ممکن نشد',
+          textDirection: TextDirection.rtl,
+        ),
+      ),
+    );
   }
 
   @override
@@ -217,6 +235,7 @@ class BodybuilderDetailScreen extends StatelessWidget {
                             icon: LucideIcons.share2,
                             label: 'اینستاگرام',
                             onTap: () => _launchUrl(
+                              context,
                               'https://instagram.com/${bodybuilder.instagramHandle}',
                             ),
                           ),
@@ -225,14 +244,20 @@ class BodybuilderDetailScreen extends StatelessWidget {
                             context,
                             icon: LucideIcons.video,
                             label: 'یوتیوب',
-                            onTap: () => _launchUrl(bodybuilder.youtubeChannel!),
+                            onTap: () => _launchUrl(
+                              context,
+                              bodybuilder.youtubeChannel!,
+                            ),
                           ),
                         if (bodybuilder.website != null)
                           _buildSocialButton(
                             context,
                             icon: LucideIcons.globe,
                             label: 'وب‌سایت',
-                            onTap: () => _launchUrl(bodybuilder.website!),
+                            onTap: () => _launchUrl(
+                              context,
+                              bodybuilder.website!,
+                            ),
                           ),
                       ],
                     ),

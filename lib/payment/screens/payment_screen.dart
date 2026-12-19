@@ -108,8 +108,8 @@ class _PaymentScreenState extends State<PaymentScreen> {
         _appliedDiscount = DiscountCode.fromJson(
           discountResult['discount_code'] as Map<String, dynamic>,
         );
-        _discountAmount = discountResult['discount_amount'] as int;
-        _finalAmount = discountResult['final_amount'] as int;
+        _discountAmount = (discountResult['discount_amount'] as num?)?.toInt() ?? 0;
+        _finalAmount = (discountResult['final_amount'] as num?)?.toInt() ?? _originalAmount;
       });
     }
   }
@@ -119,6 +119,10 @@ class _PaymentScreenState extends State<PaymentScreen> {
       _appliedDiscount = null;
       _discountAmount = 0;
       _finalAmount = _originalAmount;
+      if (_selectedPaymentMethod == PaymentMethod.wallet &&
+          _walletBalance < _finalAmount) {
+        _selectedPaymentMethod = PaymentMethod.direct;
+      }
     });
   }
 
@@ -172,6 +176,16 @@ class _PaymentScreenState extends State<PaymentScreen> {
           await ExternalUrlLauncher.copyToClipboard(
             result['payment_url'] as String,
           );
+          if (mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(
+                content: Text(
+                  'لینک پرداخت کپی شد — آن را در مرورگر باز کنید',
+                  textDirection: TextDirection.rtl,
+                ),
+              ),
+            );
+          }
         }
       } else {
         _showErrorDialog(

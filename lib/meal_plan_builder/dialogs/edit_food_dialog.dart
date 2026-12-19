@@ -117,10 +117,21 @@ class _EditFoodDialogState extends State<EditFoodDialog> {
                           vertical: 12.h,
                         ),
                       ),
-                      items: const [
-                        DropdownMenuItem(value: 'گرم', child: Text('گرم')),
-                        DropdownMenuItem(value: 'عدد', child: Text('عدد')),
-                      ],
+                      items: {
+                        'گرم',
+                        'عدد',
+                        'اسکوپ',
+                        'قاشق',
+                        'پیمانه',
+                        if (_selectedUnit.trim().isNotEmpty) _selectedUnit,
+                      }
+                          .map(
+                            (u) => DropdownMenuItem<String>(
+                              value: u,
+                              child: Text(u),
+                            ),
+                          )
+                          .toList(),
                       onChanged: (v) =>
                           setState(() => _selectedUnit = v ?? 'گرم'),
                       dropdownColor: isDark

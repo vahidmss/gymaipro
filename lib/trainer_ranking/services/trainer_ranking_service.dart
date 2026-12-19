@@ -163,14 +163,34 @@ class TrainerRankingService {
           .eq('trainer_id', trainerId)
           .order('created_at', ascending: false);
 
-      final reviews = <TrainerReview>[];
-      for (final json in response) {
-        final profile = json['profiles'] as Map<String, dynamic>?;
+      final rows = List<Map<String, dynamic>>.from(
+        response as List<dynamic>,
+      );
+      final reviewerIds = rows
+          .map((r) => r['client_id']?.toString() ?? '')
+          .where((id) => id.isNotEmpty)
+          .toSet()
+          .toList();
+      final verifiedStudentIds = <String>{};
+      if (reviewerIds.isNotEmpty) {
+        try {
+          final subs = await GymBackend.instance.client
+              .from('trainer_subscriptions')
+              .select('user_id')
+              .eq('trainer_id', trainerId)
+              .inFilter('user_id', reviewerIds);
+          for (final s in subs as List<dynamic>) {
+            final uid = (s as Map)['user_id']?.toString();
+            if (uid != null && uid.isNotEmpty) verifiedStudentIds.add(uid);
+          }
+        } catch (_) {}
+      }
 
-        final isStudent = await _checkIfStudent(
-          json['client_id'] as String,
-          trainerId,
-        );
+      final reviews = <TrainerReview>[];
+      for (final json in rows) {
+        final profile = json['profiles'] as Map<String, dynamic>?;
+        final clientId = json['client_id']?.toString() ?? '';
+        final isStudent = verifiedStudentIds.contains(clientId);
 
         final firstName = profile?['first_name'] as String? ?? '';
         final lastName = profile?['last_name'] as String? ?? '';
@@ -362,7 +382,11 @@ class TrainerRankingService {
           ? double.parse(trainer['rating'].toString())
           : 0.0,
       reviewCount: (trainer['review_count'] as int?) ?? 0,
-      studentCount: 0, // این مقدار بعداً از جدول trainer_clients محاسبه می‌شود
+      studentCount:
+          ((trainer['active_clients_count'] ?? trainer['student_count'])
+                  as num?)
+              ?.toInt() ??
+          0,
       experienceYears: (trainer['experience_years'] as int?) ?? 0,
       ranking: _sanitizeRanking(trainer['ranking'] as int?),
       trainerScore: (trainer['trainer_score'] as num?)?.round(),

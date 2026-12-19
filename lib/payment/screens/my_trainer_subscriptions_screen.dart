@@ -66,9 +66,10 @@ class _MyTrainerSubscriptionsScreenState
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text(
-              'خطا در بارگذاری اشتراک‌ها: $e',
-              style: const TextStyle(fontFamily: AppTheme.fontFamily),
+            content: const Text(
+              'خطا در بارگذاری اشتراک‌ها. لطفاً دوباره تلاش کنید.',
+              textDirection: TextDirection.rtl,
+              style: TextStyle(fontFamily: AppTheme.fontFamily),
             ),
             backgroundColor: Colors.red,
           ),

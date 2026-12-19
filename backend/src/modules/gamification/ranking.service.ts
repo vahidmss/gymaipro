@@ -25,8 +25,30 @@ const cap = (n: any, max: number) => Math.max(0, Math.min(max, Number(n) || 0));
 @Injectable()
 export class RankingService {
   private leaderboardCache?: { expiresAt: number; rows: any[] };
+  private readonly userSnapshotCache = new Map<string, { expiresAt: number; data: any }>();
+  private readonly inFlightRefresh = new Map<string, Promise<any>>();
+  private static readonly USER_CACHE_TTL_MS = 15_000;
+  private static readonly MAX_USER_CACHE_ENTRIES = 500;
+
   constructor(private prisma: PrismaService) {}
+
+  invalidateUser(userId: string) {
+    this.userSnapshotCache.delete(userId);
+  }
+
+  private setCachedUser(userId: string, data: any) {
+    if (this.userSnapshotCache.size >= RankingService.MAX_USER_CACHE_ENTRIES) {
+      const oldestKey = this.userSnapshotCache.keys().next().value;
+      if (oldestKey !== undefined) this.userSnapshotCache.delete(oldestKey);
+    }
+    this.userSnapshotCache.set(userId, {
+      expiresAt: Date.now() + RankingService.USER_CACHE_TTL_MS,
+      data,
+    });
+  }
+
   async login(userId: string) {
+    this.invalidateUser(userId);
     return this.prisma.$transaction(async tx => {
       await tx.$queryRaw`SELECT id FROM users WHERE id = ${userId} FOR UPDATE`;
       const key = { userId, kind: 'login_streak', key: 'singleton' };
@@ -41,7 +63,12 @@ export class RankingService {
       return data;
     });
   }
+
   async snapshot(userId: string) {
+    return (await this.computeSnapshot(userId)).result;
+  }
+
+  private async computeSnapshot(userId: string) {
     const user = await this.prisma.user.findUnique({ where: { id: userId }, select: { ...identitySelect, createdAt: true, profile: true } });
     if (!user) throw new NotFoundException();
     const [workouts, foods, docs, programs, diets, referrals] = await Promise.all([
@@ -92,17 +119,56 @@ export class RankingService {
       totalWorkoutsScore: cap(Math.floor(totalWorkouts / 10) * 20, 1000), totalMealsScore: cap(Math.floor(totalMeals / 20) * 10, 500), articlesReadScore: cap(articlesReadCount * 5, 300), achievementBonusScore: achievements.reduce((n, a) => n + a.bonus_points, 0) };
     const totalScore = ['dailyActivitiesScore', 'currentStreakScore', 'longestStreakScore', 'activeDaysScore', 'totalWorkoutsScore', 'totalMealsScore', 'articlesReadScore', 'achievementBonusScore'].reduce((n, k) => n + breakdown[k], 0);
     const [league, min] = leagues.find(([, min]) => totalScore >= min)!;
-    return { user_id: userId, total_score: totalScore, current_league: league, league_points: totalScore - min, rank_updated_at: new Date().toISOString(), profiles: identityRow(user), breakdown: { totalScore, ...breakdown }, achievements };
+    const result = { user_id: userId, total_score: totalScore, current_league: league, league_points: totalScore - min, rank_updated_at: new Date().toISOString(), profiles: identityRow(user), breakdown: { totalScore, ...breakdown }, achievements };
+    const existingUnlockKeys = new Set(docs.filter(d => d.kind === 'achievement_unlock').map(d => d.key));
+    return {
+      result,
+      existingUnlockKeys,
+      profilePoints: Number(p.points) || 0,
+      profileLeague: String(p.league || ''),
+    };
   }
-  async refresh(userId: string, body: any = {}, q: any = {}) {
-    if ((body.user_id && body.user_id !== userId) || (q.user_id && q.user_id !== userId)) throw new ForbiddenException();
-    const result = await this.snapshot(userId);
-    for (const a of result.achievements.filter(a => a.unlocked_at)) {
-      const key = { userId, kind: 'achievement_unlock', key: a.achievement_id };
-      await this.prisma.clientDocument.upsert({ where: { userId_kind_key: key }, create: { ...key, data: {} }, update: {} });
+
+  async refresh(userId: string, body: any = {}, q: any = {}, options: { force?: boolean } = {}) {
+    if ((body?.user_id && body.user_id !== userId) || (q?.user_id && q.user_id !== userId)) throw new ForbiddenException();
+    const force = options.force === true;
+    const now = Date.now();
+    if (!force) {
+      const cached = this.userSnapshotCache.get(userId);
+      if (cached && cached.expiresAt > now) {
+        return cached.data;
+      }
+      const pending = this.inFlightRefresh.get(userId);
+      if (pending) {
+        return pending;
+      }
+    } else {
+      this.invalidateUser(userId);
     }
-    await this.prisma.profile.updateMany({ where: { userId }, data: { points: result.total_score, league: result.current_league } });
-    return result;
+
+    const task = (async () => {
+      const { result, existingUnlockKeys, profilePoints, profileLeague } = await this.computeSnapshot(userId);
+      const missingUnlocks = result.achievements
+        .filter(a => a.unlocked_at && !existingUnlockKeys.has(a.achievement_id))
+        .map(a => ({ userId, kind: 'achievement_unlock', key: a.achievement_id, data: {} }));
+      if (missingUnlocks.length > 0) {
+        await this.prisma.clientDocument.createMany({ data: missingUnlocks, skipDuplicates: true });
+      }
+      if (profilePoints !== result.total_score || profileLeague !== result.current_league) {
+        await this.prisma.profile.updateMany({ where: { userId }, data: { points: result.total_score, league: result.current_league } });
+      }
+      this.setCachedUser(userId, result);
+      return result;
+    })();
+
+    this.inFlightRefresh.set(userId, task);
+    try {
+      return await task;
+    } finally {
+      if (this.inFlightRefresh.get(userId) === task) {
+        this.inFlightRefresh.delete(userId);
+      }
+    }
   }
   async list(userId: string | undefined, q: any = {}) {
     const now = Date.now();
@@ -174,7 +240,8 @@ export class RankingService {
   }
   async achievements(userId: string, q: any = {}, body?: any) {
     if (q.user_id && q.user_id !== userId || body?.user_id && body.user_id !== userId) throw new ForbiddenException();
-    const rows = (await this.refresh(userId)).achievements;
+    const isMutation = body !== undefined;
+    const rows = (await this.refresh(userId, body || {}, q, { force: isMutation })).achievements;
     return rows.filter(a => (!q.achievement_id || a.achievement_id === q.achievement_id) && (!q.id || a.id === q.id) && (!q.unlocked_at_not_is || !!a.unlocked_at));
   }
 }

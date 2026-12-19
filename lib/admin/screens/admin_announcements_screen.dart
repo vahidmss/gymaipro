@@ -26,6 +26,7 @@ class AdminAnnouncementsScreen extends StatefulWidget {
 
 class _AdminAnnouncementsScreenState extends State<AdminAnnouncementsScreen> {
   final InAppAnnouncementService _service = InAppAnnouncementService();
+  final Set<String> _busyIds = <String>{};
   bool _isLoading = true;
   List<InAppAnnouncement> _announcements = [];
 
@@ -82,18 +83,40 @@ class _AdminAnnouncementsScreenState extends State<AdminAnnouncementsScreen> {
       ],
     );
 
-    if (confirmed != true) return;
+    if (confirmed != true || _busyIds.contains(announcement.id)) return;
 
+    setState(() => _busyIds.add(announcement.id));
     try {
       await _service.deleteAnnouncement(announcement.id);
+      if (!mounted) return;
       _showMessage('اطلاعیه حذف شد');
       await _loadAnnouncements();
     } on Object catch (e) {
-      _showMessage(GymErrorCopy.from(e), isError: true);
+      if (mounted) _showMessage(GymErrorCopy.from(e), isError: true);
+    } finally {
+      if (mounted) setState(() => _busyIds.remove(announcement.id));
+    }
+  }
+
+  Future<void> _toggleAnnouncementActive(
+    InAppAnnouncement item,
+    bool value,
+  ) async {
+    if (_busyIds.contains(item.id)) return;
+    setState(() => _busyIds.add(item.id));
+    try {
+      await _service.toggleActive(item.id, isActive: value);
+      if (!mounted) return;
+      await _loadAnnouncements();
+    } on Object catch (e) {
+      if (mounted) _showMessage(GymErrorCopy.from(e), isError: true);
+    } finally {
+      if (mounted) setState(() => _busyIds.remove(item.id));
     }
   }
 
   void _showMessage(String message, {bool isError = false}) {
+    if (!mounted) return;
     final t = context.tokens;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
@@ -204,10 +227,9 @@ class _AdminAnnouncementsScreenState extends State<AdminAnnouncementsScreen> {
                 ),
                 Switch(
                   value: item.isActive,
-                  onChanged: (value) async {
-                    await _service.toggleActive(item.id, isActive: value);
-                    await _loadAnnouncements();
-                  },
+                  onChanged: _busyIds.contains(item.id)
+                      ? null
+                      : (value) => _toggleAnnouncementActive(item, value),
                 ),
               ],
             ),
@@ -324,6 +346,7 @@ class _AnnouncementFormDialogState extends State<_AnnouncementFormDialog> {
   DateTime? _endAt;
   bool _isSaving = false;
   bool _isUploadingMedia = false;
+  String? _inlineError;
   late final List<_DeepLinkOption> _deepLinkOptions;
   String? _selectedDeepLink;
 
@@ -365,15 +388,18 @@ class _AnnouncementFormDialogState extends State<_AnnouncementFormDialog> {
 
   Future<void> _pickDate({required bool isStart}) async {
     final now = DateTime.now();
-    final initial = isStart ? (_startAt ?? now) : (_endAt ?? now);
+    final minDate = DateTime(2020);
+    final rawInitial = isStart ? (_startAt ?? now) : (_endAt ?? now);
+    final initial = rawInitial.isBefore(minDate) ? now : rawInitial;
     final selected = await showDatePicker(
       context: context,
       initialDate: initial,
-      firstDate: DateTime(2024),
+      firstDate: minDate,
       lastDate: DateTime(2100),
     );
-    if (selected == null) return;
+    if (selected == null || !mounted) return;
     setState(() {
+      _inlineError = null;
       if (isStart) {
         _startAt = DateTime(selected.year, selected.month, selected.day);
       } else {
@@ -390,24 +416,37 @@ class _AnnouncementFormDialogState extends State<_AnnouncementFormDialog> {
   }
 
   Future<void> _save() async {
+    if (_isSaving || _isUploadingMedia) return;
     final title = _titleController.text.trim();
     final description = _descriptionController.text.trim();
+    final ctaValue = _ctaValueController.text.trim();
 
     if (title.isEmpty || description.isEmpty) {
       _showError('عنوان و متن الزامی است');
       return;
     }
-    if (_ctaType != AnnouncementCtaType.none &&
-        _ctaValueController.text.trim().isEmpty) {
+    if (_ctaType != AnnouncementCtaType.none && ctaValue.isEmpty) {
       _showError('برای CTA باید لینک مقصد را وارد کنید');
       return;
+    }
+    if (_ctaType == AnnouncementCtaType.externalUrl) {
+      final uri = Uri.tryParse(ctaValue);
+      if (uri == null ||
+          (uri.scheme != 'https' && uri.scheme != 'http') ||
+          uri.host.isEmpty) {
+        _showError('لینک خارجی باید با http:// یا https:// و دامنه معتبر باشد');
+        return;
+      }
     }
     if (_startAt != null && _endAt != null && _endAt!.isBefore(_startAt!)) {
       _showError('تاریخ پایان نباید قبل از شروع باشد');
       return;
     }
 
-    setState(() => _isSaving = true);
+    setState(() {
+      _isSaving = true;
+      _inlineError = null;
+    });
     try {
       final payload = InAppAnnouncement(
         id: widget.current?.id ?? '',
@@ -417,7 +456,7 @@ class _AnnouncementFormDialogState extends State<_AnnouncementFormDialog> {
         mediaUrl: _mediaUrlController.text.trim(),
         ctaType: _ctaType,
         ctaText: _ctaTextController.text.trim(),
-        ctaValue: _ctaValueController.text.trim(),
+        ctaValue: ctaValue,
         dismissMode: _dismissMode,
         priority: widget.current?.priority ?? 0,
         isActive: _isActive,
@@ -437,7 +476,7 @@ class _AnnouncementFormDialogState extends State<_AnnouncementFormDialog> {
       Navigator.pop(context, true);
     } catch (e) {
       if (!mounted) return;
-      _showError('ذخیره انجام نشد: $e');
+      _showError(GymErrorCopy.from(e));
     } finally {
       if (mounted) {
         setState(() => _isSaving = false);
@@ -558,7 +597,7 @@ class _AnnouncementFormDialogState extends State<_AnnouncementFormDialog> {
     } catch (e) {
       UploadProgressHelper.hide();
       if (mounted) {
-        _showError('خطا در آپلود فایل: $e');
+        _showError(GymErrorCopy.from(e));
       }
     } finally {
       if (mounted) {
@@ -568,34 +607,56 @@ class _AnnouncementFormDialogState extends State<_AnnouncementFormDialog> {
   }
 
   void _showError(String message) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(message), backgroundColor: Colors.red),
-    );
+    if (!mounted) return;
+    setState(() => _inlineError = message);
   }
 
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    return AlertDialog(
-      backgroundColor: isDark
-          ? AppTheme.darkCardColor
-          : AppTheme.lightCardColor,
-      title: Row(
-        children: [
-          const Icon(LucideIcons.megaphone, color: AppTheme.goldColor),
-          SizedBox(width: 8.w),
-          Text(_isEditing ? 'ویرایش اطلاعیه' : 'ایجاد اطلاعیه جدید'),
-        ],
-      ),
-      content: SizedBox(
-        width: 620.w,
-        child: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              _sectionTitle('محتوا', LucideIcons.fileText),
-              SizedBox(height: 10.h),
+    return PopScope(
+      canPop: !_isSaving && !_isUploadingMedia,
+      child: AlertDialog(
+        backgroundColor: isDark
+            ? AppTheme.darkCardColor
+            : AppTheme.lightCardColor,
+        title: Row(
+          children: [
+            const Icon(LucideIcons.megaphone, color: AppTheme.goldColor),
+            SizedBox(width: 8.w),
+            Text(_isEditing ? 'ویرایش اطلاعیه' : 'ایجاد اطلاعیه جدید'),
+          ],
+        ),
+        content: SizedBox(
+          width: 620.w,
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (_inlineError != null) ...[
+                  Container(
+                    width: double.infinity,
+                    margin: EdgeInsets.only(bottom: 12.h),
+                    padding: EdgeInsets.all(10.w),
+                    decoration: BoxDecoration(
+                      color: Colors.red.withValues(alpha: 0.12),
+                      borderRadius: BorderRadius.circular(10.r),
+                      border: Border.all(
+                        color: Colors.red.withValues(alpha: 0.4),
+                      ),
+                    ),
+                    child: Text(
+                      _inlineError!,
+                      style: const TextStyle(
+                        color: Colors.red,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                ],
+                _sectionTitle('محتوا', LucideIcons.fileText),
+                SizedBox(height: 10.h),
               TextField(
                 controller: _titleController,
                 decoration: const InputDecoration(
@@ -708,12 +769,12 @@ class _AnnouncementFormDialogState extends State<_AnnouncementFormDialog> {
                   ),
                 ],
                 onChanged: (value) {
-                  if (value != null) {
+                  if (value != null && value != _ctaType) {
                     setState(() {
                       _ctaType = value;
-                      if (_ctaType != AnnouncementCtaType.deepLink) {
-                        _selectedDeepLink = null;
-                      }
+                      _selectedDeepLink = null;
+                      _ctaValueController.clear();
+                      _inlineError = null;
                     });
                   }
                 },
@@ -814,6 +875,12 @@ class _AnnouncementFormDialogState extends State<_AnnouncementFormDialog> {
                       ),
                     ),
                   ),
+                  if (_startAt != null)
+                    IconButton(
+                      tooltip: 'پاک کردن تاریخ شروع',
+                      onPressed: () => setState(() => _startAt = null),
+                      icon: const Icon(LucideIcons.x, size: 16),
+                    ),
                   SizedBox(width: 8.w),
                   Expanded(
                     child: OutlinedButton(
@@ -825,6 +892,12 @@ class _AnnouncementFormDialogState extends State<_AnnouncementFormDialog> {
                       ),
                     ),
                   ),
+                  if (_endAt != null)
+                    IconButton(
+                      tooltip: 'پاک کردن تاریخ پایان',
+                      onPressed: () => setState(() => _endAt = null),
+                      icon: const Icon(LucideIcons.x, size: 16),
+                    ),
                 ],
               ),
             ],
@@ -847,6 +920,7 @@ class _AnnouncementFormDialogState extends State<_AnnouncementFormDialog> {
               : Text(_isEditing ? 'ذخیره تغییرات' : 'ایجاد اطلاعیه'),
         ),
       ],
+    ),
     );
   }
 

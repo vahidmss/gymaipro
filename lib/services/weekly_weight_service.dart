@@ -6,6 +6,18 @@ import 'package:gymaipro/core/backend_client.dart';
 
 class WeeklyWeightService {
   static const String _tableName = 'weekly_weight_records';
+  static final Map<String, ({double? value, DateTime at})> _latestWeightCache =
+      {};
+  static final Map<String, Future<double?>> _latestWeightInFlight = {};
+  static const Duration _latestWeightCacheTtl = Duration(seconds: 30);
+
+  static void invalidateLatestWeightCache([String? userId]) {
+    if (userId == null) {
+      _latestWeightCache.clear();
+    } else {
+      _latestWeightCache.remove(userId);
+    }
+  }
 
   /// ارقام فارسی/عربی و جداکننده اعشار محلی را برای [double.tryParse] نرمال می‌کند.
   static double? parseWeightInput(String raw) {
@@ -171,6 +183,8 @@ class WeeklyWeightService {
       }
 
       await _updateProfileWeight(weight);
+      invalidateLatestWeightCache(authUserId);
+      invalidateLatestWeightCache(userId);
       return const WeightSaveResult(success: true);
     } on TimeoutException {
       debugPrint('Timeout در ثبت وزن هفتگی');
@@ -268,24 +282,53 @@ class WeeklyWeightService {
   }
 
   static Future<double?> getLatestWeight(String userId) async {
-    try {
-      final authUserId = await resolveAuthUserId(userId);
-      if (authUserId == null || authUserId.isEmpty) return null;
+    final cached = _latestWeightCache[userId];
+    if (cached != null &&
+        DateTime.now().difference(cached.at) < _latestWeightCacheTtl) {
+      return cached.value;
+    }
+    final pending = _latestWeightInFlight[userId];
+    if (pending != null) return pending;
 
-      final response = await GymBackend.instance.client
-          .from(_tableName)
-          .select('weight')
-          .eq('user_id', authUserId)
-          .order('recorded_at', ascending: false)
-          .limit(1);
+    final task = () async {
+      try {
+        final authUserId = await resolveAuthUserId(userId);
+        if (authUserId == null || authUserId.isEmpty) return null;
 
-      if (response.isNotEmpty) {
-        return (response.first['weight'] as num?)?.toDouble();
+        final authCached = _latestWeightCache[authUserId];
+        if (authCached != null &&
+            DateTime.now().difference(authCached.at) < _latestWeightCacheTtl) {
+          _latestWeightCache[userId] = authCached;
+          return authCached.value;
+        }
+
+        final response = await GymBackend.instance.client
+            .from(_tableName)
+            .select('weight')
+            .eq('user_id', authUserId)
+            .order('recorded_at', ascending: false)
+            .limit(1);
+
+        final value = response.isNotEmpty
+            ? (response.first['weight'] as num?)?.toDouble()
+            : null;
+        final entry = (value: value, at: DateTime.now());
+        _latestWeightCache[userId] = entry;
+        _latestWeightCache[authUserId] = entry;
+        return value;
+      } catch (e) {
+        debugPrint('خطا در دریافت آخرین وزن: $e');
+        return null;
       }
-      return null;
-    } catch (e) {
-      debugPrint('خطا در دریافت آخرین وزن: $e');
-      return null;
+    }();
+
+    _latestWeightInFlight[userId] = task;
+    try {
+      return await task;
+    } finally {
+      if (identical(_latestWeightInFlight[userId], task)) {
+        _latestWeightInFlight.remove(userId);
+      }
     }
   }
 

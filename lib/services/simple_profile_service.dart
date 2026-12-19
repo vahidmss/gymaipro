@@ -31,11 +31,19 @@ class SimpleProfileService {
     // Do NOT clear `_inFlightProfile` here — waiters may still be awaiting it.
   }
 
+  static bool _matchesCurrentAuthUser(Map<String, dynamic> profile) {
+    final currentUserId = client.auth.currentUser?.id;
+    if (currentUserId == null || currentUserId.isEmpty) return false;
+    final id = profile['id']?.toString();
+    final authUserId = profile['auth_user_id']?.toString();
+    return id == currentUserId || authUserId == currentUserId;
+  }
+
   /// خواندن کش بدون I/O — برای جلوگیری از بن‌بست با `_inFlightProfile`.
   static Map<String, dynamic>? peekCachedProfile() {
     if (_cachedProfile == null ||
         _cachedProfileAt == null ||
-        client.auth.currentUser?.id != _cachedProfile!['id']) {
+        !_matchesCurrentAuthUser(_cachedProfile!)) {
       return null;
     }
     if (DateTime.now().difference(_cachedProfileAt!) >= _profileCacheTtl) {
@@ -73,9 +81,9 @@ class SimpleProfileService {
   }
 
   static void _patchCachedProfile(Map<String, dynamic> updates) {
-    if (_cachedProfile == null ||
-        client.auth.currentUser?.id != _cachedProfile!['id'])
+    if (_cachedProfile == null || !_matchesCurrentAuthUser(_cachedProfile!)) {
       return;
+    }
     _cachedProfile!.addAll(updates);
     _cachedProfileAt = DateTime.now();
   }
@@ -105,28 +113,16 @@ class SimpleProfileService {
 
   /// نقش کاربر از کش در حافظه (بدون درخواست شبکه).
   static String? get cachedRole {
-    if (_cachedProfile == null ||
-        _cachedProfileAt == null ||
-        client.auth.currentUser?.id != _cachedProfile!['id']) {
-      return null;
-    }
-    if (DateTime.now().difference(_cachedProfileAt!) >= _profileCacheTtl) {
-      return null;
-    }
-    return (_cachedProfile!['role'] as String?) ?? 'athlete';
+    final cached = peekCachedProfile();
+    if (cached == null) return null;
+    return (cached['role'] as String?) ?? 'athlete';
   }
 
   /// شناسهٔ پروفایل از کش در حافظه (بدون درخواست شبکه).
   static String? get cachedProfileId {
-    if (_cachedProfile == null ||
-        _cachedProfileAt == null ||
-        client.auth.currentUser?.id != _cachedProfile!['id']) {
-      return null;
-    }
-    if (DateTime.now().difference(_cachedProfileAt!) >= _profileCacheTtl) {
-      return null;
-    }
-    final id = _cachedProfile!['id'];
+    final cached = peekCachedProfile();
+    if (cached == null) return null;
+    final id = cached['id'];
     if (id is String && id.isNotEmpty) return id;
     return null;
   }
@@ -139,7 +135,12 @@ class SimpleProfileService {
       return null;
     }
     final cached = peekCachedProfile();
-    if (cached != null && cached['id'] == userId) return cached;
+    if (cached != null &&
+        ((cached['auth_user_id']?.toString() ?? cached['id']?.toString()) ==
+            userId ||
+            cached['id']?.toString() == userId)) {
+      return cached;
+    }
     if (_inFlightProfileUserId == userId && _inFlightProfile != null) {
       return _inFlightProfile;
     }
@@ -151,13 +152,16 @@ class SimpleProfileService {
             .eq('auth_user_id', userId)
             .maybeSingle();
         // An old account request may finish after a new login.
+        final respAuthId = response?['auth_user_id']?.toString();
+        final respId = response?['id']?.toString();
         if (client.auth.currentUser?.id != userId ||
-            response?['id'] != userId) {
+            response == null ||
+            (respAuthId != userId && respId != userId)) {
           return null;
         }
         _cachedProfile = response;
         _cachedProfileAt = DateTime.now();
-        _warmDashboardProfileCache(response!);
+        _warmDashboardProfileCache(response);
         return response;
       } catch (e) {
         _log('Profile fetch failed: $e');

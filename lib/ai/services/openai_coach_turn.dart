@@ -103,11 +103,11 @@ class OpenAiCoachTurn {
       yield text;
       return;
     }
-    const step = 18;
+    const step = 36;
     for (var i = 0; i < text.length; i += step) {
       final end = (i + step > text.length) ? text.length : i + step;
       yield text.substring(i, end);
-      await Future<void>.delayed(const Duration(milliseconds: 12));
+      await Future<void>.delayed(const Duration(milliseconds: 60));
     }
   }
 

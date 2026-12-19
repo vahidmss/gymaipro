@@ -67,23 +67,29 @@ class _WaterIntakeStripState extends State<WaterIntakeStrip> {
 
   Future<void> _add() async {
     unawaited(HapticFeedback.selectionClick());
-    final next = await _service.addGlass(
-      date: widget.date,
-      userId: widget.userId,
-    );
-    if (!mounted) return;
-    setState(() => _ml = next);
+    final optimistic = (_ml + WaterLogService.glassMl).clamp(0, 10000);
+    setState(() => _ml = optimistic);
+    try {
+      await _service.setMl(
+        date: widget.date,
+        ml: optimistic,
+        userId: widget.userId,
+      );
+    } catch (_) {}
   }
 
   Future<void> _remove() async {
     if (_ml <= 0) return;
     unawaited(HapticFeedback.lightImpact());
-    final next = await _service.removeGlass(
-      date: widget.date,
-      userId: widget.userId,
-    );
-    if (!mounted) return;
-    setState(() => _ml = next);
+    final optimistic = (_ml - WaterLogService.glassMl).clamp(0, 10000);
+    setState(() => _ml = optimistic);
+    try {
+      await _service.setMl(
+        date: widget.date,
+        ml: optimistic,
+        userId: widget.userId,
+      );
+    } catch (_) {}
   }
 
   Future<void> _setGlasses(int glasses) async {

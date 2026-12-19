@@ -159,13 +159,13 @@ flutter:
   # see https://flutter.dev/to/font-from-package
 
 flutter_native_splash:
-  color: "#0A0A0A"
+  color: "#08090B"
   image: images/GymAI.jpg
   android: true
   ios: true
   android_12:
     image: images/GymAI.jpg
-    icon_background_color: "#0A0A0A"
+    icon_background_color: "#08090B"
 
 flutter_launcher_icons:
   android: true

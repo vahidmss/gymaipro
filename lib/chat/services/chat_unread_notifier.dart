@@ -338,7 +338,10 @@ class ChatUnreadNotifier extends ChangeNotifier {
     }
 
     final pushHealthy = PushHealthMonitor.instance.canReceivePushNow;
-    final activeConversation = pushHealthy
+    final hasAnyUnnotified = conversations.any(
+      (c) => _hasUnnotifiedMessage(c, currentUserId),
+    );
+    final activeConversation = (pushHealthy || !hasAnyUnnotified)
         ? null
         : await ChatPresenceService().getUserActiveConversation(currentUserId);
 

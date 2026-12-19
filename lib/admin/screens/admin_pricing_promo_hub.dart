@@ -8,9 +8,14 @@ import 'package:gymaipro/trainer_dashboard/console/trainer_console_tokens.dart';
 /// Unified Pricing, Commissions & Promotions Console:
 /// 0 = Discount Codes, 1 = Commission & Escrow Rules, 2 = AI Plan Prices.
 class AdminPricingPromoHub extends StatefulWidget {
-  const AdminPricingPromoHub({super.key, this.initialSubTab = 0});
+  const AdminPricingPromoHub({
+    super.key,
+    this.initialSubTab = 0,
+    this.tabRequestSeq = 0,
+  });
 
   final int initialSubTab;
+  final int tabRequestSeq;
 
   @override
   State<AdminPricingPromoHub> createState() => _AdminPricingPromoHubState();
@@ -33,7 +38,8 @@ class _AdminPricingPromoHubState extends State<AdminPricingPromoHub>
   @override
   void didUpdateWidget(covariant AdminPricingPromoHub oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (widget.initialSubTab != oldWidget.initialSubTab) {
+    if (widget.initialSubTab != oldWidget.initialSubTab ||
+        widget.tabRequestSeq != oldWidget.tabRequestSeq) {
       _tabController.animateTo(widget.initialSubTab.clamp(0, 2));
     }
   }

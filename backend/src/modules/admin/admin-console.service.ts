@@ -81,10 +81,12 @@ export class AdminConsoleService {
       bannedUsersCount,
       newUsers7d,
       pendingPayouts,
+      pendingPayoutsAgg,
       allCertificates,
       certMetaDocs,
       customExerciseDocs,
       frozenEscrows,
+      frozenEscrowsAgg,
       crashDocs,
       activeSubscriptions,
       monthRevenueAgg,
@@ -105,6 +107,11 @@ export class AdminConsoleService {
         include: { trainer: { select: identitySelect } },
         orderBy: { createdAt: 'asc' },
         take: 50,
+      }),
+      this.prisma.financePayout.aggregate({
+        where: { status: 'pending' },
+        _count: { _all: true },
+        _sum: { amountRial: true },
       }),
       this.prisma.trainerCertificate.findMany({
         where: { isApproved: false },
@@ -135,6 +142,11 @@ export class AdminConsoleService {
         },
         orderBy: { updatedAt: 'desc' },
         take: 50,
+      }),
+      this.prisma.trainerPurchase.aggregate({
+        where: { escrowStatus: 'frozen' },
+        _count: { _all: true },
+        _sum: { trainerAmountRial: true },
       }),
       this.prisma.clientDocument.findMany({
         where: { kind: 'client_crash_reports' },
@@ -190,11 +202,10 @@ export class AdminConsoleService {
       (c) => String(this.toObj(c.data).triage_status || 'open') === 'open',
     ).length;
 
-    const pendingPayoutsRial = pendingPayouts.reduce((sum, p) => sum + p.amountRial, 0);
-    const frozenEscrowsRial = frozenEscrows.reduce(
-      (sum, e) => sum + e.trainerAmountRial,
-      0,
-    );
+    const pendingPayoutsCount = pendingPayoutsAgg._count._all;
+    const pendingPayoutsRial = pendingPayoutsAgg._sum.amountRial || 0;
+    const frozenEscrowsCount = frozenEscrowsAgg._count._all;
+    const frozenEscrowsRial = frozenEscrowsAgg._sum.trainerAmountRial || 0;
 
     const urgentQueue: any[] = [
       ...pendingPayouts.slice(0, 4).map((p) => ({
@@ -254,11 +265,11 @@ export class AdminConsoleService {
         athletes_count: athletesCount,
         banned_users_count: bannedUsersCount,
         new_users_7d: newUsers7d,
-        pending_payouts_count: pendingPayouts.length,
+        pending_payouts_count: pendingPayoutsCount,
         pending_payouts_rial: pendingPayoutsRial,
         pending_certificates_count: pendingCerts.length,
         pending_custom_exercises_count: pendingCustomExercises.length,
-        frozen_escrows_count: frozenEscrows.length,
+        frozen_escrows_count: frozenEscrowsCount,
         frozen_escrows_rial: frozenEscrowsRial,
         crashes_24h_count: openCrashes24h.length,
         open_crashes_total: openCrashesTotal,
@@ -268,7 +279,7 @@ export class AdminConsoleService {
       },
       badges: {
         approvals: pendingCerts.length + pendingCustomExercises.length,
-        finops: pendingPayouts.length + frozenEscrows.length,
+        finops: pendingPayoutsCount + frozenEscrowsCount,
         system: openCrashes24h.length,
       },
       urgent_queue: urgentQueue,
@@ -441,25 +452,46 @@ export class AdminConsoleService {
     if (actorId === targetUserId) {
       throw new ForbiddenException('امکان تغییر وضعیت حساب خودتان وجود ندارد');
     }
-    const target = await this.prisma.user.findUnique({
-      where: { id: targetUserId },
-      include: { profile: true },
-    });
-    if (!target || target.isSystem) {
-      throw new NotFoundException('کاربر یافت نشد یا سیستمی است');
-    }
 
-    const beforeState = {
-      role: target.role,
-      isBanned: target.isBanned,
-      isActive: target.isActive,
-    };
+    const { target, beforeState, updated, nextRole } = await this.prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT id FROM users WHERE id = ${targetUserId} FOR UPDATE`;
+      const found = await tx.user.findUnique({
+        where: { id: targetUserId },
+        include: { profile: true },
+      });
+      if (!found || found.isSystem) {
+        throw new NotFoundException('کاربر یافت نشد یا سیستمی است');
+      }
 
-    const nextRole = dto.role ?? target.role;
-    const nextBanned = dto.isBanned ?? target.isBanned;
-    const nextActive = dto.isActive ?? (dto.isBanned === true ? false : dto.isBanned === false ? true : target.isActive);
+      const nextRole = dto.role ?? found.role;
+      const nextBanned = dto.isBanned ?? found.isBanned;
+      const nextActive =
+        dto.isActive ?? (dto.isBanned === true ? false : dto.isBanned === false ? true : found.isActive);
 
-    const updated = await this.prisma.$transaction(async (tx) => {
+      if (found.role === 'ADMIN' && (nextRole !== 'ADMIN' || nextBanned || !nextActive)) {
+        const otherActiveAdmins = await tx.user.count({
+          where: {
+            role: 'ADMIN',
+            isActive: true,
+            isBanned: false,
+            isSystem: false,
+            NOT: { id: targetUserId },
+          },
+        });
+        if (otherActiveAdmins < 1) {
+          throw new ForbiddenException('امکان تنزل یا مسدودسازی آخرین ادمین فعال سامانه وجود ندارد');
+        }
+      }
+
+      if (found.role === 'TRAINER' && nextRole !== 'TRAINER') {
+        const activePurchases = await tx.trainerPurchase.count({
+          where: { trainerId: targetUserId, status: { in: ['paid', 'active'] } },
+        });
+        if (activePurchases > 0) {
+          throw new BadRequestException('ابتدا خریدهای فعال این مربی را تعیین تکلیف کنید');
+        }
+      }
+
       const saved = await tx.user.update({
         where: { id: targetUserId },
         data: {
@@ -475,9 +507,22 @@ export class AdminConsoleService {
           update: {},
         });
       }
-      return saved;
+      if (nextBanned || !nextActive) {
+        await tx.clientDocument.deleteMany({
+          where: { userId: targetUserId, kind: 'auth_refresh_session' },
+        });
+      }
+      return {
+        target: found,
+        beforeState: {
+          role: found.role,
+          isBanned: found.isBanned,
+          isActive: found.isActive,
+        },
+        updated: saved,
+        nextRole,
+      };
     });
-
     const afterState = {
       role: updated.role,
       isBanned: updated.isBanned,
@@ -932,21 +977,25 @@ export class AdminConsoleService {
   }
 
   async triageCrash(actorId: string, crashId: string, dto: TriageCrashDto) {
-    const doc = await this.prisma.clientDocument.findFirst({
-      where: { id: crashId, kind: 'client_crash_reports' },
-    });
-    if (!doc) throw new NotFoundException('گزارش کرش یافت نشد');
-    const prev = this.toObj(doc.data);
-    const next = {
-      ...prev,
-      triage_status: dto.status,
-      triage_notes: dto.notes?.trim() || prev.triage_notes || null,
-      triaged_by: actorId,
-      triaged_at: new Date().toISOString(),
-    };
-    await this.prisma.clientDocument.update({
-      where: { id: doc.id },
-      data: { data: next },
+    const { doc, prev } = await this.prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT id FROM client_documents WHERE id = ${crashId} FOR UPDATE`;
+      const found = await tx.clientDocument.findFirst({
+        where: { id: crashId, kind: 'client_crash_reports' },
+      });
+      if (!found) throw new NotFoundException('گزارش کرش یافت نشد');
+      const prevData = this.toObj(found.data);
+      const next = {
+        ...prevData,
+        triage_status: dto.status,
+        triage_notes: dto.notes?.trim() || prevData.triage_notes || null,
+        triaged_by: actorId,
+        triaged_at: new Date().toISOString(),
+      };
+      await tx.clientDocument.update({
+        where: { id: found.id },
+        data: { data: next },
+      });
+      return { doc: found, prev: prevData };
     });
 
     await this.recordAudit({
@@ -972,15 +1021,18 @@ export class AdminConsoleService {
     if (!items.length || items.length > 500) {
       throw new BadRequestException('تعداد تمرین‌ها باید بین ۱ تا ۵۰۰ باشد');
     }
-    let upserted = 0;
-    for (const raw of items) {
-      const id = Number(raw.id);
-      const name = String(raw.name || '').trim();
-      if (!Number.isInteger(id) || id <= 0 || !name) continue;
-      await this.prisma.exercise.upsert({
-        where: { id },
-        create: {
-          id,
+    const validItems = items
+      .map((raw) => ({
+        raw,
+        id: Number(raw.id),
+        name: String(raw.name || '').trim(),
+      }))
+      .filter((entry) => Number.isInteger(entry.id) && entry.id > 0 && entry.name.length > 0);
+
+    const upserted = await this.prisma.$transaction(async (tx) => {
+      let count = 0;
+      for (const { raw, id, name } of validItems) {
+        const common = {
           name,
           mainMuscle: String(raw.main_muscle || 'عمومی'),
           secondaryMuscles: raw.secondary_muscles ? String(raw.secondary_muscles) : null,
@@ -991,22 +1043,17 @@ export class AdminConsoleService {
           detailedDescription: raw.detailed_description ? String(raw.detailed_description) : null,
           imageUrl: raw.image_url ? String(raw.image_url) : null,
           videoUrl: raw.video_url ? String(raw.video_url) : null,
-          isCustom: false,
           catalogData: raw as any,
-        },
-        update: {
-          name,
-          mainMuscle: String(raw.main_muscle || 'عمومی'),
-          secondaryMuscles: raw.secondary_muscles ? String(raw.secondary_muscles) : null,
-          difficulty: String(raw.difficulty || 'متوسط'),
-          equipment: raw.equipment ? String(raw.equipment) : null,
-          imageUrl: raw.image_url ? String(raw.image_url) : null,
-          videoUrl: raw.video_url ? String(raw.video_url) : null,
-          catalogData: raw as any,
-        },
-      });
-      upserted++;
-    }
+        };
+        await tx.exercise.upsert({
+          where: { id },
+          create: { id, ...common, isCustom: false },
+          update: common,
+        });
+        count++;
+      }
+      return count;
+    });
 
     await this.recordAudit({
       actorId,

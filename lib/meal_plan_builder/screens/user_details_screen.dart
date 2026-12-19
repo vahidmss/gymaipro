@@ -57,39 +57,6 @@ class _UserDetailsScreenMealPlanBuilderState
             .maybeSingle();
         if (confRow != null) {
           _confidentialData = Map<String, dynamic>.from(confRow);
-          debugPrint('=== اطلاعات محرمانه دریافت شد ===');
-          debugPrint('کلیدها: ${_confidentialData?.keys.toList()}');
-          debugPrint(
-            'body_measurements نوع: ${_confidentialData?['body_measurements'].runtimeType}',
-          );
-          debugPrint(
-            'body_measurements مقدار: ${_confidentialData?['body_measurements']}',
-          );
-          debugPrint(
-            'health_info نوع: ${_confidentialData?['health_info'].runtimeType}',
-          );
-          debugPrint('health_info مقدار: ${_confidentialData?['health_info']}');
-          debugPrint(
-            'fitness_goals نوع: ${_confidentialData?['fitness_goals'].runtimeType}',
-          );
-          debugPrint('fitness_goals مقدار: ${_confidentialData?['fitness_goals']}');
-          debugPrint(
-            'lifestyle_preferences نوع: ${_confidentialData?['lifestyle_preferences'].runtimeType}',
-          );
-          debugPrint(
-            'lifestyle_preferences مقدار: ${_confidentialData?['lifestyle_preferences']}',
-          );
-          debugPrint('notes: ${_confidentialData?['notes']}');
-          debugPrint('has_consented: ${_confidentialData?['has_consented']}');
-          debugPrint(
-            'lifestyle_preferences نوع: ${_confidentialData?['lifestyle_preferences'].runtimeType}',
-          );
-          debugPrint(
-            'lifestyle_preferences مقدار: ${_confidentialData?['lifestyle_preferences']}',
-          );
-          debugPrint('================================');
-        } else {
-          debugPrint('⚠️ اطلاعات محرمانه یافت نشد - confRow null است');
         }
       } catch (e) {
         debugPrint('خطا در دریافت اطلاعات محرمانه: $e');

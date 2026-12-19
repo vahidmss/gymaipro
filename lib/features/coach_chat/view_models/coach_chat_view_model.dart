@@ -153,8 +153,6 @@ class CoachChatViewModel extends ChangeNotifier {
           _setState(_state.copyWith(messages: messages, isThinking: false));
         },
       );
-      if (_isDisposed || token != _requestToken) return;
-
       final messages = List<CoachChatMessage>.from(_state.messages);
       final streamIndex = messages.indexWhere((m) => m.id == streamingId);
       if (streamIndex >= 0) {
@@ -165,6 +163,10 @@ class CoachChatViewModel extends ChangeNotifier {
       } else {
         messages.add(response.message.copyWith(isStreaming: false));
       }
+
+      // Always persist the completed (billed) turn even if the athlete exited mid-stream.
+      await _facade.persistMessages(messages);
+      if (_isDisposed || token != _requestToken) return;
 
       final quota = await _facade.loadQuota();
       if (_isDisposed || token != _requestToken) return;
@@ -179,8 +181,6 @@ class CoachChatViewModel extends ChangeNotifier {
           quota: quota,
         ),
       );
-      if (_isDisposed || token != _requestToken) return;
-      await _facade.persistMessages(_state.messages);
     } on Object catch (error) {
       if (_isDisposed || token != _requestToken) return;
       final messages = List<CoachChatMessage>.from(_state.messages)
@@ -209,11 +209,20 @@ class CoachChatViewModel extends ChangeNotifier {
 
   void retryLast() {
     if (_isDisposed) return;
-    final lastUserMessage = _state.messages.reversed
-        .where((message) => message.role == CoachChatMessageRole.user)
-        .firstOrNull;
-    if (lastUserMessage == null) return;
-    _setState(_state.copyWith(status: CoachChatStatus.loaded, errorMessage: ''));
+    final lastIndex = _state.messages.lastIndexWhere(
+      (message) => message.role == CoachChatMessageRole.user,
+    );
+    if (lastIndex < 0) return;
+    final lastUserMessage = _state.messages[lastIndex];
+    final updatedMessages = List<CoachChatMessage>.from(_state.messages)
+      ..removeAt(lastIndex);
+    _setState(
+      _state.copyWith(
+        status: CoachChatStatus.loaded,
+        messages: updatedMessages,
+        errorMessage: '',
+      ),
+    );
     unawaited(sendMessage(lastUserMessage.text));
   }
 

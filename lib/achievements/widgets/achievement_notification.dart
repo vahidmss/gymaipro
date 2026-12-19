@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -12,14 +13,16 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 class AchievementNotification {
   static OverlayEntry? _overlayEntry;
   static bool _isShowing = false;
+  static Timer? _autoHideTimer;
+  static Timer? _reopenTimer;
 
   /// نمایش نوتیفیکیشن دستاورد
   static void show(BuildContext context, Achievement achievement) {
     // اگر قبلاً نمایش داده شده، اول ببند
     if (_isShowing) {
       hide();
-      // کمی صبر کن تا بسته شود
-      Future.delayed(const Duration(milliseconds: 200), () {
+      _reopenTimer?.cancel();
+      _reopenTimer = Timer(const Duration(milliseconds: 200), () {
         if (!context.mounted) return;
         _showNotification(context, achievement);
       });
@@ -49,12 +52,15 @@ class AchievementNotification {
 
     overlayState.insert(_overlayEntry!);
 
-    // خودکار بستن بعد از 4.5 ثانیه
-    Future.delayed(const Duration(milliseconds: 4500), hide);
+    // خودکار بستن بعد از 4.5 ثانیه (قابل لغو برای جلوگیری از بستن زودهنگام بنر بعدی)
+    _autoHideTimer?.cancel();
+    _autoHideTimer = Timer(const Duration(milliseconds: 4500), hide);
   }
 
   /// بستن نوتیفیکیشن
   static void hide() {
+    _autoHideTimer?.cancel();
+    _autoHideTimer = null;
     if (!_isShowing || _overlayEntry == null) return;
 
     _overlayEntry!.remove();

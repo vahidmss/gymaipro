@@ -6,6 +6,7 @@ import 'package:gymaipro/admin/screens/admin_certificates_screen.dart';
 import 'package:gymaipro/admin/screens/admin_images_screen.dart';
 import 'package:gymaipro/admin/screens/admin_programs_screen.dart';
 import 'package:gymaipro/admin/services/admin_console_service.dart';
+import 'package:gymaipro/core/errors/gym_error_copy.dart';
 import 'package:gymaipro/theme/app_theme.dart';
 import 'package:gymaipro/trainer_dashboard/console/trainer_console_components.dart';
 import 'package:gymaipro/trainer_dashboard/console/trainer_console_tokens.dart';
@@ -18,10 +19,12 @@ class AdminApprovalsHub extends StatefulWidget {
   const AdminApprovalsHub({
     super.key,
     this.initialSubTab = 0,
+    this.tabRequestSeq = 0,
     this.onDataChanged,
   });
 
   final int initialSubTab;
+  final int tabRequestSeq;
   final VoidCallback? onDataChanged;
 
   @override
@@ -45,7 +48,8 @@ class _AdminApprovalsHubState extends State<AdminApprovalsHub>
   @override
   void didUpdateWidget(covariant AdminApprovalsHub oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (widget.initialSubTab != oldWidget.initialSubTab) {
+    if (widget.initialSubTab != oldWidget.initialSubTab ||
+        widget.tabRequestSeq != oldWidget.tabRequestSeq) {
       _tabController.animateTo(widget.initialSubTab.clamp(0, 3));
     }
   }
@@ -95,7 +99,7 @@ class _AdminApprovalsHubState extends State<AdminApprovalsHub>
           child: TabBarView(
             controller: _tabController,
             children: [
-              const AdminCertificatesScreen(),
+              AdminCertificatesScreen(onDataChanged: widget.onDataChanged),
               _CustomExercisesModerationTab(onChanged: widget.onDataChanged),
               _ChannelsAndReviewsModerationTab(onChanged: widget.onDataChanged),
               const _ProgramsAndMediaCombinedTab(),
@@ -169,7 +173,7 @@ class _CustomExercisesModerationTabState
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('خطا در تأیید حرکت: $e')),
+        SnackBar(content: Text(GymErrorCopy.from(e))),
       );
     } finally {
       SafeSetState.call(this, () => _busyIds.remove(item.id));
@@ -204,7 +208,7 @@ class _CustomExercisesModerationTabState
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('خطا در رد حرکت: $e')),
+        SnackBar(content: Text(GymErrorCopy.from(e))),
       );
     } finally {
       SafeSetState.call(this, () => _busyIds.remove(item.id));
@@ -461,12 +465,12 @@ class _ChannelsAndReviewsModerationTab extends StatefulWidget {
 
 class _ChannelsAndReviewsModerationTabState
     extends State<_ChannelsAndReviewsModerationTab> {
+  final Set<String> _busyIds = <String>{};
   String _mode = 'channels'; // channels | posts | reviews
   bool _loading = true;
   String? _error;
   AdminChannelsResponse? _channelsData;
   List<AdminReviewItem> _reviews = <AdminReviewItem>[];
-
   @override
   void initState() {
     super.initState();
@@ -497,6 +501,8 @@ class _ChannelsAndReviewsModerationTabState
   }
 
   Future<void> _toggleChannel(AdminChannelItem ch) async {
+    final lockKey = 'ch:${ch.id}';
+    if (_busyIds.contains(lockKey)) return;
     final nextEnabled = !ch.isEnabled;
     final reason = await showAdminReasonDialog(
       context,
@@ -507,16 +513,37 @@ class _ChannelsAndReviewsModerationTabState
       destructive: !nextEnabled,
     );
     if (reason == null || !mounted) return;
-    await AdminConsoleService.instance.toggleChannel(
-      docId: ch.id,
-      enabled: nextEnabled,
-      reason: reason,
-    );
-    await _load();
-    widget.onChanged?.call();
+    SafeSetState.call(this, () => _busyIds.add(lockKey));
+    try {
+      await AdminConsoleService.instance.toggleChannel(
+        docId: ch.id,
+        enabled: nextEnabled,
+        reason: reason,
+      );
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            nextEnabled ? 'کانال مربی فعال شد' : 'کانال مربی غیرفعال شد',
+          ),
+        ),
+      );
+      await _load();
+      widget.onChanged?.call();
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(GymErrorCopy.from(e))),
+        );
+      }
+    } finally {
+      SafeSetState.call(this, () => _busyIds.remove(lockKey));
+    }
   }
 
   Future<void> _deletePost(AdminChannelPostItem post) async {
+    final lockKey = 'post:${post.id}';
+    if (_busyIds.contains(lockKey)) return;
     final reason = await showAdminReasonDialog(
       context,
       title: 'حذف پست کانال',
@@ -525,15 +552,32 @@ class _ChannelsAndReviewsModerationTabState
       destructive: true,
     );
     if (reason == null || !mounted) return;
-    await AdminConsoleService.instance.deleteChannelPost(
-      docId: post.id,
-      reason: reason,
-    );
-    await _load();
-    widget.onChanged?.call();
+    SafeSetState.call(this, () => _busyIds.add(lockKey));
+    try {
+      await AdminConsoleService.instance.deleteChannelPost(
+        docId: post.id,
+        reason: reason,
+      );
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('پست کانال حذف شد')),
+      );
+      await _load();
+      widget.onChanged?.call();
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(GymErrorCopy.from(e))),
+        );
+      }
+    } finally {
+      SafeSetState.call(this, () => _busyIds.remove(lockKey));
+    }
   }
 
   Future<void> _deleteReview(AdminReviewItem rev) async {
+    final lockKey = 'rev:${rev.id}';
+    if (_busyIds.contains(lockKey)) return;
     final reason = await showAdminReasonDialog(
       context,
       title: 'حذف نظر شاگرد',
@@ -543,12 +587,27 @@ class _ChannelsAndReviewsModerationTabState
       destructive: true,
     );
     if (reason == null || !mounted) return;
-    await AdminConsoleService.instance.deleteReview(
-      reviewId: rev.id,
-      reason: reason,
-    );
-    await _load();
-    widget.onChanged?.call();
+    SafeSetState.call(this, () => _busyIds.add(lockKey));
+    try {
+      await AdminConsoleService.instance.deleteReview(
+        reviewId: rev.id,
+        reason: reason,
+      );
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('نظر حذف و امتیاز مربی بازمحاسبه شد')),
+      );
+      await _load();
+      widget.onChanged?.call();
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(GymErrorCopy.from(e))),
+        );
+      }
+    } finally {
+      SafeSetState.call(this, () => _busyIds.remove(lockKey));
+    }
   }
 
   @override

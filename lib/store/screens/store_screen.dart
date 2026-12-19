@@ -43,7 +43,7 @@ class _StoreScreenState extends State<StoreScreen> {
               const SizedBox(width: 10),
               Expanded(
                 child: Text(
-                  'درخواست شما ثبت شد. هنگام آغاز فروش به شما اطلاع می‌دهیم.',
+                  'فروشگاه در حال آماده‌سازی است؛ به محض شروع فروش از طریق اعلان‌ها اطلاع‌رسانی می‌شود.',
                   style: GymTypography.meta.copyWith(color: t.textPrimary),
                 ),
               ),

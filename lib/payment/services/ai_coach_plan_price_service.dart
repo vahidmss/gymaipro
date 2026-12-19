@@ -48,25 +48,38 @@ class AiCoachPlanPriceService {
     return results;
   }
 
+  /// قیمت فعال برای پنل ادمین (خطا را منتشر می‌کند تا با پیش‌فرض اشتباه نشود)
+  Future<AiCoachPlanPrice> getActivePriceForAdmin(String planId) async {
+    final response = await _client
+        .from('ai_coach_plan_prices')
+        .select()
+        .eq('plan_id', planId)
+        .eq('is_active', true)
+        .order('created_at', ascending: false)
+        .limit(1)
+        .maybeSingle();
+
+    if (response != null) {
+      return AiCoachPlanPrice.fromJson(response);
+    }
+    return AiCoachPlanPrice.fromJson({
+      ...CoachPlanCatalog.fallbackPrice(planId).toJson(),
+      'is_active': false,
+    });
+  }
+
   /// همه ردیف‌ها برای ادمین
   Future<List<AiCoachPlanPrice>> getAllPrices() async {
-    try {
-      final response = await _client
-          .from('ai_coach_plan_prices')
-          .select()
-          .order('created_at', ascending: false);
+    final response = await _client
+        .from('ai_coach_plan_prices')
+        .select()
+        .order('created_at', ascending: false);
 
-      return (response as List<dynamic>)
-          .map(
-            (json) => AiCoachPlanPrice.fromJson(json as Map<String, dynamic>),
-          )
-          .toList();
-    } catch (e) {
-      if (kDebugMode) {
-        print('خطا در دریافت تمام قیمت‌های پلن AI: $e');
-      }
-      return [];
-    }
+    return (response as List<dynamic>)
+        .map(
+          (json) => AiCoachPlanPrice.fromJson(json as Map<String, dynamic>),
+        )
+        .toList();
   }
 
   /// غیرفعال کردن نسخه قبلی همان پلن و درج نسخه جدید
@@ -79,30 +92,23 @@ class AiCoachPlanPriceService {
     required List<String> features,
     bool isActive = true,
   }) async {
-    try {
-      final userId = _client.auth.currentUser?.id;
+    final userId = _client.auth.currentUser?.id;
 
-      final response = await _client
-          .from('ai_coach_plan_prices')
-          .insert({
-            'plan_id': planId,
-            'title': title,
-            'description': description,
-            'price_rial': priceRial,
-            'validity_days': validityDays,
-            'features': features,
-            'is_active': isActive,
-            if (userId != null) 'created_by': userId,
-          })
-          .select()
-          .single();
+    final response = await _client
+        .from('ai_coach_plan_prices')
+        .insert({
+          'plan_id': planId,
+          'title': title,
+          'description': description,
+          'price_rial': priceRial,
+          'validity_days': validityDays,
+          'features': features,
+          'is_active': isActive,
+          if (userId != null) 'created_by': userId,
+        })
+        .select()
+        .single();
 
-      return AiCoachPlanPrice.fromJson(response);
-    } catch (e) {
-      if (kDebugMode) {
-        print('خطا در ذخیره قیمت پلن AI: $e');
-      }
-      return null;
-    }
+    return AiCoachPlanPrice.fromJson(response);
   }
 }

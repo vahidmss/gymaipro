@@ -6,8 +6,7 @@ import 'package:gymaipro/academy/screens/academy_main_screen.dart';
 import 'package:gymaipro/academy/screens/article_detail_screen.dart';
 import 'package:gymaipro/achievements/screens/achievements_screen.dart';
 import 'package:gymaipro/ai/screens/ai_programs_screen.dart';
-import 'package:gymaipro/auth/screens/login_screen.dart';
-import 'package:gymaipro/auth/screens/register_screen.dart';
+import 'package:gymaipro/auth/screens/smart_auth_screen.dart';
 import 'package:gymaipro/auth/services/auth_state_service.dart';
 import 'package:gymaipro/core/app_navigator.dart';
 import 'package:gymaipro/chat/screens/chat_main_screen.dart';
@@ -29,6 +28,7 @@ import 'package:gymaipro/models/food.dart';
 import 'package:gymaipro/my_club/index.dart';
 import 'package:gymaipro/navigation/navigation.dart';
 import 'package:gymaipro/navigation/navigation_guard.dart';
+import 'package:gymaipro/navigation/utils/app_role.dart';
 import 'package:gymaipro/notification/screens/notification_settings_screen.dart';
 import 'package:gymaipro/notification/screens/notifications_screen.dart';
 import 'package:gymaipro/notification/screens/private_message_notification_settings_screen.dart';
@@ -52,6 +52,7 @@ import 'package:gymaipro/services/backend_reachability_service.dart';
 import 'package:gymaipro/services/simple_profile_service.dart';
 import 'package:gymaipro/trainer_dashboard/screens/client_management/client_management_screen.dart';
 import 'package:gymaipro/trainer_dashboard/screens/trainer_dashboard_screen.dart';
+import 'package:gymaipro/trainer_dashboard/trainer_desk_tabs.dart';
 import 'package:gymaipro/profile/models/user_profile.dart';
 import 'package:gymaipro/ranking/screens/leaderboard_screen.dart';
 import 'package:gymaipro/trainer_channel/screens/trainer_channel_manage_screen.dart';
@@ -197,6 +198,30 @@ class RouteService {
     );
   }
 
+  static Route<dynamic> _buildSmoothAuthRoute(
+    RouteSettings settings,
+    Widget child,
+  ) {
+    return PageRouteBuilder<dynamic>(
+      settings: settings,
+      transitionDuration: const Duration(milliseconds: 180),
+      reverseTransitionDuration: const Duration(milliseconds: 160),
+      pageBuilder: (_, _, _) => child,
+      transitionsBuilder: (context, animation, _, page) {
+        if (MediaQuery.maybeDisableAnimationsOf(context) ?? false) {
+          return page;
+        }
+        return FadeTransition(
+          opacity: CurvedAnimation(
+            parent: animation,
+            curve: const Cubic(0.22, 1, 0.36, 1),
+          ),
+          child: page,
+        );
+      },
+    );
+  }
+
   static Route<dynamic> _buildRoute(RouteSettings settings) {
     switch (settings.name) {
       case '/':
@@ -205,25 +230,28 @@ class RouteService {
           settings: const RouteSettings(name: '/main'),
           builder: (_) => const MainNavigationScreen(),
         );
+      case '/auth':
       case '/login':
-        return MaterialPageRoute(
-          builder: (_) => _buildProtectedRoute(const LoginScreen(), '/login'),
-        );
       case '/register':
-        return MaterialPageRoute(
-          builder: (_) =>
-              _buildProtectedRoute(const RegisterScreen(), '/register'),
+        return _buildSmoothAuthRoute(
+          settings,
+          _buildProtectedRoute(
+            const SmartAuthScreen(),
+            settings.name ?? '/auth',
+          ),
         );
       case '/dashboard':
         return MaterialPageRoute(builder: (_) => const DashboardScreen());
       case '/admin-dashboard':
-        return MaterialPageRoute(
-          settings: settings,
+        return _roleGuardedRoute(
+          settings,
+          allow: AppRole.isAdmin,
           builder: (_) => const AdminDashboardScreen(),
         );
       case '/admin-payout-requests':
-        return MaterialPageRoute(
-          settings: settings,
+        return _roleGuardedRoute(
+          settings,
+          allow: AppRole.isAdmin,
           builder: (_) => const AdminDashboardScreen(
             initialIndex: AdminDashboardScreen.payoutRequestsIndex,
           ),
@@ -250,8 +278,9 @@ class RouteService {
         final jumpToLastPage =
             args is Map<String, dynamic> &&
             (args['jumpToLastPage'] as bool? ?? false);
-        return MaterialPageRoute(
-          builder: (_) => _buildProtectedRoute(
+        return _buildSmoothAuthRoute(
+          settings,
+          _buildProtectedRoute(
             WelcomeScreen(jumpToLastPage: jumpToLastPage),
             '/welcome',
           ),
@@ -452,7 +481,9 @@ class RouteService {
           ),
         );
       case '/client-management':
-        return MaterialPageRoute(
+        return _roleGuardedRoute(
+          settings,
+          allow: (r) => AppRole.isTrainer(r) || AppRole.isAdmin(r),
           builder: (_) => const ClientManagementScreen(),
         );
       case '/trainer-dashboard':
@@ -463,13 +494,17 @@ class RouteService {
                 ? (args['initialTabIndex'] as int?) ??
                     (args['initialTab'] as int?)
                 : null);
-        return MaterialPageRoute(
+        return _roleGuardedRoute(
+          settings,
+          allow: (r) => AppRole.isTrainer(r) || AppRole.isAdmin(r),
           builder: (_) => TrainerDashboardScreen(
-            initialTabIndex: initialTabIndex?.clamp(0, 9),
+            initialTabIndex: initialTabIndex?.clamp(0, TrainerDeskTabs.last),
           ),
         );
       case '/trainer-channel':
-        return MaterialPageRoute(
+        return _roleGuardedRoute(
+          settings,
+          allow: (r) => AppRole.isTrainer(r) || AppRole.isAdmin(r),
           builder: (_) => const TrainerChannelManageScreen(),
         );
       case '/trainer-channel-preview':
@@ -788,13 +823,14 @@ class _ProtectedRouteWrapperState extends State<_ProtectedRouteWrapper> {
       return widget.child;
     }
 
-    // While waiting for auth check, show loading
+    // While waiting for auth check, keep obsidian background without white/spinner flash.
     return FutureBuilder<bool>(
       future: _authCheckFuture,
       builder: (context, snapshot) {
         if (snapshot.connectionState == ConnectionState.waiting) {
           return const Scaffold(
-            body: Center(child: CircularProgressIndicator()),
+            backgroundColor: Color(0xFF08090B),
+            body: SizedBox.shrink(),
           );
         }
 
@@ -803,23 +839,37 @@ class _ProtectedRouteWrapperState extends State<_ProtectedRouteWrapper> {
         if (isLoggedIn &&
             !NavigationGuard.isRouteAllowedForLoggedInUser(widget.routeName) &&
             !_hasRedirected) {
-          // Redirect only once
-          _hasRedirected = true;
-          WidgetsBinding.instance.addPostFrameCallback((_) {
-            if (mounted) {
-              try {
-                Navigator.pushNamedAndRemoveUntil(
-                  context,
-                  NavigationGuard.getRedirectRouteForLoggedInUser(),
-                  (route) => false,
+          return FutureBuilder<bool>(
+            future: _profileCompleteFuture,
+            builder: (context, snap) {
+              if (snap.connectionState == ConnectionState.waiting) {
+                return const Scaffold(
+                  body: Center(child: CircularProgressIndicator()),
                 );
-              } catch (e) {
-                debugPrint('Error in route redirect: $e');
               }
-            }
-          });
-          return const Scaffold(
-            body: Center(child: CircularProgressIndicator()),
+              final complete = snap.data ?? false;
+              _cachedProfileComplete = complete;
+              if (complete && !_hasRedirected) {
+                _hasRedirected = true;
+                WidgetsBinding.instance.addPostFrameCallback((_) {
+                  if (mounted) {
+                    try {
+                      Navigator.pushNamedAndRemoveUntil(
+                        context,
+                        NavigationGuard.getRedirectRouteForLoggedInUser(),
+                        (route) => false,
+                      );
+                    } catch (e) {
+                      debugPrint('Error in route redirect: $e');
+                    }
+                  }
+                });
+                return const Scaffold(
+                  body: Center(child: CircularProgressIndicator()),
+                );
+              }
+              return widget.child;
+            },
           );
         }
 
@@ -884,5 +934,70 @@ class _TrainerDetailRouteBuilderState
     }
 
     return TrainerDetailScreen(trainer: _trainer!);
+  }
+}
+
+MaterialPageRoute<dynamic> _roleGuardedRoute(
+  RouteSettings settings, {
+  required bool Function(String?) allow,
+  required WidgetBuilder builder,
+}) {
+  return MaterialPageRoute<dynamic>(
+    settings: settings,
+    builder: (ctx) => _RoleGuardGate(allow: allow, builder: builder),
+  );
+}
+
+class _RoleGuardGate extends StatefulWidget {
+  const _RoleGuardGate({required this.allow, required this.builder});
+  final bool Function(String?) allow;
+  final WidgetBuilder builder;
+
+  @override
+  State<_RoleGuardGate> createState() => _RoleGuardGateState();
+}
+
+class _RoleGuardGateState extends State<_RoleGuardGate> {
+  late final Future<Map<String, dynamic>?> _profileFuture =
+      SimpleProfileService.getCurrentProfile();
+  bool _redirected = false;
+
+  @override
+  Widget build(BuildContext context) {
+    return FutureBuilder<Map<String, dynamic>?>(
+      future: _profileFuture,
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return const Scaffold(
+            body: Center(child: CircularProgressIndicator()),
+          );
+        }
+        final role = snapshot.data?['role'] as String?;
+        if (widget.allow(role)) {
+          return widget.builder(context);
+        }
+        if (!_redirected) {
+          _redirected = true;
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (!mounted) return;
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(
+                content: Text(
+                  'شما دسترسی لازم برای مشاهده این بخش را ندارید',
+                  textDirection: TextDirection.rtl,
+                ),
+              ),
+            );
+            Navigator.of(context).pushNamedAndRemoveUntil(
+              '/main',
+              (route) => false,
+            );
+          });
+        }
+        return const Scaffold(
+          body: Center(child: CircularProgressIndicator()),
+        );
+      },
+    );
   }
 }

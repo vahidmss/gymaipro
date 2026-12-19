@@ -210,7 +210,15 @@ class WorkoutMusicService {
         // اگر خطا داد، ادامه می‌دهیم
       }
 
-      return musics;
+      // Deduplicate by music.id so public trainer tracks never appear twice
+      final seenIds = <int>{};
+      final deduped = <WorkoutMusic>[];
+      for (final m in musics) {
+        if (seenIds.add(m.id)) {
+          deduped.add(m);
+        }
+      }
+      return deduped;
     } catch (e) {
       debugPrint('Error fetching all musics: $e');
       return [];
@@ -244,11 +252,27 @@ class WorkoutMusicService {
         music.likes = globalLikes[music.id] ?? music.likes;
       }
 
-      return musics;
+      // Deduplicate by music.id so public trainer tracks never appear twice
+      final seenIds = <int>{};
+      final deduped = <WorkoutMusic>[];
+      for (final m in musics) {
+        if (seenIds.add(m.id)) {
+          deduped.add(m);
+        }
+      }
+      return deduped;
     } catch (e) {
       debugPrint('Error applying user data to musics: $e');
       // در صورت خطا، موزیک‌ها را بدون preferences برمی‌گردانیم
-      return musics;
+      // Deduplicate by music.id so public trainer tracks never appear twice
+      final seenIds = <int>{};
+      final deduped = <WorkoutMusic>[];
+      for (final m in musics) {
+        if (seenIds.add(m.id)) {
+          deduped.add(m);
+        }
+      }
+      return deduped;
     }
   }
 

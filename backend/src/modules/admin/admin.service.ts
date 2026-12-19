@@ -50,6 +50,7 @@ export class AdminService {
         },
       },
       orderBy: { createdAt: 'desc' },
+      take: 200,
     });
   }
 
@@ -70,11 +71,26 @@ export class AdminService {
     const user = await tx.user.findUnique({ where: { id: userId } });
     if (!user) throw new NotFoundException('کاربر یافت نشد');
     if (userId === actor || user.isSystem) throw new ForbiddenException('مسدودسازی این حساب مجاز نیست');
+    const nextBanned = !user.isBanned;
+    if (nextBanned && user.role === Role.ADMIN) {
+      const otherActiveAdmins = await tx.user.count({
+        where: { role: Role.ADMIN, isActive: true, isBanned: false, isSystem: false, NOT: { id: userId } },
+      });
+      if (otherActiveAdmins < 1) {
+        throw new ForbiddenException('امکان مسدودسازی آخرین ادمین فعال سامانه وجود ندارد');
+      }
+    }
 
     const updated = await tx.user.update({
       where: { id: userId },
-      data: { isBanned: !user.isBanned },
+      data: { isBanned: nextBanned, ...(nextBanned ? { isActive: false } : {}) },
     });
+
+    if (updated.isBanned) {
+      await tx.clientDocument.deleteMany({
+        where: { userId, kind: 'auth_refresh_session' },
+      });
+    }
 
     await tx.financeAudit.create({ data: { actorId: actor, userId, action: 'admin_user_ban', entityId: userId, data: { is_banned: updated.isBanned } } });
 

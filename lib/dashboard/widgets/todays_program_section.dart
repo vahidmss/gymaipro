@@ -11,6 +11,7 @@ import 'package:gymaipro/features/product_experience/active_workout_session_serv
 import 'package:gymaipro/utils/auth_helper.dart';
 import 'package:gymaipro/utils/widget_safety_utils.dart';
 import 'package:gymaipro/workout_log/models/workout_program_log.dart';
+import 'package:gymaipro/workout_log/services/workout_active_session_store.dart';
 import 'package:gymaipro/workout_log/services/workout_program_log_service.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
@@ -78,9 +79,21 @@ class _TodaysProgramSectionState extends State<TodaysProgramSection> {
   void initState() {
     super.initState();
     _state = widget.initialState ?? DashboardHeroWorkoutState.ready;
+    WorkoutActiveSessionStore.version.addListener(_onActiveSessionChanged);
     if (widget.initialState == null) {
       unawaited(_loadLiveState());
     }
+  }
+
+  @override
+  void dispose() {
+    WorkoutActiveSessionStore.version.removeListener(_onActiveSessionChanged);
+    super.dispose();
+  }
+
+  void _onActiveSessionChanged() {
+    if (!mounted || widget.initialState != null) return;
+    unawaited(_loadLiveState());
   }
 
   @override
@@ -103,6 +116,31 @@ class _TodaysProgramSectionState extends State<TodaysProgramSection> {
         if (mounted && id == _loadId) {
           setState(() => _state = DashboardHeroWorkoutState.ready);
         }
+        return;
+      }
+
+      final activeLog = await WorkoutActiveSessionStore.instance.load(
+        userId,
+        expectedDateKey: WorkoutActiveSessionStore.dateKeyOf(DateTime.now()),
+      );
+      if (id != _loadId) return;
+      if (activeLog != null) {
+        final elapsed = activeLog.computeElapsedSeconds();
+        final mins = elapsed ~/ 60;
+        final secs = elapsed % 60;
+        final formattedTime =
+            '${GymNumbers.digits(mins.toString().padLeft(2, '0'))}:${GymNumbers.digits(secs.toString().padLeft(2, '0'))}';
+        if (!mounted || id != _loadId) return;
+        setState(() {
+          _state = DashboardHeroWorkoutState(
+            eyebrow: activeLog.isPaused ? 'تمرین متوقف‌شده' : 'تمرین در حال اجرا',
+            headline: activeLog.sessionTitle,
+            subtitle: 'زمان سپری‌شده: $formattedTime',
+            ctaLabel: 'ادامه تمرین',
+            route: '/workout-log',
+            isActiveDraft: true,
+          );
+        });
         return;
       }
 

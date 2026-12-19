@@ -194,6 +194,17 @@ class _CertificateUploadScreenState extends State<CertificateUploadScreen> {
       final fileName =
           '${user.id}/certificate_${DateTime.now().millisecondsSinceEpoch}.$ext';
       final fileBytes = await _selectedImage!.readAsBytes();
+      const maxCertBytes = 5 * 1024 * 1024;
+      if (fileBytes.length > maxCertBytes) {
+        if (mounted) {
+          _showFeedback(
+            message: 'حجم تصویر بیش از ۵ مگابایت است',
+            subtitle: 'لطفاً تصویر سبک‌تری انتخاب کنید',
+            isSuccess: false,
+          );
+        }
+        return;
+      }
 
       await GymBackend.instance.client.storage.from('coach_certificates').uploadBinary(
             fileName,
@@ -205,15 +216,25 @@ class _CertificateUploadScreenState extends State<CertificateUploadScreen> {
           .from('coach_certificates')
           .getPublicUrl(fileName);
 
-      await CertificateService.uploadCertificate(
-        title: _titleController.text.trim(),
-        type: _selectedType,
-        imageUrl: imageUrl,
-        issuingOrganization: _orgController.text.trim().isEmpty
-            ? null
-            : _orgController.text.trim(),
-        issueDate: _parseIssueYear(),
-      );
+      try {
+        await CertificateService.uploadCertificate(
+          title: _titleController.text.trim(),
+          type: _selectedType,
+          imageUrl: imageUrl,
+          issuingOrganization: _orgController.text.trim().isEmpty
+              ? null
+              : _orgController.text.trim(),
+          issueDate: _parseIssueYear(),
+        );
+      } catch (dbErr) {
+        // Clean up orphaned storage object when DB insert fails
+        try {
+          await GymBackend.instance.client.storage
+              .from('coach_certificates')
+              .remove([fileName]);
+        } catch (_) {}
+        rethrow;
+      }
 
       if (!mounted) return;
       _showFeedback(

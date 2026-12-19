@@ -4,13 +4,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:gymaipro/admin/services/admin_console_service.dart';
+import 'package:gymaipro/core/errors/gym_error_copy.dart';
 import 'package:gymaipro/payment/models/ai_coach_plan_price.dart';
 import 'package:gymaipro/payment/models/coach_plan_catalog.dart';
 import 'package:gymaipro/payment/services/ai_coach_plan_price_service.dart';
 import 'package:gymaipro/payment/utils/payment_constants.dart';
 import 'package:gymaipro/theme/app_theme.dart';
+import 'package:gymaipro/utils/version_utils.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
-
 /// صفحه تنظیم قیمت پلن‌های مربی هوشمند
 class AdminAiPlanPricesScreen extends StatefulWidget {
   const AdminAiPlanPricesScreen({super.key});
@@ -48,14 +49,14 @@ class _AdminAiPlanPricesScreenState extends State<AdminAiPlanPricesScreen> {
     setState(() => _isLoading = true);
     try {
       for (final planId in CoachPlanCatalog.sellablePlanIds) {
-        final price = await _service.getActivePrice(planId);
+        final price = await _service.getActivePriceForAdmin(planId);
         _forms[planId]?.apply(price);
       }
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('خطا در بارگذاری قیمت‌ها: $e'),
+            content: Text(GymErrorCopy.from(e)),
             backgroundColor: Colors.red,
           ),
         );
@@ -69,8 +70,12 @@ class _AdminAiPlanPricesScreenState extends State<AdminAiPlanPricesScreen> {
     final form = _forms[planId];
     if (form == null) return;
 
-    final priceRial = int.tryParse(form.priceController.text.trim());
-    final validityDays = int.tryParse(form.daysController.text.trim());
+    final priceRial = int.tryParse(
+      VersionUtils.normalizeDigits(form.priceController.text).trim(),
+    );
+    final validityDays = int.tryParse(
+      VersionUtils.normalizeDigits(form.daysController.text).trim(),
+    );
     final title = form.titleController.text.trim();
     final description = form.descriptionController.text.trim();
     final features = form.featuresController.text
@@ -83,15 +88,14 @@ class _AdminAiPlanPricesScreenState extends State<AdminAiPlanPricesScreen> {
       _showError('عنوان پلن الزامی است');
       return;
     }
-    if (priceRial == null || priceRial < 0) {
-      _showError('قیمت باید عدد صحیح غیرمنفی باشد (ریال)');
+    if (priceRial == null || priceRial < 1 || priceRial > 500000000) {
+      _showError('قیمت باید بین ۱ تا ۵۰۰٬۰۰۰٬۰۰۰ ریال باشد');
       return;
     }
-    if (validityDays == null || validityDays <= 0) {
-      _showError('مدت اعتبار باید عدد مثبت باشد');
+    if (validityDays == null || validityDays < 1 || validityDays > 365) {
+      _showError('مدت اعتبار باید بین ۱ تا ۳۶۵ روز باشد');
       return;
     }
-
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -161,7 +165,7 @@ class _AdminAiPlanPricesScreenState extends State<AdminAiPlanPricesScreen> {
         _showError('ذخیره ناموفق بود');
       }
     } catch (e) {
-      if (mounted) _showError('خطا در ذخیره: $e');
+      if (mounted) _showError(GymErrorCopy.from(e));
     } finally {
       if (mounted) {
         setState(() {
@@ -325,25 +329,34 @@ class _PlanPriceCard extends StatelessWidget {
             ),
           ),
           SizedBox(height: 12.h),
-          TextField(
-            controller: form.priceController,
-            keyboardType: TextInputType.number,
-            inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-            decoration: InputDecoration(
-              labelText: 'قیمت (ریال)',
-              helperText: form.priceController.text.isEmpty
-                  ? null
-                  : PaymentConstants.formatAmount(
-                      int.tryParse(form.priceController.text) ?? 0,
-                    ),
-              border: const OutlineInputBorder(),
-            ),
+          ValueListenableBuilder<TextEditingValue>(
+            valueListenable: form.priceController,
+            builder: (context, value, _) {
+              final normalized = VersionUtils.normalizeDigits(value.text).trim();
+              final parsed = int.tryParse(normalized);
+              return TextField(
+                controller: form.priceController,
+                keyboardType: TextInputType.number,
+                inputFormatters: [
+                  FilteringTextInputFormatter.allow(RegExp(r'[0-9۰-۹٠-٩]')),
+                ],
+                decoration: InputDecoration(
+                  labelText: 'قیمت (ریال)',
+                  helperText: parsed == null || parsed <= 0
+                      ? null
+                      : PaymentConstants.formatAmount(parsed),
+                  border: const OutlineInputBorder(),
+                ),
+              );
+            },
           ),
           SizedBox(height: 12.h),
           TextField(
             controller: form.daysController,
             keyboardType: TextInputType.number,
-            inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+            inputFormatters: [
+              FilteringTextInputFormatter.allow(RegExp(r'[0-9۰-۹٠-٩]')),
+            ],
             decoration: const InputDecoration(
               labelText: 'مدت اعتبار (روز)',
               border: OutlineInputBorder(),

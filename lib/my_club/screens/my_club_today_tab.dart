@@ -36,6 +36,7 @@ class _MyClubTodayTabState extends State<MyClubTodayTab> {
   bool _loading = true;
   String? _error;
   bool _savingWater = false;
+  bool _isNavigating = false;
 
   @override
   void initState() {
@@ -119,24 +120,36 @@ class _MyClubTodayTabState extends State<MyClubTodayTab> {
   }
 
   Future<void> _openWorkout({bool freeMode = false}) async {
-    await Navigator.pushNamed(
-      context,
-      '/workout-log',
-      arguments: freeMode ? const <String, dynamic>{'freeMode': true} : null,
-    );
-    if (mounted) unawaited(_load());
+    if (_isNavigating) return;
+    _isNavigating = true;
+    try {
+      await Navigator.pushNamed(
+        context,
+        '/workout-log',
+        arguments: freeMode ? const <String, dynamic>{'freeMode': true} : null,
+      );
+      if (mounted) unawaited(_load());
+    } finally {
+      _isNavigating = false;
+    }
   }
 
   Future<void> _openMealLog() async {
-    final planId = _summary?.activeMealPlan?.id;
-    await Navigator.pushNamed(
-      context,
-      '/meal-log',
-      arguments: planId != null && planId.isNotEmpty
-          ? <String, dynamic>{'mealPlanId': planId}
-          : null,
-    );
-    if (mounted) unawaited(_load());
+    if (_isNavigating) return;
+    _isNavigating = true;
+    try {
+      final planId = _summary?.activeMealPlan?.id;
+      await Navigator.pushNamed(
+        context,
+        '/meal-log',
+        arguments: planId != null && planId.isNotEmpty
+            ? <String, dynamic>{'mealPlanId': planId}
+            : null,
+      );
+      if (mounted) unawaited(_load());
+    } finally {
+      _isNavigating = false;
+    }
   }
 
   @override

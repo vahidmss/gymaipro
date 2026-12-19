@@ -149,6 +149,8 @@ class ModernProfileHeader extends StatelessWidget {
                             else if (avatarUrl != null && avatarUrl.isNotEmpty)
                               GymaiNetworkImage(
                                 imageUrl: avatarUrl,
+                                width: 88,
+                                height: 88,
                                 errorWidget: _buildPlaceholder(GymTokens.dark),
                               )
                             else

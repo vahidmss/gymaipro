@@ -20,7 +20,7 @@ import 'package:gymaipro/theme/app_theme.dart';
 import 'package:gymaipro/trainer_dashboard/console/trainer_console_tokens.dart';
 import 'package:gymaipro/utils/widget_safety_utils.dart';
 import 'package:gymaipro/workout_log/services/beginner_starter_program_service.dart';
-import 'package:gymaipro/workout_log/utils/workout_exit_guard.dart';
+import 'package:gymaipro/workout_log/services/workout_active_session_store.dart';
 import 'package:gymaipro/workout_log/utils/workout_log_keyboard.dart';
 import 'package:gymaipro/workout_log/viewmodels/workout_log_viewmodel.dart';
 import 'package:gymaipro/workout_log/widgets/workout_log_widgets.dart';
@@ -58,10 +58,15 @@ class _WorkoutLogScreenState extends State<WorkoutLogScreen>
   Timer? _restCountdownTimer;
   DateTime? _restEndTime;
   AudioPlayer? _restDonePlayer;
-  late final DateTime _workoutStartedAt;
+  WorkoutActiveSessionSnapshot? _activeSession;
   Timer? _elapsedTicker;
   final ValueNotifier<int> _elapsedSeconds = ValueNotifier<int>(0);
-
+  final ValueNotifier<bool> _timerPaused = ValueNotifier<bool>(true);
+  String? _activeUserId;
+  bool _restoringSession = false;
+  bool _isHandlingBack = false;
+  bool _allowPop = false;
+  bool _checkedStarterForEmptyState = false;
   /// ۰ = تایمر خاموش؛ پیش‌فرض ۹۰ث مثل Hevy/Strong
   int _restDurationSeconds = 90;
   final ValueNotifier<int> _restDurationTick = ValueNotifier<int>(0);
@@ -78,26 +83,250 @@ class _WorkoutLogScreenState extends State<WorkoutLogScreen>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    _workoutStartedAt = DateTime.now();
     _elapsedTicker = Timer.periodic(const Duration(seconds: 1), (_) {
       if (!mounted) return;
-      _elapsedSeconds.value =
-          DateTime.now().difference(_workoutStartedAt).inSeconds;
+      _tickElapsedTimer();
     });
     _viewModel = WorkoutLogViewModel();
     _viewModel.addListener(_onViewModelChanged);
     _numpad.addListener(_onNumpadChanged);
     _viewModel.initialize(startFreeMode: widget.initialFreeMode);
     unawaited(_loadRestPreference());
-    _checkStarterProgram();
+    unawaited(_restoreActiveSessionOnly());
+  }
+
+  String _todayDateKey() => WorkoutActiveSessionStore.dateKeyOf(DateTime.now());
+
+  bool _isViewingToday() {
+    final now = DateTime.now();
+    final sel = _viewModel.selectedDate.toGregorian().toDateTime();
+    return sel.year == now.year && sel.month == now.month && sel.day == now.day;
+  }
+
+  void _tickElapsedTimer() {
+    final snap = _activeSession;
+    if (snap == null) return;
+    _elapsedSeconds.value = snap.computeElapsedSeconds();
+    _timerPaused.value = snap.isPaused;
+  }
+
+  Future<void> _restoreActiveSessionOnly() async {
+    if (_restoringSession) return;
+    _restoringSession = true;
+    try {
+      final userId = await _resolveCurrentUserId();
+      if (!mounted || userId == null || userId.isEmpty) return;
+      _activeUserId = userId;
+      final todayKey = _todayDateKey();
+      final existing = await WorkoutActiveSessionStore.instance.load(
+        userId,
+        expectedDateKey: todayKey,
+      );
+      if (!mounted) return;
+      if (existing != null) {
+        _activeSession = existing;
+        _elapsedSeconds.value = existing.computeElapsedSeconds();
+        _timerPaused.value = existing.isPaused;
+        _restoreRestFromSnapshot(existing);
+      } else {
+        _activeSession = null;
+        _elapsedSeconds.value = 0;
+        _timerPaused.value = true;
+      }
+    } finally {
+      _restoringSession = false;
+    }
+  }
+
+  Future<String?> _resolveCurrentUserId() async {
+    if (_activeUserId != null && _activeUserId!.isNotEmpty) {
+      return _activeUserId;
+    }
+    final userId = await _viewModel.resolveActiveUserId();
+    if (userId != null && userId.isNotEmpty) {
+      _activeUserId = userId;
+    }
+    return userId;
+  }
+
+  Future<void> _startActiveSessionNow({bool hasLoggedSets = false}) async {
+    if (!_isViewingToday() || _viewModel.isAnalysisMode) return;
+    final userId = await _resolveCurrentUserId();
+    if (!mounted || userId == null || userId.isEmpty) return;
+    final title = _viewModel.selectedSession?.day ??
+        _viewModel.selectedProgram?.name ??
+        (_viewModel.isFreeWorkoutMode ? 'تمرین آزاد' : 'تمرین امروز');
+    final snap = await WorkoutActiveSessionStore.instance.startOrResume(
+      userId: userId,
+      dateKey: _todayDateKey(),
+      programId: _viewModel.selectedProgram?.id,
+      sessionId: _viewModel.selectedSession?.id,
+      sessionTitle: title,
+      isFreeMode: _viewModel.isFreeWorkoutMode,
+      hasLoggedSets: hasLoggedSets,
+    );
+    if (!mounted) return;
+    _activeSession = snap;
+    _elapsedSeconds.value = snap.computeElapsedSeconds();
+    _timerPaused.value = snap.isPaused;
+  }
+
+  Future<void> _ensureTimerRunningOnSetSaved() async {
+    if (!_isViewingToday() || _viewModel.isAnalysisMode) return;
+    final userId = await _resolveCurrentUserId();
+    if (!mounted || userId == null || userId.isEmpty) return;
+    if (_activeSession == null) {
+      await _startActiveSessionNow(hasLoggedSets: true);
+      return;
+    }
+    WorkoutActiveSessionSnapshot? updated = _activeSession;
+    if (updated!.isPaused) {
+      updated = await WorkoutActiveSessionStore.instance.resumeTimer(userId);
+    }
+    if (updated != null && !updated.hasLoggedSets) {
+      updated = await WorkoutActiveSessionStore.instance.markSetLogged(userId) ??
+          updated;
+    }
+    if (!mounted || updated == null) return;
+    _activeSession = updated;
+    _elapsedSeconds.value = updated.computeElapsedSeconds();
+    _timerPaused.value = updated.isPaused;
+  }
+
+  void _restoreRestFromSnapshot(WorkoutActiveSessionSnapshot snap) {
+    if (!snap.restSessionActive) return;
+    final remaining = snap.computeRestRemainingSeconds();
+    if (remaining <= 0) {
+      unawaited(_persistRestSnapshot(
+        restSessionActive: false,
+        restRunning: false,
+        restPausedRemainingSeconds: 0,
+        restEndTime: null,
+      ));
+      return;
+    }
+    _restSessionTotal = snap.restTotalSeconds.clamp(remaining, 3600);
+    _restRemaining.value = remaining;
+    _restSessionActive.value = true;
+    if (snap.restRunning && snap.restEndTimeEpochMs != null) {
+      _restEndTime = DateTime.fromMillisecondsSinceEpoch(
+        snap.restEndTimeEpochMs!,
+      );
+      _restRunning.value = true;
+      _restCountdownTimer?.cancel();
+      _restCountdownTimer = Timer.periodic(const Duration(milliseconds: 500), (
+        timer,
+      ) {
+        if (!mounted) {
+          timer.cancel();
+          return;
+        }
+        _syncRestTimerFromClock();
+      });
+    } else {
+      _restEndTime = null;
+      _restRunning.value = false;
+    }
+  }
+
+  Future<void> _persistRestSnapshot({
+    required bool restSessionActive,
+    required bool restRunning,
+    required int restPausedRemainingSeconds,
+    required DateTime? restEndTime,
+  }) async {
+    final userId = _activeUserId;
+    if (userId == null || userId.isEmpty) return;
+    await WorkoutActiveSessionStore.instance.updateRestState(
+      userId: userId,
+      restSessionActive: restSessionActive,
+      restRunning: restRunning,
+      restTotalSeconds: _restSessionTotal,
+      restPausedRemainingSeconds: restPausedRemainingSeconds,
+      restEndTime: restEndTime,
+    );
+  }
+
+  Future<void> _toggleWorkoutTimerPause() async {
+    final userId = await _resolveCurrentUserId();
+    if (userId == null || userId.isEmpty) return;
+    if (_activeSession == null) {
+      await _startActiveSessionNow(hasLoggedSets: _viewModel.hasAnySavedSet);
+      HapticFeedback.selectionClick();
+      return;
+    }
+    final next = _activeSession!.isPaused
+        ? await WorkoutActiveSessionStore.instance.resumeTimer(userId)
+        : await WorkoutActiveSessionStore.instance.pauseTimer(userId);
+    if (!mounted || next == null) return;
+    _activeSession = next;
+    _elapsedSeconds.value = next.computeElapsedSeconds();
+    _timerPaused.value = next.isPaused;
+    HapticFeedback.selectionClick();
+  }
+
+  Future<void> _confirmResetWorkoutTimer() async {
+    if (_activeSession == null && _elapsedSeconds.value == 0) return;
+    final reset = await WidgetSafetyUtils.safeShowDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: WorkoutLogColors.sectionBackground(context),
+        title: Text(
+          'ریست تایمر تمرین',
+          style: WorkoutLogTypography.dialogTitle(context),
+        ),
+        content: Text(
+          'تایمر کل تمرین صفر شود؟ ست‌های ثبت‌شده پاک نمی‌شوند.',
+          style: WorkoutLogTypography.dialogBody(context),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('انصراف'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: Text(
+              'صفر کن',
+              style: TextStyle(
+                fontFamily: AppTheme.fontFamily,
+                color: WorkoutLogColors.warningText(context),
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+    if (reset != true || !mounted) return;
+    final userId = await _resolveCurrentUserId();
+    if (userId != null && userId.isNotEmpty) {
+      await WorkoutActiveSessionStore.instance.clear(userId);
+    }
+    if (!mounted) return;
+    _activeSession = null;
+    _elapsedSeconds.value = 0;
+    _timerPaused.value = true;
+    HapticFeedback.selectionClick();
   }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
       _syncRestTimerFromClock();
-      _elapsedSeconds.value =
-          DateTime.now().difference(_workoutStartedAt).inSeconds;
+      _tickElapsedTimer();
+      return;
+    }
+    if (state == AppLifecycleState.paused ||
+        state == AppLifecycleState.inactive ||
+        state == AppLifecycleState.detached) {
+      unawaited(_viewModel.flushPendingSaves());
+      unawaited(_persistRestSnapshot(
+        restSessionActive: _restSessionActive.value,
+        restRunning: _restRunning.value,
+        restPausedRemainingSeconds: _restRemaining.value,
+        restEndTime: _restEndTime,
+      ));
     }
   }
 
@@ -244,6 +473,28 @@ class _WorkoutLogScreenState extends State<WorkoutLogScreen>
     if (finishedLoad && _viewModel.hasAnySavedSet) {
       _setupExpanded.value = false;
     }
+    if (!_viewModel.isLoadingTodayLog &&
+        _viewModel.selectedProgram == null &&
+        !_checkedStarterForEmptyState) {
+      _checkedStarterForEmptyState = true;
+      unawaited(_checkStarterProgram());
+    }
+    if (!loading &&
+        _isViewingToday() &&
+        !_viewModel.isAnalysisMode &&
+        _activeSession != null &&
+        _viewModel.selectedSession != null) {
+      final nextTitle = _viewModel.selectedSession!.day;
+      if (nextTitle.trim().isNotEmpty &&
+          nextTitle != _activeSession!.sessionTitle) {
+        _activeSession = _activeSession!.copyWith(
+          sessionTitle: nextTitle,
+          sessionId: _viewModel.selectedSession!.id,
+          programId: _viewModel.selectedProgram?.id,
+        );
+        unawaited(WorkoutActiveSessionStore.instance.save(_activeSession!));
+      }
+    }
     WidgetSafetyUtils.safeSetState(this, () {});
   }
 
@@ -252,6 +503,13 @@ class _WorkoutLogScreenState extends State<WorkoutLogScreen>
     WidgetsBinding.instance.removeObserver(this);
     _elapsedTicker?.cancel();
     _elapsedSeconds.dispose();
+    _timerPaused.dispose();
+    unawaited(_persistRestSnapshot(
+      restSessionActive: _restSessionActive.value,
+      restRunning: _restRunning.value,
+      restPausedRemainingSeconds: _restRemaining.value,
+      restEndTime: _restEndTime,
+    ));
     _restCountdownTimer?.cancel();
     _restRemaining.dispose();
     _restRunning.dispose();
@@ -276,6 +534,12 @@ class _WorkoutLogScreenState extends State<WorkoutLogScreen>
       _restRemaining.value = 0;
       _restRunning.value = false;
       _restSessionActive.value = false;
+      unawaited(_persistRestSnapshot(
+        restSessionActive: false,
+        restRunning: false,
+        restPausedRemainingSeconds: 0,
+        restEndTime: null,
+      ));
       unawaited(_notifyRestCompleted());
       return;
     }
@@ -288,6 +552,12 @@ class _WorkoutLogScreenState extends State<WorkoutLogScreen>
 
     _restEndTime = DateTime.now().add(Duration(seconds: _restRemaining.value));
     _restRunning.value = true;
+    unawaited(_persistRestSnapshot(
+      restSessionActive: true,
+      restRunning: true,
+      restPausedRemainingSeconds: _restRemaining.value,
+      restEndTime: _restEndTime,
+    ));
     _restCountdownTimer?.cancel();
     _restCountdownTimer = Timer.periodic(const Duration(milliseconds: 500), (
       timer,
@@ -306,6 +576,12 @@ class _WorkoutLogScreenState extends State<WorkoutLogScreen>
     _restEndTime = null;
     if (!_restRunning.value) return;
     _restRunning.value = false;
+    unawaited(_persistRestSnapshot(
+      restSessionActive: _restSessionActive.value,
+      restRunning: false,
+      restPausedRemainingSeconds: _restRemaining.value,
+      restEndTime: null,
+    ));
   }
 
   void _toggleRestPause() {
@@ -322,6 +598,12 @@ class _WorkoutLogScreenState extends State<WorkoutLogScreen>
     _restRemaining.value = 0;
     _restRunning.value = false;
     _restSessionActive.value = false;
+    unawaited(_persistRestSnapshot(
+      restSessionActive: false,
+      restRunning: false,
+      restPausedRemainingSeconds: 0,
+      restEndTime: null,
+    ));
   }
 
   void _adjustRestBy(int delta) {
@@ -343,6 +625,13 @@ class _WorkoutLogScreenState extends State<WorkoutLogScreen>
     }
     if (!_restRunning.value) {
       _startRestTimer();
+    } else {
+      unawaited(_persistRestSnapshot(
+        restSessionActive: true,
+        restRunning: true,
+        restPausedRemainingSeconds: next,
+        restEndTime: _restEndTime,
+      ));
     }
   }
 
@@ -433,57 +722,75 @@ class _WorkoutLogScreenState extends State<WorkoutLogScreen>
     WorkoutLogKeyboard.dismiss(context);
   }
 
+  void _exitScreenSafely() {
+    if (!mounted || _allowPop) return;
+    _allowPop = true;
+    final navigator = Navigator.of(context);
+    if (navigator.canPop()) {
+      navigator.pop();
+    }
+  }
+
   Future<void> _handleBackPressed() async {
-    final restActive =
-        _restSessionActive.value && _restRemaining.value > 0;
-    final result = WorkoutBackLayer.handle(
-      numpadOpen: _numpad.isOpen,
-      restActive: restActive,
-      closeNumpad: () => _numpad.close(),
-      dismissRest: _skipRestTimer,
-    );
-    if (result == WorkoutBackResult.consumed) return;
+    if (_allowPop || _isHandlingBack) return;
+    if (_numpad.isOpen) {
+      _numpad.close();
+      return;
+    }
     if (!mounted) return;
 
-    await _viewModel.flushPendingSaves();
-    if (!mounted) return;
-
-    if (_viewModel.hasUncommittedSetEdits()) {
-      final leave = await WidgetSafetyUtils.safeShowDialog<bool>(
-        context: context,
-        builder: (ctx) => AlertDialog(
-          backgroundColor: WorkoutLogColors.sectionBackground(context),
-          title: Text(
-            'ست‌های ثبت‌نشده دارید',
-            style: WorkoutLogTypography.dialogTitle(context),
-          ),
-          content: Text(
-            'مقادیر برخی ست‌ها وارد شده اما هنوز تیک ثبت نخورده‌اند. اگر خارج شوید این مقادیر ذخیره نمی‌شوند.',
-            style: WorkoutLogTypography.dialogBody(context),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(ctx, false),
-              child: const Text('بمان و ثبت کن'),
-            ),
-            TextButton(
-              onPressed: () => Navigator.pop(ctx, true),
-              child: Text(
-                'خروج بدون ثبت',
-                style: TextStyle(
-                  fontFamily: AppTheme.fontFamily,
-                  color: WorkoutLogColors.warningText(context),
-                  fontWeight: FontWeight.w800,
-                ),
-              ),
-            ),
-          ],
+    _isHandlingBack = true;
+    try {
+      // Snapshot & save in background so Back never hangs waiting on HTTP.
+      _viewModel.persistSnapshotBeforeExit();
+      unawaited(
+        _persistRestSnapshot(
+          restSessionActive: _restSessionActive.value,
+          restRunning: _restRunning.value,
+          restPausedRemainingSeconds: _restRemaining.value,
+          restEndTime: _restEndTime,
         ),
       );
-      if (leave != true || !mounted) return;
-    }
 
-    Navigator.of(context).pop();
+      if (_viewModel.hasUncommittedSetEdits()) {
+        final leave = await WidgetSafetyUtils.safeShowDialog<bool>(
+          context: context,
+          builder: (ctx) => AlertDialog(
+            backgroundColor: WorkoutLogColors.sectionBackground(context),
+            title: Text(
+              'ست‌های ثبت‌نشده دارید',
+              style: WorkoutLogTypography.dialogTitle(context),
+            ),
+            content: Text(
+              'مقادیر برخی ست‌ها وارد شده اما هنوز تیک ثبت نخورده‌اند. اگر خارج شوید این مقادیر ذخیره نمی‌شوند.',
+              style: WorkoutLogTypography.dialogBody(context),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(ctx, false),
+                child: const Text('بمان و ثبت کن'),
+              ),
+              TextButton(
+                onPressed: () => Navigator.pop(ctx, true),
+                child: Text(
+                  'خروج بدون ثبت',
+                  style: TextStyle(
+                    fontFamily: AppTheme.fontFamily,
+                    color: WorkoutLogColors.warningText(context),
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        );
+        if (leave != true || !mounted) return;
+      }
+
+      _exitScreenSafely();
+    } finally {
+      _isHandlingBack = false;
+    }
   }
 
   Future<bool> _handleSaveSet(String exerciseId, int setIndex) async {
@@ -526,6 +833,8 @@ class _WorkoutLogScreenState extends State<WorkoutLogScreen>
     final isSaved =
         status != null && status.length > setIndex && status[setIndex];
     if (!isSaved) return false;
+
+    unawaited(_ensureTimerRunningOnSetSaved());
 
     final afterPr = catalogId > 0
         ? _viewModel.evaluateExerciseBestInSession(exerciseId, catalogId)
@@ -590,7 +899,17 @@ class _WorkoutLogScreenState extends State<WorkoutLogScreen>
   Future<void> _finishWorkoutAndCelebrate() async {
     _dismissKeyboard();
     _skipRestTimer();
+    final finalElapsed = _activeSession?.computeElapsedSeconds() ??
+        _elapsedSeconds.value;
+    await _viewModel.recordSessionDuration(finalElapsed);
     await _viewModel.flushPendingSaves();
+    final userId = _activeUserId;
+    if (userId != null && userId.isNotEmpty) {
+      await WorkoutActiveSessionStore.instance.clear(userId);
+    }
+    _activeSession = null;
+    _elapsedSeconds.value = 0;
+    _timerPaused.value = true;
     AthleteHubService.instance.invalidatePrCache();
     if (!mounted) return;
     final (completed, total) = _viewModel.sessionSetCounts;
@@ -600,7 +919,7 @@ class _WorkoutLogScreenState extends State<WorkoutLogScreen>
           _viewModel.selectedSession?.day ??
           _viewModel.selectedProgram?.name ??
           'تمرین امروز',
-      elapsedSeconds: _elapsedSeconds.value,
+      elapsedSeconds: finalElapsed,
       completedSets: completed,
       totalSets: total,
       completedExercises: _viewModel.completedExercisesCount,
@@ -608,7 +927,7 @@ class _WorkoutLogScreenState extends State<WorkoutLogScreen>
       brokenPrs: _viewModel.sessionBrokenPrs,
     );
     if (shouldExit == true && mounted) {
-      Navigator.of(context).pop();
+      _exitScreenSafely();
     }
   }
 
@@ -625,15 +944,18 @@ class _WorkoutLogScreenState extends State<WorkoutLogScreen>
 
   Widget _buildWorkoutProBar(BuildContext context) {
     final t = context.tokens;
+    final showLiveTimer = _isViewingToday();
     return ListenableBuilder(
       listenable: Listenable.merge([
         _elapsedSeconds,
+        _timerPaused,
         _viewModel.sessionProgressTick,
       ]),
       builder: (context, _) {
-        final vol = _viewModel.sessionTotalVolumeKg;
         final prs = _viewModel.sessionBrokenPrs.length;
         final canFinish = _viewModel.hasAnySavedSet;
+        final isPaused = _timerPaused.value;
+        final hasStarted = _activeSession != null;
 
         return Container(
           padding: EdgeInsets.symmetric(horizontal: 14.w, vertical: 6.h),
@@ -643,24 +965,81 @@ class _WorkoutLogScreenState extends State<WorkoutLogScreen>
           ),
           child: Row(
             children: [
-              Icon(LucideIcons.timer, size: 15, color: t.inkAccent),
-              SizedBox(width: 5.w),
-              Text(
-                GymNumbers.digits(_formatClock(_elapsedSeconds.value)),
-                textDirection: TextDirection.ltr,
-                style: GymTypography.metaStrong
-                    .copyWith(color: t.textPrimary)
-                    .tabular,
-              ),
-              SizedBox(width: 12.w),
-              Text(
-                'حجم ${GymNumbers.integer(vol.round())} کیلوگرم',
-                style: GymTypography.meta
-                    .copyWith(color: t.textSecondary)
-                    .tabular,
-              ),
+              if (showLiveTimer) ...[
+                InkWell(
+                  onTap: () => unawaited(_toggleWorkoutTimerPause()),
+                  onLongPress: hasStarted
+                      ? () => unawaited(_confirmResetWorkoutTimer())
+                      : null,
+                  borderRadius: GymRadius.radiusSm,
+                  child: Container(
+                    padding: EdgeInsets.symmetric(
+                      horizontal: 9.w,
+                      vertical: 5.h,
+                    ),
+                    decoration: BoxDecoration(
+                      color: hasStarted && !isPaused
+                          ? t.accentSoft
+                          : t.neutralFill,
+                      borderRadius: GymRadius.radiusSm,
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          !hasStarted || isPaused
+                              ? LucideIcons.play
+                              : LucideIcons.pause,
+                          size: 14,
+                          color: !hasStarted || isPaused
+                              ? t.textSecondary
+                              : t.inkAccent,
+                        ),
+                        SizedBox(width: 5.w),
+                        if (!hasStarted) ...[
+                          Text(
+                            'شروع',
+                            style: GymTypography.metaStrong.copyWith(
+                              color: t.textPrimary,
+                            ),
+                          ),
+                          SizedBox(width: 5.w),
+                        ],
+                        Text(
+                          GymNumbers.digits(_formatClock(_elapsedSeconds.value)),
+                          textDirection: TextDirection.ltr,
+                          style: GymTypography.metaStrong
+                              .copyWith(
+                                color: !hasStarted || isPaused
+                                    ? t.textSecondary
+                                    : t.textPrimary,
+                              )
+                              .tabular,
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                if (hasStarted) ...[
+                  SizedBox(width: 4.w),
+                  IconButton(
+                    tooltip: 'صفر کردن تایمر',
+                    onPressed: () => unawaited(_confirmResetWorkoutTimer()),
+                    padding: EdgeInsets.all(6.w),
+                    constraints: const BoxConstraints(
+                      minWidth: 32,
+                      minHeight: 32,
+                    ),
+                    icon: Icon(
+                      LucideIcons.rotateCcw,
+                      size: 14,
+                      color: t.textSecondary,
+                    ),
+                  ),
+                ],
+              ],
               if (prs > 0) ...[
-                SizedBox(width: 10.w),
+                SizedBox(width: 8.w),
                 Icon(LucideIcons.trophy, size: 14, color: t.inkAccent),
                 SizedBox(width: 4.w),
                 Text(
@@ -780,20 +1159,13 @@ class _WorkoutLogScreenState extends State<WorkoutLogScreen>
                 isDark ? context.backgroundColor : Colors.transparent,
           ),
         ),
-        child: ListenableBuilder(
-          listenable: Listenable.merge([
-            _numpad,
-            _restSessionActive,
-            _restRemaining,
-          ]),
-          builder: (context, _) {
-            return PopScope(
-              canPop: false,
-              onPopInvokedWithResult: (didPop, _) {
-                if (didPop) return;
-                unawaited(_handleBackPressed());
-              },
-              child: Scaffold(
+        child: PopScope(
+          canPop: _allowPop,
+          onPopInvokedWithResult: (didPop, _) {
+            if (didPop) return;
+            unawaited(_handleBackPressed());
+          },
+          child: Scaffold(
                 // ui-health: keyboard-inset-ok — جلوگیری از resize کل لیست هنگام IME
                 resizeToAvoidBottomInset: false,
                 backgroundColor: context.backgroundColor,
@@ -1016,9 +1388,7 @@ class _WorkoutLogScreenState extends State<WorkoutLogScreen>
                   ),
                 ),
               ),
-            );
-          },
-        ),
+            ),
       ),
     );
   }
@@ -1167,6 +1537,19 @@ class _WorkoutLogScreenState extends State<WorkoutLogScreen>
   Future<void> _finishAndAnalyze() async {
     _dismissKeyboard();
     _numpad.close();
+    _skipRestTimer();
+    final finalElapsed =
+        _activeSession?.computeElapsedSeconds() ?? _elapsedSeconds.value;
+    if (finalElapsed > 0) {
+      await _viewModel.recordSessionDuration(finalElapsed);
+    }
+    final userId = _activeUserId;
+    if (userId != null && userId.isNotEmpty) {
+      await WorkoutActiveSessionStore.instance.clear(userId);
+    }
+    _activeSession = null;
+    _elapsedSeconds.value = 0;
+    _timerPaused.value = true;
     final snapshot = await _viewModel.finishAndBuildAnalysis();
     if (!mounted || snapshot == null) return;
     // Stay on the same day — analysis replaces the logging list.

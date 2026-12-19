@@ -17,10 +17,14 @@ class MealPlanMapper {
     final freeFoodsByMeal = <String, List<FoodLogItem>>{};
     for (final meal in currentLog.meals) {
       for (final food in meal.foods) {
-        // غذای آزاد یا برنامه‌ای قبلی که مصرف شده (amount > 0)
+        // غذای آزاد یا برنامه‌ای قبلی که مصرف شده یا دارای جایگزین/مقدار برنامه‌ریزی‌شده است
         final isFree = food.mealPlanId == null;
         final isPrevPlan = food.mealPlanId != null;
-        if (isFree || (isPrevPlan && food.amount > 0)) {
+        final hasAltChoice =
+            food.alternatives != null && food.alternatives!.isNotEmpty;
+        if (isFree ||
+            (isPrevPlan &&
+                (food.amount > 0 || food.followedPlan || hasAltChoice))) {
           freeFoodsByMeal
               .putIfAbsent(meal.title, () => [])
               .add(

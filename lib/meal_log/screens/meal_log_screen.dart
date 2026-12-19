@@ -78,6 +78,7 @@ class _FoodLogScreenState extends State<FoodLogScreen> {
 
   Map<String, dynamic>? _profileData;
   bool _profileInitialized = false;
+  int _dateLoadToken = 0;
 
   String? get _currentUserId {
     final profileId = _profileData?['id'] as String?;
@@ -92,6 +93,12 @@ class _FoodLogScreenState extends State<FoodLogScreen> {
     _syncAllLocalLogsAndLoad();
     _loadProfileData();
     _loadMealPlanIfNeeded();
+  }
+
+  @override
+  void dispose() {
+    unawaited(_controller.flushPendingSaves());
+    super.dispose();
   }
 
   Future<void> _loadMealPlanIfNeeded() async {
@@ -1067,16 +1074,17 @@ class _FoodLogScreenState extends State<FoodLogScreen> {
   }
 
   Future<void> _applySelectedDate(DateTime date) async {
+    final token = ++_dateLoadToken;
     await _controller.flushPendingSaves();
     await _foodLogService.syncAllLocalLogsToDatabase();
-    if (!mounted) return;
+    if (!mounted || token != _dateLoadToken) return;
     SafeSetState.call(this, () {
       _selectedDate = date;
     });
     if (widget.mealPlanId != null || _selectedPlan != null) {
       await _loadMealPlanIfNeeded();
     }
-    if (!mounted) return;
+    if (!mounted || token != _dateLoadToken) return;
     await _loadCurrentLog();
   }
 

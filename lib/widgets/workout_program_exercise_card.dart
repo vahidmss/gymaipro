@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:gymaipro/models/exercise.dart';
+import 'package:gymaipro/widgets/gymai_network_image.dart';
 import 'package:gymaipro/workout_plan_builder/models/workout_program.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
@@ -111,6 +112,7 @@ class _WorkoutProgramExerciseCardState
           child: Container(
             width: 50.w,
             height: 50.h,
+            clipBehavior: Clip.antiAlias,
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(10.r),
               boxShadow: [
@@ -120,19 +122,22 @@ class _WorkoutProgramExerciseCardState
                   offset: Offset(0.w, 2.h),
                 ),
               ],
-              image: imageUrl.isNotEmpty
-                  ? DecorationImage(
-                      image: NetworkImage(imageUrl),
-                      fit: BoxFit.cover,
-                    )
-                  : null,
               color: imageUrl.isEmpty
                   ? primaryColor.withValues(alpha: 0.1)
                   : null,
             ),
-            child: imageUrl.isEmpty
-                ? Icon(LucideIcons.dumbbell, color: primaryColor, size: 24)
-                : null,
+            child: imageUrl.isNotEmpty
+                ? GymaiNetworkImage(
+                    imageUrl: imageUrl,
+                    width: 50.w,
+                    height: 50.h,
+                    errorWidget: Icon(
+                      LucideIcons.dumbbell,
+                      color: primaryColor,
+                      size: 24,
+                    ),
+                  )
+                : Icon(LucideIcons.dumbbell, color: primaryColor, size: 24),
           ),
         ),
         const SizedBox(width: 12),

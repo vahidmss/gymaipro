@@ -522,11 +522,25 @@ class CustomExerciseService {
         return [];
       }
 
+      // Resolve both auth_user_id and profiles.id because createExercise stores auth.users.id
+      final lookupIds = <String>{...activeTrainerIds};
+      try {
+        final profiles = await _backend
+            .from('profiles')
+            .select('id, auth_user_id')
+            .inFilter('id', activeTrainerIds);
+        for (final row in profiles as List<dynamic>) {
+          final map = row as Map;
+          final authId = map['auth_user_id']?.toString();
+          if (authId != null && authId.isNotEmpty) lookupIds.add(authId);
+        }
+      } catch (_) {}
+
       // دریافت تمرین‌های اختصاصی که مربی‌ها با shared_with_clients=true ساخته‌اند
       final response = await _backend
           .from('custom_exercises')
           .select()
-          .inFilter('created_by', activeTrainerIds)
+          .inFilter('created_by', lookupIds.toList())
           .eq('shared_with_clients', true)
           .order('created_at', ascending: false);
 

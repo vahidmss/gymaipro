@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
+import 'package:gymaipro/admin/services/admin_console_service.dart';
 import 'package:gymaipro/admin/services/admin_service.dart';
+import 'package:gymaipro/core/errors/gym_error_copy.dart';
 import 'package:gymaipro/theme/app_theme.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
@@ -15,10 +17,12 @@ class AdminProgramsScreen extends StatefulWidget {
 class _AdminProgramsScreenState extends State<AdminProgramsScreen>
     with SingleTickerProviderStateMixin {
   final AdminService _adminService = AdminService();
+  final Set<String> _busyIds = <String>{};
   late TabController _tabController;
   List<Map<String, dynamic>> _workoutPrograms = [];
   List<Map<String, dynamic>> _mealPlans = [];
-  bool _isLoading = false;
+  bool _isLoadingWorkouts = false;
+  bool _isLoadingMeals = false;
 
   @override
   void initState() {
@@ -35,21 +39,21 @@ class _AdminProgramsScreenState extends State<AdminProgramsScreen>
   }
 
   Future<void> _loadWorkoutPrograms() async {
-    setState(() => _isLoading = true);
+    setState(() => _isLoadingWorkouts = true);
     try {
       final programs = await _adminService.getAllWorkoutPrograms();
       if (mounted) {
         setState(() {
           _workoutPrograms = programs;
-          _isLoading = false;
+          _isLoadingWorkouts = false;
         });
       }
     } catch (e) {
       if (mounted) {
-        setState(() => _isLoading = false);
+        setState(() => _isLoadingWorkouts = false);
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('خطا در بارگذاری برنامه‌های تمرینی: $e'),
+            content: Text(GymErrorCopy.from(e)),
             backgroundColor: Colors.red,
           ),
         );
@@ -58,21 +62,21 @@ class _AdminProgramsScreenState extends State<AdminProgramsScreen>
   }
 
   Future<void> _loadMealPlans() async {
-    if (mounted) setState(() => _isLoading = true);
+    if (mounted) setState(() => _isLoadingMeals = true);
     try {
       final plans = await _adminService.getAllMealPlans();
       if (mounted) {
         setState(() {
           _mealPlans = plans;
-          _isLoading = false;
+          _isLoadingMeals = false;
         });
       }
     } catch (e) {
       if (mounted) {
-        setState(() => _isLoading = false);
+        setState(() => _isLoadingMeals = false);
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('خطا در بارگذاری برنامه‌های رژیمی: $e'),
+            content: Text(GymErrorCopy.from(e)),
             backgroundColor: Colors.red,
           ),
         );
@@ -81,6 +85,8 @@ class _AdminProgramsScreenState extends State<AdminProgramsScreen>
   }
 
   Future<void> _deleteWorkoutProgram(String programId) async {
+    final lockKey = 'workout:$programId';
+    if (_busyIds.contains(lockKey)) return;
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
@@ -100,10 +106,22 @@ class _AdminProgramsScreenState extends State<AdminProgramsScreen>
       ),
     );
 
-    if (confirmed != true) return;
+    if (confirmed != true || !mounted) return;
 
-    final success = await _adminService.deleteWorkoutProgram(programId);
-    if (mounted) {
+    setState(() => _busyIds.add(lockKey));
+    try {
+      final success = await _adminService.deleteWorkoutProgram(programId);
+      if (success) {
+        await AdminConsoleService.instance.recordAudit(
+          module: 'moderation',
+          action: 'WORKOUT_PROGRAM_ARCHIVED',
+          severity: 'warning',
+          targetType: 'workout_program',
+          targetId: programId,
+          summary: 'حذف/بایگانی برنامه تمرینی توسط ادمین',
+        );
+      }
+      if (!mounted) return;
       if (success) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
@@ -111,7 +129,7 @@ class _AdminProgramsScreenState extends State<AdminProgramsScreen>
             backgroundColor: Colors.green,
           ),
         );
-        _loadWorkoutPrograms();
+        await _loadWorkoutPrograms();
       } else {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
@@ -120,10 +138,23 @@ class _AdminProgramsScreenState extends State<AdminProgramsScreen>
           ),
         );
       }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(GymErrorCopy.from(e)),
+            backgroundColor: Colors.red,
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _busyIds.remove(lockKey));
     }
   }
 
   Future<void> _deleteMealPlan(String mealPlanId) async {
+    final lockKey = 'meal:$mealPlanId';
+    if (_busyIds.contains(lockKey)) return;
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
@@ -143,10 +174,22 @@ class _AdminProgramsScreenState extends State<AdminProgramsScreen>
       ),
     );
 
-    if (confirmed != true) return;
+    if (confirmed != true || !mounted) return;
 
-    final success = await _adminService.deleteMealPlan(mealPlanId);
-    if (mounted) {
+    setState(() => _busyIds.add(lockKey));
+    try {
+      final success = await _adminService.deleteMealPlan(mealPlanId);
+      if (success) {
+        await AdminConsoleService.instance.recordAudit(
+          module: 'moderation',
+          action: 'MEAL_PLAN_ARCHIVED',
+          severity: 'warning',
+          targetType: 'meal_plan',
+          targetId: mealPlanId,
+          summary: 'حذف/بایگانی برنامه رژیمی توسط ادمین',
+        );
+      }
+      if (!mounted) return;
       if (success) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
@@ -154,7 +197,7 @@ class _AdminProgramsScreenState extends State<AdminProgramsScreen>
             backgroundColor: Colors.green,
           ),
         );
-        _loadMealPlans();
+        await _loadMealPlans();
       } else {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
@@ -163,6 +206,17 @@ class _AdminProgramsScreenState extends State<AdminProgramsScreen>
           ),
         );
       }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(GymErrorCopy.from(e)),
+            backgroundColor: Colors.red,
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _busyIds.remove(lockKey));
     }
   }
 
@@ -204,7 +258,7 @@ class _AdminProgramsScreenState extends State<AdminProgramsScreen>
             controller: _tabController,
             children: [
               // تب برنامه‌های تمرینی
-              if (_isLoading) const Center(
+              if (_isLoadingWorkouts) const Center(
                       child: CircularProgressIndicator(
                         color: AppTheme.goldColor,
                       ),
@@ -308,7 +362,11 @@ class _AdminProgramsScreenState extends State<AdminProgramsScreen>
                           ),
                         ),
               // تب برنامه‌های رژیمی
-              if (_mealPlans.isEmpty) Center(
+              if (_isLoadingMeals)
+                const Center(
+                  child: CircularProgressIndicator(color: AppTheme.goldColor),
+                )
+              else if (_mealPlans.isEmpty) Center(
                       child: Text(
                         'برنامه رژیمی یافت نشد',
                         style: TextStyle(

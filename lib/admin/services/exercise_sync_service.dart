@@ -45,9 +45,12 @@ class ExerciseSyncService {
     }
   }
 
-  /// Sync همه تمرین‌ها از WordPress به GymBackend
+  static const int _batchSize = 100;
+
+  /// Sync همه تمرین‌ها از WordPress به GymBackend به‌صورت دسته‌ای (Batch)
   Future<SyncResult> syncExercises({
     void Function(int current, int total, String exerciseName)? onProgress,
+    bool Function()? isCancelled,
   }) async {
     try {
       _log('=== Starting exercise sync (WP + gymai/v3) ===');
@@ -55,10 +58,21 @@ class ExerciseSyncService {
       final v3ById = await ExerciseV3SyncMapper.fetchAllById();
       _log('=== V3 catalog: ${v3ById.length} exercises ===');
 
-      final wordpressExercises = await _fetchExercisesFromWordPress();
+      final wordpressExercises = await _fetchExercisesFromWordPress(
+        isCancelled: isCancelled,
+      );
       _log(
         '=== Fetched ${wordpressExercises.length} exercises from WordPress ===',
       );
+
+      if (isCancelled?.call() ?? false) {
+        return SyncResult(
+          success: false,
+          message: 'همگام‌سازی توسط مدیر متوقف شد',
+          syncedCount: 0,
+          failedCount: 0,
+        );
+      }
 
       if (wordpressExercises.isEmpty) {
         return SyncResult(
@@ -73,29 +87,55 @@ class ExerciseSyncService {
       int failedCount = 0;
       int v3MergedCount = 0;
       final List<String> errors = [];
+      final total = wordpressExercises.length;
 
-      for (int i = 0; i < wordpressExercises.length; i++) {
-        final wpRow = wordpressExercises[i];
-        final exercise = wpRow.exercise;
-        onProgress?.call(i + 1, wordpressExercises.length, exercise.title);
+      for (int start = 0; start < total; start += _batchSize) {
+        if (isCancelled?.call() ?? false) {
+          return SyncResult(
+            success: false,
+            message: 'همگام‌سازی پس از $syncedCount مورد متوقف شد',
+            syncedCount: syncedCount,
+            failedCount: failedCount,
+            v3MergedCount: v3MergedCount,
+            errors: errors,
+          );
+        }
+        final end = (start + _batchSize) > total ? total : (start + _batchSize);
+        final chunk = wordpressExercises.sublist(start, end);
+        final payload = <Map<String, dynamic>>[];
+
+        for (final wpRow in chunk) {
+          final backendData = _exerciseToGymBackendData(
+            wpRow.exercise,
+            wpRow.raw,
+          );
+          final v3 = v3ById[wpRow.exercise.id];
+          if (v3 != null) {
+            v3MergedCount++;
+            ExerciseV3SyncMapper.applyToGymBackendRow(backendData, v3);
+          }
+          payload.add(backendData);
+        }
+
+        onProgress?.call(
+          end,
+          total,
+          chunk.last.exercise.title,
+        );
 
         try {
-          final v3 = v3ById[exercise.id];
-          if (v3 != null) v3MergedCount++;
-          await _syncExerciseToGymBackend(exercise, wpRow.raw, v3Item: v3);
-          syncedCount++;
+          final upserted = await AdminConsoleService.instance.upsertExercises(
+            payload,
+          );
+          syncedCount += upserted > 0 ? upserted : payload.length;
         } catch (e) {
-          failedCount++;
-          errors.add('${exercise.title}: $e');
-          _log('Error syncing exercise ${exercise.title}: $e');
+          failedCount += payload.length;
+          errors.add('دسته ${start + 1} تا $end: $e');
+          _log('Error syncing batch $start..$end: $e');
         }
       }
 
-      onProgress?.call(
-        wordpressExercises.length,
-        wordpressExercises.length,
-        'تمام',
-      );
+      onProgress?.call(total, total, 'تمام');
 
       final v3Note = v3ById.isEmpty
           ? ' (API v3 در دسترس نبود — فقط WP)'
@@ -104,7 +144,7 @@ class ExerciseSyncService {
       return SyncResult(
         success: failedCount == 0,
         message:
-            'Sync کامل شد: $syncedCount موفق، $failedCount ناموفق$v3Note',
+            'همگام‌سازی کامل شد: $syncedCount موفق، $failedCount ناموفق$v3Note',
         syncedCount: syncedCount,
         failedCount: failedCount,
         v3MergedCount: v3MergedCount,
@@ -113,77 +153,64 @@ class ExerciseSyncService {
     } catch (e, stackTrace) {
       _log('Error in syncExercises: $e');
       _log('Stack trace: $stackTrace');
-      return SyncResult(
-        success: false,
-        message: 'خطا در sync: $e',
-        syncedCount: 0,
-        failedCount: 0,
-      );
+      rethrow;
     }
   }
 
-  /// دریافت تمرین‌ها از WordPress REST API
-  Future<List<_WpExerciseRow>> _fetchExercisesFromWordPress() async {
+  /// دریافت تمرین‌ها از WordPress REST API با احترام به هدر X-WP-TotalPages
+  Future<List<_WpExerciseRow>> _fetchExercisesFromWordPress({
+    bool Function()? isCancelled,
+  }) async {
     final List<_WpExerciseRow> exercises = [];
     int page = 1;
+    int? totalPages;
 
     while (true) {
+      if (isCancelled?.call() ?? false) break;
       final url =
           '$_wordpressApiUrl?_embed=true&per_page=100&page=$page&_fields=id,title,content,modified,meta,_embedded,featured_image';
 
-      try {
-        final response = await wordpressGet(
-          Uri.parse(url),
-          headers: {'Content-Type': 'application/json'},
-          timeout: const Duration(seconds: 20),
+      final response = await wordpressGet(
+        Uri.parse(url),
+        headers: {'Content-Type': 'application/json'},
+        timeout: const Duration(seconds: 20),
+      );
+
+      if (response.statusCode == 200) {
+        totalPages ??= int.tryParse(
+          response.headers['x-wp-totalpages'] ?? '',
         );
+        final List<dynamic> exercisesData =
+            jsonDecode(response.body) as List<dynamic>;
 
-        if (response.statusCode == 200) {
-          final List<dynamic> exercisesData =
-              jsonDecode(response.body) as List<dynamic>;
+        if (exercisesData.isEmpty) break;
 
-          if (exercisesData.isEmpty) break;
-
-          for (final exerciseData in exercisesData) {
-            try {
-              final raw = exerciseData as Map<String, dynamic>;
-              final exercise = Exercise.fromJson(raw);
-              exercises.add(_WpExerciseRow(exercise: exercise, raw: raw));
-            } catch (e) {
-              _log('Error parsing exercise: $e');
-              continue;
-            }
+        for (final exerciseData in exercisesData) {
+          try {
+            final raw = exerciseData as Map<String, dynamic>;
+            final exercise = Exercise.fromJson(raw);
+            exercises.add(_WpExerciseRow(exercise: exercise, raw: raw));
+          } catch (e) {
+            _log('Error parsing exercise: $e');
+            continue;
           }
-
-          page++;
-          if (page > 20) break;
-        } else if (response.statusCode == 400 || response.statusCode == 404) {
-          break;
-        } else {
-          _log('WordPress API error: ${response.statusCode}');
-          break;
         }
-      } catch (e) {
-        _log('Error fetching page $page: $e');
+
+        if (totalPages != null && page >= totalPages) break;
+        if (exercisesData.length < 100) break;
+        page++;
+        if (page > 100) break;
+      } else if (response.statusCode == 400 && page > 1) {
+        // WordPress returns 400 rest_post_invalid_page_number after the last page.
         break;
+      } else {
+        throw Exception(
+          'خطای سرور وردپرس در صفحه $page (کد ${response.statusCode})',
+        );
       }
     }
 
     return exercises;
-  }
-
-  Future<void> _syncExerciseToGymBackend(
-    Exercise exercise,
-    Map<String, dynamic> wpRaw, {
-    Map<String, dynamic>? v3Item,
-  }) async {
-    final backendData = _exerciseToGymBackendData(exercise, wpRaw);
-    if (v3Item != null) {
-      ExerciseV3SyncMapper.applyToGymBackendRow(backendData, v3Item);
-    }
-    await AdminConsoleService.instance.upsertExercises(<Map<String, dynamic>>[
-      backendData,
-    ]);
   }
 
   Map<String, dynamic> _exerciseToGymBackendData(

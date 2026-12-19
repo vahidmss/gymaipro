@@ -2,9 +2,9 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:gymaipro/admin/services/admin_service.dart';
+import 'package:gymaipro/core/errors/gym_error_copy.dart';
 import 'package:gymaipro/theme/app_theme.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
-
 /// صفحه مشاهده عکس‌ها و فایل‌های آپلود شده
 class AdminImagesScreen extends StatefulWidget {
   const AdminImagesScreen({super.key});
@@ -45,7 +45,7 @@ class _AdminImagesScreenState extends State<AdminImagesScreen> {
         setState(() => _isLoading = false);
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('خطا در بارگذاری عکس‌ها: $e'),
+            content: Text(GymErrorCopy.from(e)),
             backgroundColor: Colors.red,
           ),
         );
@@ -211,7 +211,19 @@ class _AdminImagesScreenState extends State<AdminImagesScreen> {
                         itemBuilder: (context, index) {
                           final image = _images[index];
                           final imageUrl = image['url'] as String? ?? '';
-                          final imageName = image['name'] as String? ?? 'عکس';
+                          final rawName =
+                              (image['name'] as String?)?.trim() ??
+                              (image['title'] as String?)?.trim() ??
+                              (image['filename'] as String?)?.trim() ??
+                              '';
+                          final urlSegment = Uri.tryParse(imageUrl)
+                                  ?.pathSegments
+                                  .where((s) => s.isNotEmpty)
+                                  .lastOrNull ??
+                              '';
+                          final imageName = rawName.isNotEmpty
+                              ? rawName
+                              : (urlSegment.isNotEmpty ? urlSegment : 'تصویر #${index + 1}');
                           final imageType = image['type'] as String? ?? '';
 
                           return Card(
@@ -229,6 +241,7 @@ class _AdminImagesScreenState extends State<AdminImagesScreen> {
                                       ),
                                       child: CachedNetworkImage(
                                         imageUrl: imageUrl,
+                                        memCacheWidth: 400,
                                         fit: BoxFit.cover,
                                         width: double.infinity,
                                         placeholder: (context, url) => ColoredBox(

@@ -4,12 +4,47 @@ import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:gymaipro/admin/console/admin_safety_dialogs.dart';
 import 'package:gymaipro/admin/services/admin_console_service.dart';
+import 'package:gymaipro/core/errors/gym_error_copy.dart';
 import 'package:gymaipro/services/app_access_control_service.dart';
 import 'package:gymaipro/theme/app_theme.dart';
+import 'package:gymaipro/utils/version_utils.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 class AdminAppAccessControlScreen extends StatefulWidget {
   const AdminAppAccessControlScreen({super.key});
+
+  static const Set<String> allowedScopes = {
+    'all_non_admin',
+    'athlete_only',
+    'trainer_only',
+  };
+
+  /// Validates version fields (with Persian digit support) and HTTPS update URL.
+  static String? validateInputs({
+    required String minVersion,
+    required String latestVersion,
+    required String updateUrl,
+  }) {
+    final minV = VersionUtils.normalizeDigits(minVersion).trim();
+    final latestV = VersionUtils.normalizeDigits(latestVersion).trim();
+    final url = updateUrl.trim();
+    if ((minV.isNotEmpty && !VersionUtils.isValidVersion(minV)) ||
+        (latestV.isNotEmpty && !VersionUtils.isValidVersion(latestV))) {
+      return 'فرمت نسخه باید مانند 1.2.3 باشد';
+    }
+    if (minV.isNotEmpty &&
+        latestV.isNotEmpty &&
+        VersionUtils.isGreaterThan(minV, latestV)) {
+      return 'حداقل نسخه پشتیبانی‌شده نمی‌تواند بزرگ‌تر از آخرین نسخه باشد';
+    }
+    if (url.isNotEmpty) {
+      final uri = Uri.tryParse(url);
+      if (uri == null || uri.scheme != 'https' || uri.host.isEmpty) {
+        return 'لینک بروزرسانی باید معتبر بوده و با https:// شروع شود';
+      }
+    }
+    return null;
+  }
 
   @override
   State<AdminAppAccessControlScreen> createState() =>
@@ -68,25 +103,19 @@ class _AdminAppAccessControlScreenState
 
   Future<void> _save() async {
     if (_isSaving) return;
-    final minV = _minVersionController.text.trim();
-    final latestV = _latestVersionController.text.trim();
+    final minV = VersionUtils.normalizeDigits(_minVersionController.text).trim();
+    final latestV =
+        VersionUtils.normalizeDigits(_latestVersionController.text).trim();
     final updateUrl = _updateUrlController.text.trim();
-    final semver = RegExp(r'^\d+\.\d+\.\d+(\+\d+)?$');
-    if ((minV.isNotEmpty && !semver.hasMatch(minV)) ||
-        (latestV.isNotEmpty && !semver.hasMatch(latestV))) {
+    final validationError = AdminAppAccessControlScreen.validateInputs(
+      minVersion: minV,
+      latestVersion: latestV,
+      updateUrl: updateUrl,
+    );
+    if (validationError != null) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('فرمت نسخه باید مانند 1.2.3 باشد'),
-          backgroundColor: AppTheme.errorColor,
-        ),
-      );
-      return;
-    }
-    if (updateUrl.isNotEmpty &&
-        !(updateUrl.startsWith('https://') || updateUrl.startsWith('http://'))) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('لینک بروزرسانی باید با https:// شروع شود'),
+        SnackBar(
+          content: Text(validationError),
           backgroundColor: AppTheme.errorColor,
         ),
       );
@@ -104,47 +133,65 @@ class _AdminAppAccessControlScreenState
       if (!ok || !mounted) return;
     }
     setState(() => _isSaving = true);
-    final success = await _service.upsertConfig(
-      _config.copyWith(
-        maintenanceMessage: _maintenanceMessageController.text.trim(),
-        minSupportedVersion: minV,
-        latestVersion: latestV,
-        updateUrl: updateUrl,
-        aiChatUnavailableMessage: _aiChatMessageController.text.trim(),
-      ),
-    );
-    if (success) {
-      await AdminConsoleService.instance.recordAudit(
-        module: 'system',
-        action: 'APP_ACCESS_CONTROL_UPDATED',
-        severity: (_config.maintenanceMode || _config.forceUpdate)
-            ? 'critical'
-            : 'warning',
-        targetType: 'system_config',
-        summary:
-            'بروزرسانی کنترل دسترسی اپ (تعمیر: ${_config.maintenanceMode} · آپدیت اجباری: ${_config.forceUpdate})',
-        afterState: <String, dynamic>{
-          'maintenanceMode': _config.maintenanceMode,
-          'forceUpdate': _config.forceUpdate,
-          'minSupportedVersion': minV,
-          'latestVersion': latestV,
-        },
-      );
-    }
-    if (!mounted) return;
-    if (success) {
-      _auditLogs = await _service.getAuditLogs();
-      if (!mounted) return;
-    }
-    setState(() => _isSaving = false);
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(
-          success ? 'تنظیمات با موفقیت ذخیره شد' : 'خطا در ذخیره تنظیمات',
+    try {
+      final safeScope = AdminAppAccessControlScreen.allowedScopes
+              .contains(_config.maintenanceScope)
+          ? _config.maintenanceScope
+          : 'all_non_admin';
+      final success = await _service.upsertConfig(
+        _config.copyWith(
+          maintenanceScope: safeScope,
+          maintenanceMessage: _maintenanceMessageController.text.trim(),
+          minSupportedVersion: minV,
+          latestVersion: latestV,
+          updateUrl: updateUrl,
+          aiChatUnavailableMessage: _aiChatMessageController.text.trim(),
         ),
-        backgroundColor: success ? AppTheme.successColor : AppTheme.errorColor,
-      ),
-    );
+      );
+      if (success) {
+        await AdminConsoleService.instance.recordAudit(
+          module: 'system',
+          action: 'APP_ACCESS_CONTROL_UPDATED',
+          severity: (_config.maintenanceMode || _config.forceUpdate)
+              ? 'critical'
+              : 'warning',
+          targetType: 'system_config',
+          summary:
+              'بروزرسانی کنترل دسترسی اپ (تعمیر: ${_config.maintenanceMode} · آپدیت اجباری: ${_config.forceUpdate})',
+          afterState: <String, dynamic>{
+            'maintenanceMode': _config.maintenanceMode,
+            'maintenanceScope': safeScope,
+            'forceUpdate': _config.forceUpdate,
+            'minSupportedVersion': minV,
+            'latestVersion': latestV,
+          },
+        );
+      }
+      if (!mounted) return;
+      if (success) {
+        _auditLogs = await _service.getAuditLogs();
+        if (!mounted) return;
+      }
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            success ? 'تنظیمات با موفقیت ذخیره شد' : 'خطا در ذخیره تنظیمات',
+          ),
+          backgroundColor: success ? AppTheme.successColor : AppTheme.errorColor,
+        ),
+      );
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(GymErrorCopy.from(e)),
+            backgroundColor: AppTheme.errorColor,
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _isSaving = false);
+    }
   }
 
   @override
@@ -177,7 +224,10 @@ class _AdminAppAccessControlScreenState
             }),
           ),
           DropdownButtonFormField<String>(
-            initialValue: _config.maintenanceScope,
+            initialValue: AdminAppAccessControlScreen.allowedScopes
+                    .contains(_config.maintenanceScope)
+                ? _config.maintenanceScope
+                : 'all_non_admin',
             decoration: const InputDecoration(labelText: 'دامنه تعمیرات'),
             items: const [
               DropdownMenuItem(

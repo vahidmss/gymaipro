@@ -269,27 +269,41 @@ class BackendAuth {
 
   Future<void> signOut() async {
     final prefs = await SharedPreferences.getInstance();
+    final capturedAccessToken = ApiClient.instance.accessToken;
     final refreshToken = prefs.getString('refresh_token');
-    if (ApiClient.instance.accessToken != null &&
-        ApiClient.instance.accessToken!.isNotEmpty) {
-      try {
-        await ApiClient.instance.post<dynamic>(
-          '/auth/logout',
-          data: {
-            if (refreshToken != null && refreshToken.isNotEmpty)
-              'refreshToken': refreshToken,
-          },
-        );
-      } catch (_) {}
-    }
-    await prefs.remove('access_token');
-    await prefs.remove('refresh_token');
-    await prefs.remove('register_token');
+
+    // Clear local session immediately so logout never stalls on slow networks.
     ApiClient.instance.setToken(null);
     SocketService.instance.disconnect();
+    await Future.wait<bool>([
+      prefs.remove('access_token'),
+      prefs.remove('refresh_token'),
+      prefs.remove('register_token'),
+    ]);
     _authStateController.add(
       BackendAuthState(BackendAuthEvent.signedOut, null),
     );
+
+    // Revoke server-side session asynchronously with a tight timeout.
+    if (capturedAccessToken != null && capturedAccessToken.isNotEmpty) {
+      unawaited(
+        ApiClient.instance
+            .post<dynamic>(
+              '/auth/logout',
+              data: <String, dynamic>{
+                if (refreshToken != null && refreshToken.isNotEmpty)
+                  'refreshToken': refreshToken,
+              },
+              options: Options(
+                headers: <String, dynamic>{
+                  'Authorization': 'Bearer $capturedAccessToken',
+                },
+              ),
+            )
+            .timeout(const Duration(seconds: 4))
+            .then<void>((_) {}, onError: (Object _) {}),
+      );
+    }
   }
 }
 

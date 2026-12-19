@@ -5,6 +5,7 @@ import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:gymaipro/admin/console/admin_safety_dialogs.dart';
 import 'package:gymaipro/admin/services/admin_broadcast_service.dart';
 import 'package:gymaipro/admin/services/admin_console_service.dart';
+import 'package:gymaipro/core/errors/gym_error_copy.dart';
 import 'package:gymaipro/theme/app_theme.dart';
 import 'package:gymaipro/utils/widget_safety_utils.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -12,6 +13,25 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 /// صفحه ارسال نوتیفیکیشن همگانی
 class AdminBroadcastScreen extends StatefulWidget {
   const AdminBroadcastScreen({super.key});
+
+  static const Set<String> allowedTopics = {'athletes', 'trainers', 'admins'};
+
+  /// True for mass blasts that require Type-to-Confirm protection.
+  static bool requiresTypeToConfirm(String targetType, {String? topic}) {
+    if (targetType == 'all') return true;
+    if (targetType == 'topic' && (topic == null || topic.trim().toLowerCase() == 'all')) {
+      return true;
+    }
+    return false;
+  }
+
+  /// Validates optional HTTPS image URLs for broadcast notifications.
+  static bool isValidOptionalHttpsUrl(String raw) {
+    final trimmed = raw.trim();
+    if (trimmed.isEmpty) return true;
+    final uri = Uri.tryParse(trimmed);
+    return uri != null && uri.scheme == 'https' && uri.host.isNotEmpty;
+  }
 
   @override
   State<AdminBroadcastScreen> createState() => _AdminBroadcastScreenState();
@@ -23,12 +43,10 @@ class _AdminBroadcastScreenState extends State<AdminBroadcastScreen>
   final AdminBroadcastService _broadcastService = AdminBroadcastService();
   final TextEditingController _titleController = TextEditingController();
   final TextEditingController _bodyController = TextEditingController();
-  final TextEditingController _topicController = TextEditingController(
-    text: 'all',
-  );
   final TextEditingController _imageUrlController = TextEditingController();
 
   String _selectedTargetType = 'all'; // all, inactive_7d, topic
+  String _selectedTopic = 'athletes'; // athletes, trainers, admins
   Color _selectedBackgroundColor = AppTheme.goldColor;
   bool _isSending = false;
   List<Map<String, dynamic>> _history = [];
@@ -62,7 +80,6 @@ class _AdminBroadcastScreenState extends State<AdminBroadcastScreen>
     _tabController.dispose();
     _titleController.dispose();
     _bodyController.dispose();
-    _topicController.dispose();
     _imageUrlController.dispose();
     super.dispose();
   }
@@ -82,14 +99,26 @@ class _AdminBroadcastScreenState extends State<AdminBroadcastScreen>
         WidgetSafetyUtils.safeSetState(this, () => _isLoadingHistory = false);
         WidgetSafetyUtils.safeShowSnackBar(
           context,
-          'خطا در بارگذاری تاریخچه: $e',
+          GymErrorCopy.from(e),
           backgroundColor: Theme.of(context).colorScheme.error,
         );
       }
     }
   }
 
+  String _targetDisplayLabel() {
+    if (_selectedTargetType == 'all') return 'همه کاربران';
+    if (_selectedTargetType == 'inactive_7d') return 'کاربران غیرفعال ۷ روزه';
+    return switch (_selectedTopic) {
+      'athletes' => 'ورزشکاران',
+      'trainers' => 'مربیان',
+      'admins' => 'ادمین‌ها',
+      _ => _selectedTopic,
+    };
+  }
+
   Future<void> _sendNotification() async {
+    if (_isSending) return;
     if (_titleController.text.trim().isEmpty ||
         _bodyController.text.trim().isEmpty) {
       WidgetSafetyUtils.safeShowSnackBar(
@@ -100,17 +129,29 @@ class _AdminBroadcastScreenState extends State<AdminBroadcastScreen>
       return;
     }
 
-    if (_selectedTargetType == 'topic' &&
-        _topicController.text.trim().isEmpty) {
+    if (!AdminBroadcastScreen.isValidOptionalHttpsUrl(_imageUrlController.text)) {
       WidgetSafetyUtils.safeShowSnackBar(
         context,
-        'لطفاً نام تاپیک را وارد کنید',
+        'لینک تصویر باید معتبر بوده و با https:// شروع شود',
+        backgroundColor: Theme.of(context).colorScheme.error,
+      );
+      return;
+    }
+
+    if (_selectedTargetType == 'topic' &&
+        !AdminBroadcastScreen.allowedTopics.contains(_selectedTopic)) {
+      WidgetSafetyUtils.safeShowSnackBar(
+        context,
+        'لطفاً یکی از گروه‌های مجاز مخاطب را انتخاب کنید',
         backgroundColor: AppTheme.goldColor,
       );
       return;
     }
 
-    if (_selectedTargetType == 'all') {
+    if (AdminBroadcastScreen.requiresTypeToConfirm(
+      _selectedTargetType,
+      topic: _selectedTopic,
+    )) {
       final confirmed = await showAdminTypeToConfirmDialog(
         context,
         title: 'تأیید ارسال همگانی به کل کاربران',
@@ -126,7 +167,7 @@ class _AdminBroadcastScreenState extends State<AdminBroadcastScreen>
         builder: (ctx) => AlertDialog(
           title: const Text('تأیید ارسال اعلان'),
           content: Text(
-            'آیا از ارسال این پیام برای گروه «$_selectedTargetType» اطمینان دارید؟',
+            'آیا از ارسال این پیام برای گروه «${_targetDisplayLabel()}» اطمینان دارید؟',
           ),
           actions: [
             TextButton(
@@ -147,7 +188,6 @@ class _AdminBroadcastScreenState extends State<AdminBroadcastScreen>
 
     try {
       Map<String, dynamic> result;
-
       final backgroundColorHex =
           '#${_selectedBackgroundColor.toARGB32().toRadixString(16).substring(2)}';
 
@@ -172,7 +212,7 @@ class _AdminBroadcastScreenState extends State<AdminBroadcastScreen>
           );
         case 'topic':
           result = await _broadcastService.sendToTopic(
-            topic: _topicController.text.trim(),
+            topic: _selectedTopic,
             title: _titleController.text.trim(),
             body: _bodyController.text.trim(),
             backgroundColor: backgroundColorHex,
@@ -196,8 +236,7 @@ class _AdminBroadcastScreenState extends State<AdminBroadcastScreen>
               reason: _titleController.text.trim(),
               afterState: {
                 'target_type': _selectedTargetType,
-                if (_selectedTargetType == 'topic')
-                  'topic': _topicController.text.trim(),
+                if (_selectedTargetType == 'topic') 'topic': _selectedTopic,
                 'title': _titleController.text.trim(),
               },
             ),
@@ -225,7 +264,7 @@ class _AdminBroadcastScreenState extends State<AdminBroadcastScreen>
       if (mounted) {
         WidgetSafetyUtils.safeShowSnackBar(
           context,
-          'خطا: $e',
+          GymErrorCopy.from(e),
           backgroundColor: Theme.of(context).colorScheme.error,
         );
       }
@@ -415,20 +454,35 @@ class _AdminBroadcastScreenState extends State<AdminBroadcastScreen>
 
           if (_selectedTargetType == 'topic') ...[
             SizedBox(height: 16.h),
-            TextField(
-              controller: _topicController,
-              textDirection: TextDirection.rtl,
-              decoration: InputDecoration(
-                labelText: 'نام تاپیک',
-                hintText: 'مثال: all, fa, premium',
-                hintTextDirection: TextDirection.rtl,
-                filled: true,
-                fillColor: context.cardColor,
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12.r),
-                ),
-                prefixIcon: const Icon(LucideIcons.hash),
+            Text(
+              'گروه مخاطب مجاز',
+              style: TextStyle(
+                fontSize: 13.sp,
+                fontWeight: FontWeight.w600,
+                color: context.textSecondary,
               ),
+            ),
+            SizedBox(height: 8.h),
+            Wrap(
+              spacing: 8.w,
+              runSpacing: 8.h,
+              children: [
+                ChoiceChip(
+                  label: const Text('ورزشکاران'),
+                  selected: _selectedTopic == 'athletes',
+                  onSelected: (_) => setState(() => _selectedTopic = 'athletes'),
+                ),
+                ChoiceChip(
+                  label: const Text('مربیان'),
+                  selected: _selectedTopic == 'trainers',
+                  onSelected: (_) => setState(() => _selectedTopic = 'trainers'),
+                ),
+                ChoiceChip(
+                  label: const Text('ادمین‌ها'),
+                  selected: _selectedTopic == 'admins',
+                  onSelected: (_) => setState(() => _selectedTopic = 'admins'),
+                ),
+              ],
             ),
           ],
 

@@ -56,8 +56,17 @@ class _MotivationalVideoDetailScreenState
             VideoPlayerController.networkUrl(Uri.parse(widget.video.videoUrl));
       }
 
+      if (!mounted) {
+        await controller.dispose();
+        return;
+      }
       _videoPlayerController = controller;
-      await _videoPlayerController!.initialize();
+      await controller.initialize();
+      if (!mounted) {
+        await controller.dispose();
+        _videoPlayerController = null;
+        return;
+      }
 
       _chewieController = ChewieController(
         videoPlayerController: _videoPlayerController!,

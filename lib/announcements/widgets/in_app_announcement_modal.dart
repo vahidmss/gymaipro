@@ -187,40 +187,36 @@ class InAppAnnouncementModal extends StatelessWidget {
                         ),
                       ),
                     ),
-                    const SizedBox(width: GymSpacing.md),
-                    Expanded(
-                      child: FilledButton(
-                        onPressed: announcement.hasCta
-                            ? () async {
-                                final opened = await _openCta(context);
-                                if (opened) {
-                                  onCtaTap();
-                                }
-                              }
-                            : null,
-                        style: FilledButton.styleFrom(
-                          backgroundColor: t.accent,
-                          foregroundColor: t.onAccent,
-                          disabledBackgroundColor: t.neutralFill,
-                          disabledForegroundColor: t.textDisabled,
-                          minimumSize: const Size.fromHeight(44),
-                          elevation: 0,
-                          shape: const RoundedRectangleBorder(
-                            borderRadius: GymRadius.radiusSm,
+                    if (announcement.hasCta) ...[
+                      const SizedBox(width: GymSpacing.md),
+                      Expanded(
+                        child: FilledButton(
+                          onPressed: () async {
+                            onCtaTap();
+                            await _openCta(context);
+                          },
+                          style: FilledButton.styleFrom(
+                            backgroundColor: t.accent,
+                            foregroundColor: t.onAccent,
+                            disabledBackgroundColor: t.neutralFill,
+                            disabledForegroundColor: t.textDisabled,
+                            minimumSize: const Size.fromHeight(44),
+                            elevation: 0,
+                            shape: const RoundedRectangleBorder(
+                              borderRadius: GymRadius.radiusSm,
+                            ),
                           ),
-                        ),
-                        child: Text(
-                          (announcement.ctaText?.trim().isNotEmpty ?? false)
-                              ? announcement.ctaText!.trim()
-                              : 'بزن بریم',
-                          style: GymTypography.control.copyWith(
-                            color: announcement.hasCta
-                                ? t.onAccent
-                                : t.textDisabled,
+                          child: Text(
+                            (announcement.ctaText?.trim().isNotEmpty ?? false)
+                                ? announcement.ctaText!.trim()
+                                : 'بزن بریم',
+                            style: GymTypography.control.copyWith(
+                              color: t.onAccent,
+                            ),
                           ),
                         ),
                       ),
-                    ),
+                    ],
                   ],
                 ),
               ],

@@ -1,9 +1,8 @@
-﻿import 'package:flutter/foundation.dart';
+import 'package:flutter/foundation.dart';
 import 'package:gymaipro/auth/services/auth_state_service.dart';
-import 'package:gymaipro/profile/models/user_profile.dart';
-import 'package:gymaipro/services/connectivity_service.dart';
-import 'package:gymaipro/services/simple_profile_service.dart';
 import 'package:gymaipro/core/backend_client.dart';
+import 'package:gymaipro/profile/models/user_profile.dart';
+import 'package:gymaipro/services/simple_profile_service.dart';
 
 class AppState extends ChangeNotifier {
   factory AppState() {
@@ -46,36 +45,12 @@ class AppState extends ChangeNotifier {
   Future<void> logout() async {
     setLoading(true);
     try {
-      // پاک کردن تمام کش‌ها قبل از logout
-      try {
-        // Import های لازم در فایل‌های دیگر اضافه شده
-        debugPrint('AppState: Clearing all caches before logout');
-      } catch (e) {
-        debugPrint('AppState: Error clearing caches: $e');
-      }
-
-      // Check connectivity before logout
-      final isOnline = await ConnectivityService.instance.checkNow();
-
-      if (isOnline) {
-        // Online: normal logout
-        await GymBackend.instance.client.auth.signOut();
-        debugPrint('Logout successful (online)');
-      } else {
-        // Offline: local logout only
-        debugPrint('Offline mode: performing local logout');
-        await GymBackend.instance.client.auth.signOut();
-        debugPrint('Logout successful (offline)');
-      }
-
       await AuthStateService().clearAuthState();
       _currentUser = null;
       _userProfile = null;
     } catch (e) {
-      debugPrint('Error logging out: $e');
-      // Don't throw exception in offline mode
       if (kDebugMode) {
-        debugPrint('Logout error (may be offline): $e');
+        debugPrint('Error logging out: $e');
       }
     } finally {
       setLoading(false);

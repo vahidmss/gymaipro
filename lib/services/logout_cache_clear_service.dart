@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:gymaipro/academy/services/music_favorite_service.dart';
 import 'package:gymaipro/academy/services/workout_music_service.dart';
@@ -40,12 +42,40 @@ class LogoutCacheClearService {
         GymBackend.instance.client.auth.currentUser?.id;
 
     try {
-      await _clearMainCaches();
-      await _clearAICaches(previousUserId: resolvedPreviousUserId);
-      await _clearOtherCaches();
-      await _clearMealLogData();
-      await _clearUserSpecificSharedPreferences();
+      // Fire network presence update asynchronously so slow/offline networks
+      // never delay local logout.
+      unawaited(
+        PresenceService.instance
+            .markBackground(source: 'logout')
+            .timeout(const Duration(seconds: 2))
+            .then<void>((_) {}, onError: (Object _) {}),
+      );
+
+      // Clear in-memory singletons synchronously before parallel disk clears.
       await _clearMemorySingletons();
+
+      await Future.wait<void>([
+        _clearMainCaches().timeout(
+          const Duration(seconds: 2),
+          onTimeout: () {},
+        ),
+        _clearAICaches(previousUserId: resolvedPreviousUserId).timeout(
+          const Duration(seconds: 2),
+          onTimeout: () {},
+        ),
+        _clearOtherCaches().timeout(
+          const Duration(seconds: 2),
+          onTimeout: () {},
+        ),
+        _clearMealLogData().timeout(
+          const Duration(seconds: 2),
+          onTimeout: () {},
+        ),
+        _clearUserSpecificSharedPreferences().timeout(
+          const Duration(seconds: 2),
+          onTimeout: () {},
+        ),
+      ]);
 
       if (kDebugMode) {
         print('=== LOGOUT: تمام کش‌ها و داده‌های کاربر با موفقیت پاک شدند ===');
@@ -82,15 +112,13 @@ class LogoutCacheClearService {
 
   static Future<void> _clearAICaches({String? previousUserId}) async {
     try {
-      await CoachPersistenceClearService.clearLocalCoachData();
-
-      final chatPresenceService = ChatPresenceService();
-      await chatPresenceService.clearAllPresence();
-      try {
-        await PresenceService.instance.markBackground(source: 'logout');
-      } catch (_) {}
-      await ChatService().clearAllCaches(forUserId: previousUserId);
       ChatCacheService.clearAllMemory();
+      final chatPresenceService = ChatPresenceService();
+      await Future.wait<void>([
+        CoachPersistenceClearService.clearLocalCoachData(),
+        chatPresenceService.clearAllPresence(),
+        ChatService().clearAllCaches(forUserId: previousUserId),
+      ]);
 
       if (kDebugMode) {
         print('✅ کش‌های AI و چت پاک شدند');
@@ -104,21 +132,17 @@ class LogoutCacheClearService {
 
   static Future<void> _clearOtherCaches() async {
     try {
-      await AchievementDatabaseService.clearAllAchievementCaches();
-      await ArticleService.clearCache();
       ArticleStatsCacheService.clearCache();
-      await TrainerRankingService.clearCache();
-
-      // User-tainted music catalog (likes / private trainer tracks).
-      await WorkoutMusicService.clearCache();
-      await MusicFavoriteService().clearFavorites();
-
-      await ProgressAnalysisStorageService().clearLocalAnalyses();
-
-      // توجه: کش فایل ویدیو/موزیک روی دیسک عمداً نگه داشته می‌شود (اشتراکی).
-
       final prefs = await SharedPreferences.getInstance();
-      await prefs.remove('pending_navigation');
+      await Future.wait<void>([
+        AchievementDatabaseService.clearAllAchievementCaches(),
+        ArticleService.clearCache(),
+        TrainerRankingService.clearCache(),
+        WorkoutMusicService.clearCache(),
+        MusicFavoriteService().clearFavorites(),
+        ProgressAnalysisStorageService().clearLocalAnalyses(),
+        prefs.remove('pending_navigation').then((_) {}),
+      ]);
 
       if (kDebugMode) {
         print('✅ کش‌های دیگر پاک شدند');
@@ -144,9 +168,7 @@ class LogoutCacheClearService {
           )
           .toList();
 
-      for (final key in logKeys) {
-        await prefs.remove(key);
-      }
+      await Future.wait<bool>(logKeys.map(prefs.remove));
 
       if (kDebugMode) {
         print('✅ داده‌های meal log پاک شدند (${logKeys.length} کلید)');
@@ -193,13 +215,11 @@ class LogoutCacheClearService {
         'ai_user_context_cache',
       ];
 
-      var removedCount = 0;
-      for (final key in keys) {
-        if (prefixesToRemove.any(key.startsWith)) {
-          await prefs.remove(key);
-          removedCount++;
-        }
-      }
+      final matchingKeys = keys
+          .where((key) => prefixesToRemove.any(key.startsWith))
+          .toList();
+      await Future.wait<bool>(matchingKeys.map(prefs.remove));
+      final removedCount = matchingKeys.length;
 
       if (kDebugMode) {
         print(

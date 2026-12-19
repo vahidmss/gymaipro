@@ -134,8 +134,24 @@ class MealLogService {
     }
   }
 
-  /// Save food log for a specific date
-  Future<void> saveLog(FoodLog log, {bool trackRanking = true}) async {
+  final Map<String, Future<void>> _dateSaveLocks = <String, Future<void>>{};
+
+  /// Save food log for a specific date (serialized per date to prevent duplicate rows)
+  Future<void> saveLog(FoodLog log, {bool trackRanking = true}) {
+    final dateKey = log.logDate.toIso8601String().substring(0, 10);
+    final prev = _dateSaveLocks[dateKey] ?? Future<void>.value();
+    final next = prev.catchError((_) {}).then(
+          (_) => _saveLogSerialized(log, trackRanking: trackRanking),
+        );
+    _dateSaveLocks[dateKey] = next;
+    return next.whenComplete(() {
+      if (identical(_dateSaveLocks[dateKey], next)) {
+        _dateSaveLocks.remove(dateKey);
+      }
+    });
+  }
+
+  Future<void> _saveLogSerialized(FoodLog log, {bool trackRanking = true}) async {
     try {
       final client = GymBackend.instance.client;
       final userId = await _getCurrentUserId();
@@ -270,11 +286,13 @@ class MealLogService {
   }
 
   Future<bool> _isDirty(DateTime date) async {
+    await _getCurrentUserId();
     final prefs = await SharedPreferences.getInstance();
     return prefs.getBool(_dirtyKey(date)) ?? false;
   }
 
   Future<void> _setDirty(DateTime date, bool dirty) async {
+    await _getCurrentUserId();
     final prefs = await SharedPreferences.getInstance();
     if (dirty) {
       await prefs.setBool(_dirtyKey(date), true);
@@ -285,6 +303,7 @@ class MealLogService {
 
   /// Save food log locally for a specific date (scoped per userId)
   Future<void> saveLogLocal(FoodLog log, {bool markDirty = true}) async {
+    await _getCurrentUserId();
     final prefs = await SharedPreferences.getInstance();
     final dateString = log.logDate.toIso8601String().substring(0, 10);
     await prefs.setString(
@@ -296,6 +315,7 @@ class MealLogService {
 
   /// Load food log locally for a specific date (scoped per userId)
   Future<FoodLog?> loadLogLocal(DateTime date) async {
+    await _getCurrentUserId();
     final prefs = await SharedPreferences.getInstance();
     final dateString = date.toIso8601String().substring(0, 10);
     final jsonStr = prefs.getString('${_localPrefix()}$dateString');

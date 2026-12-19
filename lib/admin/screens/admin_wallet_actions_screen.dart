@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:gymaipro/admin/services/admin_service.dart';
+import 'package:gymaipro/core/errors/gym_error_copy.dart';
 import 'package:gymaipro/payment/utils/payment_constants.dart';
 import 'package:gymaipro/theme/app_theme.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -48,7 +49,7 @@ class _AdminWalletActionsScreenState extends State<AdminWalletActionsScreen> {
         setState(() => _isLoading = false);
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('خطا در بارگذاری تاریخچه: $e'),
+            content: Text(GymErrorCopy.from(e)),
             backgroundColor: Colors.red,
           ),
         );
@@ -184,24 +185,47 @@ class _AdminWalletActionsScreenState extends State<AdminWalletActionsScreen> {
                           final admin = action['admin'] as Map<String, dynamic>?;
                           final targetUser = action['target_user'] as Map<String, dynamic>?;
 
-                          final isCharge = actionType == 'charge';
+                          final isCharge =
+                              actionType == 'charge' ||
+                              actionType == 'manual_charge';
+                          final isFreeze = actionType == 'freeze';
+                          final isUnfreeze = actionType == 'unfreeze';
+                          final actionColor = isCharge
+                              ? Colors.green
+                              : isFreeze
+                                  ? Colors.red
+                                  : isUnfreeze
+                                      ? Colors.blue
+                                      : AppTheme.goldColor;
+                          final actionIcon = isCharge
+                              ? LucideIcons.plus
+                              : isFreeze
+                                  ? LucideIcons.lock
+                                  : isUnfreeze
+                                      ? LucideIcons.unlock
+                                      : LucideIcons.edit;
+                          final actionLabel = isCharge
+                              ? 'شارژ دستی کیف پول'
+                              : isFreeze
+                                  ? 'مسدودسازی کیف پول'
+                                  : isUnfreeze
+                                      ? 'رفع مسدودیت کیف پول'
+                                      : 'اصلاح موجودی';
 
                           return Card(
                             margin: EdgeInsets.symmetric(horizontal: 16.w, vertical: 8.h),
                             color: isDark ? AppTheme.darkCardColor : AppTheme.lightCardColor,
                             child: ExpansionTile(
                               leading: CircleAvatar(
-                                backgroundColor: isCharge
-                                    ? Colors.green.withValues(alpha: 0.2)
-                                    : AppTheme.goldColor.withValues(alpha: 0.2),
+                                backgroundColor: actionColor.withValues(alpha: 0.2),
                                 child: Icon(
-                                  isCharge ? LucideIcons.plus : LucideIcons.edit,
-                                  color: isCharge ? Colors.green : AppTheme.goldColor,
+                                  actionIcon,
+                                  color: actionColor,
                                   size: 20.sp,
                                 ),
                               ),
                               title: Text(
-                                isCharge ? 'شارژ کیف پول' : 'اصلاح موجودی',
+                                actionLabel,
                                 style: TextStyle(
                                   color: isDark ? AppTheme.darkTextColor : AppTheme.lightTextColor,
                                   fontWeight: FontWeight.bold,

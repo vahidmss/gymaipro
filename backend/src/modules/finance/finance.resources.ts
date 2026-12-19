@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  ConflictException,
   ForbiddenException,
   Injectable,
   NotFoundException,
@@ -817,6 +818,18 @@ export class FinanceResources {
         data.startDate >= data.expiryDate
       )
         throw new BadRequestException("بازه زمانی نامعتبر");
+      if (
+        data.expiryDate &&
+        (!id || body.expiry_date !== undefined) &&
+        data.expiryDate.getTime() <= Date.now()
+      )
+        throw new BadRequestException("تاریخ انقضا باید در آینده باشد");
+      const duplicate = await tx.financeDiscount.findFirst({
+        where: { code, ...(id ? { NOT: { id } } : {}) },
+        select: { id: true },
+      });
+      if (duplicate)
+        throw new ConflictException("کد تخفیف با این نام قبلاً ثبت شده است");
       const row = id
         ? await tx.financeDiscount.update({ where: { id }, data })
         : await tx.financeDiscount.create({ data });

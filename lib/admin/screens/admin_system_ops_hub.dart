@@ -15,12 +15,14 @@ class AdminSystemOpsHub extends StatefulWidget {
   const AdminSystemOpsHub({
     super.key,
     this.initialSubTab = 0,
+    this.tabRequestSeq = 0,
     this.health,
     this.kpis,
     this.onRefreshSummary,
   });
 
   final int initialSubTab;
+  final int tabRequestSeq;
   final AdminSystemHealth? health;
   final AdminKpis? kpis;
   final Future<void> Function()? onRefreshSummary;
@@ -46,7 +48,8 @@ class _AdminSystemOpsHubState extends State<AdminSystemOpsHub>
   @override
   void didUpdateWidget(covariant AdminSystemOpsHub oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (widget.initialSubTab != oldWidget.initialSubTab) {
+    if (widget.initialSubTab != oldWidget.initialSubTab ||
+        widget.tabRequestSeq != oldWidget.tabRequestSeq) {
       _tabController.animateTo(widget.initialSubTab.clamp(0, 3));
     }
   }

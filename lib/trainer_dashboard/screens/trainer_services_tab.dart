@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:gymaipro/core/errors/gym_error_copy.dart';
 import 'package:gymaipro/core/backend_client.dart';
 import 'package:gymaipro/services/simple_profile_service.dart';
 import 'package:gymaipro/theme/app_theme.dart';
@@ -85,10 +86,9 @@ class _TrainerServicesTabState extends State<TrainerServicesTab> {
         final training = (profile['monthly_training_cost'] as num?)?.toInt() ?? 0;
         final diet = (profile['monthly_diet_cost'] as num?)?.toInt() ?? 0;
         final consulting =
-            (profile['monthly_consulting_cost'] as num?)?.toInt() ??
-                (training > 0 ? training ~/ 2 : 0);
+            (profile['monthly_consulting_cost'] as num?)?.toInt() ?? 0;
         final discount =
-            ((profile['package_discount_pct'] as num?)?.toInt() ?? 10)
+            ((profile['package_discount_pct'] as num?)?.toInt() ?? 0)
                 .clamp(0, 50);
 
         _trainingCtrl.text = training > 0 ? training.toString() : '';
@@ -96,7 +96,8 @@ class _TrainerServicesTabState extends State<TrainerServicesTab> {
         _consultingCtrl.text = consulting > 0 ? consulting.toString() : '';
         _enableTraining = profile['service_training_enabled'] != false;
         _enableDiet = profile['service_diet_enabled'] != false;
-        _enableConsulting = profile['service_consulting_enabled'] != false;
+        _enableConsulting =
+            profile['service_consulting_enabled'] == true || consulting > 0;
         _enablePackage = (profile['service_package_enabled'] != false) &&
             _enableTraining &&
             _enableDiet;
@@ -129,13 +130,14 @@ class _TrainerServicesTabState extends State<TrainerServicesTab> {
       return;
     }
 
-    if ((_enableTraining && training <= 0) ||
-        (_enableDiet && diet <= 0) ||
-        (_enableConsulting && consulting <= 0)) {
+    const minServiceToman = 1000;
+    if ((_enableTraining && training < minServiceToman) ||
+        (_enableDiet && diet < minServiceToman) ||
+        (_enableConsulting && consulting < minServiceToman)) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text(
-            'برای تمام خدمات فعال مبلغ معتبر (بزرگ‌تر از صفر) وارد کنید',
+            'حداقل تعرفه برای هر خدمت فعال باید ۱٬۰۰۰ تومان باشد',
             style: TextStyle(fontFamily: AppTheme.fontFamily),
           ),
           backgroundColor: AppTheme.errorColor,
@@ -146,7 +148,7 @@ class _TrainerServicesTabState extends State<TrainerServicesTab> {
 
     SafeSetState.call(this, () => _saving = true);
     try {
-      await SimpleProfileService.updateProfile(<String, dynamic>{
+      final ok = await SimpleProfileService.updateProfile(<String, dynamic>{
         'monthly_training_cost': training,
         'monthly_diet_cost': diet,
         'monthly_consulting_cost': consulting,
@@ -158,6 +160,18 @@ class _TrainerServicesTabState extends State<TrainerServicesTab> {
         'service_package_enabled': packageEnabled,
       });
       if (!mounted) return;
+      if (!ok) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'ذخیره تعرفه‌ها انجام نشد. لطفاً دوباره تلاش کنید.',
+              style: TextStyle(fontFamily: AppTheme.fontFamily),
+            ),
+            backgroundColor: AppTheme.errorColor,
+          ),
+        );
+        return;
+      }
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text(
@@ -172,7 +186,7 @@ class _TrainerServicesTabState extends State<TrainerServicesTab> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            'خطا در ذخیره تعرفه‌ها: $e',
+            GymErrorCopy.from(e),
             style: const TextStyle(fontFamily: AppTheme.fontFamily),
           ),
         ),
@@ -540,7 +554,9 @@ class _ServicePriceCard extends StatelessWidget {
             TextField(
               controller: controller,
               keyboardType: TextInputType.number,
-              inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+              inputFormatters: [
+                FilteringTextInputFormatter.allow(RegExp(r'[0-9۰-۹٠-٩,،]')),
+              ],
               onChanged: (_) => onChanged(),
               style: TextStyle(
                 fontFamily: AppTheme.fontFamily,

@@ -3,6 +3,7 @@ import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:gymaipro/admin/console/admin_safety_dialogs.dart';
 import 'package:gymaipro/admin/services/admin_console_service.dart';
 import 'package:gymaipro/admin/services/admin_service.dart';
+import 'package:gymaipro/core/errors/gym_error_copy.dart';
 import 'package:gymaipro/payment/utils/payment_constants.dart';
 import 'package:gymaipro/theme/app_theme.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -44,7 +45,7 @@ class _AdminPaymentsScreenState extends State<AdminPaymentsScreen> {
         setState(() => _isLoading = false);
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('خطا در بارگذاری تراکنش‌ها: $e'),
+            content: Text(GymErrorCopy.from(e)),
             backgroundColor: Colors.red,
           ),
         );
@@ -69,7 +70,10 @@ class _AdminPaymentsScreenState extends State<AdminPaymentsScreen> {
 
     setState(() => _refundingIds.add(transactionId));
     try {
-      final success = await _adminService.refundTransaction(transactionId);
+      final success = await _adminService.refundTransaction(
+        transactionId,
+        reason: reason,
+      );
       if (success) {
         await AdminConsoleService.instance.recordAudit(
           module: 'finance',
@@ -98,6 +102,15 @@ class _AdminPaymentsScreenState extends State<AdminPaymentsScreen> {
             ),
           );
         }
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(GymErrorCopy.from(e)),
+            backgroundColor: Colors.red,
+          ),
+        );
       }
     } finally {
       if (mounted) setState(() => _refundingIds.remove(transactionId));
@@ -207,7 +220,9 @@ class _AdminPaymentsScreenState extends State<AdminPaymentsScreen> {
                         itemBuilder: (context, index) {
                           final transaction = _transactions[index];
                           final user = transaction['user'] as Map<String, dynamic>?;
-                          final amount = transaction['amount'] as int? ?? 0;
+                          final amount = (transaction['amount'] as num?)?.toInt() ?? 0;
+                          final finalAmount =
+                              (transaction['final_amount'] as num?)?.toInt() ?? amount;
                           final status = transaction['status'] as String? ?? 'pending';
 
                           return Card(
@@ -229,15 +244,26 @@ class _AdminPaymentsScreenState extends State<AdminPaymentsScreen> {
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
                                   Text(
-                                    PaymentConstants.formatAmount(amount),
+                                    PaymentConstants.formatAmount(finalAmount),
                                     style: TextStyle(
                                       color: isDark
-                                          ? AppTheme.darkTextColor.withValues(alpha: 0.7)
-                                          : AppTheme.lightTextSecondary,
+                                          ? AppTheme.darkTextColor.withValues(alpha: 0.85)
+                                          : AppTheme.lightTextColor,
                                       fontSize: 16.sp,
                                       fontWeight: FontWeight.bold,
                                     ),
                                   ),
+                                  if (amount > finalAmount)
+                                    Text(
+                                      'مبلغ اولیه: ${PaymentConstants.formatAmount(amount)}',
+                                      style: TextStyle(
+                                        color: isDark
+                                            ? AppTheme.darkTextColor.withValues(alpha: 0.55)
+                                            : AppTheme.lightTextSecondary,
+                                        fontSize: 11.sp,
+                                        decoration: TextDecoration.lineThrough,
+                                      ),
+                                    ),
                                   SizedBox(height: 4.h),
                                   Chip(
                                     label: Text(_getStatusLabel(status)),

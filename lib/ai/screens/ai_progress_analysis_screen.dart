@@ -46,13 +46,6 @@ class _AIProgressAnalysisScreenState extends State<AIProgressAnalysisScreen> {
     _loadLatestAnalysisForPeriod(_selectedDays);
   }
 
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    // به‌روزرسانی آمار استفاده وقتی صفحه دوباره باز می‌شود
-    _loadUsageStats();
-  }
-
   Future<void> _loadUsageStats() async {
     final stats = await _limitService.getUsageStats();
     SafeSetState.call(this, () {

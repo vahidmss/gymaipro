@@ -1,8 +1,10 @@
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 import 'package:gymaipro/core/backend_client.dart';
+import 'package:gymaipro/core/errors/gym_error_copy.dart';
 import 'package:gymaipro/payment/services/payout_service.dart';
 import 'package:gymaipro/payment/utils/payment_constants.dart';
+import 'package:gymaipro/services/simple_profile_service.dart';
 import 'package:gymaipro/theme/app_theme.dart';
 import 'package:gymaipro/trainer_dashboard/console/trainer_console_components.dart';
 import 'package:gymaipro/trainer_dashboard/console/trainer_console_tokens.dart';
@@ -32,6 +34,7 @@ class _TrainerFinanceTabState extends State<TrainerFinanceTab> {
   final PayoutService _payoutService = PayoutService();
 
   bool _loading = true;
+  bool _transferring = false;
   String? _error;
   String _view = 'ledger'; // ledger | escrow
   Map<String, dynamic> _overview = const <String, dynamic>{};
@@ -44,21 +47,23 @@ class _TrainerFinanceTabState extends State<TrainerFinanceTab> {
   }
 
   Future<void> _load() async {
-    final user = GymBackend.instance.client.auth.currentUser;
-    if (user == null) {
-      SafeSetState.call(this, () => _loading = false);
-      return;
-    }
-
     SafeSetState.call(this, () {
       _loading = true;
       _error = null;
     });
 
     try {
+      final profile = await SimpleProfileService.getCurrentProfile();
+      final trainerId = (profile?['id']?.toString()) ??
+          GymBackend.instance.client.auth.currentUser?.id;
+      if (trainerId == null || trainerId.isEmpty) {
+        SafeSetState.call(this, () => _loading = false);
+        return;
+      }
+
       // 1 single finance overview call + immutable ledger call in parallel
       final results = await Future.wait<Object?>([
-        _financeService.getTrainerFinanceOverview(user.id),
+        _financeService.getTrainerFinanceOverview(trainerId),
         TrainerConsoleService.instance.getLedger(limit: 40),
       ]);
       SafeSetState.call(this, () {
@@ -73,7 +78,7 @@ class _TrainerFinanceTabState extends State<TrainerFinanceTab> {
       });
     } catch (e) {
       SafeSetState.call(this, () {
-        _error = 'خطا در دریافت اطلاعات مالی';
+        _error = GymErrorCopy.from(e);
         _loading = false;
       });
     }
@@ -91,8 +96,11 @@ class _TrainerFinanceTabState extends State<TrainerFinanceTab> {
   }
 
   Future<void> _showTransferToWalletDialog(int maxWithdrawable) async {
-    final user = GymBackend.instance.client.auth.currentUser;
-    if (user == null) return;
+    if (_transferring) return;
+    final profile = await SimpleProfileService.getCurrentProfile();
+    final trainerId = (profile?['id']?.toString()) ??
+        GymBackend.instance.client.auth.currentUser?.id;
+    if (trainerId == null || trainerId.isEmpty || !mounted) return;
 
     final toman = await showDialog<int>(
       context: context,
@@ -100,9 +108,10 @@ class _TrainerFinanceTabState extends State<TrainerFinanceTab> {
     );
     if (toman == null || toman <= 0 || !mounted) return;
 
+    _transferring = true;
     try {
       final result = await _payoutService.transferEarningsToPersonalWallet(
-        trainerId: user.id,
+        trainerId: trainerId,
         amount: toman * 10,
       );
       if (!mounted) return;
@@ -133,11 +142,13 @@ class _TrainerFinanceTabState extends State<TrainerFinanceTab> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            'خطا در انتقال: $e',
+            GymErrorCopy.from(e),
             style: const TextStyle(fontFamily: AppTheme.fontFamily),
           ),
         ),
       );
+    } finally {
+      _transferring = false;
     }
   }
 

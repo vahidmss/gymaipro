@@ -7,9 +7,14 @@ import 'package:gymaipro/trainer_dashboard/console/trainer_console_tokens.dart';
 /// Unified Communications Console:
 /// 0 = Push / In-App Broadcast (with Type-to-Confirm blast protection), 1 = In-App Announcements.
 class AdminCommsHub extends StatefulWidget {
-  const AdminCommsHub({super.key, this.initialSubTab = 0});
+  const AdminCommsHub({
+    super.key,
+    this.initialSubTab = 0,
+    this.tabRequestSeq = 0,
+  });
 
   final int initialSubTab;
+  final int tabRequestSeq;
 
   @override
   State<AdminCommsHub> createState() => _AdminCommsHubState();
@@ -32,7 +37,8 @@ class _AdminCommsHubState extends State<AdminCommsHub>
   @override
   void didUpdateWidget(covariant AdminCommsHub oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (widget.initialSubTab != oldWidget.initialSubTab) {
+    if (widget.initialSubTab != oldWidget.initialSubTab ||
+        widget.tabRequestSeq != oldWidget.tabRequestSeq) {
       _tabController.animateTo(widget.initialSubTab.clamp(0, 1));
     }
   }

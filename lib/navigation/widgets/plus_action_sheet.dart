@@ -9,11 +9,14 @@ import 'package:gymaipro/design_system/theme/gym_spacing.dart';
 import 'package:gymaipro/design_system/theme/gym_tokens.dart';
 import 'package:gymaipro/design_system/theme/gym_typography.dart';
 import 'package:gymaipro/features/product_experience/navigation/workout_program_request_navigation.dart';
+import 'package:gymaipro/admin/screens/admin_dashboard_screen.dart';
 import 'package:gymaipro/navigation/constants/navigation_constants.dart';
+import 'package:gymaipro/navigation/screens/main_navigation_screen.dart';
 import 'package:gymaipro/navigation/utils/app_role.dart';
 import 'package:gymaipro/profile/widgets/weight_widgets.dart';
 import 'package:gymaipro/services/simple_profile_service.dart';
 import 'package:gymaipro/services/weekly_weight_service.dart';
+import 'package:gymaipro/trainer_dashboard/trainer_desk_tabs.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 /// Role-aware quick-action bottom sheet for the center (+) trigger.
@@ -75,6 +78,7 @@ class _PlusActionSheet extends StatelessWidget {
       if (!navContext.mounted) return;
       if (result.success) {
         DashboardCacheService().invalidateDashboard();
+        MainNavigationScreen.notifyDashboardForeground();
         ScaffoldMessenger.of(navContext).showSnackBar(
           const SnackBar(
             content: Text(
@@ -103,11 +107,13 @@ class _PlusActionSheet extends StatelessWidget {
         ? <_PlusAction>[
             _PlusAction(
               icon: LucideIcons.shield,
-              title: 'ورود به پنل ادمین',
+              title: 'داشبورد فرماندهی ادمین',
               hint: 'مدیریت کاربران، مالی و محتوا',
               onTap: () => unawaited(
                 _closeThen(context, (nav) {
-                  Navigator.pushNamed(nav, '/admin-dashboard');
+                  if (!MainNavigationScreen.navigateToAdminDashboard()) {
+                    Navigator.pushNamed(nav, '/admin-dashboard');
+                  }
                 }),
               ),
             ),
@@ -117,7 +123,25 @@ class _PlusActionSheet extends StatelessWidget {
               hint: 'بررسی و تایید تسویه مربیان',
               onTap: () => unawaited(
                 _closeThen(context, (nav) {
-                  Navigator.pushNamed(nav, '/admin-payout-requests');
+                  if (!MainNavigationScreen.navigateToAdminDashboard(
+                    initialIndex: AdminDashboardScreen.payoutRequestsIndex,
+                  )) {
+                    Navigator.pushNamed(nav, '/admin-payout-requests');
+                  }
+                }),
+              ),
+            ),
+            _PlusAction(
+              icon: LucideIcons.slidersHorizontal,
+              title: 'کنترل دسترسی و حالت نگهداری',
+              hint: 'بروزرسانی اجباری و فلگ‌های سیستم',
+              onTap: () => unawaited(
+                _closeThen(context, (nav) {
+                  if (!MainNavigationScreen.navigateToAdminDashboard(
+                    initialIndex: AdminDashboardScreen.accessControlIndex,
+                  )) {
+                    Navigator.pushNamed(nav, '/admin-dashboard');
+                  }
                 }),
               ),
             ),
@@ -151,12 +175,32 @@ class _PlusActionSheet extends StatelessWidget {
               ),
             ),
             _PlusAction(
-              icon: LucideIcons.userPlus,
+              icon: LucideIcons.users,
               title: 'مدیریت شاگردان',
               hint: 'مشاهده و پیگیری لیست شاگردان',
               onTap: () => unawaited(
                 _closeThen(context, (_) {
-                  openMainTrainerDashboard(initialTab: 0);
+                  openMainTrainerDashboard(initialTab: TrainerDeskTabs.students);
+                }),
+              ),
+            ),
+            _PlusAction(
+              icon: LucideIcons.clipboardCheck,
+              title: 'بررسی چک‌این‌ها',
+              hint: 'پاسخ به گزارش هفتگی شاگردان',
+              onTap: () => unawaited(
+                _closeThen(context, (_) {
+                  openMainTrainerDashboard(initialTab: TrainerDeskTabs.checkIns);
+                }),
+              ),
+            ),
+            _PlusAction(
+              icon: LucideIcons.inbox,
+              title: 'کارتابل سفارش‌ها و درخواست‌ها',
+              hint: 'مدیریت سفارش‌های برنامه و درخواست‌های جدید',
+              onTap: () => unawaited(
+                _closeThen(context, (_) {
+                  openMainTrainerDashboard(initialTab: TrainerDeskTabs.requests);
                 }),
               ),
             ),

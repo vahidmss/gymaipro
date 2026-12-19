@@ -65,7 +65,10 @@ class ExerciseService {
   final CustomExerciseService _customExerciseService = CustomExerciseService();
   List<Exercise>? _cachedExercises;
   DateTime? _lastCacheTime;
+  DateTime? _lastUserDataAppliedAt;
+  String? _lastUserDataUserId;
   Future<List<Exercise>>? _inFlightLoad;
+  static const Duration _userDataCacheValidity = Duration(minutes: 5);
   static const Duration _cacheValidity = Duration(
     hours: 24,
   ); // افزایش مدت اعتبار cache
@@ -93,6 +96,8 @@ exercise_difficulty_score, estimated_1rm_formula, views_count, likes_count, sour
   Future<void> clearCache() async {
     _cachedExercises = null;
     _lastCacheTime = null;
+    _lastUserDataAppliedAt = null;
+    _lastUserDataUserId = null;
     _inFlightLoad = null;
     await _clearPersistentCache();
   }
@@ -168,11 +173,15 @@ exercise_difficulty_score, estimated_1rm_formula, views_count, likes_count, sour
   }
 
   // Get all exercises with caching - از GymBackend استفاده می‌کند
-  Future<List<Exercise>> getExercises({bool forceRefresh = false}) async {
+  Future<List<Exercise>> getExercises({
+    bool forceRefresh = false,
+    bool includeUserData = true,
+  }) async {
     if (forceRefresh) {
       _inFlightLoad = null;
     } else if (_inFlightLoad != null) {
-      return _inFlightLoad!;
+      final list = await _inFlightLoad!;
+      return includeUserData ? _applyUserDataToExercises(list) : list;
     }
 
     if (!forceRefresh &&
@@ -180,12 +189,17 @@ exercise_difficulty_score, estimated_1rm_formula, views_count, likes_count, sour
         _lastCacheTime != null) {
       final timeSinceLastCache = DateTime.now().difference(_lastCacheTime!);
       if (timeSinceLastCache < _cacheValidity) {
-        return _applyUserDataToExercises(_cachedExercises!);
+        return includeUserData
+            ? _applyUserDataToExercises(_cachedExercises!)
+            : _cachedExercises!;
       }
     }
 
     if (!forceRefresh) {
-      final future = _getExercisesUncached(forceRefresh: false);
+      final future = _getExercisesUncached(
+        forceRefresh: false,
+        includeUserData: includeUserData,
+      );
       _inFlightLoad = future;
       try {
         return await future;
@@ -196,26 +210,40 @@ exercise_difficulty_score, estimated_1rm_formula, views_count, likes_count, sour
       }
     }
 
-    return _getExercisesUncached(forceRefresh: true);
+    return _getExercisesUncached(
+      forceRefresh: true,
+      includeUserData: includeUserData,
+    );
   }
 
-  Future<List<Exercise>> _getExercisesUncached({required bool forceRefresh}) async {
+  Future<List<Exercise>> _getExercisesUncached({
+    required bool forceRefresh,
+    required bool includeUserData,
+  }) async {
     if (!forceRefresh) {
       try {
         final cachedExercises = await getExercisesFromCache();
         if (cachedExercises != null) {
-          return await _applyUserDataToExercises(cachedExercises);
+          _cachedExercises = cachedExercises;
+          _lastCacheTime ??= DateTime.now();
+          return includeUserData
+              ? await _applyUserDataToExercises(cachedExercises)
+              : cachedExercises;
         }
       } catch (e) {
         debugPrint('Error loading from cache: $e');
       }
     }
 
-    return _fetchExercisesFromNetwork(forceRefresh: forceRefresh);
+    return _fetchExercisesFromNetwork(
+      forceRefresh: forceRefresh,
+      includeUserData: includeUserData,
+    );
   }
 
   Future<List<Exercise>> _fetchExercisesFromNetwork({
     required bool forceRefresh,
+    bool includeUserData = true,
   }) async {
     try {
       // اول از GymBackend تلاش می‌کنیم (سریع‌تر)
@@ -224,21 +252,28 @@ exercise_difficulty_score, estimated_1rm_formula, views_count, likes_count, sour
         final backendExercises = await _getExercisesFromGymBackend();
         debugPrint('=== ExerciseService: Loaded ${backendExercises.length} exercises from ai_exercises ===');
 
-        // اضافه کردن تمرینات اختصاصی مربی (اگر کاربر مربی باشد)
+        // اضافه کردن تمرینات اختصاصی مربی (هم برای مربی و هم حرکات اشتراکی مربی برای ورزشکار)
         final allExercises = <Exercise>[...backendExercises];
+        final seenIds = backendExercises.map((e) => e.id).toSet();
         final trainerCustomExercises = await _getTrainerCustomExercises();
         if (trainerCustomExercises.isNotEmpty) {
-          debugPrint('=== ExerciseService: Adding ${trainerCustomExercises.length} trainer custom exercises ===');
-          allExercises.addAll(trainerCustomExercises);
+          for (final ex in trainerCustomExercises) {
+            if (seenIds.add(ex.id)) {
+              allExercises.add(ex);
+            }
+          }
         }
 
         if (allExercises.isNotEmpty) {
           await _saveExercisesToCache(allExercises);
           _cachedExercises = allExercises;
           _lastCacheTime = DateTime.now();
-          return await _applyUserDataToExercises(allExercises);
+          _lastUserDataAppliedAt = null;
+          return includeUserData
+              ? await _applyUserDataToExercises(allExercises)
+              : allExercises;
         }
-        
+
         // اگر GymBackend خالی بود، لیست خالی برمی‌گردونیم
         return [];
       } catch (e) {
@@ -249,14 +284,18 @@ exercise_difficulty_score, estimated_1rm_formula, views_count, likes_count, sour
       debugPrint('Error loading exercises: $e');
       // در صورت خطا، cache قبلی را برمی‌گردانیم
       if (_cachedExercises != null) {
-        return _applyUserDataToExercises(_cachedExercises!);
+        return includeUserData
+            ? _applyUserDataToExercises(_cachedExercises!)
+            : _cachedExercises!;
       }
 
       // Try persistent cache as fallback
       try {
         final cachedExercises = await getExercisesFromCache();
         if (cachedExercises != null && cachedExercises.isNotEmpty) {
-          return await _applyUserDataToExercises(cachedExercises);
+          return includeUserData
+              ? await _applyUserDataToExercises(cachedExercises)
+              : cachedExercises;
         }
       } catch (_) {
         // Ignore cache errors
@@ -284,7 +323,7 @@ exercise_difficulty_score, estimated_1rm_formula, views_count, likes_count, sour
     }
   }
 
-  /// دریافت تمرینات اختصاصی مربی (اگر کاربر مربی باشد)
+  /// دریافت تمرینات اختصاصی مربی (برای مربی: حرکات خودش؛ برای ورزشکار: حرکات اشتراک‌گذاری‌شده مربی فعال)
   Future<List<Exercise>> _getTrainerCustomExercises() async {
     try {
       // IMPORTANT:
@@ -294,13 +333,21 @@ exercise_difficulty_score, estimated_1rm_formula, views_count, likes_count, sour
       if (profileResponse == null) return [];
 
       final role = profileResponse['role'] as String?;
-      if (role != 'trainer') return [];
+      if (role == 'trainer') {
+        final customExercises = await _customExerciseService.getMyExercises();
+        return await _customExerciseService.customExercisesToExercises(
+          customExercises,
+        );
+      }
 
-      // دریافت تمرینات اختصاصی مربی
-      final customExercises = await _customExerciseService.getMyExercises();
-      
-      // تبدیل CustomExercise به Exercise با author
-      return await _customExerciseService.customExercisesToExercises(customExercises);
+      final profileId = profileResponse['id']?.toString();
+      if (profileId == null || profileId.isEmpty) return [];
+      final sharedExercises = await _customExerciseService
+          .getTrainerExercisesForClient(profileId);
+      if (sharedExercises.isEmpty) return [];
+      return await _customExerciseService.customExercisesToExercises(
+        sharedExercises,
+      );
     } catch (e) {
       debugPrint('Error fetching trainer custom exercises: $e');
       return [];
@@ -685,6 +732,13 @@ exercise_difficulty_score, estimated_1rm_formula, views_count, likes_count, sour
     final user = _client.auth.currentUser;
     if (user == null) return exercises;
 
+    if (_lastUserDataUserId == user.id &&
+        _lastUserDataAppliedAt != null &&
+        DateTime.now().difference(_lastUserDataAppliedAt!) <
+            _userDataCacheValidity) {
+      return exercises;
+    }
+
     try {
       // Get user preferences for all exercises
       final exerciseIds = exercises.map((e) => e.id).toList();
@@ -705,6 +759,8 @@ exercise_difficulty_score, estimated_1rm_formula, views_count, likes_count, sour
         exercise.likes = globalLikes[exercise.id] ?? 0; // Use global like count
       }
 
+      _lastUserDataUserId = user.id;
+      _lastUserDataAppliedAt = DateTime.now();
       return exercises;
     } catch (e) {
       // Return original exercises if there's an error

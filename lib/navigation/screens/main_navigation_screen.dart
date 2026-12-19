@@ -87,6 +87,16 @@ class MainNavigationScreen extends StatefulWidget {
     }
   }
 
+  /// کنسول مدیریت ادمین — همان اسلات hub بدون بازکردن صفحه تکراری
+  static bool navigateToAdminDashboard({int initialIndex = 0}) {
+    final state = _currentState;
+    if (state != null && state.mounted && state._isAdmin) {
+      state._navigateToAdminDashboard(initialIndex);
+      return true;
+    }
+    return false;
+  }
+
   /// پیام‌ها: برای مربی تب؛ برای ورزشکار push تمام‌صفحه
   static void navigateToSocial({int initialTab = 0}) {
     final state = _currentState;
@@ -139,7 +149,10 @@ class MainNavigationScreen extends StatefulWidget {
   static void setSelectedIndex(int index) {
     final state = _currentState;
     if (state != null && state.mounted) {
-      state._currentIndex = index;
+      // ignore: invalid_use_of_protected_member
+      state.setState(() {
+        state._currentIndex = index;
+      });
     }
   }
 
@@ -160,6 +173,12 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
   int _myClubTabRequestSeq = 0;
   int? _pendingSocialTabIndex;
   int? _pendingTrainerDashboardTabIndex;
+  int _trainerDashboardTabRequestSeq = 0;
+  int _pendingAdminIndex = 0;
+  int _adminTabRequestSeq = 0;
+  bool _roleLoadedFromServer = false;
+  bool _hasQueuedTrainerNav = false;
+  int? _queuedTrainerTab;
   String? _userRole;
   int _accountEpoch = 0;
 
@@ -238,6 +257,25 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
   }
 
   Future<void> _handleBackPress() async {
+    if (_currentIndex == NavigationConstants.hubIndex &&
+        _isAdmin &&
+        AdminDashboardScreen.tryHandleBackPress()) {
+      return;
+    }
+    if (_currentIndex == NavigationConstants.hubIndex &&
+        _isTrainer &&
+        TrainerDashboardScreen.tryHandleBackPress()) {
+      return;
+    }
+    if (_tabBackStack.length > 1) {
+      _tabBackStack.removeLast();
+      final prev = _tabBackStack.last;
+      if (prev != _currentIndex) {
+        NavigationGuard.resetBackPress();
+        _onNavItemTapped(prev, bypassDebounce: true);
+        return;
+      }
+    }
     if (_currentIndex != NavigationConstants.homeIndex) {
       _leaveCurrentTabToHome();
       return;
@@ -248,10 +286,20 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
   Future<void> _loadUserRole() async {
     try {
       final profile = await SimpleProfileService.getCurrentProfile();
+      _roleLoadedFromServer = true;
       if (!mounted || profile == null) return;
       final role = (profile['role'] as String?) ?? 'athlete';
-      if (role == _userRole) return;
-      setState(() => _userRole = role);
+      if (role != _userRole) {
+        setState(() => _userRole = role);
+      }
+      if (_hasQueuedTrainerNav) {
+        final pendingTab = _queuedTrainerTab;
+        _hasQueuedTrainerNav = false;
+        _queuedTrainerTab = null;
+        if (AppRole.isTrainer(role) || AppRole.isAdmin(role)) {
+          _navigateToTrainerDashboard(pendingTab);
+        }
+      }
     } catch (e) {
       debugPrint('❌ Error loading user role: $e');
       if (mounted && _userRole == null) {
@@ -302,11 +350,15 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
         return const DashboardScreen();
       case NavigationConstants.hubIndex:
         if (_isAdmin) {
-          return const AdminDashboardScreen();
+          return AdminDashboardScreen(
+            initialIndex: _pendingAdminIndex,
+            tabRequestSeq: _adminTabRequestSeq,
+          );
         }
         if (_isTrainer) {
           return TrainerDashboardScreen(
             initialTabIndex: _pendingTrainerDashboardTabIndex,
+            tabRequestSeq: _trainerDashboardTabRequestSeq,
           );
         }
         return MyClubMainScreen(
@@ -354,24 +406,43 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
       _pendingMyClubTabIndex = initialTab;
       _myClubTabRequestSeq++;
     });
-    _onNavItemTapped(NavigationConstants.hubIndex);
+    _onNavItemTapped(NavigationConstants.hubIndex, bypassDebounce: true);
   }
 
   void _navigateToSocial(int initialTab) {
     setState(() => _pendingSocialTabIndex = initialTab);
-    _onNavItemTapped(NavigationConstants.roleTabIndex);
+    _onNavItemTapped(NavigationConstants.roleTabIndex, bypassDebounce: true);
   }
 
   void _navigateToTrainerDashboard(int? initialTab) {
     if (_isAdmin) {
-      _onNavItemTapped(NavigationConstants.hubIndex);
+      _onNavItemTapped(NavigationConstants.hubIndex, bypassDebounce: true);
+      return;
+    }
+    if (!AppRole.isTrainer(_userRole)) {
+      if (!_roleLoadedFromServer) {
+        _hasQueuedTrainerNav = true;
+        _queuedTrainerTab = initialTab;
+        return;
+      }
+      debugPrint(
+        '⚠️ Blocked _navigateToTrainerDashboard for non-trainer role: $_userRole',
+      );
       return;
     }
     setState(() {
-      _userRole = 'trainer';
       _pendingTrainerDashboardTabIndex = initialTab;
+      _trainerDashboardTabRequestSeq++;
     });
-    _onNavItemTapped(NavigationConstants.hubIndex);
+    _onNavItemTapped(NavigationConstants.hubIndex, bypassDebounce: true);
+  }
+
+  void _navigateToAdminDashboard(int initialIndex) {
+    setState(() {
+      _pendingAdminIndex = initialIndex;
+      _adminTabRequestSeq++;
+    });
+    _onNavItemTapped(NavigationConstants.hubIndex, bypassDebounce: true);
   }
 
   void handleSocialTabBack() {

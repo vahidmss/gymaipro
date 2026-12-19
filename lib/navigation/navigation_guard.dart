@@ -108,7 +108,7 @@ class NavigationGuard {
 
   /// Check if route is allowed for logged in user
   static bool isRouteAllowedForLoggedInUser(String route) {
-    const restrictedRoutes = ['/login', '/register', '/welcome'];
+    const restrictedRoutes = ['/auth', '/login', '/register', '/welcome'];
 
     return !restrictedRoutes.contains(route);
   }

@@ -99,7 +99,7 @@ class SubstituteFoodDialog extends StatelessWidget {
                               ),
                               SizedBox(height: 4.h),
                               Text(
-                                '${alt['amount']} گرم',
+                                '${alt['amount']} ${(alt['unit']?.toString().trim().isNotEmpty == true) ? alt['unit'] : 'گرم'}',
                                 style: context.bodyStyle.copyWith(
                                   fontSize: 12.sp,
                                 ),

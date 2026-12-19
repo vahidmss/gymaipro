@@ -173,13 +173,6 @@ class PaymentDeeplinkService {
         uri.queryParameters['tid'];
     final trainerId = uri.queryParameters['trainerId'];
 
-    if (_context == null) {
-      if (kDebugMode) {
-        print('Context موجود نیست برای پردازش پرداخت');
-      }
-      return;
-    }
-
     if (kDebugMode) {
       print(
         'نتیجه پرداخت مربی: status=$status tx=$transactionId track=$trackId trainer=$trainerId',
@@ -317,6 +310,31 @@ class PaymentDeeplinkService {
         if (kDebugMode) {
           print('خطا در تایید پرداخت مربی: $e');
         }
+        if (ctx.mounted) {
+          await showDialog<void>(
+            context: ctx,
+            builder: (dCtx) => AlertDialog(
+              title: const Text('خطا در تایید پرداخت'),
+              content: const Text(
+                'تایید خودکار پرداخت با خطا مواجه شد. اگر مبلغ کسر شده، از بخش سوابق پرداخت دکمه بررسی وضعیت را بزنید.',
+                textDirection: TextDirection.rtl,
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.of(dCtx).pop(),
+                  child: const Text('بستن'),
+                ),
+                TextButton(
+                  onPressed: () {
+                    Navigator.of(dCtx).pop();
+                    _handleTrainerPayment(uri);
+                  },
+                  child: const Text('تلاش مجدد'),
+                ),
+              ],
+            ),
+          );
+        }
       }
     });
   }
@@ -339,13 +357,6 @@ class PaymentDeeplinkService {
         uri.queryParameters['trackId'] ??
         uri.queryParameters['track_id'] ??
         uri.queryParameters['tid'];
-
-    if (_context == null) {
-      if (kDebugMode) {
-        print('Context موجود نیست برای پردازش پرداخت پلن مربی');
-      }
-      return;
-    }
 
     if (kDebugMode) {
       print(
@@ -452,6 +463,31 @@ class PaymentDeeplinkService {
         if (kDebugMode) {
           print('خطا در تایید پرداخت پلن مربی: $e');
         }
+        if (ctx.mounted) {
+          await showDialog<void>(
+            context: ctx,
+            builder: (dCtx) => AlertDialog(
+              title: const Text('خطا در تایید پرداخت'),
+              content: const Text(
+                'تایید خودکار پرداخت با خطا مواجه شد. اگر مبلغ کسر شده، از بخش سوابق پرداخت دکمه بررسی وضعیت را بزنید.',
+                textDirection: TextDirection.rtl,
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.of(dCtx).pop(),
+                  child: const Text('بستن'),
+                ),
+                TextButton(
+                  onPressed: () {
+                    Navigator.of(dCtx).pop();
+                    _handleCoachPlanPayment(uri);
+                  },
+                  child: const Text('تلاش مجدد'),
+                ),
+              ],
+            ),
+          );
+        }
       }
     });
   }
@@ -472,13 +508,6 @@ class PaymentDeeplinkService {
 
     if (kDebugMode) {
       print('نتیجه شارژ کیف پول: $status');
-    }
-
-    if (_context == null) {
-      if (kDebugMode) {
-        print('Context موجود نیست');
-      }
-      return;
     }
 
     _withNavigatorContext((ctx) async {

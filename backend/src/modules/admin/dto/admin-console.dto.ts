@@ -1,5 +1,7 @@
 import { ApiProperty } from '@nestjs/swagger';
 import {
+  ArrayMaxSize,
+  ArrayMinSize,
   IsArray,
   IsBoolean,
   IsIn,
@@ -83,6 +85,9 @@ export class TriageCrashDto {
 export class UpsertAdminExercisesDto {
   @ApiProperty({ type: [Object] })
   @IsArray()
+  @ArrayMinSize(1)
+  @ArrayMaxSize(500)
+  @IsObject({ each: true })
   items: Record<string, unknown>[];
 }
 

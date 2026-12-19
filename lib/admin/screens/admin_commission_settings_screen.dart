@@ -4,11 +4,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:gymaipro/admin/services/admin_console_service.dart';
+import 'package:gymaipro/core/errors/gym_error_copy.dart';
 import 'package:gymaipro/payment/models/commission_settings.dart';
 import 'package:gymaipro/payment/services/commission_service.dart';
 import 'package:gymaipro/theme/app_theme.dart';
+import 'package:gymaipro/utils/version_utils.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
-
 /// صفحه تنظیمات کمیسیون
 class AdminCommissionSettingsScreen extends StatefulWidget {
   const AdminCommissionSettingsScreen({super.key});
@@ -45,9 +46,9 @@ class _AdminCommissionSettingsScreenState
   Future<void> _loadSettings() async {
     setState(() => _isLoading = true);
     try {
-      final active = await _commissionService.getActiveSettings();
+      final active = await _commissionService.getActiveSettingsStrict();
       final all = await _commissionService.getAllSettings();
-      
+
       if (mounted) {
         setState(() {
           _history = all;
@@ -68,7 +69,7 @@ class _AdminCommissionSettingsScreenState
         setState(() => _isLoading = false);
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('خطا در بارگذاری تنظیمات: $e'),
+            content: Text(GymErrorCopy.from(e)),
             backgroundColor: Colors.red,
           ),
         );
@@ -77,40 +78,46 @@ class _AdminCommissionSettingsScreenState
   }
 
   Future<void> _saveSettings() async {
-    final percentage = double.tryParse(_percentageController.text);
-    final holdDays = int.tryParse(_holdDaysController.text);
-    final editWindowDays = int.tryParse(_editWindowController.text);
+    final pctRaw = VersionUtils.normalizeDigits(_percentageController.text)
+        .replaceAll('٫', '.')
+        .replaceAll('/', '.')
+        .trim();
+    final holdRaw = VersionUtils.normalizeDigits(_holdDaysController.text).trim();
+    final editRaw =
+        VersionUtils.normalizeDigits(_editWindowController.text).trim();
+    final percentage = double.tryParse(pctRaw);
+    final holdDays = int.tryParse(holdRaw);
+    final editWindowDays = int.tryParse(editRaw);
 
     if (percentage == null || percentage < 0 || percentage > 100) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('درصد کمیسیون باید بین 0 تا 100 باشد'),
+          content: Text('درصد کمیسیون باید بین ۰ تا ۱۰۰ باشد'),
           backgroundColor: Colors.red,
         ),
       );
       return;
     }
 
-    if (holdDays == null || holdDays < 0) {
+    if (holdDays == null || holdDays < 0 || holdDays > 365) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('تعداد روزهای انتظار باید عدد مثبت باشد'),
+          content: Text('تعداد روزهای انتظار باید بین ۰ تا ۳۶۵ روز باشد'),
           backgroundColor: Colors.red,
         ),
       );
       return;
     }
 
-    if (editWindowDays == null || editWindowDays < 0) {
+    if (editWindowDays == null || editWindowDays < 0 || editWindowDays > 90) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('فرصت ادیت برنامه باید عدد مثبت باشد'),
+          content: Text('فرصت ادیت برنامه باید بین ۰ تا ۹۰ روز باشد'),
           backgroundColor: Colors.red,
         ),
       );
       return;
     }
-
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -182,7 +189,7 @@ class _AdminCommissionSettingsScreenState
         setState(() => _isSaving = false);
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('خطا در ذخیره تنظیمات: $e'),
+            content: Text(GymErrorCopy.from(e)),
             backgroundColor: Colors.red,
           ),
         );
@@ -260,7 +267,9 @@ class _AdminCommissionSettingsScreenState
                     controller: _percentageController,
                     keyboardType: const TextInputType.numberWithOptions(decimal: true),
                     inputFormatters: [
-                      FilteringTextInputFormatter.allow(RegExp(r'^\d+\.?\d{0,2}')),
+                      FilteringTextInputFormatter.allow(
+                        RegExp(r'^[0-9۰-۹٠-٩]+[.\u066B]?[0-9۰-۹٠-٩]{0,2}'),
+                      ),
                     ],
                     decoration: InputDecoration(
                       hintText: 'مثال: 20.0',
@@ -290,7 +299,9 @@ class _AdminCommissionSettingsScreenState
                   TextField(
                     controller: _holdDaysController,
                     keyboardType: TextInputType.number,
-                    inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                    inputFormatters: [
+                      FilteringTextInputFormatter.allow(RegExp(r'[0-9۰-۹٠-٩]')),
+                    ],
                     decoration: InputDecoration(
                       hintText: 'مثال: 3',
                       suffixText: 'روز',
@@ -318,7 +329,9 @@ class _AdminCommissionSettingsScreenState
                   TextField(
                     controller: _editWindowController,
                     keyboardType: TextInputType.number,
-                    inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                    inputFormatters: [
+                      FilteringTextInputFormatter.allow(RegExp(r'[0-9۰-۹٠-٩]')),
+                    ],
                     decoration: InputDecoration(
                       hintText: 'مثال: 3',
                       suffixText: 'روز',

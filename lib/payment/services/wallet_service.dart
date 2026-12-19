@@ -120,7 +120,6 @@ class WalletService {
           .select()
           .eq('user_id', userId)
           .single();
-      if (_client.auth.currentUser?.id != userId) return null;
       final wallet = Wallet.fromJson(row);
       _cachedWallet = wallet;
       _cachedWalletUserId = userId;

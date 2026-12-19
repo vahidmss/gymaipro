@@ -110,6 +110,10 @@ class _MotivationalVideoCardState extends State<MotivationalVideoCard> {
       }
 
       await controller.initialize();
+      if (!mounted) {
+        await controller.dispose();
+        return;
+      }
 
       _videoPlayerController = controller;
       _chewieController = ChewieController(

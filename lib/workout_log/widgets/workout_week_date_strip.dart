@@ -8,6 +8,7 @@ import 'package:gymaipro/theme/app_theme.dart';
 import 'package:gymaipro/workout_log/widgets/workout_log_colors.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:shamsi_date/shamsi_date.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:gymaipro/core/backend_client.dart';
 
 /// نوار هفته شمسی به سبک Hevy/Strong — ناوبری اصلی تاریخ.
@@ -107,6 +108,25 @@ class _WorkoutWeekDateStripState extends State<WorkoutWeekDateStrip> {
         '${startG.year}-${startG.month.toString().padLeft(2, '0')}-${startG.day.toString().padLeft(2, '0')}';
     final endStr =
         '${endG.year}-${endG.month.toString().padLeft(2, '0')}-${endG.day.toString().padLeft(2, '0')}';
+    final keys = <String>{};
+    // Merge local cached/offline logs first so offline athletes see logged days.
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final prefix = 'workout_daily_log_${user.id}_';
+      for (final key in prefs.getKeys()) {
+        if (!key.startsWith(prefix)) continue;
+        final datePart = key.substring(prefix.length);
+        if (datePart.length >= 10) {
+          final d = datePart.substring(0, 10);
+          if (d.compareTo(startStr) >= 0 && d.compareTo(endStr) <= 0) {
+            keys.add(d);
+          }
+        }
+      }
+      if (mounted && _sameDay(saturday, _visibleSaturday) && keys.isNotEmpty) {
+        setState(() => _loggedKeys = {..._loggedKeys, ...keys});
+      }
+    } catch (_) {}
     try {
       final response = await GymBackend.instance.client
           .from('workout_daily_logs')
@@ -114,7 +134,6 @@ class _WorkoutWeekDateStripState extends State<WorkoutWeekDateStrip> {
           .eq('user_id', user.id)
           .gte('log_date', startStr)
           .lte('log_date', endStr);
-      final keys = <String>{};
       for (final row in response as List) {
         final raw = row['log_date'].toString();
         if (raw.length >= 10) {

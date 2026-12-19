@@ -1,7 +1,10 @@
 import { Body, Controller, Delete, Get, Param, Patch, Post, Query, UseGuards } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiQuery, ApiTags } from '@nestjs/swagger';
+import { Role } from '@prisma/client';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
+import { Roles } from '../../common/decorators/roles.decorator';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
+import { RolesGuard } from '../../common/guards/roles.guard';
 import { ChatService, PUBLIC_CHAT_ID } from './chat.service';
 
 @ApiTags('Chat & Messaging')
@@ -28,8 +31,12 @@ export class ChatController {
     await this.chatService.publicConversation();
     return this.chatService.markAsRead(PUBLIC_CHAT_ID, user);
   }
+  @UseGuards(RolesGuard)
+  @Roles(Role.ADMIN)
   @Get('public/moderation')
   blocked(@CurrentUser('id') user: string) { return this.chatService.blockedPublicUsers(user); }
+  @UseGuards(RolesGuard)
+  @Roles(Role.ADMIN)
   @Patch('public/moderation/:userId')
   moderate(@CurrentUser('id') user: string, @Param('userId') target: string, @Body() body: any) { return this.chatService.moderate(user, target, body); }
   @Get('presence')

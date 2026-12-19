@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:gymaipro/core/backend_client.dart';
+import 'package:gymaipro/services/simple_profile_service.dart';
 import 'package:gymaipro/theme/app_theme.dart';
 import 'package:gymaipro/trainer_dashboard/console/trainer_console_components.dart';
 import 'package:gymaipro/trainer_dashboard/console/trainer_console_tokens.dart';
@@ -66,7 +67,10 @@ class _ClientManagementScreenState extends State<ClientManagementScreen> {
     super.dispose();
   }
 
+  int _loadSeq = 0;
+
   Future<void> _load() async {
+    final seq = ++_loadSeq;
     SafeSetState.call(this, () {
       _loading = true;
       _error = null;
@@ -76,11 +80,13 @@ class _ClientManagementScreenState extends State<ClientManagementScreen> {
         search: _searchCtrl.text.trim(),
         segment: _segment,
       );
+      if (seq != _loadSeq) return;
       SafeSetState.call(this, () {
         _roster = res;
         _loading = false;
       });
     } catch (e) {
+      if (seq != _loadSeq) return;
       SafeSetState.call(this, () {
         _error = 'خطا در بارگذاری فهرست شاگردان';
         _loading = false;
@@ -892,37 +898,52 @@ class _AddStudentSheetState extends State<_AddStudentSheet> {
     super.dispose();
   }
 
+  int _searchSeq = 0;
+
   Future<void> _runSearch(String q) async {
+    final seq = ++_searchSeq;
     SafeSetState.call(this, () {
       _searching = true;
       _searchError = null;
     });
     try {
       final found = await UserSearchService().searchAthletes(q);
-      final trainerId = GymBackend.instance.client.auth.currentUser?.id;
+      if (seq != _searchSeq) return;
+      final profile = await SimpleProfileService.getCurrentProfile();
+      final trainerId = (profile?['id']?.toString()) ??
+          GymBackend.instance.client.auth.currentUser?.id;
       final statuses = <String, String>{};
-      if (trainerId != null && found.isNotEmpty) {
-        await Future.wait(
-          found.map((ath) async {
-            final cid = (ath['id'] as String?) ?? '';
-            if (cid.isEmpty) return;
-            final rel = await UserSearchService().getAnyRelationship(
-              trainerId: trainerId,
-              clientId: cid,
-            );
-            final st = (rel?['status'] as String?)?.toLowerCase();
-            if (st != null && st.isNotEmpty) {
-              statuses[cid] = st;
+      if (trainerId != null && trainerId.isNotEmpty && found.isNotEmpty) {
+        final clientIds = found
+            .map((ath) => (ath['id'] as String?) ?? '')
+            .where((id) => id.isNotEmpty)
+            .toList();
+        if (clientIds.isNotEmpty) {
+          try {
+            final relRows = await GymBackend.instance.client
+                .from('trainer_clients')
+                .select('client_id, status')
+                .eq('trainer_id', trainerId)
+                .inFilter('client_id', clientIds);
+            for (final row in relRows as List<dynamic>) {
+              final map = row as Map;
+              final cid = map['client_id']?.toString() ?? '';
+              final st = map['status']?.toString().toLowerCase() ?? '';
+              if (cid.isNotEmpty && st.isNotEmpty) {
+                statuses[cid] = st;
+              }
             }
-          }),
-        );
+          } catch (_) {}
+        }
       }
+      if (seq != _searchSeq) return;
       SafeSetState.call(this, () {
         _results = found;
         _relationStatuses = statuses;
         _searching = false;
       });
     } catch (e) {
+      if (seq != _searchSeq) return;
       SafeSetState.call(this, () {
         _searching = false;
         _searchError = 'خطا در جستجوی ورزشکاران. لطفاً دوباره تلاش کنید.';

@@ -15,10 +15,12 @@ class TrainerCheckInsPage extends StatefulWidget {
     super.key,
     this.onOpenClient360,
     this.onDataChanged,
+    this.refreshToken = 0,
   });
 
   final void Function(String athleteId, String athleteName)? onOpenClient360;
   final VoidCallback? onDataChanged;
+  final int refreshToken;
 
   @override
   State<TrainerCheckInsPage> createState() => _TrainerCheckInsPageState();
@@ -35,6 +37,14 @@ class _TrainerCheckInsPageState extends State<TrainerCheckInsPage> {
   void initState() {
     super.initState();
     _load();
+  }
+
+  @override
+  void didUpdateWidget(covariant TrainerCheckInsPage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.refreshToken != oldWidget.refreshToken) {
+      _load();
+    }
   }
 
   Future<void> _load() async {
@@ -68,33 +78,16 @@ class _TrainerCheckInsPageState extends State<TrainerCheckInsPage> {
     );
     if (result == null || !mounted) return;
 
-    try {
-      await TrainerConsoleService.instance.reviewCheckIn(
-        checkInId: item.id,
-        feedback: result.feedback,
-      );
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text(
-            'چک‌این با موفقیت بررسی شد',
-            style: TextStyle(fontFamily: AppTheme.fontFamily),
-          ),
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text(
+          'چک‌این با موفقیت بررسی شد',
+          style: TextStyle(fontFamily: AppTheme.fontFamily),
         ),
-      );
-      await _load();
-      widget.onDataChanged?.call();
-    } catch (e) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            'خطا در ثبت بازخورد: $e',
-            style: const TextStyle(fontFamily: AppTheme.fontFamily),
-          ),
-        ),
-      );
-    }
+      ),
+    );
+    await _load();
+    widget.onDataChanged?.call();
   }
 
   @override
@@ -127,7 +120,10 @@ class _TrainerCheckInsPageState extends State<TrainerCheckInsPage> {
             selected: _statusFilter,
             onSelected: (v) {
               if (_statusFilter == v) return;
-              SafeSetState.call(this, () => _statusFilter = v);
+              SafeSetState.call(this, () {
+                _statusFilter = v;
+                _items = <TrainerCheckInModel>[];
+              });
               _load();
             },
             options: const [
@@ -148,6 +144,10 @@ class _TrainerCheckInsPageState extends State<TrainerCheckInsPage> {
             ],
           ),
           const SizedBox(height: 16),
+          if (_error != null && _items.isNotEmpty) ...[
+            TrainerErrorPanel(message: _error!, onRetry: _load),
+            const SizedBox(height: 12),
+          ],
           if (_loading && _items.isEmpty)
             const Column(
               children: [

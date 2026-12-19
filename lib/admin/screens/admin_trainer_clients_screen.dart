@@ -1,14 +1,16 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:gymaipro/admin/console/admin_safety_dialogs.dart';
-import 'package:gymaipro/admin/services/admin_console_service.dart';
 import 'package:gymaipro/admin/services/admin_service.dart';
+import 'package:gymaipro/core/errors/gym_error_copy.dart';
 import 'package:gymaipro/theme/app_theme.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 /// صفحه مدیریت روابط مربی-شاگرد
 class AdminTrainerClientsScreen extends StatefulWidget {
-  const AdminTrainerClientsScreen({super.key});
+  const AdminTrainerClientsScreen({this.onDataChanged, super.key});
+
+  final VoidCallback? onDataChanged;
 
   @override
   State<AdminTrainerClientsScreen> createState() => _AdminTrainerClientsScreenState();
@@ -16,6 +18,8 @@ class AdminTrainerClientsScreen extends StatefulWidget {
 
 class _AdminTrainerClientsScreenState extends State<AdminTrainerClientsScreen> {
   final AdminService _adminService = AdminService();
+  final Set<String> _busyIds = <String>{};
+  int _requestSeq = 0;
   List<Map<String, dynamic>> _relationships = [];
   bool _isLoading = false;
   String _selectedStatusFilter = 'all';
@@ -27,55 +31,47 @@ class _AdminTrainerClientsScreenState extends State<AdminTrainerClientsScreen> {
   }
 
   Future<void> _loadRelationships() async {
+    final seq = ++_requestSeq;
     setState(() => _isLoading = true);
     try {
       final relationships = await _adminService.getAllTrainerClients(
         statusFilter: _selectedStatusFilter == 'all' ? null : _selectedStatusFilter,
       );
-      if (mounted) {
-        setState(() {
-          _relationships = relationships;
-          _isLoading = false;
-        });
-      }
+      if (!mounted || seq != _requestSeq) return;
+      setState(() {
+        _relationships = relationships;
+        _isLoading = false;
+      });
     } catch (e) {
-      if (mounted) {
-        setState(() => _isLoading = false);
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('خطا در بارگذاری روابط: $e'),
-            backgroundColor: Colors.red,
-          ),
-        );
-      }
+      if (!mounted || seq != _requestSeq) return;
+      setState(() => _isLoading = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(GymErrorCopy.from(e)),
+          backgroundColor: Colors.red,
+        ),
+      );
     }
   }
 
   Future<void> _updateStatus(String relationshipId, String newStatus) async {
+    if (_busyIds.contains(relationshipId)) return;
+    final statusFa = _getStatusLabel(newStatus);
     final reason = await showAdminReasonDialog(
       context,
       title: 'تغییر وضعیت رابطه مربی و شاگرد',
-      description: 'وضعیت این رابطه به «$newStatus» تغییر خواهد کرد.',
+      description: 'وضعیت این رابطه به «$statusFa» تغییر خواهد کرد.',
       confirmLabel: 'ثبت تغییر',
       destructive: newStatus == 'rejected' || newStatus == 'ended',
     );
     if (reason == null || !mounted) return;
-    final success = await _adminService.updateTrainerClientStatus(
-      relationshipId,
-      newStatus,
-    );
-    if (success) {
-      await AdminConsoleService.instance.recordAudit(
-        module: 'users',
-        action: 'TRAINER_RELATION_UPDATED',
-        severity: 'warning',
-        targetType: 'trainer_relation',
-        targetId: relationshipId,
-        summary: 'تغییر وضعیت رابطه مربی-شاگرد به $newStatus',
-        reason: reason,
+    setState(() => _busyIds.add(relationshipId));
+    try {
+      final success = await _adminService.updateTrainerClientStatus(
+        relationshipId,
+        newStatus,
       );
-    }
-    if (mounted) {
+      if (!mounted) return;
       if (success) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
@@ -83,7 +79,8 @@ class _AdminTrainerClientsScreenState extends State<AdminTrainerClientsScreen> {
             backgroundColor: Colors.green,
           ),
         );
-        _loadRelationships();
+        await _loadRelationships();
+        widget.onDataChanged?.call();
       } else {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
@@ -91,6 +88,19 @@ class _AdminTrainerClientsScreenState extends State<AdminTrainerClientsScreen> {
             backgroundColor: Colors.red,
           ),
         );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(GymErrorCopy.from(e)),
+            backgroundColor: Colors.red,
+          ),
+        );
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _busyIds.remove(relationshipId));
       }
     }
   }
@@ -232,6 +242,7 @@ class _AdminTrainerClientsScreenState extends State<AdminTrainerClientsScreen> {
                                 ],
                               ),
                               trailing: PopupMenuButton<void>(
+                                enabled: !_busyIds.contains(relationship['id'] as String? ?? ''),
                                 icon: const Icon(LucideIcons.moreVertical),
                                 itemBuilder: (context) => [
                                   if (status != 'active')

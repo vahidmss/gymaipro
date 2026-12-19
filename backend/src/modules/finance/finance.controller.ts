@@ -12,8 +12,11 @@ import {
   BadRequestException,
 } from "@nestjs/common";
 import { ApiBearerAuth, ApiTags } from "@nestjs/swagger";
+import { Role } from "@prisma/client";
 import { CurrentUser } from "../../common/decorators/current-user.decorator";
+import { Roles } from "../../common/decorators/roles.decorator";
 import { JwtAuthGuard } from "../../common/guards/jwt-auth.guard";
+import { RolesGuard } from "../../common/guards/roles.guard";
 import { FinanceService } from "./finance.service";
 import { FinanceCatalog } from "./finance.catalog";
 import { FinanceResources, subscriptionRow } from "./finance.resources";
@@ -68,6 +71,8 @@ export class FinanceController {
   ) {
     return this.service.cancel(user, id);
   }
+  @UseGuards(RolesGuard)
+  @Roles(Role.ADMIN)
   @Post("orders/:id/refund") refund(
     @CurrentUser("id") user: string,
     @Param("id") id: string,
@@ -104,6 +109,8 @@ export class FinanceController {
   ) {
     return this.service.purchaseAction(user, id, body);
   }
+  @UseGuards(RolesGuard)
+  @Roles(Role.ADMIN)
   @Post("trainer-purchases/:id/escrow") escrow(
     @CurrentUser("id") user: string,
     @Param("id") id: string,
@@ -117,6 +124,8 @@ export class FinanceController {
   ) {
     return this.service.refreshEscrow(user, body.subscriptionId);
   }
+  @UseGuards(RolesGuard)
+  @Roles(Role.ADMIN)
   @Get("escrow/overview") escrowOverview(
     @CurrentUser("id") user: string,
     @Query() q: any,
@@ -135,6 +144,8 @@ export class FinanceController {
   ) {
     return this.service.transferEarnings(user, body);
   }
+  @UseGuards(RolesGuard)
+  @Roles(Role.ADMIN)
   @Post("earnings/:trainer/block") block(
     @CurrentUser("id") user: string,
     @Param("trainer") trainer: string,
@@ -145,6 +156,8 @@ export class FinanceController {
   @Post("payouts") payout(@CurrentUser("id") user: string, @Body() body: any) {
     return this.service.createPayout(user, body);
   }
+  @UseGuards(RolesGuard)
+  @Roles(Role.ADMIN)
   @Post("payouts/:id/action") payoutAction(
     @CurrentUser("id") user: string,
     @Param("id") id: string,
@@ -158,6 +171,8 @@ export class FinanceController {
   ) {
     return this.resources.validateDiscount(user, body);
   }
+  @UseGuards(RolesGuard)
+  @Roles(Role.ADMIN)
   @Post("wallet/:owner/adjust") walletAdmin(
     @CurrentUser("id") user: string,
     @Param("owner") owner: string,
@@ -171,6 +186,8 @@ export class FinanceController {
   ) {
     return this.service.consumeFeature(user, body);
   }
+  @UseGuards(RolesGuard)
+  @Roles(Role.ADMIN)
   @Post("features/reset") async resetFeature(
     @CurrentUser("id") user: string,
     @Body() body: any,
@@ -341,6 +358,8 @@ export class FinanceController {
     }
     throw new ForbiddenException("این تغییر مالی از سمت کلاینت مجاز نیست");
   }
+  @UseGuards(RolesGuard)
+  @Roles(Role.ADMIN)
   @Delete("resources/:kind/:id") async remove(
     @CurrentUser("id") user: string,
     @Param("kind") kind: string,

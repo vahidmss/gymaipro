@@ -348,7 +348,7 @@ class AchievementService extends ChangeNotifier {
       final profile = await SimpleProfileService.getCurrentProfile();
       if (profile == null) return;
 
-      final totalReferrals = (profile['total_referrals'] as int?) ?? 0;
+      final totalReferrals = (profile['total_referrals'] as num?)?.toInt() ?? 0;
       const inviteIds = ['invite_1', 'invite_3', 'invite_10', 'invite_30'];
       for (final id in inviteIds) {
         final index = _achievements.indexWhere((a) => a.id == id);
@@ -425,19 +425,22 @@ class AchievementService extends ChangeNotifier {
       unlockedAt: unlockTime,
     );
 
+    var savedToDb = false;
     try {
       await _databaseService.saveAchievementProgress(
         achievementId,
         newValue,
         unlockedAt: unlockTime,
       );
+      savedToDb = true;
     } catch (e) {
       debugPrint('❌ Error saving achievement progress to database: $e');
+      _achievements[index] = oldAchievement;
     }
 
     notifyListeners();
 
-    if (!wasUnlocked && isNowUnlocked) {
+    if (savedToDb && !wasUnlocked && isNowUnlocked) {
       await _onAchievementUnlocked(_achievements[index]);
     }
   }

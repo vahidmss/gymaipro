@@ -5,6 +5,8 @@ import 'package:gymaipro/admin/models/admin_console_models.dart';
 import 'package:gymaipro/admin/screens/admin_trainer_clients_screen.dart';
 import 'package:gymaipro/admin/services/admin_console_service.dart';
 import 'package:gymaipro/admin/services/admin_service.dart';
+import 'package:gymaipro/core/backend_client.dart';
+import 'package:gymaipro/core/errors/gym_error_copy.dart';
 import 'package:gymaipro/profile/models/user_profile.dart';
 import 'package:gymaipro/theme/app_theme.dart';
 import 'package:gymaipro/trainer_dashboard/console/trainer_console_components.dart';
@@ -20,10 +22,12 @@ class AdminUsersHub extends StatefulWidget {
   const AdminUsersHub({
     super.key,
     this.initialSubTab = 0,
+    this.tabRequestSeq = 0,
     this.onDataChanged,
   });
 
   final int initialSubTab;
+  final int tabRequestSeq;
   final VoidCallback? onDataChanged;
 
   @override
@@ -47,7 +51,8 @@ class _AdminUsersHubState extends State<AdminUsersHub>
   @override
   void didUpdateWidget(covariant AdminUsersHub oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (widget.initialSubTab != oldWidget.initialSubTab) {
+    if (widget.initialSubTab != oldWidget.initialSubTab ||
+        widget.tabRequestSeq != oldWidget.tabRequestSeq) {
       _tabController.animateTo(widget.initialSubTab.clamp(0, 2));
     }
   }
@@ -95,7 +100,7 @@ class _AdminUsersHubState extends State<AdminUsersHub>
             controller: _tabController,
             children: [
               _PaginatedUsersTab(onChanged: widget.onDataChanged),
-              const AdminTrainerClientsScreen(),
+              AdminTrainerClientsScreen(onDataChanged: widget.onDataChanged),
               _AdminSubscriptionsTab(onChanged: widget.onDataChanged),
             ],
           ),
@@ -121,9 +126,11 @@ class _PaginatedUsersTabState extends State<_PaginatedUsersTab> {
 
   static const int _pageSize = 25;
   int _page = 0;
+  int _requestSeq = 0;
   bool _loading = true;
   bool _loadingMore = false;
   bool _hasMore = true;
+  String? _error;
   String _roleFilter = 'all';
   List<UserProfile> _users = <UserProfile>[];
 
@@ -141,9 +148,12 @@ class _PaginatedUsersTabState extends State<_PaginatedUsersTab> {
   }
 
   Future<void> _load({required bool reset}) async {
+    final seq = ++_requestSeq;
+    final targetPage = reset ? 0 : _page;
     if (reset) {
       SafeSetState.call(this, () {
         _loading = true;
+        _error = null;
         _page = 0;
         _hasMore = true;
       });
@@ -155,27 +165,31 @@ class _PaginatedUsersTabState extends State<_PaginatedUsersTab> {
     try {
       final batch = await _adminService.getAllUsers(
         limit: _pageSize,
-        offset: _page * _pageSize,
+        offset: targetPage * _pageSize,
         searchQuery: _searchCtrl.text.trim().isEmpty
             ? null
             : _searchCtrl.text.trim(),
         roleFilter: _roleFilter == 'all' ? null : _roleFilter,
       );
+      if (seq != _requestSeq) return;
       SafeSetState.call(this, () {
         if (reset) {
           _users = batch;
         } else {
           _users = <UserProfile>[..._users, ...batch];
         }
-        _page++;
+        _page = targetPage + 1;
         _hasMore = batch.length >= _pageSize;
         _loading = false;
         _loadingMore = false;
+        _error = null;
       });
-    } catch (_) {
+    } catch (e) {
+      if (seq != _requestSeq) return;
       SafeSetState.call(this, () {
         _loading = false;
         _loadingMore = false;
+        _error = GymErrorCopy.from(e);
       });
     }
   }
@@ -267,6 +281,14 @@ class _PaginatedUsersTabState extends State<_PaginatedUsersTab> {
                 SizedBox(height: 8),
                 TrainerSkeletonBox(height: 78, radius: 14),
               ],
+            )
+          else if (_error != null && _users.isEmpty)
+            TrainerEmptyPanel(
+              icon: LucideIcons.wifiOff,
+              title: 'خطا در بارگذاری کاربران',
+              subtitle: _error!,
+              actionLabel: 'تلاش مجدد',
+              onAction: () => _load(reset: true),
             )
           else if (_users.isEmpty)
             const TrainerEmptyPanel(
@@ -463,11 +485,19 @@ class _AdminUser360SheetState extends State<_AdminUser360Sheet> {
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('خطا: $e')),
+        SnackBar(content: Text(GymErrorCopy.from(e))),
       );
     } finally {
       SafeSetState.call(this, () => _mutating = false);
     }
+  }
+
+  String _roleLabelFa(String role) {
+    return switch (role) {
+      'admin' => 'ادمین',
+      'trainer' => 'مربی',
+      _ => 'ورزشکار',
+    };
   }
 
   Future<void> _changeRole(String nextRole) async {
@@ -488,7 +518,7 @@ class _AdminUser360SheetState extends State<_AdminUser360Sheet> {
 
     final reason = await showAdminReasonDialog(
       context,
-      title: 'تغییر نقش به $nextRole',
+      title: 'تغییر نقش به ${_roleLabelFa(nextRole)}',
       description: 'دلیل تغییر سطح دسترسی این کاربر را ثبت کنید.',
       confirmLabel: 'اعمال تغییر نقش',
       destructive: nextRole == 'admin',
@@ -504,10 +534,16 @@ class _AdminUser360SheetState extends State<_AdminUser360Sheet> {
       );
       _didMutate = true;
       await _load();
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('نقش کاربر به ${_roleLabelFa(nextRole)} تغییر یافت'),
+        ),
+      );
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('خطا در تغییر نقش: $e')),
+        SnackBar(content: Text(GymErrorCopy.from(e))),
       );
     } finally {
       SafeSetState.call(this, () => _mutating = false);
@@ -624,7 +660,7 @@ class _AdminUser360SheetState extends State<_AdminUser360Sheet> {
         ),
         const SizedBox(height: 16),
 
-        // Safe Moderation Actions
+        // Safe Moderation Actions (disabled on admin's own account)
         if (!d.isSystem) ...[
           const TrainerSectionHeader(
             title: 'کنترل دسترسی و نقش کاربر',
@@ -632,48 +668,68 @@ class _AdminUser360SheetState extends State<_AdminUser360Sheet> {
             icon: LucideIcons.shield,
           ),
           const SizedBox(height: 10),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: ['athlete', 'trainer', 'admin'].map((r) {
-              final active = d.role == r;
-              return ChoiceChip(
-                selected: active,
-                label: Text(
-                  r == 'admin'
-                      ? 'ادمین'
-                      : (r == 'trainer' ? 'مربی' : 'ورزشکار'),
-                  style: const TextStyle(fontFamily: AppTheme.fontFamily),
+          if (d.id == GymBackend.instance.client.auth.currentUser?.id)
+            TrainerPanel(
+              padding: const EdgeInsets.all(12),
+              child: Row(
+                children: [
+                  Icon(LucideIcons.info, size: 16, color: p.accent),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      'حساب فعلی خودتان قابل تغییر نقش یا مسدودسازی نیست.',
+                      style: TextStyle(
+                        fontFamily: AppTheme.fontFamily,
+                        fontSize: 12,
+                        color: p.textSecondary,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            )
+          else ...[
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: ['athlete', 'trainer', 'admin'].map((r) {
+                final active = d.role == r;
+                return ChoiceChip(
+                  selected: active,
+                  label: Text(
+                    _roleLabelFa(r),
+                    style: const TextStyle(fontFamily: AppTheme.fontFamily),
+                  ),
+                  onSelected: _mutating || active ? null : (_) => _changeRole(r),
+                );
+              }).toList(),
+            ),
+            const SizedBox(height: 10),
+            FilledButton.icon(
+              onPressed: _mutating ? null : _toggleBan,
+              style: FilledButton.styleFrom(
+                backgroundColor: d.isBanned
+                    ? p.tone(TrainerTone.success).fg
+                    : p.tone(TrainerTone.danger).fg,
+                foregroundColor: Colors.white,
+                padding: const EdgeInsets.symmetric(vertical: 11),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(11),
                 ),
-                onSelected: _mutating || active ? null : (_) => _changeRole(r),
-              );
-            }).toList(),
-          ),
-          const SizedBox(height: 10),
-          FilledButton.icon(
-            onPressed: _mutating ? null : _toggleBan,
-            style: FilledButton.styleFrom(
-              backgroundColor: d.isBanned
-                  ? p.tone(TrainerTone.success).fg
-                  : p.tone(TrainerTone.danger).fg,
-              foregroundColor: Colors.white,
-              padding: const EdgeInsets.symmetric(vertical: 11),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(11),
+              ),
+              icon: Icon(
+                d.isBanned ? LucideIcons.userCheck : LucideIcons.ban,
+                size: 16,
+              ),
+              label: Text(
+                d.isBanned ? 'رفع مسدودیت کاربر' : 'مسدودسازی حساب کاربر',
+                style: const TextStyle(
+                  fontFamily: AppTheme.fontFamily,
+                  fontWeight: FontWeight.w800,
+                ),
               ),
             ),
-            icon: Icon(
-              d.isBanned ? LucideIcons.userCheck : LucideIcons.ban,
-              size: 16,
-            ),
-            label: Text(
-              d.isBanned ? 'رفع مسدودیت کاربر' : 'مسدودسازی حساب کاربر',
-              style: const TextStyle(
-                fontFamily: AppTheme.fontFamily,
-                fontWeight: FontWeight.w800,
-              ),
-            ),
-          ),
+          ],
           const SizedBox(height: 16),
         ],
 
@@ -730,7 +786,10 @@ class _AdminSubscriptionsTab extends StatefulWidget {
 
 class _AdminSubscriptionsTabState extends State<_AdminSubscriptionsTab> {
   final AdminService _adminService = AdminService();
+  final Set<String> _busyIds = <String>{};
+  int _requestSeq = 0;
   bool _loading = true;
+  String? _error;
   String _status = 'all';
   List<Map<String, dynamic>> _subs = <Map<String, dynamic>>[];
 
@@ -741,23 +800,32 @@ class _AdminSubscriptionsTabState extends State<_AdminSubscriptionsTab> {
   }
 
   Future<void> _load() async {
-    SafeSetState.call(this, () => _loading = true);
+    final seq = ++_requestSeq;
+    SafeSetState.call(this, () {
+      _loading = true;
+      _error = null;
+    });
     try {
       final list = await _adminService.getAllSubscriptions(
         statusFilter: _status == 'all' ? null : _status,
       );
+      if (seq != _requestSeq) return;
       SafeSetState.call(this, () {
         _subs = list;
         _loading = false;
       });
-    } catch (_) {
-      SafeSetState.call(this, () => _loading = false);
+    } catch (e) {
+      if (seq != _requestSeq) return;
+      SafeSetState.call(this, () {
+        _loading = false;
+        _error = GymErrorCopy.from(e);
+      });
     }
   }
 
   Future<void> _extend(Map<String, dynamic> sub) async {
     final id = (sub['id'] as String?) ?? '';
-    if (id.isEmpty) return;
+    if (id.isEmpty || _busyIds.contains(id)) return;
     final reason = await showAdminReasonDialog(
       context,
       title: 'تمدید ۳۰ روزه اشتراک',
@@ -765,24 +833,45 @@ class _AdminSubscriptionsTabState extends State<_AdminSubscriptionsTab> {
       confirmLabel: 'تمدید ۳۰ روز',
     );
     if (reason == null || !mounted) return;
-    final ok = await _adminService.extendSubscription(id, 30);
-    if (ok) {
-      await AdminConsoleService.instance.recordAudit(
-        module: 'users',
-        action: 'SUBSCRIPTION_EXTENDED',
-        targetType: 'subscription',
-        targetId: id,
-        summary: 'تمدید ۳۰ روزه اشتراک کاربر',
-        reason: reason,
-      );
-      await _load();
-      widget.onChanged?.call();
+    SafeSetState.call(this, () => _busyIds.add(id));
+    try {
+      final ok = await _adminService.extendSubscription(id, 30);
+      if (!mounted) return;
+      if (ok) {
+        await AdminConsoleService.instance.recordAudit(
+          module: 'users',
+          action: 'SUBSCRIPTION_EXTENDED',
+          targetType: 'subscription',
+          targetId: id,
+          summary: 'تمدید ۳۰ روزه اشتراک کاربر',
+          reason: reason,
+        );
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('اشتراک به مدت ۳۰ روز تمدید شد')),
+          );
+        }
+        await _load();
+        widget.onChanged?.call();
+      } else {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('تمدید اشتراک انجام نشد')),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(GymErrorCopy.from(e))),
+        );
+      }
+    } finally {
+      SafeSetState.call(this, () => _busyIds.remove(id));
     }
   }
 
   Future<void> _cancel(Map<String, dynamic> sub) async {
     final id = (sub['id'] as String?) ?? '';
-    if (id.isEmpty) return;
+    if (id.isEmpty || _busyIds.contains(id)) return;
     final reason = await showAdminReasonDialog(
       context,
       title: 'لغو اشتراک کاربر',
@@ -791,20 +880,50 @@ class _AdminSubscriptionsTabState extends State<_AdminSubscriptionsTab> {
       destructive: true,
     );
     if (reason == null || !mounted) return;
-    final ok = await _adminService.cancelSubscription(id);
-    if (ok) {
-      await AdminConsoleService.instance.recordAudit(
-        module: 'users',
-        action: 'SUBSCRIPTION_CANCELLED',
-        severity: 'warning',
-        targetType: 'subscription',
-        targetId: id,
-        summary: 'لغو اشتراک کاربر',
-        reason: reason,
-      );
-      await _load();
-      widget.onChanged?.call();
+    SafeSetState.call(this, () => _busyIds.add(id));
+    try {
+      final ok = await _adminService.cancelSubscription(id);
+      if (!mounted) return;
+      if (ok) {
+        await AdminConsoleService.instance.recordAudit(
+          module: 'users',
+          action: 'SUBSCRIPTION_CANCELLED',
+          severity: 'warning',
+          targetType: 'subscription',
+          targetId: id,
+          summary: 'لغو اشتراک کاربر',
+          reason: reason,
+        );
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('اشتراک لغو شد')),
+          );
+        }
+        await _load();
+        widget.onChanged?.call();
+      } else {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('لغو اشتراک انجام نشد')),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(GymErrorCopy.from(e))),
+        );
+      }
+    } finally {
+      SafeSetState.call(this, () => _busyIds.remove(id));
     }
+  }
+
+  String _subStatusFa(String? s) {
+    return switch (s) {
+      'active' => 'فعال',
+      'expired' => 'منقضی',
+      'cancelled' => 'لغوشده',
+      _ => s ?? '',
+    };
   }
 
   @override
@@ -832,6 +951,14 @@ class _AdminSubscriptionsTabState extends State<_AdminSubscriptionsTab> {
           const SizedBox(height: 14),
           if (_loading)
             const TrainerSkeletonBox(height: 120, radius: 14)
+          else if (_error != null && _subs.isEmpty)
+            TrainerEmptyPanel(
+              icon: LucideIcons.wifiOff,
+              title: 'خطا در بارگذاری اشتراک‌ها',
+              subtitle: _error!,
+              actionLabel: 'تلاش مجدد',
+              onAction: _load,
+            )
           else if (_subs.isEmpty)
             const TrainerEmptyPanel(
               icon: LucideIcons.sparkles,
@@ -840,80 +967,86 @@ class _AdminSubscriptionsTabState extends State<_AdminSubscriptionsTab> {
             )
           else
             for (final sub in _subs) ...[
-              TrainerPanel(
-                padding: const EdgeInsets.all(13),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Row(
+              Builder(
+                builder: (context) {
+                  final subId = (sub['id'] as String?) ?? '';
+                  final busy = _busyIds.contains(subId);
+                  return TrainerPanel(
+                    padding: const EdgeInsets.all(13),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        Expanded(
-                          child: Text(
-                            ((sub['user'] as Map?)?['username'] as String?) ??
-                                (sub['user_id'] as String? ?? 'کاربر'),
-                            style: TextStyle(
-                              fontFamily: AppTheme.fontFamily,
-                              fontSize: 13.5,
-                              fontWeight: FontWeight.w800,
-                              color: p.textPrimary,
+                        Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                ((sub['user'] as Map?)?['username'] as String?) ??
+                                    (sub['user_id'] as String? ?? 'کاربر'),
+                                style: TextStyle(
+                                  fontFamily: AppTheme.fontFamily,
+                                  fontSize: 13.5,
+                                  fontWeight: FontWeight.w800,
+                                  color: p.textPrimary,
+                                ),
+                              ),
                             ),
+                            TrainerStatusPill(
+                              label: _subStatusFa(sub['status'] as String?),
+                              tone: sub['status'] == 'active'
+                                  ? TrainerTone.success
+                                  : TrainerTone.neutral,
+                              compact: true,
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 6),
+                        Text(
+                          'پلن: ${sub['plan_id'] ?? sub['type'] ?? '—'} · انقضا: ${TrainerConsoleFormat.jalaliDate(DateTime.tryParse('${sub['expiry_date'] ?? ''}'))}',
+                          style: TextStyle(
+                            fontFamily: AppTheme.fontFamily,
+                            fontSize: 11.5,
+                            color: p.textSecondary,
                           ),
                         ),
-                        TrainerStatusPill(
-                          label: (sub['status'] as String?) ?? '',
-                          tone: sub['status'] == 'active'
-                              ? TrainerTone.success
-                              : TrainerTone.neutral,
-                          compact: true,
+                        const SizedBox(height: 10),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: OutlinedButton(
+                                onPressed: busy ? null : () => _extend(sub),
+                                child: const Text(
+                                  'تمدید ۳۰ روز',
+                                  style: TextStyle(
+                                    fontFamily: AppTheme.fontFamily,
+                                    fontSize: 12,
+                                  ),
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: OutlinedButton(
+                                onPressed: busy || sub['status'] == 'cancelled'
+                                    ? null
+                                    : () => _cancel(sub),
+                                style: OutlinedButton.styleFrom(
+                                  foregroundColor: p.tone(TrainerTone.danger).fg,
+                                ),
+                                child: const Text(
+                                  'لغو اشتراک',
+                                  style: TextStyle(
+                                    fontFamily: AppTheme.fontFamily,
+                                    fontSize: 12,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ],
                         ),
                       ],
                     ),
-                    const SizedBox(height: 6),
-                    Text(
-                      'پلن: ${sub['plan_id'] ?? sub['type'] ?? '—'} · انقضا: ${TrainerConsoleFormat.jalaliDate(DateTime.tryParse('${sub['expiry_date'] ?? ''}'))}',
-                      style: TextStyle(
-                        fontFamily: AppTheme.fontFamily,
-                        fontSize: 11.5,
-                        color: p.textSecondary,
-                      ),
-                    ),
-                    const SizedBox(height: 10),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: OutlinedButton(
-                            onPressed: () => _extend(sub),
-                            child: const Text(
-                              'تمدید ۳۰ روز',
-                              style: TextStyle(
-                                fontFamily: AppTheme.fontFamily,
-                                fontSize: 12,
-                              ),
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: OutlinedButton(
-                            onPressed: sub['status'] == 'cancelled'
-                                ? null
-                                : () => _cancel(sub),
-                            style: OutlinedButton.styleFrom(
-                              foregroundColor: p.tone(TrainerTone.danger).fg,
-                            ),
-                            child: const Text(
-                              'لغو اشتراک',
-                              style: TextStyle(
-                                fontFamily: AppTheme.fontFamily,
-                                fontSize: 12,
-                              ),
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
+                  );
+                },
               ),
               const SizedBox(height: 8),
             ],

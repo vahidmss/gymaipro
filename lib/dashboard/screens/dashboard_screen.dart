@@ -21,6 +21,9 @@ import 'package:gymaipro/dashboard/widgets/dashboard_feature_banners.dart';
 import 'package:gymaipro/dashboard/widgets/dashboard_quick_access.dart';
 import 'package:gymaipro/dashboard/widgets/todays_program_section.dart';
 import 'package:gymaipro/dashboard/widgets/weekly_muscle_heatmap_section.dart';
+import 'package:gymaipro/admin/screens/admin_dashboard_screen.dart';
+import 'package:gymaipro/navigation/screens/main_navigation_screen.dart';
+import 'package:gymaipro/navigation/utils/app_role.dart';
 import 'package:gymaipro/notification/providers/notification_provider.dart';
 import 'package:gymaipro/services/avatar_refresh_notifier.dart';
 import 'package:gymaipro/services/connectivity_service.dart';
@@ -46,6 +49,7 @@ class DashboardScreen extends StatefulWidget {
 class _DashboardScreenState extends State<DashboardScreen> {
   DashboardSnapshot? _snapshot;
   bool _isLoading = true;
+  bool _hasLoadError = false;
 
   String? get _username => _snapshot?.username;
   Map<String, dynamic> get _profileData =>
@@ -72,6 +76,12 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
     _loadUserData();
     AvatarRefreshNotifier.instance.addListener(_onAvatarUpdated);
+    MainNavigationScreen.addDashboardForegroundListener(_onDashboardForeground);
+  }
+
+  void _onDashboardForeground() {
+    if (!mounted) return;
+    unawaited(_onAvatarUpdated());
   }
 
   void _onDeferredRevealChanged() {
@@ -85,6 +95,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
     _deferredReveal.dispose();
     _scrollController.dispose();
     AvatarRefreshNotifier.instance.removeListener(_onAvatarUpdated);
+    MainNavigationScreen.removeDashboardForegroundListener(
+      _onDashboardForeground,
+    );
     super.dispose();
   }
 
@@ -162,6 +175,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
         WidgetSafetyUtils.safeSetState(this, () {
           _snapshot = snapshot;
           _isLoading = false;
+          _hasLoadError = false;
         });
 
         _scheduleGamificationBootstrap();
@@ -170,6 +184,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
         if (mounted) {
           SafeSetState.call(this, () {
             _isLoading = false;
+            _hasLoadError = _snapshot == null;
             _snapshot = DashboardSnapshot.empty();
           });
         }
@@ -177,6 +192,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
     } catch (e) {
       SafeSetState.call(this, () {
         _isLoading = false;
+        _hasLoadError = _snapshot == null;
         _snapshot = DashboardSnapshot.empty();
       });
     }
@@ -222,15 +238,13 @@ class _DashboardScreenState extends State<DashboardScreen> {
     try {
       final streakService = StreakService();
 
-      // به‌روزرسانی streak
-      await streakService.updateLoginStreak();
-
-      // به‌روزرسانی دستاوردهای membership
-      await streakService.updateMembershipAchievements();
-
-      // دستاورد اولین ورود
-      await AchievementHooks.unlockOnce('first_login');
-      await AchievementHooks.syncOwnedPrograms();
+      // Parallelize independent gamification & streak calls
+      await Future.wait<void>([
+        streakService.updateLoginStreak(),
+        streakService.updateMembershipAchievements(),
+        AchievementHooks.unlockOnce('first_login'),
+        AchievementHooks.syncOwnedPrograms(),
+      ]);
 
       await _refreshGamificationScores(force: true);
     } catch (e) {
@@ -393,6 +407,50 @@ class _DashboardScreenState extends State<DashboardScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
+              if (_hasLoadError)
+                Padding(
+                  padding: EdgeInsets.only(bottom: 12.h),
+                  child: Material(
+                    color: AppTheme.errorColor.withValues(alpha: 0.12),
+                    borderRadius: BorderRadius.circular(12.r),
+                    child: Padding(
+                      padding: EdgeInsets.symmetric(
+                        horizontal: 12.w,
+                        vertical: 10.h,
+                      ),
+                      child: Row(
+                        children: [
+                          const Icon(
+                            Icons.wifi_off_rounded,
+                            color: AppTheme.errorColor,
+                            size: 18,
+                          ),
+                          SizedBox(width: 8.w),
+                          Expanded(
+                            child: Text(
+                              'بارگذاری اطلاعات پروفایل ناموفق بود',
+                              style: TextStyle(
+                                fontFamily: AppTheme.fontFamily,
+                                fontSize: 12.sp,
+                                color: context.textColor,
+                              ),
+                            ),
+                          ),
+                          TextButton(
+                            onPressed: () {
+                              setState(() {
+                                _isLoading = true;
+                                _hasLoadError = false;
+                              });
+                              unawaited(_loadUserData());
+                            },
+                            child: const Text('تلاش مجدد'),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
               // هویت
               WelcomeCard(
                 username: _username ?? 'کاربر عزیز',
@@ -401,39 +459,166 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 streak: _snapshot?.loginStreak ?? 0,
               ),
               SizedBox(height: 14.h),
+              if (AppRole.isAdmin(
+                (_profileData['role'] as String?) ??
+                    SimpleProfileService.cachedRole,
+              )) ...[
+                _AdminHomeCommandCard(),
+                SizedBox(height: 24.h),
+              ] else ...[
+                // استیج کانونی ورزشی: تصویر تمام‌کادر + تله‌متری زنده تمرین + CTA طلای قهرمانی
+                TodaysProgramSection(refreshToken: _refreshKey),
+                SizedBox(height: 16.h),
 
-              // استیج کانونی ورزشی: تصویر تمام‌کادر + تله‌متری زنده تمرین + CTA طلای قهرمانی
-              TodaysProgramSection(refreshToken: _refreshKey),
-              SizedBox(height: 16.h),
+                // تله‌متری تغذیه امروز: حلقه طلایی کالری + ۳ ماکرو واقعی
+                const DashboardCalorieHero(),
+                SizedBox(height: 16.h),
 
-              // تله‌متری تغذیه امروز: حلقه طلایی کالری + ۳ ماکرو واقعی
-              const DashboardCalorieHero(),
-              SizedBox(height: 16.h),
+                // کارت تحریریه تمام‌کادر مربی هوشمند
+                const DashboardAiBanner(),
+                SizedBox(height: 18.h),
 
-              // کارت تحریریه تمام‌کادر مربی هوشمند
-              const DashboardAiBanner(),
-              SizedBox(height: 18.h),
+                // میانبرهای لمسی باز
+                const DashboardQuickAccess(),
+                SizedBox(height: 18.h),
 
-              // میانبرهای لمسی باز
-              const DashboardQuickAccess(),
-              SizedBox(height: 18.h),
-
-              // نقشه آناتومی تمرین هفته روی استیج کربن آهنی
-              DashboardDeferredGate(
-                ready: _deferredReveal.isSectionReady(
-                  DashboardDeferredSection.heatmap,
+                // نقشه آناتومی تمرین هفته روی استیج کربن آهنی
+                DashboardDeferredGate(
+                  ready: _deferredReveal.isSectionReady(
+                    DashboardDeferredSection.heatmap,
+                  ),
+                  placeholderHeight: 220.h,
+                  child: WeeklyMuscleHeatmapSection(refreshToken: _refreshKey),
                 ),
-                placeholderHeight: 220.h,
-                child: WeeklyMuscleHeatmapSection(refreshToken: _refreshKey),
-              ),
-              SizedBox(height: 18.h),
+                SizedBox(height: 18.h),
 
-              // آمار باز وضعیت بدن
-              DashboardStatsStrip(profileData: _profileData),
-              SizedBox(height: 24.h),
+                // آمار باز وضعیت بدن
+                DashboardStatsStrip(profileData: _profileData),
+                SizedBox(height: 24.h),
+              ],
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+class _AdminHomeCommandCard extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    return Container(
+      padding: EdgeInsets.all(16.w),
+      decoration: BoxDecoration(
+        color: isDark ? AppTheme.darkCardColor : Colors.white,
+        borderRadius: BorderRadius.circular(18.r),
+        border: Border.all(
+          color: AppTheme.goldColor.withValues(alpha: isDark ? 0.35 : 0.45),
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Container(
+                padding: EdgeInsets.all(10.w),
+                decoration: BoxDecoration(
+                  color: AppTheme.goldColor.withValues(alpha: 0.14),
+                  borderRadius: BorderRadius.circular(12.r),
+                ),
+                child: const Icon(
+                  Icons.admin_panel_settings_rounded,
+                  color: AppTheme.goldColor,
+                ),
+              ),
+              SizedBox(width: 12.w),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'کنسول فرماندهی مدیر',
+                      style: TextStyle(
+                        fontFamily: AppTheme.fontFamily,
+                        fontSize: 15.sp,
+                        fontWeight: FontWeight.w800,
+                        color: context.textColor,
+                      ),
+                    ),
+                    SizedBox(height: 2.h),
+                    Text(
+                      'دسترسی سریع به کاربران، تسویه‌ها، تاییدها و کنترل سیستم',
+                      style: TextStyle(
+                        fontFamily: AppTheme.fontFamily,
+                        fontSize: 12.sp,
+                        color: context.textSecondary,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          SizedBox(height: 14.h),
+          FilledButton.icon(
+            onPressed: () {
+              if (!MainNavigationScreen.navigateToAdminDashboard()) {
+                Navigator.pushNamed(context, '/admin-dashboard');
+              }
+            },
+            style: FilledButton.styleFrom(
+              backgroundColor: AppTheme.goldColor,
+              foregroundColor: Colors.black,
+              padding: EdgeInsets.symmetric(vertical: 12.h),
+            ),
+            icon: const Icon(Icons.dashboard_rounded, size: 18),
+            label: const Text(
+              'ورود به کنسول فرماندهی',
+              style: TextStyle(
+                fontFamily: AppTheme.fontFamily,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+          ),
+          SizedBox(height: 10.h),
+          Row(
+            children: [
+              Expanded(
+                child: OutlinedButton(
+                  onPressed: () {
+                    if (!MainNavigationScreen.navigateToAdminDashboard(
+                      initialIndex: AdminDashboardScreen.payoutRequestsIndex,
+                    )) {
+                      Navigator.pushNamed(context, '/admin-payout-requests');
+                    }
+                  },
+                  child: const Text(
+                    'درخواست‌های برداشت',
+                    style: TextStyle(fontFamily: AppTheme.fontFamily),
+                  ),
+                ),
+              ),
+              SizedBox(width: 8.w),
+              Expanded(
+                child: OutlinedButton(
+                  onPressed: () {
+                    if (!MainNavigationScreen.navigateToAdminDashboard(
+                      initialIndex: AdminDashboardScreen.accessControlIndex,
+                    )) {
+                      Navigator.pushNamed(context, '/admin-dashboard');
+                    }
+                  },
+                  child: const Text(
+                    'کنترل دسترسی',
+                    style: TextStyle(fontFamily: AppTheme.fontFamily),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ],
       ),
     );
   }

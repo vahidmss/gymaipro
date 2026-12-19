@@ -92,9 +92,13 @@ class PublicChatWidgetState extends State<PublicChatWidget>
     if (mounted) SafeSetState.call(this, () {});
   }
 
+  bool _didInitialLoad = false;
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    if (_didInitialLoad) return;
+    _didInitialLoad = true;
     unawaited(_loadMessages());
     unawaited(_checkAdminStatus());
   }

@@ -13,9 +13,16 @@ import 'package:gymaipro/utils/safe_set_state.dart';
 /// Unified FinOps Console consolidating 6 fragmented money screens into 4 crisp tabs:
 /// 0 = Overview & Payments, 1 = Payout Requests, 2 = Trainer Escrow, 3 = Wallets & Ledger.
 class AdminFinOpsHub extends StatefulWidget {
-  const AdminFinOpsHub({super.key, this.initialSubTab = 0});
+  const AdminFinOpsHub({
+    super.key,
+    this.initialSubTab = 0,
+    this.tabRequestSeq = 0,
+    this.onDataChanged,
+  });
 
   final int initialSubTab;
+  final int tabRequestSeq;
+  final VoidCallback? onDataChanged;
 
   @override
   State<AdminFinOpsHub> createState() => _AdminFinOpsHubState();
@@ -38,7 +45,8 @@ class _AdminFinOpsHubState extends State<AdminFinOpsHub>
   @override
   void didUpdateWidget(covariant AdminFinOpsHub oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (widget.initialSubTab != oldWidget.initialSubTab) {
+    if (widget.initialSubTab != oldWidget.initialSubTab ||
+        widget.tabRequestSeq != oldWidget.tabRequestSeq) {
       _tabController.animateTo(widget.initialSubTab.clamp(0, 3));
     }
   }
@@ -87,11 +95,11 @@ class _AdminFinOpsHubState extends State<AdminFinOpsHub>
         Expanded(
           child: TabBarView(
             controller: _tabController,
-            children: const [
-              _FinanceAndPaymentsTab(),
-              AdminPayoutRequestsScreen(),
-              AdminTrainerEscrowScreen(),
-              _WalletsAndActionsTab(),
+            children: [
+              const _FinanceAndPaymentsTab(),
+              AdminPayoutRequestsScreen(onDataChanged: widget.onDataChanged),
+              AdminTrainerEscrowScreen(onDataChanged: widget.onDataChanged),
+              const _WalletsAndActionsTab(),
             ],
           ),
         ),

@@ -67,15 +67,18 @@ class _ExerciseTrainerPaneState extends State<ExerciseTrainerPane> {
       );
     }
 
+    final profile = await SimpleProfileService.getCurrentProfile();
+    final clientProfileId = (profile?['id']?.toString()) ?? user.id;
+
     final trainers =
-        await _trainerService.getClientTrainersWithProfiles(user.id);
+        await _trainerService.getClientTrainersWithProfiles(clientProfileId);
     final active =
         trainers.where((t) => t['status'] == 'active').toList();
     if (active.isEmpty) {
       return const _TrainerPaneData(kind: _TrainerKind.noTrainer);
     }
 
-    final exercises = await _loadClientExercises(user.id);
+    final exercises = await _loadClientExercises(clientProfileId);
     return _TrainerPaneData(
       kind: _TrainerKind.client,
       exercises: exercises,

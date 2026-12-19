@@ -5,11 +5,12 @@ import { Role } from '@prisma/client';
 import { Roles } from '../../common/decorators/roles.decorator';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { RolesGuard } from '../../common/guards/roles.guard';
+import { FinanceSessionGuard } from '../finance/finance-session.guard';
 import { AdminService } from './admin.service';
 
 @ApiTags('Admin Panel')
 @ApiBearerAuth()
-@UseGuards(JwtAuthGuard, RolesGuard)
+@UseGuards(JwtAuthGuard, RolesGuard, FinanceSessionGuard)
 @Roles(Role.ADMIN)
 @Controller('admin')
 export class AdminController {

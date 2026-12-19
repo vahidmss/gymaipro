@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:gymaipro/admin/models/admin_console_models.dart';
 import 'package:gymaipro/admin/services/admin_console_service.dart';
+import 'package:gymaipro/core/errors/gym_error_copy.dart';
 import 'package:gymaipro/theme/app_theme.dart';
 import 'package:gymaipro/trainer_dashboard/console/trainer_console_components.dart';
 import 'package:gymaipro/trainer_dashboard/console/trainer_console_tokens.dart';
@@ -21,7 +22,9 @@ class AdminCrashReportsScreen extends StatefulWidget {
 
 class _AdminCrashReportsScreenState extends State<AdminCrashReportsScreen> {
   final TextEditingController _searchCtrl = TextEditingController();
+  final Set<String> _triagingIds = <String>{};
   Timer? _debounce;
+  int _requestSeq = 0;
   bool _loading = true;
   String? _error;
   String _status = 'open';
@@ -42,6 +45,7 @@ class _AdminCrashReportsScreenState extends State<AdminCrashReportsScreen> {
   }
 
   Future<void> _load() async {
+    final seq = ++_requestSeq;
     SafeSetState.call(this, () {
       _loading = true;
       _error = null;
@@ -52,19 +56,23 @@ class _AdminCrashReportsScreenState extends State<AdminCrashReportsScreen> {
         fatalOnly: _fatalOnly,
         search: _searchCtrl.text.trim(),
       );
+      if (seq != _requestSeq) return;
       SafeSetState.call(this, () {
         _data = res;
         _loading = false;
       });
     } catch (e) {
+      if (seq != _requestSeq) return;
       SafeSetState.call(this, () {
-        _error = 'خطا در بارگذاری گزارش‌های کرش کل پلتفرم';
+        _error = GymErrorCopy.from(e);
         _loading = false;
       });
     }
   }
 
   Future<void> _triage(AdminCrashReportItem item, String nextStatus) async {
+    if (_triagingIds.contains(item.id)) return;
+    SafeSetState.call(this, () => _triagingIds.add(item.id));
     try {
       await AdminConsoleService.instance.triageCrash(
         crashId: item.id,
@@ -74,8 +82,10 @@ class _AdminCrashReportsScreenState extends State<AdminCrashReportsScreen> {
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('خطا در تغییر وضعیت کرش: $e')),
+        SnackBar(content: Text(GymErrorCopy.from(e))),
       );
+    } finally {
+      SafeSetState.call(this, () => _triagingIds.remove(item.id));
     }
   }
 
@@ -244,6 +254,10 @@ class _AdminCrashReportsScreenState extends State<AdminCrashReportsScreen> {
             ],
           ),
           const SizedBox(height: 14),
+          if (_error != null && _data != null) ...[
+            TrainerErrorPanel(message: _error!, onRetry: _load),
+            const SizedBox(height: 10),
+          ],
           if (_loading && _data == null)
             const TrainerSkeletonBox(height: 130, radius: 14)
           else if (_error != null && _data == null)
@@ -335,7 +349,9 @@ class _AdminCrashReportsScreenState extends State<AdminCrashReportsScreen> {
                         children: [
                           Expanded(
                             child: OutlinedButton.icon(
-                              onPressed: () => _triage(item, 'resolved'),
+                              onPressed: _triagingIds.contains(item.id)
+                                  ? null
+                                  : () => _triage(item, 'resolved'),
                               icon: const Icon(LucideIcons.check, size: 14),
                               label: const Text(
                                 'برطرف شد',
@@ -348,7 +364,9 @@ class _AdminCrashReportsScreenState extends State<AdminCrashReportsScreen> {
                           ),
                           const SizedBox(width: 8),
                           OutlinedButton(
-                            onPressed: () => _triage(item, 'ignored'),
+                            onPressed: _triagingIds.contains(item.id)
+                                ? null
+                                : () => _triage(item, 'ignored'),
                             child: const Text(
                               'نادیده بگیر',
                               style: TextStyle(

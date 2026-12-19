@@ -8,10 +8,13 @@ import 'package:gymaipro/academy/models/custom_music.dart';
 import 'package:gymaipro/academy/services/custom_music_service.dart';
 import 'package:gymaipro/academy/services/music_upload_service.dart';
 import 'package:gymaipro/academy/services/cover_upload_service.dart';
+import 'package:gymaipro/academy/services/workout_music_service.dart';
+import 'package:gymaipro/core/errors/gym_error_copy.dart';
 import 'package:gymaipro/theme/app_theme.dart';
 import 'package:gymaipro/trainer_dashboard/widgets/upload_progress_dialog.dart';
 import 'package:gymaipro/utils/web_safe_xfile_image.dart';
 import 'package:gymaipro/utils/widget_safety_utils.dart';
+import 'package:gymaipro/widgets/gymai_network_image.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
@@ -82,6 +85,7 @@ class _CustomMusicEditorScreenState extends State<CustomMusicEditorScreen> {
 
   @override
   void dispose() {
+    UploadProgressHelper.hide();
     _titleController.dispose();
     _artistController.dispose();
     _singerController.dispose();
@@ -144,6 +148,7 @@ class _CustomMusicEditorScreenState extends State<CustomMusicEditorScreen> {
       if (image != null && mounted) {
         setState(() {
           _selectedImage = image;
+          _uploadedImageUrl = null;
         });
       }
     } catch (e) {
@@ -306,6 +311,8 @@ class _CustomMusicEditorScreenState extends State<CustomMusicEditorScreen> {
         );
 
         if (mounted) {
+          await WorkoutMusicService.clearCache();
+          if (!mounted) return;
           WidgetSafetyUtils.safeShowSnackBar(
             context,
             'موزیک با موفقیت اضافه شد',
@@ -339,6 +346,8 @@ class _CustomMusicEditorScreenState extends State<CustomMusicEditorScreen> {
         );
 
         if (mounted) {
+          await WorkoutMusicService.clearCache();
+          if (!mounted) return;
           WidgetSafetyUtils.safeShowSnackBar(
             context,
             'موزیک با موفقیت به‌روزرسانی شد',
@@ -351,7 +360,7 @@ class _CustomMusicEditorScreenState extends State<CustomMusicEditorScreen> {
       if (mounted) {
         WidgetSafetyUtils.safeShowSnackBar(
           context,
-          'خطا در ذخیره موزیک: $e',
+          GymErrorCopy.from(e),
           backgroundColor: AppTheme.errorColor,
         );
       }
@@ -512,10 +521,10 @@ class _CustomMusicEditorScreenState extends State<CustomMusicEditorScreen> {
                                       file: _selectedImage!,
                                       fit: BoxFit.cover,
                                     )
-                                  : Image.network(
-                                      _uploadedImageUrl!,
+                                  : GymaiNetworkImage(
+                                      imageUrl: _uploadedImageUrl!,
                                       fit: BoxFit.cover,
-                                      errorBuilder: (_, __, ___) => Container(
+                                      errorWidget: Container(
                                         color: AppTheme.goldColor.withValues(
                                           alpha: 0.1,
                                         ),
@@ -625,9 +634,10 @@ class _CustomMusicEditorScreenState extends State<CustomMusicEditorScreen> {
                         ),
                         SizedBox(height: 12.h),
                         DropdownButtonFormField<String>(
-                          initialValue: _categoryController.text.isEmpty
-                              ? null
-                              : _categoryController.text,
+                          initialValue:
+                              _categories.contains(_categoryController.text)
+                              ? _categoryController.text
+                              : null,
                           decoration: InputDecoration(
                             labelText: 'دسته‌بندی',
                             isDense: true,

@@ -461,7 +461,8 @@ class _CustomExerciseEditorScreenState extends State<CustomExerciseEditorScreen>
             hint: 'مثال: پرس سینه با هالتر',
             icon: LucideIcons.type,
             isDark: isDark,
-            validator: (v) => v?.isEmpty ?? true ? 'عنوان الزامی است' : null,
+            validator: (v) =>
+                (v?.trim().isEmpty ?? true) ? 'عنوان الزامی است' : null,
           ),
         ],
       ),

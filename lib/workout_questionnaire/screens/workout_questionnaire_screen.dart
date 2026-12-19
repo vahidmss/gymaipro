@@ -47,16 +47,9 @@ class _WorkoutQuestionnaireScreenState
     debugPrint('=== WorkoutQuestionnaireScreen initState ===');
     // بارگذاری پرسشنامه با تاخیر
     WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
       debugPrint('=== شروع بارگذاری پرسشنامه ===');
       _loadQuestionnaire();
-    });
-  }
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    // بارگذاری مجدد پاسخ‌ها از SharedPreferences وقتی صفحه دوباره نمایش داده می‌شود
-    WidgetsBinding.instance.addPostFrameCallback((_) {
       _refreshResponses();
     });
   }
@@ -124,9 +117,13 @@ class _WorkoutQuestionnaireScreenState
   }
 
   void _showError(String message) {
-    // فقط در build method استفاده شود
     debugPrint('Error: $message');
-    // حذف ScaffoldMessenger برای جلوگیری از ارور
+    if (!mounted) return;
+    WidgetSafetyUtils.safeShowSnackBar(
+      context,
+      message,
+      backgroundColor: Colors.redAccent,
+    );
   }
 
   /// به‌روزرسانی پاسخ در حافظه محلی و ذخیره در SharedPreferences

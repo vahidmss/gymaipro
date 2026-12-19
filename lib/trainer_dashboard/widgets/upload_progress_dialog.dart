@@ -176,7 +176,8 @@ class UploadProgressHelper {
     bool? isIndeterminate,
   }) {
     final entry = _overlayEntry;
-    if (entry == null || !entry.mounted || _context == null) return;
+    final ctx = _context;
+    if (entry == null || !entry.mounted || ctx == null || !ctx.mounted) return;
 
     if (progress != null) _progress = progress;
     if (statusText != null) _statusText = statusText;

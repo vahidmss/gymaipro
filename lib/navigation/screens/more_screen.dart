@@ -3,8 +3,8 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:gymaipro/achievements/screens/achievements_screen.dart';
+import 'package:gymaipro/admin/screens/admin_dashboard_screen.dart';
 import 'package:gymaipro/ai/entitlement/coach_subscription_plan.dart';
-import 'package:gymaipro/auth/services/auth_state_service.dart';
 import 'package:gymaipro/core/app_navigator.dart';
 import 'package:gymaipro/core/backend_client.dart';
 import 'package:gymaipro/core/gamification_labels.dart';
@@ -24,14 +24,16 @@ import 'package:gymaipro/navigation/utils/app_role.dart';
 import 'package:gymaipro/payment/models/coach_plan_catalog.dart';
 import 'package:gymaipro/payment/services/ai_program_access.dart';
 import 'package:gymaipro/payment/services/wallet_service.dart';
+import 'package:gymaipro/payment/utils/wallet_refresh_notifier.dart';
 import 'package:gymaipro/ranking/screens/leaderboard_screen.dart';
 import 'package:gymaipro/referral/screens/referral_guide_screen.dart';
 import 'package:gymaipro/screens/settings_screen.dart';
 import 'package:gymaipro/services/app_state.dart';
+import 'package:gymaipro/services/avatar_refresh_notifier.dart';
 import 'package:gymaipro/services/logout_cache_clear_service.dart';
 import 'package:gymaipro/services/simple_profile_service.dart';
 import 'package:gymaipro/theme/app_theme.dart';
-import 'package:gymaipro/trainer_channel/screens/trainer_channel_manage_screen.dart';
+import 'package:gymaipro/trainer_dashboard/trainer_desk_tabs.dart';
 import 'package:gymaipro/trainer_ranking/screens/trainer_ranking_screen.dart';
 import 'package:gymaipro/widgets/gymai_network_image.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -53,21 +55,48 @@ class _MoreScreenState extends State<MoreScreen> {
   void initState() {
     super.initState();
     unawaited(_loadHeader());
+    AvatarRefreshNotifier.instance.addListener(_onHeaderRefresh);
+    WalletRefreshNotifier.listen(_onWalletRefresh);
+  }
+
+  @override
+  void dispose() {
+    AvatarRefreshNotifier.instance.removeListener(_onHeaderRefresh);
+    WalletRefreshNotifier.unlisten(_onWalletRefresh);
+    super.dispose();
+  }
+
+  void _onHeaderRefresh() {
+    if (!mounted) return;
+    unawaited(_loadHeader());
+  }
+
+  void _onWalletRefresh(WalletRefreshSignal _) {
+    if (!mounted) return;
+    unawaited(_loadHeader());
   }
 
   Future<void> _loadHeader() async {
     try {
-      final profile = await SimpleProfileService.getCurrentProfile();
-      final wallet = await WalletService().getUserWallet();
+      final results = await Future.wait<dynamic>([
+        SimpleProfileService.getCurrentProfile(),
+        WalletService().getUserWallet(),
+      ]);
+      final profile = results[0] as Map<String, dynamic>?;
+      final wallet = results[1] as dynamic;
       if (!mounted) return;
       setState(() {
-        _profile = profile;
-        _walletBalance = wallet?.availableBalance ?? wallet?.balance;
+        if (profile != null) _profile = profile;
+        _walletBalance =
+            (wallet?.availableBalance as int?) ?? (wallet?.balance as int?);
       });
     } catch (_) {}
   }
 
-  String get _role => (_profile?['role'] as String?) ?? 'athlete';
+  String get _role =>
+      (_profile?['role'] as String?) ??
+      SimpleProfileService.cachedRole ??
+      'athlete';
   bool get _isAthlete => AppRole.isAthlete(_role);
   bool get _isTrainer => AppRole.isTrainer(_role);
   bool get _isAdmin => AppRole.isAdmin(_role);
@@ -121,9 +150,10 @@ class _MoreScreenState extends State<MoreScreen> {
     try {
       final rootNav = Navigator.of(context, rootNavigator: true);
       final userId = GymBackend.instance.client.auth.currentUser?.id;
-      await LogoutCacheClearService.clearAllUserData(previousUserId: userId);
-      await AppState().logout();
-      await AuthStateService().clearAuthState();
+      await Future.wait<void>([
+        LogoutCacheClearService.clearAllUserData(previousUserId: userId),
+        AppState().logout(),
+      ]);
       unawaited(rootNav.pushNamedAndRemoveUntil('/welcome', (route) => false));
     } catch (_) {
       if (!mounted) return;
@@ -214,28 +244,18 @@ class _MoreScreenState extends State<MoreScreen> {
               title: 'ابزار مربی',
               children: [
                 _MoreTile(
-                  icon: LucideIcons.radio,
-                  title: 'کانال من',
-                  onTap: () {
-                    Navigator.push<void>(
-                      context,
-                      MaterialPageRoute<void>(
-                        builder: (_) => const TrainerChannelManageScreen(),
-                      ),
-                    );
-                  },
+                  icon: LucideIcons.clipboardCheck,
+                  title: 'بررسی چک‌این‌ها',
+                  onTap: () => MainNavigationScreen.navigateToTrainerDashboard(
+                    initialTab: TrainerDeskTabs.checkIns,
+                  ),
                 ),
                 _MoreTile(
-                  icon: LucideIcons.bot,
-                  title: 'مربی AI',
-                  onTap: () {
-                    Navigator.push<void>(
-                      context,
-                      MaterialPageRoute<void>(
-                        builder: (_) => const CoachHomeScreen(),
-                      ),
-                    );
-                  },
+                  icon: LucideIcons.inbox,
+                  title: 'کارتابل درخواست‌ها و سفارش‌ها',
+                  onTap: () => MainNavigationScreen.navigateToTrainerDashboard(
+                    initialTab: TrainerDeskTabs.requests,
+                  ),
                 ),
               ],
             ),
@@ -247,9 +267,37 @@ class _MoreScreenState extends State<MoreScreen> {
               children: [
                 _MoreTile(
                   icon: LucideIcons.shield,
-                  title: 'پنل ادمین',
+                  title: 'داشبورد فرماندهی ادمین',
                   subtitle: 'کاربران، مالی، محتوا و تنظیمات',
-                  onTap: () => Navigator.pushNamed(context, '/admin-dashboard'),
+                  onTap: () {
+                    if (!MainNavigationScreen.navigateToAdminDashboard()) {
+                      Navigator.pushNamed(context, '/admin-dashboard');
+                    }
+                  },
+                ),
+                _MoreTile(
+                  icon: LucideIcons.arrowUpCircle,
+                  title: 'درخواست‌های برداشت مربیان',
+                  subtitle: 'بررسی و تایید تسویه‌ها',
+                  onTap: () {
+                    if (!MainNavigationScreen.navigateToAdminDashboard(
+                      initialIndex: AdminDashboardScreen.payoutRequestsIndex,
+                    )) {
+                      Navigator.pushNamed(context, '/admin-payout-requests');
+                    }
+                  },
+                ),
+                _MoreTile(
+                  icon: LucideIcons.slidersHorizontal,
+                  title: 'کنترل دسترسی و حالت نگهداری',
+                  subtitle: 'بروزرسانی اجباری، فلگ‌ها و محدودیت دسترسی',
+                  onTap: () {
+                    if (!MainNavigationScreen.navigateToAdminDashboard(
+                      initialIndex: AdminDashboardScreen.accessControlIndex,
+                    )) {
+                      Navigator.pushNamed(context, '/admin-dashboard');
+                    }
+                  },
                 ),
               ],
             ),
@@ -262,8 +310,9 @@ class _MoreScreenState extends State<MoreScreen> {
                 _MoreTile(
                   icon: GamificationLabels.pointsIcon,
                   title: GamificationLabels.points,
-                  onTap: () =>
-                      MainNavigationScreen.navigateToMyClub(initialTab: 3),
+                  onTap: () => MainNavigationScreen.navigateToMyClub(
+                    initialTab: MyClubTabs.points,
+                  ),
                 ),
                 _MoreTile(
                   icon: GamificationLabels.achievementsIcon,
@@ -292,108 +341,118 @@ class _MoreScreenState extends State<MoreScreen> {
                 _MoreTile(
                   icon: LucideIcons.shield,
                   title: 'اطلاعات محرمانه',
-                  onTap: () =>
-                      MainNavigationScreen.navigateToMyClub(initialTab: 5),
+                  onTap: () => MainNavigationScreen.navigateToMyClub(
+                    initialTab: MyClubTabs.confidential,
+                  ),
                 ),
               ],
             ),
             const SizedBox(height: GymSpacing.xl),
           ],
-          _MoreSectionGroup(
-            title: 'تمرین و تغذیه',
-            children: [
-              if (_isAthlete)
-                _MoreTile(
-                  icon: LucideIcons.users,
-                  title: 'دوستان',
-                  onTap: () =>
-                      MainNavigationScreen.navigateToMyClub(initialTab: 2),
-                ),
-              _MoreTile(
-                icon: LucideIcons.list,
-                title: 'لیست حرکات',
-                onTap: () => Navigator.pushNamed(
-                  context,
-                  NavigationConstants.exerciseListRoute,
-                ),
-              ),
-              _MoreTile(
-                icon: LucideIcons.utensils,
-                title: 'لیست غذاها',
-                onTap: () => Navigator.pushNamed(
-                  context,
-                  NavigationConstants.foodListRoute,
-                ),
-              ),
-              if (_isAthlete)
-                _MoreTile(
-                  icon: LucideIcons.clipboardList,
-                  title: 'درخواست برنامه',
-                  onTap: () =>
-                      unawaited(WorkoutProgramRequestNavigation.open(context)),
-                ),
-            ],
-          ),
-          const SizedBox(height: GymSpacing.xl),
-          _MoreSectionGroup(
-            title: 'کشف و اجتماع',
-            children: [
-              _MoreTile(
-                icon: LucideIcons.trophy,
-                title: 'لیست مربیان',
-                onTap: () {
-                  Navigator.push<void>(
-                    context,
-                    MaterialPageRoute<void>(
-                      builder: (_) => const TrainerRankingScreen(),
+          if (!_isAdmin) ...[
+            _MoreSectionGroup(
+              title: 'تمرین و تغذیه',
+              children: [
+                if (_isAthlete)
+                  _MoreTile(
+                    icon: LucideIcons.users,
+                    title: 'دوستان',
+                    onTap: () => MainNavigationScreen.navigateToMyClub(
+                      initialTab: MyClubTabs.friends,
                     ),
-                  );
-                },
-              ),
-              _MoreTile(
-                icon: LucideIcons.school,
-                title: 'آکادمی',
-                onTap: () => MainNavigationScreen.openAcademy(),
-              ),
-              _MoreTile(
-                icon: LucideIcons.gift,
-                title: 'دعوت دوستان',
-                onTap: () {
-                  Navigator.push<void>(
+                  ),
+                _MoreTile(
+                  icon: LucideIcons.list,
+                  title: 'لیست حرکات',
+                  onTap: () => Navigator.pushNamed(
                     context,
-                    MaterialPageRoute<void>(
-                      builder: (_) => const ReferralGuideScreen(),
-                    ),
-                  );
-                },
-              ),
-            ],
-          ),
-          const SizedBox(height: GymSpacing.xl),
-          _MoreSectionGroup(
-            title: 'مالی و اشتراک',
-            children: [
-              _MoreTile(
-                icon: LucideIcons.wallet,
-                title: 'کیف پول',
-                subtitle: _walletBalance == null
-                    ? null
-                    : GymNumbers.tomanFromRial(_walletBalance!),
-                tabularSubtitle: true,
-                onTap: () {
-                  if (!_isAthlete) {
-                    Navigator.pushNamed(context, '/wallet');
-                  } else {
-                    openMainMyClub(initialTab: MyClubTabs.wallet);
-                  }
-                },
-              ),
-            ],
-          ),
-          const SizedBox(height: GymSpacing.md),
-          _PremiumPromoCard(
-            onUpgrade: () => unawaited(_openAiProgramPurchase()),
-          ),
+                    NavigationConstants.exerciseListRoute,
+                  ),
+                ),
+                _MoreTile(
+                  icon: LucideIcons.utensils,
+                  title: 'لیست غذاها',
+                  onTap: () => Navigator.pushNamed(
+                    context,
+                    NavigationConstants.foodListRoute,
+                  ),
+                ),
+                if (_isAthlete)
+                  _MoreTile(
+                    icon: LucideIcons.clipboardList,
+                    title: 'درخواست برنامه',
+                    onTap: () =>
+                        unawaited(WorkoutProgramRequestNavigation.open(context)),
+                  ),
+              ],
+            ),
+            const SizedBox(height: GymSpacing.xl),
+            _MoreSectionGroup(
+              title: 'کشف و اجتماع',
+              children: [
+                _MoreTile(
+                  icon: LucideIcons.trophy,
+                  title: 'لیست مربیان',
+                  onTap: () {
+                    Navigator.push<void>(
+                      context,
+                      MaterialPageRoute<void>(
+                        builder: (_) => const TrainerRankingScreen(),
+                      ),
+                    );
+                  },
+                ),
+                _MoreTile(
+                  icon: LucideIcons.school,
+                  title: 'آکادمی',
+                  onTap: () => MainNavigationScreen.openAcademy(),
+                ),
+                _MoreTile(
+                  icon: LucideIcons.gift,
+                  title: 'دعوت دوستان',
+                  onTap: () {
+                    Navigator.push<void>(
+                      context,
+                      MaterialPageRoute<void>(
+                        builder: (_) => const ReferralGuideScreen(),
+                      ),
+                    );
+                  },
+                ),
+              ],
+            ),
+            const SizedBox(height: GymSpacing.xl),
+            _MoreSectionGroup(
+              title: 'مالی و اشتراک',
+              children: [
+                _MoreTile(
+                  icon: LucideIcons.wallet,
+                  title: 'کیف پول',
+                  subtitle: _walletBalance == null
+                      ? null
+                      : GymNumbers.tomanFromRial(_walletBalance!),
+                  tabularSubtitle: true,
+                  onTap: () {
+                    if (_isTrainer) {
+                      MainNavigationScreen.navigateToTrainerDashboard(
+                        initialTab: TrainerDeskTabs.finance,
+                      );
+                    } else if (!_isAthlete) {
+                      Navigator.pushNamed(context, '/wallet');
+                    } else {
+                      openMainMyClub(initialTab: MyClubTabs.wallet);
+                    }
+                  },
+                ),
+              ],
+            ),
+          ],
+          if (_isAthlete) ...[
+            const SizedBox(height: GymSpacing.md),
+            _PremiumPromoCard(
+              onUpgrade: () => unawaited(_openAiProgramPurchase()),
+            ),
+          ],
           const SizedBox(height: GymSpacing.xl),
           _MoreSectionGroup(
             title: 'پشتیبانی',

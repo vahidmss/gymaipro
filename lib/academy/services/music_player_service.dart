@@ -59,6 +59,11 @@ class MusicPlayerService extends ChangeNotifier {
   // Flag to prevent listener from interfering with toggle operations
   bool _isToggling = false;
 
+  StreamSubscription<PlayerState>? _stateSub;
+  StreamSubscription<Duration>? _durationSub;
+  StreamSubscription<Duration>? _positionSub;
+  StreamSubscription<void>? _completeSub;
+
   // Debounce mechanism for play requests (only for streaming, not local files)
   DateTime? _lastPlayRequest;
   String? _lastPlayRequestUrl;
@@ -227,8 +232,9 @@ class MusicPlayerService extends ChangeNotifier {
       await _audioPlayer.setPlayerMode(PlayerMode.mediaPlayer);
       await _audioPlayer.setReleaseMode(ReleaseMode.stop);
 
-      // Setup listeners
-      _audioPlayer.onPlayerStateChanged.listen((state) {
+      // Setup listeners (stored so dispose() cleanly cancels them)
+      _stateSub?.cancel();
+      _stateSub = _audioPlayer.onPlayerStateChanged.listen((state) {
         // Don't update state if we're in the middle of a toggle operation
         if (_isToggling) {
           return;
@@ -244,7 +250,8 @@ class MusicPlayerService extends ChangeNotifier {
         }
       });
 
-      _audioPlayer.onDurationChanged.listen((duration) {
+      _durationSub?.cancel();
+      _durationSub = _audioPlayer.onDurationChanged.listen((duration) {
         if (duration != _duration) {
           _duration = duration;
           _debouncedNotificationUpdate();
@@ -252,7 +259,8 @@ class MusicPlayerService extends ChangeNotifier {
         }
       });
 
-      _audioPlayer.onPositionChanged.listen((position) {
+      _positionSub?.cancel();
+      _positionSub = _audioPlayer.onPositionChanged.listen((position) {
         _position = position;
         notifyListeners();
         if (position.inSeconds % 3 == 0) {
@@ -260,7 +268,8 @@ class MusicPlayerService extends ChangeNotifier {
         }
       });
 
-      _audioPlayer.onPlayerComplete.listen((_) {
+      _completeSub?.cancel();
+      _completeSub = _audioPlayer.onPlayerComplete.listen((_) {
         _onTrackComplete();
       });
 
@@ -1592,6 +1601,10 @@ class MusicPlayerService extends ChangeNotifier {
 
   @override
   void dispose() {
+    _stateSub?.cancel();
+    _durationSub?.cancel();
+    _positionSub?.cancel();
+    _completeSub?.cancel();
     _notificationUpdateTimer?.cancel();
     _notificationService.dispose();
     _audioPlayer.dispose();

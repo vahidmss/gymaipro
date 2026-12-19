@@ -21,12 +21,26 @@ import 'package:gymaipro/utils/safe_set_state.dart';
 /// Main Trainer Management Console powered by the Niventa-inspired
 /// [TrainerManagementShell] and 9 grouped operational modules.
 class TrainerDashboardScreen extends StatefulWidget {
-  const TrainerDashboardScreen({super.key, this.initialTabIndex});
+  const TrainerDashboardScreen({
+    super.key,
+    this.initialTabIndex,
+    this.tabRequestSeq = 0,
+  });
 
   /// Nullable so normal entry lands on [TrainerConsoleSection.overview],
   /// while notification deep-links passing [TrainerDeskTabs.students] (0) or
   /// [TrainerDeskTabs.requests] (1) open their exact section.
   final int? initialTabIndex;
+  final int tabRequestSeq;
+
+  static _TrainerDashboardScreenState? _activeState;
+
+  /// Returns true if a sub-section was active and reset back to overview.
+  static bool tryHandleBackPress() {
+    final s = _activeState;
+    if (s == null || !s.mounted) return false;
+    return s._handleBackToOverview();
+  }
 
   @override
   State<TrainerDashboardScreen> createState() => _TrainerDashboardScreenState();
@@ -37,6 +51,7 @@ class _TrainerDashboardScreenState extends State<TrainerDashboardScreen> {
   late final Set<TrainerConsoleSection> _mountedSections;
   String? _studentsSegment;
   int _studentsSegmentNonce = 0;
+  int _refreshEpoch = 0;
   TrainerDashboardSummary? _summary;
   bool _loadingSummary = true;
   String? _summaryError;
@@ -44,22 +59,47 @@ class _TrainerDashboardScreenState extends State<TrainerDashboardScreen> {
   @override
   void initState() {
     super.initState();
+    TrainerDashboardScreen._activeState = this;
     _section = TrainerDeskTabs.sectionForIndex(widget.initialTabIndex);
     _mountedSections = <TrainerConsoleSection>{_section};
     _loadSummary();
   }
 
   @override
+  void dispose() {
+    if (identical(TrainerDashboardScreen._activeState, this)) {
+      TrainerDashboardScreen._activeState = null;
+    }
+    super.dispose();
+  }
+
+  bool _handleBackToOverview() {
+    if (_section != TrainerConsoleSection.overview) {
+      SafeSetState.call(this, () {
+        _section = TrainerConsoleSection.overview;
+        _mountedSections.add(TrainerConsoleSection.overview);
+      });
+      return true;
+    }
+    return false;
+  }
+
+  @override
   void didUpdateWidget(covariant TrainerDashboardScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (widget.initialTabIndex != oldWidget.initialTabIndex &&
-        widget.initialTabIndex != null) {
+    if (widget.initialTabIndex != oldWidget.initialTabIndex ||
+        widget.tabRequestSeq != oldWidget.tabRequestSeq) {
       final target = TrainerDeskTabs.sectionForIndex(widget.initialTabIndex);
       SafeSetState.call(this, () {
         _section = target;
         _mountedSections.add(target);
       });
     }
+  }
+
+  Future<void> _onTabDataChanged() async {
+    SafeSetState.call(this, () => _refreshEpoch++);
+    await _loadSummary();
   }
 
   Future<void> _loadSummary() async {
@@ -161,16 +201,18 @@ class _TrainerDashboardScreenState extends State<TrainerDashboardScreen> {
         ),
       TrainerConsoleSection.requests => TrainerRequestsTab(
           onOpenClient360: _openClient360,
-          onDataChanged: _loadSummary,
+          onDataChanged: _onTabDataChanged,
+          refreshToken: _refreshEpoch,
         ),
       TrainerConsoleSection.checkIns => TrainerCheckInsPage(
           onOpenClient360: _openClient360,
-          onDataChanged: _loadSummary,
+          onDataChanged: _onTabDataChanged,
+          refreshToken: _refreshEpoch,
         ),
       TrainerConsoleSection.students => ClientManagementScreen(
           initialSegment: _studentsSegment,
-          segmentNonce: _studentsSegmentNonce,
-          onDataChanged: _loadSummary,
+          segmentNonce: _studentsSegmentNonce + _refreshEpoch,
+          onDataChanged: _onTabDataChanged,
         ),
       TrainerConsoleSection.content => const TrainerContentTab(),
       TrainerConsoleSection.services => TrainerServicesTab(

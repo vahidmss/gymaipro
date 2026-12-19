@@ -14,10 +14,10 @@ import 'package:gymaipro/core/app_initializer.dart';
 import 'package:gymaipro/core/app_navigator.dart';
 import 'package:gymaipro/core/lifecycle_observer.dart';
 import 'package:gymaipro/core/performance_monitor.dart';
+import 'package:gymaipro/core/splash/boot_state.dart';
+import 'package:gymaipro/core/splash/gym_splash_screen.dart';
 import 'package:gymaipro/core/web_interaction.dart';
 import 'package:gymaipro/debug/global_key_debugger.dart';
-import 'package:gymaipro/design_system/theme/gym_motion.dart';
-import 'package:gymaipro/design_system/theme/gym_tokens.dart';
 import 'package:gymaipro/payment/services/payment_deeplink_service.dart';
 import 'package:gymaipro/services/connectivity_service.dart';
 import 'package:gymaipro/services/backend_reachability_service.dart';
@@ -61,29 +61,23 @@ class BootstrapApp extends StatefulWidget {
   State<BootstrapApp> createState() => _BootstrapAppState();
 }
 
-enum _BootPhase { loading, done, failed }
-
-enum _BootFailureReason {
-  noNetwork,
-  serverUnreachable,
-  initError,
-  missingConfig,
-}
-
 class _BootstrapAppState extends State<BootstrapApp> {
-  _BootPhase _phase = _BootPhase.loading;
+  BootPhase _phase = BootPhase.loading;
+  BootStage _stage = BootStage.connecting;
   AppInitResult? _result;
 
   bool _isInitializing = false;
+  bool _isRetrying = false;
   bool _showSlowHint = false;
-  _BootFailureReason _failureReason = _BootFailureReason.noNetwork;
+  bool _exitVeilDismissed = false;
+  BootFailureReason _failureReason = BootFailureReason.noNetwork;
   Timer? _slowTimer;
   StreamSubscription<bool>? _connectivitySub;
 
   @override
   void initState() {
     super.initState();
-    _startInit();
+    unawaited(_startInit());
     _listenConnectivity();
   }
 
@@ -94,20 +88,27 @@ class _BootstrapAppState extends State<BootstrapApp> {
     super.dispose();
   }
 
+  void _updateStage(BootStage nextStage) {
+    if (!mounted || _phase != BootPhase.loading || _stage == nextStage) return;
+    setState(() => _stage = nextStage);
+  }
+
   Future<void> _startInit() async {
-    if (_phase == _BootPhase.done) return;
+    if (_phase == BootPhase.done) return;
     if (_isInitializing) return;
 
     _isInitializing = true;
     _slowTimer?.cancel();
     setState(() {
-      _phase = _BootPhase.loading;
+      _phase = BootPhase.loading;
+      _stage = BootStage.connecting;
       _showSlowHint = false;
+      _isRetrying = false;
     });
 
     // After 6s show a subtle hint — user is never left wondering
     _slowTimer = Timer(const Duration(seconds: 6), () {
-      if (mounted && _phase == _BootPhase.loading) {
+      if (mounted && _phase == BootPhase.loading) {
         setState(() => _showSlowHint = true);
       }
     });
@@ -118,13 +119,15 @@ class _BootstrapAppState extends State<BootstrapApp> {
         _slowTimer?.cancel();
         if (!mounted) return;
         setState(() {
-          _phase = _BootPhase.failed;
-          _failureReason = _BootFailureReason.noNetwork;
+          _phase = BootPhase.failed;
+          _failureReason = BootFailureReason.noNetwork;
         });
         return;
       }
 
-      final result = await AppInitializer.initialize();
+      final result = await AppInitializer.initialize(
+        onStageChanged: _updateStage,
+      );
       _slowTimer?.cancel();
       if (!mounted) return;
 
@@ -133,23 +136,24 @@ class _BootstrapAppState extends State<BootstrapApp> {
             !AppInitializer.isBackendReady &&
             AppConfig.apiBaseUrl.isEmpty) {
           setState(() {
-            _phase = _BootPhase.failed;
-            _failureReason = _BootFailureReason.missingConfig;
+            _phase = BootPhase.failed;
+            _failureReason = BootFailureReason.missingConfig;
           });
           return;
         }
         setState(() {
-          _phase = _BootPhase.done;
+          _phase = BootPhase.done;
           _result = result;
         });
       } else {
         final backendReachable =
             await BackendReachabilityService.isBackendReachable();
+        if (!mounted) return;
         setState(() {
-          _phase = _BootPhase.failed;
+          _phase = BootPhase.failed;
           _failureReason = backendReachable
-              ? _BootFailureReason.initError
-              : _BootFailureReason.serverUnreachable;
+              ? BootFailureReason.initError
+              : BootFailureReason.serverUnreachable;
         });
       }
     } catch (e) {
@@ -157,21 +161,28 @@ class _BootstrapAppState extends State<BootstrapApp> {
       if (kDebugMode) debugPrint('Bootstrap init error: $e');
       if (!mounted) return;
       setState(() {
-        _phase = _BootPhase.failed;
-        _failureReason = _BootFailureReason.initError;
+        _phase = BootPhase.failed;
+        _failureReason = BootFailureReason.initError;
       });
     } finally {
       _isInitializing = false;
+      if (mounted && _isRetrying) {
+        setState(() => _isRetrying = false);
+      }
     }
   }
 
   Future<void> _retryInit() async {
+    if (_isRetrying || _isInitializing) return;
+    setState(() => _isRetrying = true);
+
     final online = await ConnectivityService.instance.checkNow();
     if (!online) {
       if (!mounted) return;
       setState(() {
-        _phase = _BootPhase.failed;
-        _failureReason = _BootFailureReason.noNetwork;
+        _phase = BootPhase.failed;
+        _failureReason = BootFailureReason.noNetwork;
+        _isRetrying = false;
       });
       return;
     }
@@ -180,295 +191,52 @@ class _BootstrapAppState extends State<BootstrapApp> {
 
   void _listenConnectivity() {
     ConnectivityService.instance.ensureListening();
-    ConnectivityService.instance.checkNow();
+    unawaited(ConnectivityService.instance.checkNow());
 
     _connectivitySub = ConnectivityService.instance.isConnectedStream.listen((
       online,
     ) {
-      if (online && _phase != _BootPhase.done && !_isInitializing) {
-        _startInit();
+      if (online && _phase != BootPhase.done && !_isInitializing) {
+        unawaited(_startInit());
       }
     });
   }
 
   @override
   Widget build(BuildContext context) {
-    if (_phase == _BootPhase.done && _result != null) {
-      return LifecycleObserver(
+    if (_phase == BootPhase.done && _result != null) {
+      final app = LifecycleObserver(
         child: MyApp(
           initialRoute: _result!.initialRoute,
           authService: _result!.authService,
         ),
       );
-    }
-
-    return _SplashMaterialApp(
-      phase: _phase,
-      showSlowHint: _showSlowHint,
-      failureReason: _failureReason,
-      onRetry: _retryInit,
-    );
-  }
-}
-
-// ─────────────────────────────────────────────────────────────────────────────
-// Splash screen — shown during initialization
-// ─────────────────────────────────────────────────────────────────────────────
-
-class _SplashMaterialApp extends StatelessWidget {
-  const _SplashMaterialApp({
-    required this.phase,
-    required this.showSlowHint,
-    required this.failureReason,
-    required this.onRetry,
-  });
-
-  final _BootPhase phase;
-  final bool showSlowHint;
-  final _BootFailureReason failureReason;
-  final VoidCallback onRetry;
-
-  @override
-  Widget build(BuildContext context) {
-    return MaterialApp(
-      debugShowCheckedModeBanner: false,
-      home: _SplashScreen(
-        phase: phase,
-        showSlowHint: showSlowHint,
-        failureReason: failureReason,
-        onRetry: onRetry,
-      ),
-    );
-  }
-}
-
-class _SplashScreen extends StatefulWidget {
-  const _SplashScreen({
-    required this.phase,
-    required this.showSlowHint,
-    required this.failureReason,
-    required this.onRetry,
-  });
-
-  final _BootPhase phase;
-  final bool showSlowHint;
-  final _BootFailureReason failureReason;
-  final VoidCallback onRetry;
-
-  @override
-  State<_SplashScreen> createState() => _SplashScreenState();
-}
-
-class _SplashScreenState extends State<_SplashScreen>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _fadeController;
-  late final Animation<double> _fadeAnimation;
-  bool _fadeStarted = false;
-
-  @override
-  void initState() {
-    super.initState();
-    _fadeController = AnimationController(
-      vsync: this,
-      duration: GymMotion.emphasizedDuration,
-    );
-    _fadeAnimation = CurvedAnimation(
-      parent: _fadeController,
-      curve: GymMotion.curve,
-    );
-  }
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    if (_fadeStarted) return;
-    _fadeStarted = true;
-    if (GymMotion.reduceMotion(context)) {
-      _fadeController.value = 1;
-    } else {
-      _fadeController.forward();
-    }
-  }
-
-  @override
-  void dispose() {
-    _fadeController.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final isFailed = widget.phase == _BootPhase.failed;
-    final failure = widget.failureReason;
-
-    final String title;
-    final String subtitle;
-    final IconData failureIcon;
-
-    switch (failure) {
-      case _BootFailureReason.serverUnreachable:
-        title = 'سرور در دسترس نیست';
-        subtitle = 'اینترنت وصل است ولی به سرور نمی‌رسیم';
-        failureIcon = Icons.cloud_off_rounded;
-      case _BootFailureReason.initError:
-        title = 'خطا در راه‌اندازی';
-        subtitle = 'لطفاً دوباره تلاش کنید';
-        failureIcon = Icons.error_outline_rounded;
-      case _BootFailureReason.noNetwork:
-        title = 'اتصال اینترنت نیست';
-        subtitle = 'اینترنت را روشن کنید و دوباره تلاش کنید';
-        failureIcon = Icons.wifi_off_rounded;
-      case _BootFailureReason.missingConfig:
-        title = 'تنظیمات env لود نشده';
-        subtitle =
-            'فایل .env را بسازید و با --dart-define-from-file=.env اجرا کنید\n'
-            '(Run → GymAI Pro Android / iOS)';
-        failureIcon = Icons.settings_outlined;
-    }
-
-    return Directionality(
-      textDirection: TextDirection.rtl,
-      child: Scaffold(
-        backgroundColor: GymTokens.dark.bg,
-        body: SafeArea(
-          child: Center(
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 28),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  FadeTransition(
-                    opacity: isFailed
-                        ? const AlwaysStoppedAnimation(1)
-                        : _fadeAnimation,
-                    child: const Image(
-                      image: AssetImage('images/mainlogo_no_bg.png'),
-                      width: 130,
-                    ),
-                  ),
-                  const SizedBox(height: 48),
-                  AnimatedOpacity(
-                    opacity: isFailed ? 0 : 1,
-                    duration: GymMotion.durationOf(
-                      context,
-                      GymMotion.emphasizedDuration,
-                    ),
-                    child: SizedBox(
-                      width: 56,
-                      child: ClipRRect(
-                        borderRadius: BorderRadius.circular(2),
-                        child: LinearProgressIndicator(
-                          minHeight: 2,
-                          backgroundColor: Colors.white.withValues(alpha: 0.08),
-                          color: AppTheme.goldColor.withValues(alpha: 0.6),
-                        ),
-                      ),
-                    ),
-                  ),
-                  if (isFailed) ...[
-                    const SizedBox(height: 28),
-                    Container(
-                      width: 72,
-                      height: 72,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        color: AppTheme.goldColor.withValues(alpha: 0.06),
-                        border: Border.all(
-                          color: AppTheme.goldColor.withValues(alpha: 0.18),
-                        ),
-                      ),
-                      child: Icon(
-                        failureIcon,
-                        size: 32,
-                        color: AppTheme.goldColor.withValues(alpha: 0.85),
-                      ),
-                    ),
-                    const SizedBox(height: 20),
-                    Text(
-                      title,
-                      style: TextStyle(
-                        fontFamily: AppTheme.fontFamily,
-                        fontSize: 17,
-                        fontWeight: FontWeight.w700,
-                        color: Colors.white.withValues(alpha: 0.9),
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    Text(
-                      subtitle,
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        fontFamily: AppTheme.fontFamily,
-                        fontSize: 13,
-                        fontWeight: FontWeight.w500,
-                        color: Colors.white.withValues(alpha: 0.72),
-                        height: 1.5,
-                      ),
-                    ),
-                    const SizedBox(height: 32),
-                    SizedBox(
-                      width: double.infinity,
-                      child: FilledButton(
-                        onPressed: widget.onRetry,
-                        style: FilledButton.styleFrom(
-                          backgroundColor: AppTheme.goldColor,
-                          foregroundColor: AppTheme.onGoldColor,
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(14),
-                          ),
-                          padding: const EdgeInsets.symmetric(vertical: 14),
-                          elevation: 0,
-                        ),
-                        child: const Text(
-                          'تلاش مجدد',
-                          style: TextStyle(
-                            fontFamily: AppTheme.fontFamily,
-                            fontSize: 15,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
-                  if (!isFailed)
-                    AnimatedOpacity(
-                      opacity: widget.showSlowHint ? 1.0 : 0.0,
-                      duration: const Duration(milliseconds: 500),
-                      child: Padding(
-                        padding: const EdgeInsets.only(top: 28),
-                        child: Column(
-                          children: [
-                            Text(
-                              'در حال اتصال...',
-                              style: TextStyle(
-                                fontFamily: AppTheme.fontFamily,
-                                fontSize: 13,
-                                fontWeight: FontWeight.w500,
-                                color: Colors.white.withValues(alpha: 0.55),
-                              ),
-                              textAlign: TextAlign.center,
-                            ),
-                            const SizedBox(height: 8),
-                            Text(
-                              'وی‌پی‌ان روشن است؟ خاموشش کنید.',
-                              style: TextStyle(
-                                fontFamily: AppTheme.fontFamily,
-                                fontSize: 12,
-                                fontWeight: FontWeight.w400,
-                                color: Colors.white.withValues(alpha: 0.45),
-                              ),
-                              textAlign: TextAlign.center,
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                ],
-              ),
+      if (_exitVeilDismissed) return app;
+      return Stack(
+        alignment: Alignment.center,
+        textDirection: TextDirection.rtl,
+        children: [
+          app,
+          Positioned.fill(
+            child: GymSplashExitVeil(
+              onCompleted: () {
+                if (mounted && !_exitVeilDismissed) {
+                  setState(() => _exitVeilDismissed = true);
+                }
+              },
             ),
           ),
-        ),
-      ),
+        ],
+      );
+    }
+
+    return GymSplashMaterialApp(
+      phase: _phase,
+      stage: _stage,
+      showSlowHint: _showSlowHint,
+      failureReason: _failureReason,
+      isRetrying: _isRetrying,
+      onRetry: _retryInit,
     );
   }
 }

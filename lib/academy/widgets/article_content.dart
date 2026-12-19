@@ -3,6 +3,7 @@ import 'package:flutter_html/flutter_html.dart';
 import 'package:gymaipro/design_system/theme/gym_tokens.dart';
 import 'package:gymaipro/design_system/theme/gym_typography.dart';
 import 'package:gymaipro/theme/app_theme.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 class ArticleContent extends StatelessWidget {
   const ArticleContent({
@@ -23,6 +24,26 @@ class ArticleContent extends StatelessWidget {
 
     return Html(
       data: html,
+      onLinkTap: (url, _, __) {
+        if (url == null || url.trim().isEmpty) return;
+        final uri = Uri.tryParse(url.trim());
+        if (uri == null || (uri.scheme != 'http' && uri.scheme != 'https')) {
+          return;
+        }
+        launchUrl(uri, mode: LaunchMode.externalApplication).catchError((_) {
+          if (context.mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(
+                content: Text(
+                  'باز کردن لینک ممکن نشد',
+                  textDirection: TextDirection.rtl,
+                ),
+              ),
+            );
+          }
+          return false;
+        });
+      },
       style: {
         'body': Style(
           color: t.textPrimary,

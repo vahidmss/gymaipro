@@ -229,19 +229,7 @@ class _Client360DetailScreenState extends State<Client360DetailScreen>
       checkIn: withAthlete,
     );
     if (res == null || !mounted) return;
-    try {
-      await TrainerConsoleService.instance.reviewCheckIn(
-        checkInId: ci.id,
-        feedback: res.feedback,
-      );
-      if (!mounted) return;
-      await _load();
-    } catch (e) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('خطا در ثبت بازخورد چک‌این: $e')),
-      );
-    }
+    await _load();
   }
 
   Future<void> _togglePinNote(TrainerClientNoteModel note) async {

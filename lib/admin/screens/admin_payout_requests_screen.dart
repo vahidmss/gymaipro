@@ -4,15 +4,19 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:gymaipro/admin/services/admin_console_service.dart';
+import 'package:gymaipro/core/errors/gym_error_copy.dart';
 import 'package:gymaipro/payment/models/payout_request.dart';
 import 'package:gymaipro/payment/services/payout_service.dart';
 import 'package:gymaipro/profile/repositories/profile_repository.dart';
 import 'package:gymaipro/theme/app_theme.dart';
+import 'package:gymaipro/utils/version_utils.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 /// صفحه مدیریت درخواست‌های برداشت
 class AdminPayoutRequestsScreen extends StatefulWidget {
-  const AdminPayoutRequestsScreen({super.key});
+  const AdminPayoutRequestsScreen({this.onDataChanged, super.key});
+
+  final VoidCallback? onDataChanged;
 
   @override
   State<AdminPayoutRequestsScreen> createState() =>
@@ -37,7 +41,6 @@ class _AdminPayoutRequestsScreenState extends State<AdminPayoutRequestsScreen> {
     super.initState();
     _searchController.addListener(_filterRequests);
     _loadRequests();
-    _loadTrainerProfiles();
   }
 
   @override
@@ -63,49 +66,43 @@ class _AdminPayoutRequestsScreenState extends State<AdminPayoutRequestsScreen> {
     }
   }
 
-  void _filterRequests() {
+  List<PayoutRequest> _computeFiltered(List<PayoutRequest> source) {
     final searchQuery = _searchController.text.toLowerCase().trim();
-    setState(() {
-      _filteredRequests = _requests.where((request) {
-        // فیلتر بر اساس وضعیت
-        if (_filterStatus != null && request.status != _filterStatus) {
+    return source.where((request) {
+      if (_filterStatus != null && request.status != _filterStatus) {
+        return false;
+      }
+      if (_selectedTrainerId != null &&
+          request.trainerId != _selectedTrainerId) {
+        return false;
+      }
+      if (_startDate != null && request.createdAt.isBefore(_startDate!)) {
+        return false;
+      }
+      if (_endDate != null && request.createdAt.isAfter(_endDate!)) {
+        return false;
+      }
+      if (searchQuery.isNotEmpty) {
+        final trainer = _trainerProfiles[request.trainerId];
+        final trainerName = trainer != null
+            ? '${trainer['first_name'] ?? ''} ${trainer['last_name'] ?? ''} ${trainer['username'] ?? ''}'
+                  .toLowerCase()
+            : '';
+        final cardNumber = request.maskedCardNumber.toLowerCase();
+        final cardOwner = request.cardOwnerName.toLowerCase();
+        if (!trainerName.contains(searchQuery) &&
+            !cardNumber.contains(searchQuery) &&
+            !cardOwner.contains(searchQuery)) {
           return false;
         }
+      }
+      return true;
+    }).toList();
+  }
 
-        // فیلتر بر اساس مربی
-        if (_selectedTrainerId != null &&
-            request.trainerId != _selectedTrainerId) {
-          return false;
-        }
-
-        // فیلتر بر اساس تاریخ
-        if (_startDate != null && request.createdAt.isBefore(_startDate!)) {
-          return false;
-        }
-        if (_endDate != null && request.createdAt.isAfter(_endDate!)) {
-          return false;
-        }
-
-        // جستجو
-        if (searchQuery.isNotEmpty) {
-          final trainer = _trainerProfiles[request.trainerId];
-          final trainerName = trainer != null
-              ? '${trainer['first_name'] ?? ''} ${trainer['last_name'] ?? ''} ${trainer['username'] ?? ''}'
-                    .toLowerCase()
-              : '';
-          final cardNumber = request.maskedCardNumber.toLowerCase();
-          final cardOwner = request.cardOwnerName.toLowerCase();
-
-          if (!trainerName.contains(searchQuery) &&
-              !cardNumber.contains(searchQuery) &&
-              !cardOwner.contains(searchQuery)) {
-            return false;
-          }
-        }
-
-        return true;
-      }).toList();
-    });
+  void _filterRequests() {
+    if (!mounted) return;
+    setState(() => _filteredRequests = _computeFiltered(_requests));
   }
 
   Future<void> _loadRequests() async {
@@ -115,17 +112,17 @@ class _AdminPayoutRequestsScreenState extends State<AdminPayoutRequestsScreen> {
       if (mounted) {
         setState(() {
           _requests = requests;
-          _filterRequests();
+          _filteredRequests = _computeFiltered(requests);
           _isLoading = false;
         });
-        _loadTrainerProfiles();
+        unawaited(_loadTrainerProfiles());
       }
     } catch (e) {
       if (mounted) {
         setState(() => _isLoading = false);
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('خطا در بارگذاری درخواست‌ها: $e'),
+            content: Text(GymErrorCopy.from(e)),
             backgroundColor: Colors.red,
           ),
         );
@@ -169,7 +166,9 @@ class _AdminPayoutRequestsScreenState extends State<AdminPayoutRequestsScreen> {
                     TextField(
                       controller: penaltyController,
                       keyboardType: TextInputType.number,
-                      inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                      inputFormatters: [
+                        FilteringTextInputFormatter.allow(RegExp(r'[0-9۰-۹٠-٩]')),
+                      ],
                       decoration: const InputDecoration(
                         labelText: 'مبلغ جریمه (تومان)',
                         border: OutlineInputBorder(),
@@ -214,7 +213,9 @@ class _AdminPayoutRequestsScreenState extends State<AdminPayoutRequestsScreen> {
         ),
       );
       if (hasPenalty) {
-        penaltyAmount = (int.tryParse(penaltyController.text) ?? 0) * 10;
+        final normalizedPenalty =
+            VersionUtils.normalizeDigits(penaltyController.text).trim();
+        penaltyAmount = (int.tryParse(normalizedPenalty) ?? 0) * 10;
         penaltyReason = reasonController.text.trim();
       }
       if (notesController.text.trim().isNotEmpty) {
@@ -227,10 +228,24 @@ class _AdminPayoutRequestsScreenState extends State<AdminPayoutRequestsScreen> {
     }
 
     if (!(result ?? false) || !mounted) return;
-    if (hasPenalty && (penaltyAmount == null || penaltyAmount <= 0 || penaltyAmount >= request.amount)) {
+    if (hasPenalty &&
+        (penaltyAmount == null ||
+            penaltyAmount <= 0 ||
+            penaltyAmount >= request.amount)) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('مبلغ جریمه باید بزرگ‌تر از صفر و کمتر از مبلغ درخواستی باشد'),
+          content: Text(
+            'مبلغ جریمه باید بزرگ‌تر از صفر و کمتر از مبلغ درخواستی باشد',
+          ),
+          backgroundColor: Colors.red,
+        ),
+      );
+      return;
+    }
+    if (hasPenalty && (penaltyReason == null || penaltyReason.isEmpty)) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('لطفاً دلیل اعمال جریمه را وارد کنید'),
           backgroundColor: Colors.red,
         ),
       );
@@ -270,6 +285,7 @@ class _AdminPayoutRequestsScreenState extends State<AdminPayoutRequestsScreen> {
             ),
           );
           _loadRequests();
+          widget.onDataChanged?.call();
         } else {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
@@ -356,6 +372,7 @@ class _AdminPayoutRequestsScreenState extends State<AdminPayoutRequestsScreen> {
             ),
           );
           _loadRequests();
+          widget.onDataChanged?.call();
         } else {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
@@ -449,6 +466,7 @@ class _AdminPayoutRequestsScreenState extends State<AdminPayoutRequestsScreen> {
             ),
           );
           _loadRequests();
+          widget.onDataChanged?.call();
         } else {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
@@ -538,8 +556,20 @@ class _AdminPayoutRequestsScreenState extends State<AdminPayoutRequestsScreen> {
                         );
                         if (picked != null) {
                           setState(() {
-                            _startDate = picked.start;
-                            _endDate = picked.end;
+                            _startDate = DateTime(
+                              picked.start.year,
+                              picked.start.month,
+                              picked.start.day,
+                            );
+                            _endDate = DateTime(
+                              picked.end.year,
+                              picked.end.month,
+                              picked.end.day,
+                              23,
+                              59,
+                              59,
+                              999,
+                            );
                           });
                           _filterRequests();
                         }

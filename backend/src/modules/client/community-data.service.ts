@@ -123,17 +123,68 @@ export class CommunityDataService {
         if (!await tx.clientDocument.findFirst({ where: { id: data.announcement_id, kind: 'in_app_announcements' } })) throw new BadRequestException();
       }
       if (kind === 'app_runtime_controls') {
-        for (const [key, value] of Object.entries(data)) {
-          if (key.endsWith('_enabled') || ['maintenance_mode','force_update'].includes(key)) { if (typeof value !== 'boolean') throw new BadRequestException(); }
-          else if (typeof value !== 'string' || value.length > 2000) throw new BadRequestException();
+        const boolKeys = new Set([
+          'maintenance_mode', 'force_update', 'ai_hub_enabled', 'academy_enabled',
+          'my_club_enabled', 'social_enabled', 'private_chat_enabled',
+          'public_chat_enabled', 'ai_chat_enabled',
+        ]);
+        const strKeys = new Set([
+          'maintenance_message', 'min_supported_version', 'latest_version',
+          'update_url', 'maintenance_scope', 'ai_chat_unavailable_message', 'updated_by',
+        ]);
+        const scopes = new Set(['all_non_admin', 'athlete_only', 'trainer_only']);
+        const semverRe = /^\d+\.\d+(\.\d+)?([+-][\w.-]+)?$/;
+        const parseVer = (v: string) => v.split(/[+-]/)[0].split('.').map(Number);
+        const cmpVer = (a: string, b: string) => {
+          const pa = parseVer(a), pb = parseVer(b);
+          for (let i = 0; i < Math.max(pa.length, pb.length); i++) {
+            const diff = (pa[i] || 0) - (pb[i] || 0);
+            if (diff !== 0) return diff;
+          }
+          return 0;
+        };
+        for (const [k, value] of Object.entries(data)) {
+          if (boolKeys.has(k)) {
+            if (typeof value !== 'boolean') throw new BadRequestException(`مقدار نامعتبر برای ${k}`);
+          } else if (strKeys.has(k)) {
+            if (typeof value !== 'string' || value.length > 2000) throw new BadRequestException(`مقدار نامعتبر برای ${k}`);
+            const trimmed = value.trim();
+            if (k === 'maintenance_scope' && trimmed && !scopes.has(trimmed)) {
+              throw new BadRequestException('محدوده نگهداری نامعتبر است');
+            }
+            if ((k === 'min_supported_version' || k === 'latest_version') && trimmed && !semverRe.test(trimmed)) {
+              throw new BadRequestException('فرمت نسخه نامعتبر است (مثال: 1.4.0)');
+            }
+            if (k === 'update_url' && trimmed) {
+              let parsed: URL;
+              try { parsed = new URL(trimmed); } catch { throw new BadRequestException('لینک بروزرسانی نامعتبر است'); }
+              if (parsed.protocol !== 'https:' || !parsed.hostname) {
+                throw new BadRequestException('لینک بروزرسانی باید با https:// شروع شود');
+              }
+            }
+          } else {
+            throw new BadRequestException(`فیلد غیرمجاز: ${k}`);
+          }
+        }
+        const minVer = typeof data.min_supported_version === 'string' ? data.min_supported_version.trim() : '';
+        const latestVer = typeof data.latest_version === 'string' ? data.latest_version.trim() : '';
+        if (minVer && latestVer && cmpVer(minVer, latestVer) > 0) {
+          throw new BadRequestException('حداقل نسخه پشتیبانی‌شده نمی‌تواند بزرگ‌تر از آخرین نسخه باشد');
         }
         data.updated_by = user;
       }
       const key = previous?.key || (kind === 'app_runtime_controls' ? 'global' : kind === 'trainer_channels' ? 'channel' : kind === 'comment_reactions' ? data.comment_id : randomUUID());
       const saved = await tx.clientDocument.upsert({ where: { userId_kind_key: { userId: owner, kind, key } },
         create: { userId: owner, kind, key, data }, update: { data } });
-      if (kind === 'app_runtime_controls') await tx.clientDocument.create({ data: { userId: user, kind: 'app_runtime_controls_audit', key: randomUUID(),
-        data: { changed_by: user, changed_at: new Date().toISOString(), change_summary: 'Runtime settings updated', previous_config: previous?.data || {}, new_config: data } } });
+      if (kind === 'app_runtime_controls') {
+        const prevObj = (previous?.data && typeof previous.data === 'object' ? previous.data : {}) as Record<string, any>;
+        const changedKeys = Object.keys(data).filter(k => k !== 'updated_by' && prevObj[k] !== data[k]);
+        const summary = changedKeys.length
+          ? `بروزرسانی تنظیمات: ${changedKeys.join('، ')}`
+          : 'ثبت مجدد تنظیمات دسترسی بدون تغییر فیلد';
+        await tx.clientDocument.create({ data: { userId: user, kind: 'app_runtime_controls_audit', key: randomUUID(),
+          data: { changed_by: user, changed_at: new Date().toISOString(), change_summary: summary, previous_config: prevObj as any, new_config: data as any } } });
+      }
       return this.row(saved);
     });
   }

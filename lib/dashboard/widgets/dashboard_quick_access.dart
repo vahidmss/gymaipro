@@ -92,19 +92,11 @@ class DashboardQuickAccess extends StatelessWidget {
         label: 'آکادمی',
         onTap: () => MainNavigationScreen.openAcademy(),
       ),
-      if (unread > 0)
-        _QuickItem(
-          icon: LucideIcons.messageCircle,
-          label: 'پیام‌ها',
-          badge: unread > 99 ? '+۹۹' : GymNumbers.integer(unread),
-          onTap: () => MainNavigationScreen.navigateToSocial(),
-        )
-      else
-        _QuickItem(
-          icon: LucideIcons.wallet,
-          label: 'کیف پول',
-          onTap: () => openMainMyClub(initialTab: MyClubTabs.wallet),
-        ),
+      _QuickItem(
+        icon: LucideIcons.wallet,
+        label: 'کیف پول',
+        onTap: () => openMainMyClub(initialTab: MyClubTabs.wallet),
+      ),
     ];
 
     return Column(

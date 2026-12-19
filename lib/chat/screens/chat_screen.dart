@@ -189,6 +189,11 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
     _metricsDebounceTimer?.cancel();
     _metricsDebounceTimer = Timer(const Duration(milliseconds: 140), () {
       if (!mounted) return;
+      if (_scrollController.hasClients) {
+        final pos = _scrollController.position;
+        final distFromBottom = pos.maxScrollExtent - pos.pixels;
+        if (distFromBottom > 140) return;
+      }
       _scrollToBottom(animate: false);
     });
     super.didChangeMetrics();

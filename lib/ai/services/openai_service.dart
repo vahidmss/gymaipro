@@ -30,13 +30,7 @@ class OpenAIService {
     }
     if (_apiKey.isEmpty) {
       throw OpenAIException(
-        AppConfig.openaiUseProxy
-            ? 'OPENAI_USE_PROXY=true است اما proxy در دسترس نیست. '
-                  'backend /functions/openai-chat را deploy کنید یا OPENAI_USE_PROXY=false بگذارید.'
-            : 'کلید OPENAI_API_KEY تنظیم نشده است.\n'
-                  'در env.web.json (وب) یا --dart-define-from-file=.env (موبایل) '
-                  'OPENAI_API_KEY=... را قرار دهید.\n'
-                  'کلید را در داشبورد OpenAI محدود کنید (سقف هزینه + محدودیت مدل).',
+        'سرویس هوش مصنوعی در حال حاضر در دسترس نیست. لطفاً چند دقیقه دیگر دوباره تلاش کنید.',
       );
     }
   }
@@ -93,11 +87,8 @@ class OpenAIService {
         if (feature != null) 'feature': feature,
         if (requestKey != null) 'requestKey': requestKey,
       };
-      if (!_useServerProxy &&
-          _settings.streamResponse &&
-          feature != 'progress_analysis') {
-        requestBody['stream'] = true;
-      }
+      // Non-streaming _directCompletion jsonDecodes the response body,
+      // so never request SSE streaming here.
 
       final timeout = const Duration(seconds: 90);
       final content = feature == 'progress_analysis'
@@ -121,7 +112,20 @@ class OpenAIService {
       if (_isNetworkError(e)) {
         throw OpenAIException(_networkErrorMessage(e));
       }
-      throw OpenAIException('خطای غیرمنتظره: $e');
+      final raw = e.toString().toLowerCase();
+      if (raw.contains('429') || raw.contains('quota') || raw.contains('rate')) {
+        throw OpenAIException(
+          'درخواست‌ها موقتاً زیاد شده‌اند. لطفاً چند لحظه بعد دوباره تلاش کنید.',
+        );
+      }
+      if (raw.contains('401') || raw.contains('unauthorized')) {
+        throw OpenAIException(
+          'اعتبار دسترسی به سرویس هوش مصنوعی نیاز به بررسی دارد. لطفاً دوباره وارد شوید.',
+        );
+      }
+      throw OpenAIException(
+        'پاسخ هوش مصنوعی دریافت نشد. لطفاً دوباره تلاش کنید.',
+      );
     }
   }
 

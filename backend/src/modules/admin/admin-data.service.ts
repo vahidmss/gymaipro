@@ -151,6 +151,17 @@ export class AdminDataService {
       }
       if (!Object.keys(data).length)
         throw new BadRequestException("تغییر معتبری درخواست نشده است");
+      const nextRole = (data.role as Role | undefined) ?? target.role;
+      const nextBanned = (data.isBanned as boolean | undefined) ?? target.isBanned;
+      const nextActive = (data.isActive as boolean | undefined) ?? target.isActive;
+      if (target.role === Role.ADMIN && (nextRole !== Role.ADMIN || nextBanned || !nextActive)) {
+        const otherActiveAdmins = await tx.user.count({
+          where: { role: Role.ADMIN, isActive: true, isBanned: false, isSystem: false, NOT: { id } },
+        });
+        if (otherActiveAdmins < 1) {
+          throw new ForbiddenException("امکان تغییر نقش یا غیرفعال‌سازی آخرین ادمین فعال وجود ندارد");
+        }
+      }
       const reason = text(body.reason || "تغییر توسط مدیر", "علت", 1000);
       if (body.is_banned === true && target.profile)
         await tx.profile.update({
@@ -167,6 +178,11 @@ export class AdminDataService {
         data,
         include: { profile: true },
       });
+      if (saved.isBanned || !saved.isActive) {
+        await tx.clientDocument.deleteMany({
+          where: { userId: id, kind: "auth_refresh_session" },
+        });
+      }
       await this.store.audit(tx, actor, id, "admin_user_changed", id, {
         reason,
         before: {

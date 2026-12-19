@@ -8,6 +8,7 @@ abstract final class CoachProfileMetrics {
     'bb_height_cm',
   ];
   static const List<String> weightKeys = <String>[
+    'latest_weight',
     'weight',
     'weight_kg',
     'bb_weight_kg',

@@ -10,20 +10,34 @@ test('AdminConsoleService blocks self-moderation and logs immutable before/after
   const auditLogs = [];
   const events = [];
 
+  const revokedSessions = [];
+  const usersById = {
+    u2: { id: 'u2', role: 'ATHLETE', isBanned: false, isActive: true, isSystem: false, phone: '09120000000', username: 'user2', profile: { displayName: 'کاربر دو' } },
+    'admin-last': { id: 'admin-last', role: 'ADMIN', isBanned: false, isActive: true, isSystem: false, phone: '09120000001', username: 'last_admin', profile: { displayName: 'آخرین ادمین' } },
+  };
+  const findUnique = async ({ where }) => usersById[where.id] || null;
+
   const prisma = {
-    user: {
-      findUnique: async ({ where }) =>
-        where.id === 'u2'
-          ? { id: 'u2', role: 'ATHLETE', isBanned: false, isActive: true, isSystem: false, phone: '09120000000', username: 'user2', profile: { displayName: 'کاربر دو' } }
-          : null,
-    },
+    user: { findUnique },
     $transaction: async (fn) =>
       fn({
+        $queryRaw: async () => [],
         user: {
-          update: async ({ data }) => ({ id: 'u2', ...data }),
+          findUnique,
+          count: async () => 0,
+          update: async ({ where, data }) => ({ id: where.id, ...data }),
+        },
+        trainerPurchase: {
+          count: async () => 0,
         },
         trainerDetail: {
           upsert: async () => ({}),
+        },
+        clientDocument: {
+          deleteMany: async ({ where }) => {
+            revokedSessions.push(where);
+            return { count: 1 };
+          },
         },
       }),
     adminAuditLog: {
@@ -41,12 +55,19 @@ test('AdminConsoleService blocks self-moderation and logs immutable before/after
     ForbiddenException,
   );
 
+  await assert.rejects(
+    () => svc.moderateUser('admin-1', 'admin-last', { isBanned: true, reason: 'ban last admin' }),
+    ForbiddenException,
+  );
+
   const res = await svc.moderateUser('admin-1', 'u2', {
     isBanned: true,
     reason: 'ارسال مکرر پیام اسپم',
   });
   assert.equal(res.isBanned, true);
   assert.equal(res.isActive, false);
+  assert.equal(revokedSessions.length, 1);
+  assert.equal(revokedSessions[0].kind, 'auth_refresh_session');
   assert.equal(auditLogs.length, 1);
   assert.equal(auditLogs[0].action, 'USER_BANNED');
   assert.equal(auditLogs[0].severity, 'critical');

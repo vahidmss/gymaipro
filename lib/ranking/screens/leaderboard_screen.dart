@@ -53,14 +53,6 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
         }
       }
 
-      await _rankingService.refreshLeagueRanks(_selectedLeagueId);
-
-      if (_currentUserId != null) {
-        _currentUserRanking = await _rankingService.getUserRanking(
-          _currentUserId!,
-        );
-      }
-
       final results = await Future.wait<Object?>([
         _rankingService.getLeagueLeaderboard(_selectedLeagueId),
         _rankingService.getLeagueMemberCount(_selectedLeagueId),

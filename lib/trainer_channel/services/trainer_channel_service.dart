@@ -364,10 +364,7 @@ class TrainerChannelService {
       }
     }
 
-    throw Exception(
-      'حذف انجام نشد. migration جدید را در GymBackend اجرا کنید:\n'
-      'backend/migrations/20260521120000_trainer_channel_delete_fix.sql',
-    );
+    throw Exception('حذف پست انجام نشد. لطفاً دوباره تلاش کنید.');
   }
 
   Future<void> updatePostText({

@@ -1,6 +1,9 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:gymaipro/core/errors/gym_error_copy.dart';
+import 'package:gymaipro/core/socket_service.dart';
 import 'package:gymaipro/core/web_interaction.dart';
 import 'package:gymaipro/design_system/components/gym_dialog.dart';
 import 'package:gymaipro/design_system/theme/gym_numbers.dart';
@@ -12,6 +15,7 @@ import 'package:gymaipro/my_club/screens/my_club_today_tab.dart';
 import 'package:gymaipro/my_club/screens/my_friends_screen.dart';
 import 'package:gymaipro/my_club/screens/my_points_screen.dart';
 import 'package:gymaipro/my_club/screens/my_wallet_screen.dart';
+import 'package:gymaipro/my_club/widgets/athlete_check_in_sheet.dart';
 import 'package:gymaipro/my_club/widgets/my_club_trainer_card.dart';
 import 'package:gymaipro/my_club/widgets/unified_empty_state.dart';
 import 'package:gymaipro/navigation/screens/main_navigation_screen.dart';
@@ -208,11 +212,23 @@ class _MyTrainersTabState extends State<_MyTrainersTab> {
   final TrainerClientService _trainerClientService = TrainerClientService();
   bool _isLoading = true;
   List<Map<String, dynamic>> _trainers = <Map<String, dynamic>>[];
+  StreamSubscription<Map<String, dynamic>>? _socketSub;
 
   @override
   void initState() {
     super.initState();
     _loadTrainers();
+    _socketSub = SocketService.instance.eventStream
+        .where((e) => e['event'] == 'trainer_changed')
+        .listen((_) {
+          if (mounted) unawaited(_loadTrainers());
+        });
+  }
+
+  @override
+  void dispose() {
+    _socketSub?.cancel();
+    super.dispose();
   }
 
   int _statusSortOrder(String? status) => switch (status) {
@@ -442,14 +458,51 @@ class _MyTrainersTabState extends State<_MyTrainersTab> {
             ],
           ),
           SizedBox(height: 10.h),
-          ..._trainers.map(
-            (trainer) => MyClubTrainerCard(
-              trainer: trainer,
-              onChat: () => _openChat(trainer),
-              onViewProfile: () => _openProfile(trainer),
-              onEndRelationship: () => _endRelationship(trainer),
-            ),
-          ),
+          ..._trainers.map((trainer) {
+            final isActive = trainer['status'] == 'active';
+            final trainerProfile = trainer['trainer'] as Map<String, dynamic>?;
+            final trainerId =
+                (trainer['trainer_id'] as String?) ??
+                (trainerProfile?['id'] as String?);
+            final trainerName = MyClubTrainerCard.displayNameFor(trainer);
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                MyClubTrainerCard(
+                  trainer: trainer,
+                  onChat: () => _openChat(trainer),
+                  onViewProfile: () => _openProfile(trainer),
+                  onEndRelationship: () => _endRelationship(trainer),
+                ),
+                if (isActive && trainerId != null && trainerId.isNotEmpty)
+                  Padding(
+                    padding: EdgeInsets.only(bottom: 12.h),
+                    child: OutlinedButton.icon(
+                      onPressed: () => AthleteCheckInSheet.show(
+                        context,
+                        trainerId: trainerId,
+                        trainerName: trainerName,
+                      ),
+                      icon: Icon(
+                        LucideIcons.clipboardCheck,
+                        size: 16,
+                        color: t.inkAccent,
+                      ),
+                      label: Text(
+                        'ثبت چک‌این هفتگی و مشاهده بازخورد مربی',
+                        style: GymTypography.metaStrong.copyWith(
+                          color: t.inkAccent,
+                        ),
+                      ),
+                      style: OutlinedButton.styleFrom(
+                        side: BorderSide(color: t.accentBorder),
+                        minimumSize: const Size.fromHeight(42),
+                      ),
+                    ),
+                  ),
+              ],
+            );
+          }),
         ],
       ),
     );

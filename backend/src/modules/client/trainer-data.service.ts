@@ -150,7 +150,10 @@ export class TrainerDataService {
     const updated = await this.prisma.$transaction(async tx => {
       await tx.$queryRawUnsafe('SELECT id FROM users WHERE id IN ($1,$2) ORDER BY id FOR UPDATE', row.trainerId, row.athleteId);
       const current = await tx.trainerClientRelation.findUniqueOrThrow({ where: { id: row.id } });
-      const canReactivate = row.trainerId === user && status === 'ACCEPTED' && current.status === 'TERMINATED';
+      const canReactivate =
+        row.trainerId === user &&
+        status === 'ACCEPTED' &&
+        (current.status === 'TERMINATED' || current.status === 'REJECTED');
       if (status !== current.status && status !== 'TERMINATED' && current.status !== 'PENDING' && !canReactivate) {
         throw new BadRequestException('Request is no longer pending');
       }
@@ -303,8 +306,17 @@ export class TrainerDataService {
         await tx.$queryRaw`SELECT id FROM users WHERE id = ${old.trainerDetail.userId} FOR UPDATE`;
         const saved = await tx.trainerCertificate.update({ where: { id }, data: { isApproved: body.status === 'approved' }, include: { trainerDetail: { select: { userId: true } } } });
         const previous = await tx.clientDocument.findUnique({ where: { userId_kind_key: { userId: old.trainerDetail.userId, kind: 'certificate_metadata', key: id } } });
-        const data: any = { ...(previous?.data as any || {}), review_status: body.status,
-          rejection_reason: String(body.rejection_reason || '').slice(0, 1000), approved_by: user, approved_at: new Date().toISOString() };
+        const nowIso = new Date().toISOString();
+        const isApproved = body.status === 'approved';
+        const data: any = {
+          ...(previous?.data as any || {}),
+          review_status: body.status,
+          rejection_reason: isApproved ? '' : String(body.rejection_reason || '').slice(0, 1000),
+          approved_by: isApproved ? user : null,
+          approved_at: isApproved ? nowIso : null,
+          rejected_by: body.status === 'rejected' ? user : null,
+          rejected_at: body.status === 'rejected' ? nowIso : null,
+        };
         await tx.clientDocument.upsert({ where: { userId_kind_key: { userId: old.trainerDetail.userId, kind: 'certificate_metadata', key: id } }, create: { userId: old.trainerDetail.userId, kind: 'certificate_metadata', key: id, data }, update: { data } });
         const count = await tx.trainerCertificate.count({ where: { trainerDetailId: old.trainerDetailId, isApproved: true } });
         await tx.trainerDetail.update({ where: { id: old.trainerDetailId }, data: { isVerified: count > 0 } });

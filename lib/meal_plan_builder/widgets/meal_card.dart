@@ -10,6 +10,7 @@ import 'package:gymaipro/meal_plan_builder/dialogs/edit_food_dialog.dart';
 import 'package:gymaipro/models/food.dart';
 import 'package:gymaipro/models/meal_plan.dart';
 import 'package:gymaipro/theme/app_theme.dart';
+import 'package:gymaipro/utils/food_amount_utils.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 class MealCardMealPlanBuilder extends StatelessWidget {
@@ -31,6 +32,7 @@ class MealCardMealPlanBuilder extends StatelessWidget {
     this.onMoveUp,
     this.onMoveDown,
     this.dailyCalorieTarget,
+    this.onFoodEdited,
   });
   final MealItem meal;
   final int itemIdx;
@@ -43,6 +45,7 @@ class MealCardMealPlanBuilder extends StatelessWidget {
   final void Function(int foodIdx, int altFoodId) onDeleteAlternative;
   final Future<void> Function(int foodIdx) onDeleteFood;
   final void Function() onAddFood;
+  final VoidCallback? onFoodEdited;
   final List<Food> allFoods;
   final double Function(MealItem meal, String field) calcMealNutrition;
   final VoidCallback? onMoveUp;
@@ -388,10 +391,12 @@ class MealCardMealPlanBuilder extends StatelessWidget {
                 ),
               );
 
-              // محاسبه کالری
-              final ratio = mf.amount / 100.0;
-              final calories =
-                  (double.tryParse(food.nutrition.calories) ?? 0) * ratio;
+              // محاسبه کالری هماهنگ با لاگ تغذیه ورزشکار (بر اساس واحد و وزن هر سهم)
+              final calories = FoodAmountUtils.scaledCalories(
+                food,
+                mf.amount,
+                mf.unit ?? 'گرم',
+              );
 
               // بررسی اینکه آیا این یک مکمل است
               final bool isSupplement = food.type == 'supplement';
@@ -503,7 +508,10 @@ class MealCardMealPlanBuilder extends StatelessWidget {
                                       unit: result['unit'] as String?,
                                       alternatives: mf.alternatives,
                                     );
-                                    (context as Element).markNeedsBuild();
+                                    onFoodEdited?.call();
+                                    if (context.mounted) {
+                                      (context as Element).markNeedsBuild();
+                                    }
                                   }
                                 },
                                 child: Row(

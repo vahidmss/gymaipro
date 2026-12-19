@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import 'package:gymaipro/navigation/utils/app_role.dart';
 import 'package:gymaipro/services/simple_profile_service.dart';
 import 'package:gymaipro/trainer_ranking/models/certificate.dart';
 import 'package:gymaipro/core/backend_client.dart';
@@ -302,10 +303,11 @@ class CertificateService {
       final profile = await SimpleProfileService.queryCurrentUserProfile(
         select: 'role',
       );
-      if (profile == null) return false;
-      return profile['role'] == 'admin';
+      final role = (profile?['role'] as String?) ?? SimpleProfileService.cachedRole;
+      return AppRole.isAdmin(role);
     } catch (e) {
-      return false;
+      final cachedRole = SimpleProfileService.cachedRole;
+      return cachedRole != null && AppRole.isAdmin(cachedRole);
     }
   }
 

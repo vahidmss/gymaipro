@@ -3,7 +3,7 @@ import 'package:sms_autofill/sms_autofill.dart' as sms;
 
 /// کمک‌کنندهٔ autofill کد OTP (Android SMS Retriever + iOS oneTimeCode).
 class OtpAutofillHelper {
-  OtpAutofillHelper._();
+  new _();
 
   static const int codeLength = 6;
   static const String smsCodeRegexPattern = r'\d{6}';
@@ -28,11 +28,14 @@ class OtpAutofillHelper {
   static Future<String?> fetchAppSignature() async {
     if (kIsWeb) return null;
     try {
-      final signature = await sms.SmsAutoFill().getAppSignature;
+      final signature = await sms.SmsAutoFill().getAppSignature.timeout(
+        const Duration(seconds: 3),
+        onTimeout: () => '',
+      );
       if (signature.isEmpty) return null;
       debugPrint('📱 OTP app signature: $signature');
       return signature;
-    } catch (e) {
+    } on Object catch (e) {
       debugPrint('⚠️ OTP app signature error: $e');
       return null;
     }
@@ -50,10 +53,10 @@ class OtpAutofillHelper {
     if (kIsWeb) return;
     try {
       await fetchAppSignature();
-      await sms.SmsAutoFill().listenForCode(
-        smsCodeRegexPattern: smsCodeRegexPattern,
-      );
-    } catch (e) {
+      await sms.SmsAutoFill()
+          .listenForCode(smsCodeRegexPattern: smsCodeRegexPattern)
+          .timeout(const Duration(seconds: 3), onTimeout: () {});
+    } on Object catch (e) {
       debugPrint('⚠️ OTP prime listener error: $e');
     }
   }
@@ -65,9 +68,12 @@ class OtpAutofillHelper {
     if (kIsWeb) return;
     try {
       await cancelSubscription();
-      await sms.SmsAutoFill().unregisterListener();
+      await sms.SmsAutoFill().unregisterListener().timeout(
+        const Duration(seconds: 2),
+        onTimeout: () {},
+      );
       startListening(smsCodeRegexPattern: smsCodeRegexPattern);
-    } catch (e) {
+    } on Object catch (e) {
       debugPrint('⚠️ OTP listener restart error: $e');
     }
   }

@@ -1,8 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
+import 'package:gymaipro/admin/console/admin_safety_dialogs.dart';
+import 'package:gymaipro/admin/services/admin_console_service.dart';
 import 'package:gymaipro/admin/services/admin_service.dart';
+import 'package:gymaipro/core/errors/gym_error_copy.dart';
 import 'package:gymaipro/payment/utils/payment_constants.dart';
 import 'package:gymaipro/theme/app_theme.dart';
+import 'package:gymaipro/utils/version_utils.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 /// صفحه مدیریت کیف پول‌ها
@@ -15,6 +19,7 @@ class AdminWalletsScreen extends StatefulWidget {
 
 class _AdminWalletsScreenState extends State<AdminWalletsScreen> {
   final AdminService _adminService = AdminService();
+  final Set<String> _processingIds = <String>{};
   List<Map<String, dynamic>> _wallets = [];
   bool _isLoading = false;
 
@@ -39,7 +44,7 @@ class _AdminWalletsScreenState extends State<AdminWalletsScreen> {
         setState(() => _isLoading = false);
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('خطا در بارگذاری کیف پول‌ها: $e'),
+            content: Text(GymErrorCopy.from(e)),
             backgroundColor: Colors.red,
           ),
         );
@@ -47,35 +52,29 @@ class _AdminWalletsScreenState extends State<AdminWalletsScreen> {
     }
   }
 
+  int? _parseTomanInput(String raw) {
+    final normalized = VersionUtils.normalizeDigits(raw)
+        .replaceAll(',', '')
+        .replaceAll('٬', '')
+        .trim();
+    return int.tryParse(normalized);
+  }
+
   Future<void> _chargeWallet(String userId) async {
+    if (userId.isEmpty || _processingIds.contains(userId)) return;
     final amountController = TextEditingController();
-    final descriptionController = TextEditingController();
 
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
         title: const Text('شارژ دستی کیف پول'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            TextField(
-              controller: amountController,
-              decoration: const InputDecoration(
-                labelText: 'مبلغ (تومان)',
-                border: OutlineInputBorder(),
-              ),
-              keyboardType: TextInputType.number,
-            ),
-            SizedBox(height: 16.h),
-            TextField(
-              controller: descriptionController,
-              decoration: const InputDecoration(
-                labelText: 'توضیحات',
-                border: OutlineInputBorder(),
-              ),
-              maxLines: 2,
-            ),
-          ],
+        content: TextField(
+          controller: amountController,
+          decoration: const InputDecoration(
+            labelText: 'مبلغ (تومان)',
+            border: OutlineInputBorder(),
+          ),
+          keyboardType: TextInputType.number,
         ),
         actions: [
           TextButton(
@@ -84,23 +83,20 @@ class _AdminWalletsScreenState extends State<AdminWalletsScreen> {
           ),
           TextButton(
             onPressed: () {
-              if (amountController.text.isNotEmpty) {
+              if (amountController.text.trim().isNotEmpty) {
                 Navigator.pop(context, true);
               }
             },
-            child: const Text('شارژ'),
+            child: const Text('ادامه'),
           ),
         ],
       ),
     );
 
-    final amountToman = int.tryParse(amountController.text.trim()) ?? 0;
-    final description = descriptionController.text;
+    final amountToman = _parseTomanInput(amountController.text) ?? 0;
     amountController.dispose();
-    descriptionController.dispose();
 
-    if (confirmed != true) return;
-    if (!mounted) return;
+    if (confirmed != true || !mounted) return;
 
     if (amountToman <= 0) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -113,21 +109,41 @@ class _AdminWalletsScreenState extends State<AdminWalletsScreen> {
     }
 
     final amountRial = amountToman * 10;
-    final success = await _adminService.chargeWalletManually(
-      userId,
-      amountRial,
-      description.isEmpty ? 'شارژ دستی توسط ادمین' : description,
+    final reason = await showAdminReasonDialog(
+      context,
+      title: 'تأیید شارژ دستی کیف پول',
+      description:
+          'مبلغ ${PaymentConstants.formatAmount(amountRial)} به کیف پول این کاربر اضافه می‌شود. دلیل را ثبت کنید.',
+      confirmLabel: 'ثبت شارژ',
     );
+    if (reason == null || !mounted) return;
 
-    if (mounted) {
+    setState(() => _processingIds.add(userId));
+    try {
+      final success = await _adminService.chargeWalletManually(
+        userId,
+        amountRial,
+        reason,
+      );
+      if (!mounted) return;
       if (success) {
+        await AdminConsoleService.instance.recordAudit(
+          module: 'finance',
+          action: 'WALLET_MANUAL_CHARGE',
+          severity: 'warning',
+          targetType: 'wallet',
+          targetId: userId,
+          summary: 'شارژ دستی کیف پول به مبلغ ${PaymentConstants.formatAmount(amountRial)}',
+          reason: reason,
+        );
+        if (!mounted) return;
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
             content: Text('کیف پول با موفقیت شارژ شد'),
             backgroundColor: Colors.green,
           ),
         );
-        _loadWallets();
+        await _loadWallets();
       } else {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
@@ -136,23 +152,34 @@ class _AdminWalletsScreenState extends State<AdminWalletsScreen> {
           ),
         );
       }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(GymErrorCopy.from(e)),
+            backgroundColor: Colors.red,
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _processingIds.remove(userId));
     }
   }
 
-  Future<void> _adjustWalletBalance(String userId, int currentAvailableBalance) async {
-    final currentToman = currentAvailableBalance ~/ 10;
+  Future<void> _adjustWalletBalance(String userId, int currentTotalBalance) async {
+    if (userId.isEmpty || _processingIds.contains(userId)) return;
+    final currentToman = currentTotalBalance ~/ 10;
     final balanceController = TextEditingController(text: currentToman.toString());
-    final descriptionController = TextEditingController();
 
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('اصلاح موجودی کیف پول'),
+        title: const Text('اصلاح موجودی کل کیف پول'),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             Text(
-              'موجودی قابل استفاده فعلی: ${PaymentConstants.formatAmount(currentAvailableBalance)}',
+              'موجودی کل فعلی: ${PaymentConstants.formatAmount(currentTotalBalance)}',
               style: TextStyle(
                 color: AppTheme.goldColor,
                 fontWeight: FontWeight.bold,
@@ -163,20 +190,11 @@ class _AdminWalletsScreenState extends State<AdminWalletsScreen> {
             TextField(
               controller: balanceController,
               decoration: const InputDecoration(
-                labelText: 'موجودی جدید (تومان)',
+                labelText: 'موجودی کل جدید (تومان)',
                 border: OutlineInputBorder(),
-                helperText: 'مثلاً برای تغییر از 500 به 300، عدد 300 را وارد کنید',
+                helperText: 'مثلاً برای تغییر از ۵۰۰ به ۳۰۰، عدد ۳۰۰ را وارد کنید',
               ),
               keyboardType: TextInputType.number,
-            ),
-            SizedBox(height: 16.h),
-            TextField(
-              controller: descriptionController,
-              decoration: const InputDecoration(
-                labelText: 'توضیحات',
-                border: OutlineInputBorder(),
-              ),
-              maxLines: 2,
             ),
           ],
         ),
@@ -187,24 +205,21 @@ class _AdminWalletsScreenState extends State<AdminWalletsScreen> {
           ),
           TextButton(
             onPressed: () {
-              if (balanceController.text.isNotEmpty) {
+              if (balanceController.text.trim().isNotEmpty) {
                 Navigator.pop(context, true);
               }
             },
             style: TextButton.styleFrom(foregroundColor: AppTheme.goldColor),
-            child: const Text('اصلاح'),
+            child: const Text('ادامه'),
           ),
         ],
       ),
     );
 
-    final newBalanceToman = int.tryParse(balanceController.text.trim()) ?? -1;
-    final description = descriptionController.text;
+    final newBalanceToman = _parseTomanInput(balanceController.text) ?? -1;
     balanceController.dispose();
-    descriptionController.dispose();
 
-    if (confirmed != true) return;
-    if (!mounted) return;
+    if (confirmed != true || !mounted) return;
 
     if (newBalanceToman < 0) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -217,14 +232,36 @@ class _AdminWalletsScreenState extends State<AdminWalletsScreen> {
     }
 
     final newBalanceRial = newBalanceToman * 10;
-    final success = await _adminService.updateWalletBalanceDirectly(
-      userId,
-      newBalanceRial,
-      description.isEmpty ? 'اصلاح موجودی توسط ادمین' : description,
+    final reason = await showAdminReasonDialog(
+      context,
+      title: 'تأیید اصلاح موجودی کیف پول',
+      description:
+          'موجودی کل از ${PaymentConstants.formatAmount(currentTotalBalance)} به ${PaymentConstants.formatAmount(newBalanceRial)} تغییر می‌کند. دلیل را ثبت کنید.',
+      confirmLabel: 'ثبت اصلاح',
+      destructive: newBalanceRial < currentTotalBalance,
     );
+    if (reason == null || !mounted) return;
 
-    if (mounted) {
+    setState(() => _processingIds.add(userId));
+    try {
+      final success = await _adminService.updateWalletBalanceDirectly(
+        userId,
+        newBalanceRial,
+        reason,
+      );
+      if (!mounted) return;
       if (success) {
+        await AdminConsoleService.instance.recordAudit(
+          module: 'finance',
+          action: 'WALLET_BALANCE_ADJUSTED',
+          severity: 'critical',
+          targetType: 'wallet',
+          targetId: userId,
+          summary:
+              'اصلاح موجودی کیف پول از ${PaymentConstants.formatAmount(currentTotalBalance)} به ${PaymentConstants.formatAmount(newBalanceRial)}',
+          reason: reason,
+        );
+        if (!mounted) return;
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
@@ -233,7 +270,7 @@ class _AdminWalletsScreenState extends State<AdminWalletsScreen> {
             backgroundColor: Colors.green,
           ),
         );
-        _loadWallets();
+        await _loadWallets();
       } else {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
@@ -242,6 +279,17 @@ class _AdminWalletsScreenState extends State<AdminWalletsScreen> {
           ),
         );
       }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(GymErrorCopy.from(e)),
+            backgroundColor: Colors.red,
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _processingIds.remove(userId));
     }
   }
 
@@ -289,19 +337,31 @@ class _AdminWalletsScreenState extends State<AdminWalletsScreen> {
                   itemBuilder: (context, index) {
                     final wallet = _wallets[index];
                     final user = wallet['user'] as Map<String, dynamic>?;
-                    // استفاده از available_balance به جای balance
-                    final availableBalance = wallet['available_balance'] as int? ?? 0;
-                    final totalCharged = wallet['total_charged'] as int? ?? 0;
-                    final totalSpent = wallet['total_spent'] as int? ?? 0;
+                    final totalBalance =
+                        (wallet['balance'] as num?)?.toInt() ?? 0;
+                    final availableBalance =
+                        (wallet['available_balance'] as num?)?.toInt() ??
+                            totalBalance;
+                    final isFrozen = wallet['is_frozen'] == true;
+                    final totalCharged =
+                        (wallet['total_charged'] as num?)?.toInt() ?? 0;
+                    final totalSpent =
+                        (wallet['total_spent'] as num?)?.toInt() ?? 0;
                     final userId = wallet['user_id'] as String? ?? '';
+                    final isBusy = _processingIds.contains(userId);
 
                     return Card(
                       margin: EdgeInsets.symmetric(horizontal: 16.w, vertical: 8.h),
                       color: isDark ? AppTheme.darkCardColor : AppTheme.lightCardColor,
                       child: ListTile(
                         leading: CircleAvatar(
-                          backgroundColor: AppTheme.goldColor.withValues(alpha: 0.2),
-                          child: const Icon(LucideIcons.wallet),
+                          backgroundColor: isFrozen
+                              ? Colors.red.withValues(alpha: 0.2)
+                              : AppTheme.goldColor.withValues(alpha: 0.2),
+                          child: Icon(
+                            isFrozen ? LucideIcons.lock : LucideIcons.wallet,
+                            color: isFrozen ? Colors.red : null,
+                          ),
                         ),
                         title: Text(
                           _getUserName(user),
@@ -314,15 +374,24 @@ class _AdminWalletsScreenState extends State<AdminWalletsScreen> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              'موجودی قابل استفاده: ${PaymentConstants.formatAmount(availableBalance)}',
+                              'موجودی کل: ${PaymentConstants.formatAmount(totalBalance)}',
                               style: TextStyle(
                                 color: isDark
-                                    ? AppTheme.darkTextColor.withValues(alpha: 0.7)
-                                    : AppTheme.lightTextSecondary,
-                                fontSize: 16.sp,
+                                    ? AppTheme.darkTextColor.withValues(alpha: 0.85)
+                                    : AppTheme.lightTextColor,
+                                fontSize: 15.sp,
                                 fontWeight: FontWeight.bold,
                               ),
                             ),
+                            if (isFrozen || availableBalance != totalBalance)
+                              Text(
+                                'قابل استفاده: ${PaymentConstants.formatAmount(availableBalance)}${isFrozen ? ' (مسدود)' : ''}',
+                                style: TextStyle(
+                                  color: isFrozen ? Colors.red : Colors.orange,
+                                  fontSize: 12.sp,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
                             SizedBox(height: 4.h),
                             Text(
                               'کل شارژ: ${PaymentConstants.formatAmount(totalCharged)}',
@@ -345,7 +414,14 @@ class _AdminWalletsScreenState extends State<AdminWalletsScreen> {
                           ],
                         ),
                         trailing: PopupMenuButton<void>(
-                          icon: const Icon(LucideIcons.moreVertical),
+                          enabled: !isBusy,
+                          icon: isBusy
+                              ? const SizedBox(
+                                  width: 18,
+                                  height: 18,
+                                  child: CircularProgressIndicator(strokeWidth: 2),
+                                )
+                              : const Icon(LucideIcons.moreVertical),
                           itemBuilder: (context) => [
                             PopupMenuItem<void>(
                               child: const Row(
@@ -362,10 +438,10 @@ class _AdminWalletsScreenState extends State<AdminWalletsScreen> {
                                 children: [
                                   const Icon(LucideIcons.edit, size: 18, color: AppTheme.goldColor),
                                   SizedBox(width: 8.w),
-                                  const Text('اصلاح موجودی'),
+                                  const Text('اصلاح موجودی کل'),
                                 ],
                               ),
-                              onTap: () => _adjustWalletBalance(userId, availableBalance),
+                              onTap: () => _adjustWalletBalance(userId, totalBalance),
                             ),
                           ],
                         ),

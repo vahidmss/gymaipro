@@ -199,9 +199,9 @@ class WorkoutFinishCelebrationSheet extends StatelessWidget {
                     child: _StatPill(
                       palette: p,
                       icon: LucideIcons.dumbbell,
-                      label: 'حجم کل',
+                      label: 'حرکات',
                       value:
-                          '${TrainerConsoleFormat.digits(totalVolumeKg.round())} کگ',
+                          '${TrainerConsoleFormat.digits(completedExercises)} حرکت',
                     ),
                   ),
                 ],

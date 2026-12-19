@@ -21,9 +21,12 @@ class AdminAuditLogPage extends StatefulWidget {
 }
 
 class _AdminAuditLogPageState extends State<AdminAuditLogPage> {
+  static const int _pageSize = 60;
   final TextEditingController _searchCtrl = TextEditingController();
   Timer? _debounce;
+  int _requestSeq = 0;
   bool _loading = true;
+  bool _loadingMore = false;
   String? _error;
   String _module = 'all';
   String _severity = 'all';
@@ -43,26 +46,43 @@ class _AdminAuditLogPageState extends State<AdminAuditLogPage> {
     super.dispose();
   }
 
-  Future<void> _load() async {
+  Future<void> _load({bool reset = true}) async {
+    if (!reset && (_loadingMore || _items.length >= _total)) return;
+    final seq = ++_requestSeq;
+    final offset = reset ? 0 : _items.length;
     SafeSetState.call(this, () {
-      _loading = true;
-      _error = null;
+      if (reset) {
+        _loading = true;
+        _error = null;
+      } else {
+        _loadingMore = true;
+      }
     });
     try {
       final res = await AdminConsoleService.instance.listAuditLogs(
         module: _module,
         severity: _severity,
         search: _searchCtrl.text.trim(),
+        limit: _pageSize,
+        offset: offset,
       );
+      if (seq != _requestSeq) return;
       SafeSetState.call(this, () {
         _total = res.total;
-        _items = res.items;
+        _items = reset
+            ? res.items
+            : <AdminAuditEntry>[..._items, ...res.items];
         _loading = false;
+        _loadingMore = false;
       });
     } catch (e) {
+      if (seq != _requestSeq) return;
       SafeSetState.call(this, () {
-        _error = 'خطا در بارگذاری گزارش ممیزی';
+        if (reset) {
+          _error = 'خطا در بارگذاری گزارش ممیزی';
+        }
         _loading = false;
+        _loadingMore = false;
       });
     }
   }
@@ -423,6 +443,25 @@ class _AdminAuditLogPageState extends State<AdminAuditLogPage> {
                 ],
               ),
             ),
+          if (!_loading && _items.length < _total) ...[
+            const SizedBox(height: 12),
+            OutlinedButton.icon(
+              onPressed: _loadingMore ? null : () => _load(reset: false),
+              icon: _loadingMore
+                  ? const SizedBox(
+                      width: 14,
+                      height: 14,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : const Icon(LucideIcons.chevronDown, size: 16),
+              label: Text(
+                _loadingMore
+                    ? 'در حال بارگذاری...'
+                    : 'نمایش بیشتر (${TrainerConsoleFormat.count(_items.length)} از ${TrainerConsoleFormat.count(_total)})',
+                style: const TextStyle(fontFamily: AppTheme.fontFamily),
+              ),
+            ),
+          ],
         ],
       ),
     );

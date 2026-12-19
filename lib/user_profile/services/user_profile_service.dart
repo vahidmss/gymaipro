@@ -204,7 +204,7 @@ class UserProfileService {
     String query, {
     required String role,
     String columns =
-        'id, username, full_name, bio, height, weight, fitness_goals',
+        'id, username, first_name, last_name, full_name, avatar_url, bio, height, weight, fitness_goals',
     int limit = 25,
   }) async {
     try {

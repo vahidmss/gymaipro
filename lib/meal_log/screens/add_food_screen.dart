@@ -44,6 +44,13 @@ class _AddFoodScreenState extends State<AddFoodScreen> {
   List<MealQuickLogEntry> _recentEntries = [];
   List<MealQuickLogEntry> _filteredRecentEntries = [];
   Set<int> _favoriteFoodIds = {};
+  Timer? _searchDebounce;
+
+  @override
+  void dispose() {
+    _searchDebounce?.cancel();
+    super.dispose();
+  }
 
   @override
   void initState() {
@@ -117,19 +124,21 @@ class _AddFoodScreenState extends State<AddFoodScreen> {
         }
       }
 
+      if (!mounted) return;
       setState(() {
-        // Update isFavorite for all foods
-        for (final food in widget.foods) {
+        // Update isFavorite for all foods including custom foods
+        for (final food in _catalogFoods) {
           food.isFavorite = favoriteIds.contains(food.id);
         }
         // Update favorite IDs set
         _favoriteFoodIds = favoriteIds;
         // Update filtered foods (they reference the same objects)
-        _filteredFoods = widget.foods;
+        _filteredFoods = _catalogFoods;
       });
       _filterFoods();
     } catch (e) {
       // Error handled silently
+      if (!mounted) return;
       // Fallback to existing isFavorite values
       setState(() {
         _favoriteFoodIds = widget.foods
@@ -343,10 +352,12 @@ class _AddFoodScreenState extends State<AddFoodScreen> {
       padding: EdgeInsets.symmetric(horizontal: 12.w, vertical: 8.h),
       child: TextField(
         onChanged: (value) {
-          setState(() {
-            _searchQuery = value;
+          _searchQuery = value;
+          _searchDebounce?.cancel();
+          _searchDebounce = Timer(const Duration(milliseconds: 250), () {
+            if (!mounted) return;
+            _filterFoods();
           });
-          _filterFoods();
         },
         decoration: InputDecoration(
           hintText: 'جستجو نام، گروه یا وعده...',

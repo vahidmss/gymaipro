@@ -248,4 +248,43 @@ class TrainerConsoleService {
     final res = await _dio.get<Object?>('/trainers/console/reviews');
     return TrainerReviewsSummary.fromJson(_asMap(res.data));
   }
+
+  /// Athlete submits a weekly check-in to their trainer.
+  Future<TrainerCheckInModel> submitCheckInAsAthlete({
+    required String trainerId,
+    double? weightKg,
+    int? sleepQuality,
+    int? energyLevel,
+    int? sorenessLevel,
+    int? adherenceScore,
+    String? notes,
+    List<String>? photos,
+  }) async {
+    final res = await _dio.post<Object?>(
+      '/trainers/$trainerId/check-ins',
+      data: <String, dynamic>{
+        if (weightKg != null) 'weightKg': weightKg,
+        if (sleepQuality != null) 'sleepQuality': sleepQuality,
+        if (energyLevel != null) 'energyLevel': energyLevel,
+        if (sorenessLevel != null) 'sorenessLevel': sorenessLevel,
+        if (adherenceScore != null) 'adherenceScore': adherenceScore,
+        if (notes != null && notes.trim().isNotEmpty) 'notes': notes.trim(),
+        if (photos != null && photos.isNotEmpty) 'photos': photos,
+      },
+    );
+    return TrainerCheckInModel.fromJson(_asMap(res.data));
+  }
+
+  /// Athlete fetches their own submitted check-ins and trainer feedback.
+  Future<List<TrainerCheckInModel>> getMyCheckIns({String? trainerId}) async {
+    final res = await _dio.get<Object?>(
+      '/trainers/my/check-ins',
+      queryParameters: <String, dynamic>{
+        if (trainerId != null && trainerId.isNotEmpty) 'trainerId': trainerId,
+      },
+    );
+    return _asList(res.data)
+        .map((e) => TrainerCheckInModel.fromJson(_asMap(e)))
+        .toList();
+  }
 }

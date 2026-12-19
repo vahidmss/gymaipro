@@ -28,8 +28,8 @@ class MealsListWidget extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // ترتیب وعده‌ها: صبحانه، میان‌وعده 1، ناهار، میان‌وعده 2، شام، میان‌وعده 3
-    final mealOrder = [
+    // ترتیب وعده‌ها: ۶ وعده استاندارد + هر وعده سفارشی مربی که در لاگ وجود دارد
+    final mealOrder = <String>[
       'صبحانه',
       'میان‌وعده 1',
       'ناهار',
@@ -37,6 +37,14 @@ class MealsListWidget extends StatelessWidget {
       'شام',
       'میان‌وعده 3',
     ];
+    if (currentLog != null) {
+      for (final meal in currentLog!.meals) {
+        final t = meal.title.trim();
+        if (t.isNotEmpty && !mealOrder.contains(t)) {
+          mealOrder.add(t);
+        }
+      }
+    }
 
     // محاسبه daily calorie target
     final dailyCalorieTarget = MealLogUtils.calculateDailyCalorieTarget(

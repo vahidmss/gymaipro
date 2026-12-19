@@ -51,6 +51,7 @@ class _DiscountInputState extends State<DiscountInput> {
         originalAmount: widget.originalAmount,
       );
 
+      if (!mounted) return;
       if (result['valid'] == true) {
         setState(() {
           _hasDiscount = true;
@@ -66,15 +67,18 @@ class _DiscountInputState extends State<DiscountInput> {
         });
       }
     } catch (e) {
+      if (!mounted) return;
       setState(() {
         _errorMessage = 'خطا در بررسی کد تخفیف';
         _hasDiscount = false;
         _discountMessage = null;
       });
     } finally {
-      setState(() {
-        _isApplying = false;
-      });
+      if (mounted) {
+        setState(() {
+          _isApplying = false;
+        });
+      }
     }
   }
 

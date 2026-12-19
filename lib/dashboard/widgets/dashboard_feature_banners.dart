@@ -166,7 +166,7 @@ class _DashboardCalorieHeroState extends State<DashboardCalorieHero> {
     } catch (_) {
       if (!mounted) return;
       setState(() {
-        _statusLine = 'وعده‌های غذایی امروز را اینجا ثبت کنید';
+        _statusLine = 'بارگذاری کالری ناموفق بود — لمس برای تلاش مجدد';
         _loadingStats = false;
       });
     }

@@ -200,7 +200,10 @@ class _ImageMessage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final url = post.mediaUrl!;
+    final url = post.mediaUrl?.trim() ?? '';
+    if (url.isEmpty) {
+      return _Footer(post: post, isDark: isDark, hasMedia: false);
+    }
     final heroTag = 'channel_img_${post.id}';
     final hasCaption = post.hasCaption;
 
@@ -266,7 +269,10 @@ class _VideoMessage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final url = post.mediaUrl!;
+    final url = post.mediaUrl?.trim() ?? '';
+    if (url.isEmpty) {
+      return _Footer(post: post, isDark: isDark, hasMedia: false);
+    }
     final hasCaption = post.hasCaption;
 
     return Column(
@@ -315,8 +321,10 @@ class _AudioMessage extends StatelessWidget {
           padding: EdgeInsets.fromLTRB(12.w, 12.h, 12.w, 4.h),
           child: isSending
               ? _SendingAudioPlaceholder(isDark: isDark)
-              : TrainerChannelAudioPlayer(
-                  url: post.mediaUrl!,
+              : (post.mediaUrl == null || post.mediaUrl!.trim().isEmpty)
+                  ? const SizedBox.shrink()
+                  : TrainerChannelAudioPlayer(
+                      url: post.mediaUrl!.trim(),
                   durationSeconds: post.mediaDurationSeconds,
                   mode: post.contentType == TrainerChannelContentType.audio
                       ? TrainerChannelAudioPlayerMode.audioFile

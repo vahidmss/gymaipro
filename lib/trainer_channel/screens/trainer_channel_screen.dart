@@ -49,11 +49,19 @@ class _TrainerChannelScreenState extends State<TrainerChannelScreen> {
       _loading = true;
       _error = null;
     });
+    final trainerId = widget.trainer.id;
+    if (trainerId == null || trainerId.isEmpty) {
+      setState(() {
+        _error = 'شناسه مربی نامعتبر است';
+        _loading = false;
+      });
+      return;
+    }
     try {
       final profile = await SimpleProfileService.getCurrentProfile();
       final myId = profile?['id']?.toString();
       final posts = await _service.getPosts(
-        trainerId: widget.trainer.id!,
+        trainerId: trainerId,
         forceRefresh: true,
       );
       posts.sort((a, b) => a.createdAt.compareTo(b.createdAt));
@@ -116,26 +124,30 @@ class _TrainerChannelScreenState extends State<TrainerChannelScreen> {
               size: 32.w,
             ),
             SizedBox(width: 8.w),
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  name,
-                  style: TextStyle(
-                    fontFamily: AppTheme.fontFamily,
-                    fontSize: 14.sp,
-                    fontWeight: FontWeight.bold,
+            Flexible(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontFamily: AppTheme.fontFamily,
+                      fontSize: 14.sp,
+                      fontWeight: FontWeight.bold,
+                    ),
                   ),
-                ),
-                Text(
-                  'کانال',
-                  style: TextStyle(
-                    fontFamily: AppTheme.fontFamily,
-                    fontSize: 11.sp,
-                    color: AppTheme.goldColor,
+                  Text(
+                    'کانال',
+                    style: TextStyle(
+                      fontFamily: AppTheme.fontFamily,
+                      fontSize: 11.sp,
+                      color: AppTheme.goldColor,
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ],
         ),

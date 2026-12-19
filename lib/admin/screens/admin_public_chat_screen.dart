@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
+import 'package:gymaipro/admin/services/admin_console_service.dart';
 import 'package:gymaipro/admin/services/admin_service.dart';
+import 'package:gymaipro/core/errors/gym_error_copy.dart';
 import 'package:gymaipro/theme/app_theme.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
@@ -14,6 +16,7 @@ class AdminPublicChatScreen extends StatefulWidget {
 
 class _AdminPublicChatScreenState extends State<AdminPublicChatScreen> {
   final AdminService _adminService = AdminService();
+  final Set<String> _busyIds = <String>{};
   List<Map<String, dynamic>> _messages = [];
   List<Map<String, dynamic>> _blockedUsers = [];
   bool _isLoading = false;
@@ -44,7 +47,7 @@ class _AdminPublicChatScreenState extends State<AdminPublicChatScreen> {
         setState(() => _isLoading = false);
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('خطا در بارگذاری پیام‌ها: $e'),
+            content: Text(GymErrorCopy.from(e)),
             backgroundColor: Colors.red,
           ),
         );
@@ -67,7 +70,7 @@ class _AdminPublicChatScreenState extends State<AdminPublicChatScreen> {
         setState(() => _isLoadingBlocked = false);
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('خطا در بارگذاری کاربران مسدود: $e'),
+            content: Text(GymErrorCopy.from(e)),
             backgroundColor: Colors.red,
           ),
         );
@@ -76,6 +79,8 @@ class _AdminPublicChatScreenState extends State<AdminPublicChatScreen> {
   }
 
   Future<void> _deleteMessage(String messageId) async {
+    final lockKey = 'del:$messageId';
+    if (_busyIds.contains(lockKey)) return;
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
@@ -95,10 +100,22 @@ class _AdminPublicChatScreenState extends State<AdminPublicChatScreen> {
       ),
     );
 
-    if (confirmed != true) return;
+    if (confirmed != true || !mounted) return;
 
-    final success = await _adminService.deletePublicChatMessage(messageId);
-    if (mounted) {
+    setState(() => _busyIds.add(lockKey));
+    try {
+      final success = await _adminService.deletePublicChatMessage(messageId);
+      if (success) {
+        await AdminConsoleService.instance.recordAudit(
+          module: 'moderation',
+          action: 'PUBLIC_CHAT_MESSAGE_DELETED',
+          severity: 'warning',
+          targetType: 'public_message',
+          targetId: messageId,
+          summary: 'حذف پیام چت عمومی',
+        );
+      }
+      if (!mounted) return;
       if (success) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
@@ -106,7 +123,7 @@ class _AdminPublicChatScreenState extends State<AdminPublicChatScreen> {
             backgroundColor: Colors.green,
           ),
         );
-        _loadMessages();
+        await _loadMessages();
       } else {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
@@ -115,6 +132,17 @@ class _AdminPublicChatScreenState extends State<AdminPublicChatScreen> {
           ),
         );
       }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(GymErrorCopy.from(e)),
+            backgroundColor: Colors.red,
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _busyIds.remove(lockKey));
     }
   }
 
@@ -130,108 +158,182 @@ class _AdminPublicChatScreenState extends State<AdminPublicChatScreen> {
       );
       return;
     }
+    final lockKey = 'block:$senderId';
+    if (_busyIds.contains(lockKey)) return;
 
-    final TextEditingController reasonController = TextEditingController(
-      text: 'به علت فحاشی، تا ۳ روز از چت عمومی مسدود شده‌اید. پس از سه روز در صورت نیاز به پشتیبانی پیام دهید.',
+    final reasonController = TextEditingController(
+      text: 'به علت نقض قوانین، تا ۳ روز از چت عمومی مسدود شده‌اید. در صورت نیاز با پشتیبانی تماس بگیرید.',
     );
     Duration selectedDuration = const Duration(days: 3);
+    bool? confirmed;
+    String reason = '';
 
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (dialogCtx) => StatefulBuilder(
-        builder: (dialogCtx, setDialogState) => AlertDialog(
-          title: const Text('مسدود کردن در چت عمومی'),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Text('مدت مسدودیت را انتخاب کنید:'),
-              const SizedBox(height: 8),
-              DropdownButton<Duration>(
-                value: selectedDuration,
-                items: const [
-                  DropdownMenuItem(
-                    value: Duration(days: 1),
-                    child: Text('۱ روز'),
+    try {
+      confirmed = await showDialog<bool>(
+        context: context,
+        builder: (dialogCtx) => StatefulBuilder(
+          builder: (dialogCtx, setDialogState) => AlertDialog(
+            title: const Text('مسدود کردن در چت عمومی'),
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Text('مدت مسدودیت را انتخاب کنید:'),
+                const SizedBox(height: 8),
+                DropdownButton<Duration>(
+                  value: selectedDuration,
+                  items: const [
+                    DropdownMenuItem(
+                      value: Duration(days: 1),
+                      child: Text('۱ روز'),
+                    ),
+                    DropdownMenuItem(
+                      value: Duration(days: 3),
+                      child: Text('۳ روز'),
+                    ),
+                    DropdownMenuItem(
+                      value: Duration(days: 7),
+                      child: Text('۷ روز'),
+                    ),
+                    DropdownMenuItem(
+                      value: Duration(days: 30),
+                      child: Text('۳۰ روز'),
+                    ),
+                  ],
+                  onChanged: (value) {
+                    if (value != null) {
+                      setDialogState(() => selectedDuration = value);
+                    }
+                  },
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: reasonController,
+                  maxLines: 4,
+                  decoration: const InputDecoration(
+                    labelText: 'متن پیام / دلیل مسدودسازی (الزامی)',
+                    border: OutlineInputBorder(),
                   ),
-                  DropdownMenuItem(
-                    value: Duration(days: 3),
-                    child: Text('۳ روز'),
-                  ),
-                  DropdownMenuItem(
-                    value: Duration(days: 7),
-                    child: Text('۷ روز'),
-                  ),
-                  DropdownMenuItem(
-                    value: Duration(days: 30),
-                    child: Text('۳۰ روز'),
-                  ),
-                ],
-                onChanged: (value) {
-                  if (value != null) {
-                    setDialogState(() => selectedDuration = value);
+                ),
+              ],
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(dialogCtx, false),
+                child: const Text('لغو'),
+              ),
+              TextButton(
+                onPressed: () {
+                  if (reasonController.text.trim().isNotEmpty) {
+                    Navigator.pop(dialogCtx, true);
                   }
                 },
-              ),
-              const SizedBox(height: 12),
-              TextField(
-                controller: reasonController,
-                maxLines: 4,
-                decoration: const InputDecoration(
-                  labelText: 'متن پیام / دلیل بلاک',
-                  border: OutlineInputBorder(),
-                ),
+                style: TextButton.styleFrom(foregroundColor: Colors.red),
+                child: const Text('مسدود کن'),
               ),
             ],
           ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(dialogCtx, false),
-              child: const Text('لغو'),
-            ),
-            TextButton(
-              onPressed: () => Navigator.pop(dialogCtx, true),
-              style: TextButton.styleFrom(foregroundColor: Colors.red),
-              child: const Text('مسدود کن'),
-            ),
-          ],
-        ),
-      ),
-    );
-
-    final reason = reasonController.text.trim();
-    reasonController.dispose();
-
-    if (confirmed != true) return;
-
-    final success = await _adminService.blockUserInPublicChat(
-      userId: senderId,
-      duration: selectedDuration,
-      reason: reason,
-    );
-
-    if (!mounted) return;
-
-    if (success) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('کاربر در چت عمومی مسدود شد'),
-          backgroundColor: Colors.green,
         ),
       );
-      _loadBlockedUsers();
-    } else {
+      reason = reasonController.text.trim();
+    } finally {
+      reasonController.dispose();
+    }
+
+    if (confirmed != true || !mounted) return;
+    if (reason.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('خطا در مسدود کردن کاربر'),
+          content: Text('ثبت دلیل مسدودسازی الزامی است'),
           backgroundColor: Colors.red,
         ),
       );
+      return;
+    }
+
+    setState(() => _busyIds.add(lockKey));
+    try {
+      final success = await _adminService.blockUserInPublicChat(
+        userId: senderId,
+        duration: selectedDuration,
+        reason: reason,
+      );
+      if (success) {
+        await AdminConsoleService.instance.recordAudit(
+          module: 'moderation',
+          action: 'PUBLIC_CHAT_USER_BLOCKED',
+          severity: 'warning',
+          targetType: 'user',
+          targetId: senderId,
+          summary: 'مسدودسازی کاربر در چت عمومی (${selectedDuration.inDays} روز)',
+          reason: reason,
+        );
+      }
+      if (!mounted) return;
+      if (success) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('کاربر در چت عمومی مسدود شد'),
+            backgroundColor: Colors.green,
+          ),
+        );
+        await _loadBlockedUsers();
+      } else {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('خطا در مسدود کردن کاربر'),
+            backgroundColor: Colors.red,
+          ),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(GymErrorCopy.from(e)),
+            backgroundColor: Colors.red,
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _busyIds.remove(lockKey));
     }
   }
 
   Future<void> _restoreMessage(String messageId) async {
-    final success = await _adminService.restorePublicChatMessage(messageId);
-    if (mounted) {
+    final lockKey = 'restore:$messageId';
+    if (_busyIds.contains(lockKey)) return;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('بازیابی پیام'),
+        content: const Text('آیا می‌خواهید این پیام دوباره در چت عمومی نمایش داده شود؟'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('لغو'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('بازیابی'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+
+    setState(() => _busyIds.add(lockKey));
+    try {
+      final success = await _adminService.restorePublicChatMessage(messageId);
+      if (success) {
+        await AdminConsoleService.instance.recordAudit(
+          module: 'moderation',
+          action: 'PUBLIC_CHAT_MESSAGE_RESTORED',
+          targetType: 'public_message',
+          targetId: messageId,
+          summary: 'بازیابی پیام حذف‌شده در چت عمومی',
+        );
+      }
+      if (!mounted) return;
       if (success) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
@@ -239,7 +341,7 @@ class _AdminPublicChatScreenState extends State<AdminPublicChatScreen> {
             backgroundColor: Colors.green,
           ),
         );
-        _loadMessages();
+        await _loadMessages();
       } else {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
@@ -248,6 +350,82 @@ class _AdminPublicChatScreenState extends State<AdminPublicChatScreen> {
           ),
         );
       }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(GymErrorCopy.from(e)),
+            backgroundColor: Colors.red,
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _busyIds.remove(lockKey));
+    }
+  }
+
+  Future<void> _unblockUser(String userId) async {
+    final lockKey = 'unblock:$userId';
+    if (userId.isEmpty || _busyIds.contains(lockKey)) return;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('رفع بلاک چت عمومی'),
+        content: const Text('آیا می‌خواهید دسترسی ارسال پیام این کاربر در چت عمومی بازیابی شود؟'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('لغو'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('رفع بلاک'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+
+    setState(() => _busyIds.add(lockKey));
+    try {
+      final success = await _adminService.unblockUserInPublicChat(userId);
+      if (success) {
+        await AdminConsoleService.instance.recordAudit(
+          module: 'moderation',
+          action: 'PUBLIC_CHAT_USER_UNBLOCKED',
+          targetType: 'user',
+          targetId: userId,
+          summary: 'رفع مسدودیت کاربر در چت عمومی',
+        );
+      }
+      if (!mounted) return;
+      if (success) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('کاربر از بلاک چت عمومی خارج شد'),
+            backgroundColor: Colors.green,
+          ),
+        );
+        await _loadBlockedUsers();
+      } else {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('خطا در رفع بلاک کاربر'),
+            backgroundColor: Colors.red,
+          ),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(GymErrorCopy.from(e)),
+            backgroundColor: Colors.red,
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _busyIds.remove(lockKey));
     }
   }
 
@@ -629,36 +807,9 @@ class _AdminPublicChatScreenState extends State<AdminPublicChatScreen> {
                                       ],
                                     ),
                                     trailing: TextButton.icon(
-                                      onPressed: () async {
-                                        final success =
-                                            await _adminService
-                                                .unblockUserInPublicChat(
-                                          user['id'] as String,
-                                        );
-                                        if (!context.mounted) return;
-                                        if (success) {
-                                          ScaffoldMessenger.of(context)
-                                              .showSnackBar(
-                                            const SnackBar(
-                                              content: Text(
-                                                'کاربر از بلاک چت عمومی خارج شد',
-                                              ),
-                                              backgroundColor: Colors.green,
-                                            ),
-                                          );
-                                          _loadBlockedUsers();
-                                        } else {
-                                          ScaffoldMessenger.of(context)
-                                              .showSnackBar(
-                                            const SnackBar(
-                                              content: Text(
-                                                'خطا در رفع بلاک کاربر',
-                                              ),
-                                              backgroundColor: Colors.red,
-                                            ),
-                                          );
-                                        }
-                                      },
+                                      onPressed: _busyIds.contains('unblock:${user['id']}')
+                                          ? null
+                                          : () => _unblockUser(user['id'] as String? ?? ''),
                                       icon: const Icon(
                                         LucideIcons.undo2,
                                         size: 18,

@@ -13,6 +13,7 @@ import 'package:gymaipro/theme/app_theme.dart';
 import 'package:gymaipro/widgets/app_status_card.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:gymaipro/core/backend_client.dart';
+import 'package:gymaipro/navigation/utils/app_role.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 /// Maintenance / forced APK gate + optional sideload APK update prompts.
@@ -43,7 +44,7 @@ class _AppUpdateCoordinatorState extends State<AppUpdateCoordinator>
     WidgetsBinding.instance.addObserver(this);
     _updateService.stateNotifier.addListener(_onUpdateStateChanged);
     unawaited(_bootstrap());
-    _accessRefreshTimer = Timer.periodic(const Duration(seconds: 30), (_) {
+    _accessRefreshTimer = Timer.periodic(const Duration(seconds: 90), (_) {
       if (LifecycleObserver.isAppInBackground) return;
       unawaited(_refreshAccessState());
     });
@@ -100,21 +101,39 @@ class _AppUpdateCoordinatorState extends State<AppUpdateCoordinator>
     }
   }
 
+  String? _lastRoleUserId;
+
   Future<void> _refreshAccessState({bool forceRefresh = false}) async {
     final config = await _accessService.getConfig(forceRefresh: forceRefresh);
+    final currentUserId = GymBackend.instance.client.auth.currentUser?.id;
     var isAdmin = false;
     var userRole = 'athlete';
     // Anonymous sessions: keep default athlete role (maintenance scopes still work).
-    if (GymBackend.instance.client.auth.currentUser != null) {
+    if (currentUserId != null) {
+      final sameUser = _lastRoleUserId == currentUserId;
+      final cachedRole = SimpleProfileService.cachedRole;
+      if (cachedRole != null) {
+        userRole = AppRole.normalize(cachedRole);
+        isAdmin = AppRole.isAdmin(cachedRole);
+      } else if (sameUser) {
+        userRole = _userRole;
+        isAdmin = _isAdmin;
+      }
       try {
         final profile = await SimpleProfileService.getCurrentProfile();
-        isAdmin = profile?['role'] == 'admin';
-        userRole = (profile?['role'] as String?) ?? 'athlete';
-      } catch (_) {}
+        final fetchedRole = profile?['role'] as String?;
+        if (fetchedRole != null && fetchedRole.trim().isNotEmpty) {
+          userRole = AppRole.normalize(fetchedRole);
+          isAdmin = AppRole.isAdmin(fetchedRole);
+        }
+      } catch (_) {
+        // Preserve last-known/cached role on transient failures to avoid admin lockout.
+      }
     }
     if (!mounted) return;
     setState(() {
       _config = config;
+      _lastRoleUserId = currentUserId;
       _isAdmin = isAdmin;
       _userRole = userRole;
     });

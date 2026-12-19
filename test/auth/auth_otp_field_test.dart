@@ -60,4 +60,38 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
     controller.dispose();
   });
+
+  testWidgets('accepts Persian and Arabic digits and pasted codes cleanly', (
+    tester,
+  ) async {
+    final controller = TextEditingController();
+    final changes = <String>[];
+
+    await tester.pumpWidget(
+      ScreenUtilInit(
+        designSize: const Size(390, 844),
+        builder: (context, child) => MaterialApp(
+          home: Scaffold(
+            body: AuthOtpField(
+              controller: controller,
+              enabled: true,
+              onChanged: changes.add,
+            ),
+          ),
+        ),
+      ),
+    );
+
+    await tester.enterText(find.byType(EditableText), '۳۰۸ ۷۹۷');
+    await tester.pump();
+    expect(controller.text, '308797');
+    expect(changes.last, '308797');
+
+    await tester.enterText(find.byType(EditableText), 'کد: ٠٩١٢٣٤');
+    await tester.pump();
+    expect(controller.text, '091234');
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    controller.dispose();
+  });
 }

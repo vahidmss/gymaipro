@@ -2,7 +2,9 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
+import 'package:gymaipro/admin/console/admin_safety_dialogs.dart';
 import 'package:gymaipro/admin/services/admin_console_service.dart';
+import 'package:gymaipro/core/errors/gym_error_copy.dart';
 import 'package:gymaipro/payment/services/trainer_escrow_service.dart';
 import 'package:gymaipro/payment/utils/payment_constants.dart';
 import 'package:gymaipro/theme/app_theme.dart';
@@ -10,7 +12,9 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 /// پنل مدیریت Escrow درآمد مربیان (فقط ادمین)
 class AdminTrainerEscrowScreen extends StatefulWidget {
-  const AdminTrainerEscrowScreen({super.key});
+  const AdminTrainerEscrowScreen({this.onDataChanged, super.key});
+
+  final VoidCallback? onDataChanged;
 
   @override
   State<AdminTrainerEscrowScreen> createState() =>
@@ -20,8 +24,10 @@ class AdminTrainerEscrowScreen extends StatefulWidget {
 class _AdminTrainerEscrowScreenState extends State<AdminTrainerEscrowScreen> {
   final TrainerEscrowService _escrowService = TrainerEscrowService();
   final TextEditingController _searchController = TextEditingController();
+  final Set<String> _processingIds = <String>{};
 
   bool _loading = true;
+  bool _hasError = false;
   Map<String, dynamic> _summary = {};
   List<Map<String, dynamic>> _items = [];
   List<Map<String, dynamic>> _filtered = [];
@@ -41,41 +47,50 @@ class _AdminTrainerEscrowScreenState extends State<AdminTrainerEscrowScreen> {
   }
 
   Future<void> _load() async {
-    setState(() => _loading = true);
+    setState(() {
+      _loading = true;
+      _hasError = false;
+    });
     try {
       final data = await _escrowService.getAdminEscrowOverview(
         statusFilter: _statusFilter,
       );
       if (!mounted) return;
+      final items =
+          (data['items'] as List?)?.cast<Map<String, dynamic>>() ?? [];
       setState(() {
         _summary = data['summary'] as Map<String, dynamic>? ?? {};
-        _items = (data['items'] as List?)?.cast<Map<String, dynamic>>() ?? [];
-        _applyFilter();
+        _items = items;
+        _filtered = _computeFiltered(items);
         _loading = false;
+        _hasError = false;
       });
     } catch (e) {
-      if (mounted) {
-        setState(() => _loading = false);
-        _showSnack('خطا در بارگذاری: $e', isError: true);
-      }
+      if (!mounted) return;
+      setState(() {
+        _loading = false;
+        _hasError = true;
+      });
+      _showSnack(GymErrorCopy.from(e), isError: true);
     }
   }
 
-  void _applyFilter() {
+  List<Map<String, dynamic>> _computeFiltered(List<Map<String, dynamic>> source) {
     final q = _searchController.text.trim().toLowerCase();
-    setState(() {
-      _filtered = _items.where((item) {
-        if (q.isEmpty) return true;
-        final trainer = item['trainer'] as Map<String, dynamic>?;
-        final buyer = item['buyer'] as Map<String, dynamic>?;
-        final trainerName = _profileName(trainer).toLowerCase();
-        final buyerName = _profileName(buyer).toLowerCase();
-        final id = (item['id'] as String? ?? '').toLowerCase();
-        return trainerName.contains(q) ||
-            buyerName.contains(q) ||
-            id.contains(q);
-      }).toList();
-    });
+    return source.where((item) {
+      if (q.isEmpty) return true;
+      final trainer = item['trainer'] as Map<String, dynamic>?;
+      final buyer = item['buyer'] as Map<String, dynamic>?;
+      final trainerName = _profileName(trainer).toLowerCase();
+      final buyerName = _profileName(buyer).toLowerCase();
+      final id = (item['id'] as String? ?? '').toLowerCase();
+      return trainerName.contains(q) || buyerName.contains(q) || id.contains(q);
+    }).toList();
+  }
+
+  void _applyFilter() {
+    if (!mounted) return;
+    setState(() => _filtered = _computeFiltered(_items));
   }
 
   String _profileName(Map<String, dynamic>? p) {
@@ -87,6 +102,7 @@ class _AdminTrainerEscrowScreenState extends State<AdminTrainerEscrowScreen> {
   }
 
   void _showSnack(String msg, {bool isError = false}) {
+    if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(msg),
@@ -155,25 +171,7 @@ class _AdminTrainerEscrowScreenState extends State<AdminTrainerEscrowScreen> {
                   title: const Text('رفع مسدودیت'),
                   onTap: () async {
                     Navigator.pop(ctx);
-                    final r = await _escrowService.unfreezeEarnings(
-                      subscriptionId: subId,
-                    );
-                    if (r['success'] == true) {
-                      unawaited(
-                        AdminConsoleService.instance.recordAudit(
-                          module: 'finance',
-                          action: 'escrow_unfreeze',
-                          severity: 'warning',
-                          summary: 'رفع مسدودیت درآمد اشتراک $subId',
-                          targetType: 'escrow',
-                          targetId: subId,
-                        ),
-                      );
-                      _showSnack('مسدودیت برداشته شد');
-                      _load();
-                    } else {
-                      _showSnack(r['error'] as String? ?? 'خطا', isError: true);
-                    }
+                    await _unfreeze(subId);
                   },
                 ),
               if (trainerId != null) ...[
@@ -191,25 +189,7 @@ class _AdminTrainerEscrowScreenState extends State<AdminTrainerEscrowScreen> {
                   title: const Text('رفع مسدودیت برداشت مربی'),
                   onTap: () async {
                     Navigator.pop(ctx);
-                    final r = await _escrowService.unblockTrainerPayout(
-                      trainerId: trainerId,
-                    );
-                    if (r['success'] == true) {
-                      unawaited(
-                        AdminConsoleService.instance.recordAudit(
-                          module: 'finance',
-                          action: 'trainer_payout_unblocked',
-                          severity: 'warning',
-                          summary: 'رفع مسدودیت برداشت مربی $trainerId',
-                          targetType: 'trainer',
-                          targetId: trainerId,
-                        ),
-                      );
-                      _showSnack('مسدودیت برداشت مربی برداشته شد');
-                      _load();
-                    } else {
-                      _showSnack(r['error'] as String? ?? 'خطا', isError: true);
-                    }
+                    await _unblockTrainerPayout(trainerId);
                   },
                 ),
               ],
@@ -220,170 +200,212 @@ class _AdminTrainerEscrowScreenState extends State<AdminTrainerEscrowScreen> {
     );
   }
 
-  Future<void> _earlyRelease(String subId) async {
-    final reasonController = TextEditingController();
-    bool? ok;
-    String reasonText = '';
-    try {
-      ok = await showDialog<bool>(
-        context: context,
-        builder: (ctx) => AlertDialog(
-          title: const Text('آزادسازی زودتر'),
-          content: TextField(
-            controller: reasonController,
-            decoration: const InputDecoration(
-              labelText: 'دلیل (اختیاری)',
-              border: OutlineInputBorder(),
-            ),
-          ),
-          actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('انصراف')),
-            FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('تایید')),
-          ],
-        ),
-      );
-      reasonText = reasonController.text.trim();
-    } finally {
-      reasonController.dispose();
-    }
-    if (ok != true || !mounted) return;
-
-    final r = await _escrowService.earlyReleaseEarnings(
-      subscriptionId: subId,
-      reason: reasonText.isEmpty ? null : reasonText,
+  Future<void> _unfreeze(String subId) async {
+    final lockKey = 'unfreeze:$subId';
+    if (_processingIds.contains(lockKey)) return;
+    final reason = await showAdminReasonDialog(
+      context,
+      title: 'رفع مسدودیت درآمد امانی',
+      description: 'دلیل رفع مسدودیت این درآمد را برای ثبت در گزارش ممیزی وارد کنید.',
+      confirmLabel: 'رفع مسدودیت',
     );
-    if (r['success'] == true) {
-      unawaited(
-        AdminConsoleService.instance.recordAudit(
-          module: 'finance',
-          action: 'escrow_early_release',
-          severity: 'warning',
-          summary: 'آزادسازی زودتر درآمد اشتراک $subId',
-          targetType: 'escrow',
-          targetId: subId,
-          reason: reasonText.isEmpty ? null : reasonText,
-        ),
+    if (reason == null || !mounted) return;
+    setState(() => _processingIds.add(lockKey));
+    try {
+      final r = await _escrowService.unfreezeEarnings(subscriptionId: subId);
+      if (!mounted) return;
+      if (r['success'] == true) {
+        unawaited(
+          AdminConsoleService.instance.recordAudit(
+            module: 'finance',
+            action: 'escrow_unfreeze',
+            severity: 'warning',
+            summary: 'رفع مسدودیت درآمد اشتراک $subId',
+            targetType: 'escrow',
+            targetId: subId,
+            reason: reason,
+          ),
+        );
+        _showSnack('مسدودیت برداشته شد');
+        await _load();
+        widget.onDataChanged?.call();
+      } else {
+        _showSnack(r['error'] as String? ?? 'خطا در رفع مسدودیت', isError: true);
+      }
+    } catch (e) {
+      if (mounted) _showSnack(GymErrorCopy.from(e), isError: true);
+    } finally {
+      if (mounted) setState(() => _processingIds.remove(lockKey));
+    }
+  }
+
+  Future<void> _unblockTrainerPayout(String trainerId) async {
+    final lockKey = 'unblock:$trainerId';
+    if (_processingIds.contains(lockKey)) return;
+    final reason = await showAdminReasonDialog(
+      context,
+      title: 'رفع مسدودیت برداشت مربی',
+      description: 'امکان ثبت درخواست تسویه برای این مربی دوباره فعال می‌شود. دلیل را ثبت کنید.',
+      confirmLabel: 'رفع مسدودیت',
+    );
+    if (reason == null || !mounted) return;
+    setState(() => _processingIds.add(lockKey));
+    try {
+      final r = await _escrowService.unblockTrainerPayout(trainerId: trainerId);
+      if (!mounted) return;
+      if (r['success'] == true) {
+        unawaited(
+          AdminConsoleService.instance.recordAudit(
+            module: 'finance',
+            action: 'trainer_payout_unblocked',
+            severity: 'warning',
+            summary: 'رفع مسدودیت برداشت مربی $trainerId',
+            targetType: 'trainer',
+            targetId: trainerId,
+            reason: reason,
+          ),
+        );
+        _showSnack('مسدودیت برداشت مربی برداشته شد');
+        await _load();
+        widget.onDataChanged?.call();
+      } else {
+        _showSnack(r['error'] as String? ?? 'خطا در رفع مسدودیت', isError: true);
+      }
+    } catch (e) {
+      if (mounted) _showSnack(GymErrorCopy.from(e), isError: true);
+    } finally {
+      if (mounted) setState(() => _processingIds.remove(lockKey));
+    }
+  }
+
+  Future<void> _earlyRelease(String subId) async {
+    final lockKey = 'release:$subId';
+    if (_processingIds.contains(lockKey)) return;
+    final reasonText = await showAdminReasonDialog(
+      context,
+      title: 'آزادسازی زودتر از موعد',
+      description: 'مبلغ فوراً قابل برداشت می‌شود. دلیل آزادسازی را ثبت کنید.',
+      confirmLabel: 'تأیید آزادسازی',
+    );
+    if (reasonText == null || !mounted) return;
+
+    setState(() => _processingIds.add(lockKey));
+    try {
+      final r = await _escrowService.earlyReleaseEarnings(
+        subscriptionId: subId,
+        reason: reasonText,
       );
-      _showSnack('آزادسازی زودتر انجام شد');
-      _load();
-    } else {
-      _showSnack(r['error'] as String? ?? 'خطا', isError: true);
+      if (!mounted) return;
+      if (r['success'] == true) {
+        unawaited(
+          AdminConsoleService.instance.recordAudit(
+            module: 'finance',
+            action: 'escrow_early_release',
+            severity: 'warning',
+            summary: 'آزادسازی زودتر درآمد اشتراک $subId',
+            targetType: 'escrow',
+            targetId: subId,
+            reason: reasonText,
+          ),
+        );
+        _showSnack('آزادسازی زودتر انجام شد');
+        await _load();
+        widget.onDataChanged?.call();
+      } else {
+        _showSnack(r['error'] as String? ?? 'خطا در آزادسازی', isError: true);
+      }
+    } catch (e) {
+      if (mounted) _showSnack(GymErrorCopy.from(e), isError: true);
+    } finally {
+      if (mounted) setState(() => _processingIds.remove(lockKey));
     }
   }
 
   Future<void> _freeze(String subId) async {
-    final reasonController = TextEditingController();
-    bool? ok;
-    String reasonText = '';
-    try {
-      ok = await showDialog<bool>(
-        context: context,
-        builder: (ctx) => AlertDialog(
-          title: const Text('مسدود کردن درآمد'),
-          content: TextField(
-            controller: reasonController,
-            decoration: const InputDecoration(
-              labelText: 'دلیل مسدودیت',
-              border: OutlineInputBorder(),
-            ),
-          ),
-          actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('انصراف')),
-            FilledButton(
-              onPressed: () => Navigator.pop(ctx, true),
-              style: FilledButton.styleFrom(backgroundColor: Colors.red),
-              child: const Text('مسدود'),
-            ),
-          ],
-        ),
-      );
-      reasonText = reasonController.text.trim();
-    } finally {
-      reasonController.dispose();
-    }
-    if (ok != true || reasonText.isEmpty || !mounted) {
-      if ((ok ?? false) && mounted) _showSnack('دلیل الزامی است', isError: true);
-      return;
-    }
-
-    final r = await _escrowService.freezeEarnings(
-      subscriptionId: subId,
-      reason: reasonText,
+    final lockKey = 'freeze:$subId';
+    if (_processingIds.contains(lockKey)) return;
+    final reasonText = await showAdminReasonDialog(
+      context,
+      title: 'مسدود کردن درآمد امانی',
+      description: 'این درآمد تا زمان بررسی ادمین غیرقابل برداشت خواهد شد.',
+      confirmLabel: 'مسدود کردن',
+      destructive: true,
     );
-    if (r['success'] == true) {
-      unawaited(
-        AdminConsoleService.instance.recordAudit(
-          module: 'finance',
-          action: 'escrow_freeze',
-          severity: 'warning',
-          summary: 'مسدود کردن درآمد اشتراک $subId',
-          targetType: 'escrow',
-          targetId: subId,
-          reason: reasonText,
-        ),
+    if (reasonText == null || !mounted) return;
+
+    setState(() => _processingIds.add(lockKey));
+    try {
+      final r = await _escrowService.freezeEarnings(
+        subscriptionId: subId,
+        reason: reasonText,
       );
-      _showSnack('درآمد مسدود شد');
-      _load();
-    } else {
-      _showSnack(r['error'] as String? ?? 'خطا', isError: true);
+      if (!mounted) return;
+      if (r['success'] == true) {
+        unawaited(
+          AdminConsoleService.instance.recordAudit(
+            module: 'finance',
+            action: 'escrow_freeze',
+            severity: 'warning',
+            summary: 'مسدود کردن درآمد اشتراک $subId',
+            targetType: 'escrow',
+            targetId: subId,
+            reason: reasonText,
+          ),
+        );
+        _showSnack('درآمد مسدود شد');
+        await _load();
+        widget.onDataChanged?.call();
+      } else {
+        _showSnack(r['error'] as String? ?? 'خطا در مسدودسازی', isError: true);
+      }
+    } catch (e) {
+      if (mounted) _showSnack(GymErrorCopy.from(e), isError: true);
+    } finally {
+      if (mounted) setState(() => _processingIds.remove(lockKey));
     }
   }
 
   Future<void> _blockTrainerPayout(String trainerId) async {
-    final reasonController = TextEditingController();
-    bool? ok;
-    String reasonText = '';
-    try {
-      ok = await showDialog<bool>(
-        context: context,
-        builder: (ctx) => AlertDialog(
-          title: const Text('مسدود کردن برداشت مربی'),
-          content: TextField(
-            controller: reasonController,
-            decoration: const InputDecoration(
-              labelText: 'دلیل',
-              border: OutlineInputBorder(),
-            ),
-          ),
-          actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('انصراف')),
-            FilledButton(
-              onPressed: () => Navigator.pop(ctx, true),
-              style: FilledButton.styleFrom(backgroundColor: Colors.red),
-              child: const Text('مسدود'),
-            ),
-          ],
-        ),
-      );
-      reasonText = reasonController.text.trim();
-    } finally {
-      reasonController.dispose();
-    }
-    if (ok != true || reasonText.isEmpty || !mounted) {
-      if ((ok ?? false) && mounted) _showSnack('دلیل الزامی است', isError: true);
-      return;
-    }
-
-    final r = await _escrowService.blockTrainerPayout(
-      trainerId: trainerId,
-      reason: reasonText,
+    final lockKey = 'block:$trainerId';
+    if (_processingIds.contains(lockKey)) return;
+    final reasonText = await showAdminReasonDialog(
+      context,
+      title: 'مسدود کردن برداشت کل مربی',
+      description: 'تمامی تسویه‌های جدید این مربی تا رفع مسدودیت متوقف خواهد شد.',
+      confirmLabel: 'مسدود کردن',
+      destructive: true,
     );
-    if (r['success'] == true) {
-      unawaited(
-        AdminConsoleService.instance.recordAudit(
-          module: 'finance',
-          action: 'trainer_payout_blocked',
-          severity: 'critical',
-          summary: 'مسدود کردن برداشت کل مربی $trainerId',
-          targetType: 'trainer',
-          targetId: trainerId,
-          reason: reasonText,
-        ),
+    if (reasonText == null || !mounted) return;
+
+    setState(() => _processingIds.add(lockKey));
+    try {
+      final r = await _escrowService.blockTrainerPayout(
+        trainerId: trainerId,
+        reason: reasonText,
       );
-      _showSnack('برداشت مربی مسدود شد');
-      _load();
-    } else {
-      _showSnack(r['error'] as String? ?? 'خطا', isError: true);
+      if (!mounted) return;
+      if (r['success'] == true) {
+        unawaited(
+          AdminConsoleService.instance.recordAudit(
+            module: 'finance',
+            action: 'trainer_payout_blocked',
+            severity: 'critical',
+            summary: 'مسدود کردن برداشت کل مربی $trainerId',
+            targetType: 'trainer',
+            targetId: trainerId,
+            reason: reasonText,
+          ),
+        );
+        _showSnack('برداشت مربی مسدود شد');
+        await _load();
+        widget.onDataChanged?.call();
+      } else {
+        _showSnack(r['error'] as String? ?? 'خطا در مسدودسازی برداشت', isError: true);
+      }
+    } catch (e) {
+      if (mounted) _showSnack(GymErrorCopy.from(e), isError: true);
+    } finally {
+      if (mounted) setState(() => _processingIds.remove(lockKey));
     }
   }
 
@@ -444,7 +466,7 @@ class _AdminTrainerEscrowScreenState extends State<AdminTrainerEscrowScreen> {
             ],
           ),
         ),
-        if (!_loading)
+        if (!_loading && !_hasError)
           Padding(
             padding: EdgeInsets.symmetric(horizontal: 12.w),
             child: Wrap(
@@ -498,13 +520,26 @@ class _AdminTrainerEscrowScreenState extends State<AdminTrainerEscrowScreen> {
                           children: [
                             SizedBox(height: 80.h),
                             Center(
-                              child: Text(
-                                'موردی یافت نشد',
-                                style: TextStyle(
-                                  color: isDark
-                                      ? AppTheme.darkTextColor.withValues(alpha: 0.6)
-                                      : AppTheme.lightTextSecondary,
-                                ),
+                              child: Column(
+                                children: [
+                                  Text(
+                                    _hasError
+                                        ? 'خطا در بارگذاری اطلاعات امانی'
+                                        : 'موردی یافت نشد',
+                                    style: TextStyle(
+                                      color: isDark
+                                          ? AppTheme.darkTextColor.withValues(alpha: 0.6)
+                                          : AppTheme.lightTextSecondary,
+                                    ),
+                                  ),
+                                  if (_hasError) ...[
+                                    SizedBox(height: 12.h),
+                                    OutlinedButton(
+                                      onPressed: _load,
+                                      child: const Text('تلاش مجدد'),
+                                    ),
+                                  ],
+                                ],
                               ),
                             ),
                           ],

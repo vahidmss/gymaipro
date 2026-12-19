@@ -23,13 +23,28 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 /// Main Enterprise Admin Management Console powered by the Niventa-inspired
 /// [AdminManagementShell] consolidating 22 legacy screens into 9 structured hubs.
 class AdminDashboardScreen extends StatefulWidget {
-  const AdminDashboardScreen({this.initialIndex = 0, super.key});
+  const AdminDashboardScreen({
+    this.initialIndex = 0,
+    this.tabRequestSeq = 0,
+    super.key,
+  });
 
   /// Preserved legacy indices for existing notification/route deep-links.
   static const int payoutRequestsIndex = 16;
   static const int accessControlIndex = 20;
 
   final int initialIndex;
+  final int tabRequestSeq;
+
+  static _AdminDashboardScreenState? _activeState;
+
+  /// Returns `true` if Admin console handled hardware Back by returning from a
+  /// sub-section to the Executive Command Center.
+  static bool tryHandleBackPress() {
+    final state = _activeState;
+    if (state == null || !state.mounted || !state._isAdmin) return false;
+    return state._handleBackToOverview();
+  }
 
   @override
   State<AdminDashboardScreen> createState() => _AdminDashboardScreenState();
@@ -40,8 +55,10 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
 
   late AdminConsoleSection _section;
   late int _subTab;
+  int _subTabRequestSeq = 0;
   bool _isAdmin = false;
   bool _isChecking = true;
+  String? _authError;
   AdminCommandSummary? _summary;
   bool _loadingSummary = true;
   String? _summaryError;
@@ -49,6 +66,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
   @override
   void initState() {
     super.initState();
+    AdminDashboardScreen._activeState = this;
     final mapped = AdminLegacyRouteMapper.mapIndex(widget.initialIndex);
     _section = mapped.section;
     _subTab = mapped.subTab;
@@ -56,18 +74,44 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
   }
 
   @override
+  void dispose() {
+    if (AdminDashboardScreen._activeState == this) {
+      AdminDashboardScreen._activeState = null;
+    }
+    super.dispose();
+  }
+
+  @override
   void didUpdateWidget(covariant AdminDashboardScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (widget.initialIndex != oldWidget.initialIndex) {
+    if (widget.initialIndex != oldWidget.initialIndex ||
+        widget.tabRequestSeq != oldWidget.tabRequestSeq) {
       final mapped = AdminLegacyRouteMapper.mapIndex(widget.initialIndex);
       SafeSetState.call(this, () {
         _section = mapped.section;
         _subTab = mapped.subTab;
+        _subTabRequestSeq++;
       });
     }
   }
 
+  bool _handleBackToOverview() {
+    if (_section != AdminConsoleSection.overview) {
+      SafeSetState.call(this, () {
+        _section = AdminConsoleSection.overview;
+        _subTab = 0;
+        _subTabRequestSeq++;
+      });
+      return true;
+    }
+    return false;
+  }
+
   Future<void> _checkAdminStatus() async {
+    SafeSetState.call(this, () {
+      _isChecking = true;
+      _authError = null;
+    });
     try {
       final user = GymBackend.instance.client.auth.currentUser;
       if (user == null) {
@@ -78,7 +122,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
         return;
       }
 
-      final isAdmin = await _adminService.isAdmin();
+      final isAdmin = await _adminService.verifyAdminAccess();
       SafeSetState.call(this, () {
         _isAdmin = isAdmin;
         _isChecking = false;
@@ -91,6 +135,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
       SafeSetState.call(this, () {
         _isAdmin = false;
         _isChecking = false;
+        _authError = 'خطا در بررسی دسترسی مدیر. اتصال اینترنت را بررسی کنید.';
       });
     }
   }
@@ -118,6 +163,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     SafeSetState.call(this, () {
       _section = section;
       _subTab = subTab;
+      _subTabRequestSeq++;
     });
   }
 
@@ -129,6 +175,24 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
         backgroundColor: p.bg,
         body: const Center(
           child: CircularProgressIndicator(color: AppTheme.goldColor),
+        ),
+      );
+    }
+
+    if (_authError != null) {
+      return Scaffold(
+        backgroundColor: p.bg,
+        body: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: TrainerEmptyPanel(
+              icon: LucideIcons.wifiOff,
+              title: 'خطا در ارتباط با سرور',
+              subtitle: _authError!,
+              actionLabel: 'تلاش مجدد',
+              onAction: () => unawaited(_checkAdminStatus()),
+            ),
+          ),
         ),
       );
     }
@@ -175,27 +239,35 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
         ),
       AdminConsoleSection.approvals => AdminApprovalsHub(
           initialSubTab: _subTab,
+          tabRequestSeq: _subTabRequestSeq,
           onDataChanged: _loadSummary,
         ),
       AdminConsoleSection.users => AdminUsersHub(
           initialSubTab: _subTab,
+          tabRequestSeq: _subTabRequestSeq,
           onDataChanged: _loadSummary,
         ),
       AdminConsoleSection.chats => AdminChatSafetyHub(
           initialSubTab: _subTab,
+          tabRequestSeq: _subTabRequestSeq,
         ),
       AdminConsoleSection.finops => AdminFinOpsHub(
           initialSubTab: _subTab,
+          tabRequestSeq: _subTabRequestSeq,
+          onDataChanged: _loadSummary,
         ),
       AdminConsoleSection.pricing => AdminPricingPromoHub(
           initialSubTab: _subTab,
+          tabRequestSeq: _subTabRequestSeq,
         ),
       AdminConsoleSection.comms => AdminCommsHub(
           initialSubTab: _subTab,
+          tabRequestSeq: _subTabRequestSeq,
         ),
       AdminConsoleSection.audit => const AdminAuditLogPage(),
       AdminConsoleSection.system => AdminSystemOpsHub(
           initialSubTab: _subTab,
+          tabRequestSeq: _subTabRequestSeq,
           health: _summary?.systemHealth,
           kpis: _summary?.kpis,
           onRefreshSummary: _loadSummary,

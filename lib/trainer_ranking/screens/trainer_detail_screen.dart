@@ -603,6 +603,10 @@ class _TrainerDetailScreenState extends State<TrainerDetailScreen>
     }
 
     try {
+      final buyerProfile = await SimpleProfileService.getCurrentProfile();
+      final buyerPhone = buyerProfile?['phone_number']?.toString();
+      final buyerEmail = (buyerProfile?['email']?.toString()) ??
+          currentUser.email;
       final result = await _paymentService.processTrainerSubscriptionPurchase(
         userId: currentUser.id,
         trainerId: widget.trainer.id!,
@@ -610,8 +614,8 @@ class _TrainerDetailScreenState extends State<TrainerDetailScreen>
         originalAmount: (cost * 10).round(),
         discountCode: _discountCode,
         paymentMethod: paymentMethod,
-        userPhone: widget.trainer.phoneNumber,
-        userEmail: widget.trainer.emailPublic,
+        userPhone: buyerPhone,
+        userEmail: buyerEmail,
         metadata: {
           'trainer_name': widget.trainer.fullName,
           'service_name': _getServiceName(serviceId),
@@ -1991,8 +1995,10 @@ class _TrainerDetailScreenState extends State<TrainerDetailScreen>
               certificates: approvedCertificates
                   .where((c) => c.type == CertificateType.coaching)
                   .toList(),
-              onCertificateTap: (certificate) =>
-                  _showImageDialog(certificate.certificateUrl!),
+              onCertificateTap: (certificate) {
+                final url = certificate.certificateUrl;
+                if (url != null && url.isNotEmpty) _showImageDialog(url);
+              },
             ),
 
             // Championship Certificates
@@ -2001,8 +2007,10 @@ class _TrainerDetailScreenState extends State<TrainerDetailScreen>
               certificates: approvedCertificates
                   .where((c) => c.type == CertificateType.championship)
                   .toList(),
-              onCertificateTap: (certificate) =>
-                  _showImageDialog(certificate.certificateUrl!),
+              onCertificateTap: (certificate) {
+                final url = certificate.certificateUrl;
+                if (url != null && url.isNotEmpty) _showImageDialog(url);
+              },
             ),
 
             // Education Certificates
@@ -2011,8 +2019,10 @@ class _TrainerDetailScreenState extends State<TrainerDetailScreen>
               certificates: approvedCertificates
                   .where((c) => c.type == CertificateType.education)
                   .toList(),
-              onCertificateTap: (certificate) =>
-                  _showImageDialog(certificate.certificateUrl!),
+              onCertificateTap: (certificate) {
+                final url = certificate.certificateUrl;
+                if (url != null && url.isNotEmpty) _showImageDialog(url);
+              },
             ),
 
             // Specialization Certificates
@@ -2021,8 +2031,10 @@ class _TrainerDetailScreenState extends State<TrainerDetailScreen>
               certificates: approvedCertificates
                   .where((c) => c.type == CertificateType.specialization)
                   .toList(),
-              onCertificateTap: (certificate) =>
-                  _showImageDialog(certificate.certificateUrl!),
+              onCertificateTap: (certificate) {
+                final url = certificate.certificateUrl;
+                if (url != null && url.isNotEmpty) _showImageDialog(url);
+              },
             ),
 
             // Achievement Certificates
@@ -2031,8 +2043,22 @@ class _TrainerDetailScreenState extends State<TrainerDetailScreen>
               certificates: approvedCertificates
                   .where((c) => c.type == CertificateType.achievement)
                   .toList(),
-              onCertificateTap: (certificate) =>
-                  _showImageDialog(certificate.certificateUrl!),
+              onCertificateTap: (certificate) {
+                final url = certificate.certificateUrl;
+                if (url != null && url.isNotEmpty) _showImageDialog(url);
+              },
+            ),
+
+            // Other Certificates
+            CertificateCarousel(
+              title: 'سایر مدارک و گواهینامه‌ها',
+              certificates: approvedCertificates
+                  .where((c) => c.type == CertificateType.other)
+                  .toList(),
+              onCertificateTap: (certificate) {
+                final url = certificate.certificateUrl;
+                if (url != null && url.isNotEmpty) _showImageDialog(url);
+              },
             ),
           ],
         );

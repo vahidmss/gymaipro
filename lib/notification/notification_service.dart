@@ -204,21 +204,24 @@ class NotificationService {
 
   /// Request notification permissions
   Future<void> _requestPermissions() async {
+    try {
+      await Permission.notification.request();
+    } catch (e) {
+      debugPrint('⚠️ Local notification permission request failed: $e');
+    }
     if (_firebaseMessaging == null) {
-      // Firebase not ready; skip silently (initialize() should set it)
-      debugPrint('⚠️ FirebaseMessaging not ready; skipping permission request');
+      debugPrint('⚠️ FirebaseMessaging not ready; skipping FCM permission request');
       return;
     }
-    // Request FCM permissions
-    final NotificationSettings settings = await _firebaseMessaging!
-        .requestPermission();
-
-    // Request local notification permissions
-    await Permission.notification.request();
-
-    debugPrint(
-      '📱 Notification permission status: ${settings.authorizationStatus}',
-    );
+    try {
+      final NotificationSettings settings = await _firebaseMessaging!
+          .requestPermission();
+      debugPrint(
+        '📱 Notification permission status: ${settings.authorizationStatus}',
+      );
+    } catch (e) {
+      debugPrint('⚠️ FCM permission request failed: $e');
+    }
   }
 
   /// Get FCM token

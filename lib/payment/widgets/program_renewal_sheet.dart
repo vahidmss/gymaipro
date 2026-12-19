@@ -151,17 +151,19 @@ class _ProgramRenewalSheetState extends State<_ProgramRenewalSheet> {
         await HapticFeedback.heavyImpact();
         widget.onRenewed?.call();
         if (!mounted) return;
-        Navigator.of(context).pop(true);
-        if (!mounted) return;
+        final nav = Navigator.of(context);
+        final parentContext = nav.context;
+        nav.pop(true);
+        if (!parentContext.mounted) return;
         await PurchaseSuccessDialog.show(
-          context,
+          parentContext,
           serviceName: 'تمدید ${quote.programName}',
           trainerName: quote.trainerName,
           onViewPrograms: () {},
         );
       } else {
         final paymentUrl = result['payment_url']?.toString();
-        final trackId = result['track_id']?.toString();
+        final trackId = (result['trackId'] ?? result['track_id'])?.toString();
         final transactionId = result['transaction_id']?.toString();
         if (!mounted) return;
         Navigator.of(context).pop(false);

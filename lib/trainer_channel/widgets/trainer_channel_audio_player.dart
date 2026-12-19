@@ -43,6 +43,8 @@ class _TrainerChannelAudioPlayerState
   Duration _totalDuration = Duration.zero;
   double _speed = 1;
 
+  static _TrainerChannelAudioPlayerState? _activePlayer;
+  final GlobalKey _waveformKey = GlobalKey();
   static const _speeds = [0.5, 1.0, 1.25, 1.5, 2.0];
   static const _barCount = 30;
   static final _rng = math.Random(42);
@@ -86,6 +88,9 @@ class _TrainerChannelAudioPlayerState
 
   @override
   void dispose() {
+    if (identical(_activePlayer, this)) {
+      _activePlayer = null;
+    }
     for (final sub in _playerSubs) {
       sub.cancel();
     }
@@ -105,6 +110,16 @@ class _TrainerChannelAudioPlayerState
     return (_position.inMilliseconds / _total.inMilliseconds).clamp(0.0, 1.0);
   }
 
+  Future<void> _pauseOtherActivePlayer() async {
+    final other = _activePlayer;
+    if (other != null && !identical(other, this)) {
+      try {
+        await other._player?.pause();
+      } catch (_) {}
+    }
+    _activePlayer = this;
+  }
+
   Future<void> _toggle() async {
     final player = _ensurePlayer();
     if (_playing) {
@@ -112,8 +127,20 @@ class _TrainerChannelAudioPlayerState
     } else {
       setState(() => _loading = true);
       try {
+        await _pauseOtherActivePlayer();
         await player.play(UrlSource(widget.url));
         await player.setPlaybackRate(_speed);
+      } catch (_) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text(
+                'پخش فایل صوتی ممکن نشد',
+                textDirection: TextDirection.rtl,
+              ),
+            ),
+          );
+        }
       } finally {
         if (mounted) setState(() => _loading = false);
       }
@@ -138,16 +165,31 @@ class _TrainerChannelAudioPlayerState
     if (t < Duration.zero) t = Duration.zero;
     if (_total > Duration.zero && t > _total) t = _total;
     setState(() => _position = t);
-    await player.seek(t);
     if (!_playing) {
       setState(() => _loading = true);
       try {
+        await _pauseOtherActivePlayer();
         await player.play(UrlSource(widget.url));
         await player.setPlaybackRate(_speed);
         await player.seek(t);
+      } catch (_) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text(
+                'پخش فایل صوتی ممکن نشد',
+                textDirection: TextDirection.rtl,
+              ),
+            ),
+          );
+        }
       } finally {
         if (mounted) setState(() => _loading = false);
       }
+    } else {
+      try {
+        await player.seek(t);
+      } catch (_) {}
     }
   }
 
@@ -244,12 +286,13 @@ class _TrainerChannelAudioPlayerState
 
                     // موج + slider یکجا
                     GestureDetector(
+                      key: _waveformKey,
                       onHorizontalDragStart: (_) =>
                           setState(() => _seeking = true),
                       onHorizontalDragUpdate: (d) {
-                        final box =
-                            context.findRenderObject() as RenderBox?;
-                        if (box == null) return;
+                        final box = _waveformKey.currentContext
+                            ?.findRenderObject() as RenderBox?;
+                        if (box == null || box.size.width <= 0) return;
                         final total = box.size.width;
                         final dx =
                             (d.localPosition.dx / total).clamp(0.0, 1.0);

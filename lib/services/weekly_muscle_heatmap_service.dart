@@ -95,7 +95,7 @@ class WeeklyMuscleHeatmapService {
 
     var exercises = _exerciseService.cachedExercisesSync;
     if (exercises.isEmpty) {
-      exercises = await _exerciseService.getExercises();
+      exercises = await _exerciseService.getExercises(includeUserData: false);
     }
     final byId = {for (final e in exercises) e.id: e};
 

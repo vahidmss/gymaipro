@@ -1,18 +1,33 @@
-import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:gymaipro/core/splash/gym_splash_emblem.dart';
 import 'package:gymaipro/design_system/layout/reading_column.dart';
 import 'package:gymaipro/design_system/theme/gym_motion.dart';
+import 'package:gymaipro/design_system/theme/gym_radius.dart';
+import 'package:gymaipro/design_system/theme/gym_spacing.dart';
 import 'package:gymaipro/design_system/theme/gym_tokens.dart';
 import 'package:gymaipro/design_system/theme/gym_typography.dart';
-import 'package:gymaipro/widgets/app_remote_image.dart';
+import 'package:gymaipro/screens/welcome/welcome_backdrop.dart';
+import 'package:gymaipro/screens/welcome/welcome_stage_cards.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
+/// Flagship 3-slide onboarding experience for GymAI Pro.
+///
+/// Pairs the Iron Obsidian & Championship Gold studio stage with live,
+/// native Persian product previews across training, nutrition/progress,
+/// and verified coaching — maintaining fixed thumb-zone CTA geometry
+/// across all slides.
 class WelcomeScreen extends StatefulWidget {
-  const WelcomeScreen({super.key, this.jumpToLastPage = false});
+  const new({
+    super.key,
+    this.jumpToLastPage = false,
+    this.showStageTexture = true,
+  });
 
   final bool jumpToLastPage;
+  final bool showStageTexture;
 
   @override
   State<WelcomeScreen> createState() => _WelcomeScreenState();
@@ -22,57 +37,30 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
   late final PageController _pageController;
   late int _currentPage;
 
-  final List<_WelcomePageData> _pages = const [
-    _WelcomePageData(
+  static const List<_WelcomeSlideSpec> _slides = <_WelcomeSlideSpec>[
+    _WelcomeSlideSpec(
       title: 'تمرین دقیق، با مربی هوشمند',
       description:
-          'برنامه، ست‌ها و استراحت هر جلسه را منظم ثبت کنید و با تحلیل علمی پیشرفت کنید.',
-      image: 'images/poster1.jpg',
-      alignment: Alignment(0, -0.15),
+          'برنامه اختصاصی، ثبت ست‌ها و استراحت هر جلسه را منظم و بدون حواس‌پرتی پیش ببرید.',
     ),
-    _WelcomePageData(
-      title: 'برنامه تمرینی و تغذیه اختصاصی',
+    _WelcomeSlideSpec(
+      title: 'تغذیه و پیشرفت در یک نگاه',
       description:
-          'مربیان تخصصی و هوش مصنوعی متناسب با بدن و هدف شما برنامه دقیق طراحی می‌کنند.',
-      image: 'images/poster2.jpg',
+          'کالری و درشت‌مغذی‌های روزانه را بسنجید و رشد رکوردهای خود را شفاف دنبال کنید.',
     ),
-    _WelcomePageData(
-      title: 'پیشرفت واقعی در یک نگاه',
+    _WelcomeSlideSpec(
+      title: 'همراهی با مربیان تأییدشده',
       description:
-          'روند وزن، رکوردهای شخصی و توزیع تمرین عضلات را شفاف و بدون شلوغی دنبال کنید.',
-      image: 'images/poster3.jpg',
-    ),
-    _WelcomePageData(
-      title: 'همراهی مستقیم با مربیان تأییدشده',
-      description:
-          'مربی مناسب خود را انتخاب کنید، چک‌این هفتگی بفرستید و بازخورد مستقیم بگیرید.',
-      image: 'images/poster5.jpg',
-      alignment: Alignment(-0.4, -0.12),
+          'مربی مناسب خود را انتخاب کنید، چک‌این هفتگی بفرستید و بازخورد تخصصی بگیرید.',
     ),
   ];
 
   @override
   void initState() {
     super.initState();
-    final lastPageIndex = _pages.length - 1;
-    if (widget.jumpToLastPage) {
-      _currentPage = lastPageIndex;
-      _pageController = PageController(initialPage: lastPageIndex);
-    } else {
-      _currentPage = 0;
-      _pageController = PageController();
-    }
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
-      _precacheAround(_currentPage);
-    });
-  }
-
-  void _precacheAround(int index) {
-    for (final i in {index, index + 1}) {
-      if (i < 0 || i >= _pages.length) continue;
-      unawaited(precacheImage(AssetImage(_pages[i].image), context));
-    }
+    final lastIndex = _slides.length - 1;
+    _currentPage = widget.jumpToLastPage ? lastIndex : 0;
+    _pageController = PageController(initialPage: _currentPage);
   }
 
   @override
@@ -81,302 +69,453 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
     super.dispose();
   }
 
+  void _animateToPage(int index) {
+    final target = index.clamp(0, _slides.length - 1);
+    final duration = GymMotion.durationOf(
+      context,
+      GymMotion.emphasizedDuration,
+    );
+    if (duration == Duration.zero) {
+      _pageController.jumpToPage(target);
+      return;
+    }
+    _pageController.animateToPage(
+      target,
+      duration: duration,
+      curve: GymMotion.curve,
+    );
+  }
+
+  void _goToLogin() {
+    Navigator.pushReplacementNamed(context, '/login');
+  }
+
+  void _goToRegister() {
+    Navigator.pushReplacementNamed(context, '/register');
+  }
+
+  Widget _buildStageFor(int index, {required bool isCompact}) {
+    switch (index) {
+      case 0:
+        return WelcomeWorkoutStage(isCompact: isCompact);
+      case 1:
+        return WelcomeNutritionStage(isCompact: isCompact);
+      default:
+        return WelcomeCoachStage(isCompact: isCompact);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
-    final page = _pages[_currentPage];
-    final isLast = _currentPage == _pages.length - 1;
-    // Full-bleed dark editorial photography uses Forged Carbon dark tokens for effortless contrast.
-    final heroAccent = GymTokens.dark.accent;
-    final heroOnAccent = GymTokens.dark.onAccent;
+    const t = GymTokens.dark;
+    final isLast = _currentPage == _slides.length - 1;
+    final slide = _slides[_currentPage];
+    final reduceMotion = GymMotion.reduceMotion(context);
+    final switchDuration = GymMotion.durationOf(
+      context,
+      GymMotion.emphasizedDuration,
+    );
+
+    final rawScaler = MediaQuery.textScalerOf(context);
+    final cappedScaler = rawScaler.clamp(
+      minScaleFactor: 0.9,
+      maxScaleFactor: 1.3,
+    );
+
+    final overlayStyle = SystemUiOverlayStyle.light.copyWith(
+      statusBarColor: Colors.transparent,
+      systemNavigationBarColor: t.bgDeep,
+      systemNavigationBarIconBrightness: Brightness.light,
+    );
 
     return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: SystemUiOverlayStyle.light,
-      child: Directionality(
-        textDirection: TextDirection.rtl,
-        child: Scaffold(
-          backgroundColor: GymTokens.dark.bg,
-          body: Stack(
-            fit: StackFit.expand,
-            children: [
-              PageView.builder(
-                controller: _pageController,
-                onPageChanged: (index) {
-                  setState(() => _currentPage = index);
-                  _precacheAround(index);
-                },
-                itemCount: _pages.length,
-                itemBuilder: (context, index) {
-                  final p = _pages[index];
-                  return AppRemoteImage(
-                    path: p.image,
-                    fit: BoxFit.cover,
-                    alignment: p.alignment,
-                    errorWidget: ColoredBox(color: GymTokens.dark.bg),
-                  );
-                },
-              ),
-
-              // Controlled top edge + lower-third clearing for crisp WCAG AA legibility.
-              const IgnorePointer(
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      begin: Alignment.topCenter,
-                      end: Alignment.bottomCenter,
-                      colors: [
-                        Color(0x55090B0E),
-                        Color(0x00090B0E),
-                        Color(0xA6090B0E),
-                        Color(0xF5090B0E),
-                      ],
-                      stops: [0.0, 0.24, 0.62, 1.0],
-                    ),
-                  ),
+      value: overlayStyle,
+      child: MediaQuery.withClampedTextScaling(
+        minScaleFactor: 0.9,
+        maxScaleFactor: 1.3,
+        child: Directionality(
+          textDirection: GymTypography.direction,
+          child: Scaffold(
+            backgroundColor: t.bg,
+            resizeToAvoidBottomInset: false,
+            body: Stack(
+              fit: StackFit.expand,
+              children: [
+                WelcomeStudioBackdrop(
+                  showStageTexture: widget.showStageTexture,
                 ),
-              ),
+                SafeArea(
+                  child: LayoutBuilder(
+                    builder: (context, constraints) {
+                      final isCompact = constraints.maxHeight < 680;
+                      final isWide = constraints.maxWidth >= 760;
+                      final stageMaxWidth = isWide ? 480.0 : 420.0;
+                      final textScale = cappedScaler.scale(1);
+                      final stageHeight =
+                          (isCompact ? 296.0 : 326.0) *
+                          math.max(1, textScale * 0.96);
+                      final fitsWithoutScroll =
+                          constraints.maxHeight >= 740 && textScale <= 1.05;
 
-              // Borderless top header: brand wordmark + immediate Login shortcut.
-              Positioned(
-                top: 0,
-                left: 0,
-                right: 0,
-                child: SafeArea(
-                  bottom: false,
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 20,
-                      vertical: 12,
-                    ),
-                    child: Row(
-                      textDirection: TextDirection.rtl,
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Image.asset(
-                          'images/logofordarkmode.png',
-                          height: 24,
-                          fit: BoxFit.contain,
-                        ),
-                        if (!isLast)
-                          TextButton(
-                            onPressed: () => Navigator.pushReplacementNamed(
-                              context,
-                              '/login',
-                            ),
-                            style: TextButton.styleFrom(
-                              foregroundColor: Colors.white,
-                              minimumSize: const Size(44, 44),
-                            ),
-                            child: Text(
-                              'ورود',
-                              style: GymTypography.bodyStrong.copyWith(
-                                color: Colors.white,
-                              ),
-                            ),
-                          ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-
-              // Lower-third editorial headline + 1 primary CTA.
-              Positioned(
-                left: 0,
-                right: 0,
-                bottom: 0,
-                child: SafeArea(
-                  top: false,
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(24, 0, 24, 20),
-                    child: ReadingColumn(
-                      maxWidth: 460,
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                      final content = Column(
+                        mainAxisSize: fitsWithoutScroll
+                            ? MainAxisSize.max
+                            : MainAxisSize.min,
                         children: [
-                          Text(
-                            page.title,
-                            textAlign: TextAlign.center,
-                            style: GymTypography.heroDisplay.copyWith(
-                              color: Colors.white,
-                            ),
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                          const SizedBox(height: 10),
-                          Text(
-                            page.description,
-                            textAlign: TextAlign.center,
-                            style: GymTypography.body.copyWith(
-                              color: Colors.white.withValues(alpha: 0.86),
-                            ),
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                          const SizedBox(height: 20),
-                          _PageDots(
-                            controller: _pageController,
-                            count: _pages.length,
-                            index: _currentPage,
-                            activeColor: heroAccent,
-                          ),
-                          const SizedBox(height: 20),
-                          if (isLast) ...[
+                          _buildTopBar(t: t, isWide: isWide),
+                          if (fitsWithoutScroll)
+                            const Spacer(flex: 2)
+                          else
                             SizedBox(
-                              height: 52,
-                              child: FilledButton(
-                                onPressed: () {
-                                  Navigator.pushReplacementNamed(
-                                    context,
-                                    '/register',
-                                  );
-                                },
-                                style: FilledButton.styleFrom(
-                                  backgroundColor: heroAccent,
-                                  foregroundColor: heroOnAccent,
-                                  elevation: 0,
-                                  shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(14),
+                              height: isCompact ? GymSpacing.md : GymSpacing.xl,
+                            ),
+                          SizedBox(
+                            height: stageHeight,
+                            child: PageView.builder(
+                              controller: _pageController,
+                              itemCount: _slides.length,
+                              onPageChanged: (index) {
+                                setState(() => _currentPage = index);
+                              },
+                              itemBuilder: (context, index) {
+                                final stageCard = Center(
+                                  child: Padding(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: GymSpacing.xxl,
+                                    ),
+                                    child: ReadingColumn(
+                                      maxWidth: stageMaxWidth,
+                                      child: _buildStageFor(
+                                        index,
+                                        isCompact: isCompact,
+                                      ),
+                                    ),
                                   ),
-                                  textStyle: GymTypography.control,
-                                ),
-                                child: const Text('شروع رایگان'),
-                              ),
-                            ),
-                            const SizedBox(height: 8),
-                            SizedBox(
-                              height: 44,
-                              child: TextButton(
-                                onPressed: () {
-                                  Navigator.pushReplacementNamed(
-                                    context,
-                                    '/login',
-                                  );
-                                },
-                                style: TextButton.styleFrom(
-                                  foregroundColor: Colors.white,
-                                ),
-                                child: Text(
-                                  'حساب کاربری دارید؟ ورود',
-                                  style: GymTypography.metaStrong.copyWith(
-                                    color: Colors.white.withValues(alpha: 0.92),
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ] else
-                            SizedBox(
-                              height: 52,
-                              child: FilledButton(
-                                onPressed: () {
-                                  final dur = GymMotion.durationOf(
-                                    context,
-                                    GymMotion.emphasizedDuration,
-                                  );
-                                  if (dur == Duration.zero) {
-                                    _pageController.jumpToPage(
-                                      _currentPage + 1,
+                                );
+
+                                if (reduceMotion) return stageCard;
+
+                                // Pure GPU Transform on pre-rasterized child:
+                                // zero full-screen setState and zero Opacity saveLayer.
+                                return AnimatedBuilder(
+                                  animation: _pageController,
+                                  child: stageCard,
+                                  builder: (context, child) {
+                                    final page = _pageController.hasClients
+                                        ? (_pageController.page ??
+                                              _currentPage.toDouble())
+                                        : _currentPage.toDouble();
+                                    final delta = (page - index).abs().clamp(
+                                      0.0,
+                                      1.0,
                                     );
-                                  } else {
-                                    unawaited(
-                                      _pageController.nextPage(
-                                        duration: dur,
-                                        curve: GymMotion.curve,
+                                    final scale = 1.0 - (delta * 0.045);
+                                    final dy = delta * 8;
+
+                                    return Transform.translate(
+                                      offset: Offset(0, dy),
+                                      child: Transform.scale(
+                                        scale: scale,
+                                        child: child,
                                       ),
                                     );
-                                  }
-                                },
-                                style: FilledButton.styleFrom(
-                                  backgroundColor: heroAccent,
-                                  foregroundColor: heroOnAccent,
-                                  elevation: 0,
-                                  shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(14),
+                                  },
+                                );
+                              },
+                            ),
+                          ),
+                          if (fitsWithoutScroll)
+                            const Spacer(flex: 2)
+                          else
+                            SizedBox(
+                              height: isCompact ? GymSpacing.md : GymSpacing.xl,
+                            ),
+                          Padding(
+                            padding: EdgeInsets.fromLTRB(
+                              GymSpacing.xxl,
+                              isCompact ? GymSpacing.md : GymSpacing.lg,
+                              GymSpacing.xxl,
+                              isCompact ? GymSpacing.lg : GymSpacing.xxl,
+                            ),
+                            child: ReadingColumn(
+                              maxWidth: 440,
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
+                                  AnimatedSwitcher(
+                                    duration: switchDuration,
+                                    switchInCurve: GymMotion.curve,
+                                    switchOutCurve: GymMotion.curve,
+                                    transitionBuilder: (child, animation) {
+                                      if (reduceMotion) return child;
+                                      final slideOffset = Tween<Offset>(
+                                        begin: const Offset(0, 0.08),
+                                        end: Offset.zero,
+                                      ).animate(animation);
+                                      return FadeTransition(
+                                        opacity: animation,
+                                        child: SlideTransition(
+                                          position: slideOffset,
+                                          child: child,
+                                        ),
+                                      );
+                                    },
+                                    child: Column(
+                                      key: ValueKey<int>(_currentPage),
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        Text(
+                                          slide.title,
+                                          textAlign: TextAlign.center,
+                                          maxLines: 2,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: GymTypography.heroDisplay
+                                              .copyWith(
+                                                fontSize: isCompact ? 24 : 28,
+                                                color: t.textPrimary,
+                                              ),
+                                        ),
+                                        const SizedBox(height: GymSpacing.sm),
+                                        Text(
+                                          slide.description,
+                                          textAlign: TextAlign.center,
+                                          maxLines: 2,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: GymTypography.body.copyWith(
+                                            color: t.textSecondary,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
                                   ),
-                                  textStyle: GymTypography.control,
-                                ),
-                                child: const Row(
-                                  mainAxisAlignment: MainAxisAlignment.center,
-                                  children: [
-                                    Text('ادامه'),
-                                    SizedBox(width: 6),
-                                    Icon(LucideIcons.chevronLeft, size: 18),
-                                  ],
-                                ),
+                                  SizedBox(
+                                    height: isCompact
+                                        ? GymSpacing.lg
+                                        : GymSpacing.xl,
+                                  ),
+                                  _WelcomeProgressBars(
+                                    count: _slides.length,
+                                    currentIndex: _currentPage,
+                                    activeColor: t.accentFill,
+                                    inactiveColor: t.border,
+                                    onSelect: _animateToPage,
+                                  ),
+                                  SizedBox(
+                                    height: isCompact
+                                        ? GymSpacing.lg
+                                        : GymSpacing.xl,
+                                  ),
+                                  SizedBox(
+                                    height: 52,
+                                    child: FilledButton(
+                                      onPressed: isLast
+                                          ? _goToRegister
+                                          : () =>
+                                                _animateToPage(_currentPage + 1),
+                                      style: FilledButton.styleFrom(
+                                        backgroundColor: t.accentFill,
+                                        foregroundColor: t.onAccent,
+                                        elevation: 0,
+                                        shape: const RoundedRectangleBorder(
+                                          borderRadius: BorderRadius.all(
+                                            Radius.circular(GymRadius.sm),
+                                          ),
+                                        ),
+                                        textStyle: GymTypography.control,
+                                      ),
+                                      child: Row(
+                                        mainAxisAlignment:
+                                            MainAxisAlignment.center,
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          Flexible(
+                                            child: Text(
+                                              isLast ? 'شروع رایگان' : 'ادامه',
+                                              maxLines: 1,
+                                              overflow: TextOverflow.ellipsis,
+                                            ),
+                                          ),
+                                          const SizedBox(width: GymSpacing.sm),
+                                          const Icon(
+                                            LucideIcons.arrowLeft,
+                                            size: 18,
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ),
+                                  const SizedBox(height: GymSpacing.sm),
+                                  // Fixed 44px secondary lane keeps primary
+                                  // CTA anchored at identical thumb height.
+                                  SizedBox(
+                                    height: 44,
+                                    child: TextButton(
+                                      onPressed: isLast
+                                          ? _goToLogin
+                                          : () => _animateToPage(
+                                              _slides.length - 1,
+                                            ),
+                                      style: TextButton.styleFrom(
+                                        foregroundColor: t.textSecondary,
+                                      ),
+                                      child: Text(
+                                        isLast
+                                            ? 'حساب کاربری دارید؟ ورود'
+                                            : 'رد کردن',
+                                        style: GymTypography.metaStrong
+                                            .copyWith(
+                                              color: isLast
+                                                  ? t.textPrimary.withValues(
+                                                      alpha: 0.9,
+                                                    )
+                                                  : t.textSecondary,
+                                            ),
+                                      ),
+                                    ),
+                                  ),
+                                ],
                               ),
                             ),
+                          ),
                         ],
-                      ),
-                    ),
+                      );
+
+                      if (fitsWithoutScroll) return content;
+                      return SingleChildScrollView(
+                        physics: const ClampingScrollPhysics(),
+                        child: content,
+                      );
+                    },
                   ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
     );
   }
+
+  Widget _buildTopBar({
+    required GymTokens t,
+    required bool isWide,
+  }) {
+    return Padding(
+      padding: EdgeInsets.symmetric(
+        horizontal: isWide ? GymSpacing.xxxl : GymSpacing.xl,
+        vertical: GymSpacing.md,
+      ),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          Flexible(
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const GymBarbellMark(size: 28),
+                const SizedBox(width: GymSpacing.sm),
+                Flexible(
+                  child: Directionality(
+                    textDirection: TextDirection.ltr,
+                    child: Text.rich(
+                      TextSpan(
+                        style: GymTypography.brandWordmark.copyWith(
+                          fontSize: 18,
+                          letterSpacing: -0.3,
+                          color: t.textPrimary,
+                        ),
+                        children: [
+                          const TextSpan(text: 'GymAI '),
+                          TextSpan(
+                            text: 'Pro',
+                            style: TextStyle(color: t.inkAccent),
+                          ),
+                        ],
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: GymSpacing.sm),
+          TextButton(
+            onPressed: _goToLogin,
+            style: TextButton.styleFrom(
+              foregroundColor: t.textPrimary,
+              minimumSize: const Size(48, 44),
+            ),
+            child: Text(
+              'ورود',
+              style: GymTypography.bodyStrong.copyWith(color: t.textPrimary),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }
 
-class _WelcomePageData {
-  const _WelcomePageData({
+class _WelcomeSlideSpec {
+  const new({
     required this.title,
     required this.description,
-    required this.image,
-    this.alignment = Alignment.center,
   });
+
   final String title;
   final String description;
-  final String image;
-  final Alignment alignment;
 }
 
-class _PageDots extends StatelessWidget {
-  const _PageDots({
-    required this.controller,
+class _WelcomeProgressBars extends StatelessWidget {
+  const new({
     required this.count,
-    required this.index,
+    required this.currentIndex,
     required this.activeColor,
+    required this.inactiveColor,
+    required this.onSelect,
   });
 
-  final PageController controller;
   final int count;
-  final int index;
+  final int currentIndex;
   final Color activeColor;
+  final Color inactiveColor;
+  final ValueChanged<int> onSelect;
 
   @override
   Widget build(BuildContext context) {
-    final dur = GymMotion.durationOf(context, GymMotion.interactive);
-    return SizedBox(
-      height: 10,
-      child: AnimatedBuilder(
-        animation: controller,
-        builder: (context, _) {
-          final page = controller.hasClients
-              ? (controller.page ?? index.toDouble())
-              : index.toDouble();
-          return Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: List.generate(count, (i) {
-              final active = (page - i).abs() < 0.5;
-              return AnimatedContainer(
-                duration: dur,
-                curve: GymMotion.curveOf(context),
-                width: active ? 20 : 7,
-                height: 7,
-                margin: const EdgeInsets.symmetric(horizontal: 3),
+    final duration = GymMotion.durationOf(context, GymMotion.interactive);
+    final curve = GymMotion.curveOf(context);
+
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: List<Widget>.generate(count, (i) {
+        final isActive = i == currentIndex;
+        return GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: () => onSelect(i),
+          child: Semantics(
+            button: true,
+            selected: isActive,
+            label: 'اسلاید ${i + 1} از $count',
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
+              child: AnimatedContainer(
+                duration: duration,
+                curve: curve,
+                width: isActive ? 28 : 8,
+                height: 5,
                 decoration: BoxDecoration(
-                  color: active
-                      ? activeColor
-                      : Colors.white.withValues(alpha: 0.38),
-                  borderRadius: BorderRadius.circular(999),
+                  color: isActive ? activeColor : inactiveColor,
+                  borderRadius: GymRadius.pill,
                 ),
-              );
-            }),
-          );
-        },
-      ),
+              ),
+            ),
+          ),
+        );
+      }),
     );
   }
 }

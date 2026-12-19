@@ -4,6 +4,7 @@ import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:gymaipro/admin/console/admin_safety_dialogs.dart';
 import 'package:gymaipro/admin/services/admin_console_service.dart';
 import 'package:gymaipro/admin/services/admin_service.dart';
+import 'package:gymaipro/core/errors/gym_error_copy.dart';
 import 'package:gymaipro/theme/app_theme.dart';
 import 'package:gymaipro/chat/widgets/user_avatar_widget.dart';
 import 'package:intl/intl.dart';
@@ -11,7 +12,9 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 /// صفحه مدیریت و تایید مدارک مربیان
 class AdminCertificatesScreen extends StatefulWidget {
-  const AdminCertificatesScreen({super.key});
+  const AdminCertificatesScreen({this.onDataChanged, super.key});
+
+  final VoidCallback? onDataChanged;
 
   @override
   State<AdminCertificatesScreen> createState() => _AdminCertificatesScreenState();
@@ -19,6 +22,7 @@ class AdminCertificatesScreen extends StatefulWidget {
 
 class _AdminCertificatesScreenState extends State<AdminCertificatesScreen> {
   final AdminService _adminService = AdminService();
+  final Set<String> _busyIds = <String>{};
   List<Map<String, dynamic>> _certificates = [];
   bool _isLoading = false;
   String? _selectedStatus; // Filter for status
@@ -50,7 +54,7 @@ class _AdminCertificatesScreenState extends State<AdminCertificatesScreen> {
         setState(() => _isLoading = false);
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('خطا در بارگذاری مدارک: $e'),
+            content: Text(GymErrorCopy.from(e)),
             backgroundColor: Colors.red,
           ),
         );
@@ -131,6 +135,7 @@ class _AdminCertificatesScreenState extends State<AdminCertificatesScreen> {
   }
 
   Future<void> _approveCertificate(String certificateId) async {
+    if (_busyIds.contains(certificateId)) return;
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
@@ -149,10 +154,20 @@ class _AdminCertificatesScreenState extends State<AdminCertificatesScreen> {
       ),
     );
 
-    if (confirmed != true) return;
+    if (confirmed != true || !mounted) return;
 
+    setState(() => _busyIds.add(certificateId));
     try {
       final success = await _adminService.approveCertificate(certificateId);
+      if (success) {
+        await AdminConsoleService.instance.recordAudit(
+          module: 'moderation',
+          action: 'CERT_APPROVED',
+          targetType: 'certificate',
+          targetId: certificateId,
+          summary: 'تایید مدرک مربیگری',
+        );
+      }
       if (mounted) {
         if (success) {
           ScaffoldMessenger.of(context).showSnackBar(
@@ -161,8 +176,8 @@ class _AdminCertificatesScreenState extends State<AdminCertificatesScreen> {
               backgroundColor: Colors.green,
             ),
           );
-          _loadCertificates();
-          _loadStats();
+          await Future.wait([_loadCertificates(), _loadStats()]);
+          widget.onDataChanged?.call();
         } else {
           ScaffoldMessenger.of(context).showSnackBar(
             const SnackBar(
@@ -176,15 +191,18 @@ class _AdminCertificatesScreenState extends State<AdminCertificatesScreen> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('خطا در تایید مدرک: $e'),
+            content: Text(GymErrorCopy.from(e)),
             backgroundColor: Colors.red,
           ),
         );
       }
+    } finally {
+      if (mounted) setState(() => _busyIds.remove(certificateId));
     }
   }
 
   Future<void> _rejectCertificate(String certificateId) async {
+    if (_busyIds.contains(certificateId)) return;
     final reason = await showAdminReasonDialog(
       context,
       title: 'رد مدرک مربیگری',
@@ -195,6 +213,7 @@ class _AdminCertificatesScreenState extends State<AdminCertificatesScreen> {
 
     if (reason == null || reason.isEmpty || !mounted) return;
 
+    setState(() => _busyIds.add(certificateId));
     try {
       final success = await _adminService.rejectCertificate(
         certificateId,
@@ -219,8 +238,8 @@ class _AdminCertificatesScreenState extends State<AdminCertificatesScreen> {
               backgroundColor: Colors.orange,
             ),
           );
-          _loadCertificates();
-          _loadStats();
+          await Future.wait([_loadCertificates(), _loadStats()]);
+          widget.onDataChanged?.call();
         } else {
           ScaffoldMessenger.of(context).showSnackBar(
             const SnackBar(
@@ -234,11 +253,13 @@ class _AdminCertificatesScreenState extends State<AdminCertificatesScreen> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('خطا در رد مدرک: $e'),
+            content: Text(GymErrorCopy.from(e)),
             backgroundColor: Colors.red,
           ),
         );
       }
+    } finally {
+      if (mounted) setState(() => _busyIds.remove(certificateId));
     }
   }
 
@@ -434,7 +455,10 @@ class _AdminCertificatesScreenState extends State<AdminCertificatesScreen> {
                       ),
                     )
                   : RefreshIndicator(
-                      onRefresh: _loadCertificates,
+                      onRefresh: () => Future.wait([
+                        _loadCertificates(),
+                        _loadStats(),
+                      ]),
                       color: AppTheme.goldColor,
                       child: ListView.builder(
                         itemCount: _certificates.length,

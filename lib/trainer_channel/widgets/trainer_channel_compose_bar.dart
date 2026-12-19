@@ -89,8 +89,25 @@ class _TrainerChannelComposeBarState extends State<TrainerChannelComposeBar> {
     _recordTimer?.cancel();
     _amplitudeSub?.cancel();
     _removeRecordOverlay();
-    unawaited(_forceStopRecorder());
-    _recorder?.dispose();
+    final recorder = _recorder;
+    _recorder = null;
+    if (recorder != null) {
+      unawaited(() async {
+        try {
+          if (await recorder.isRecording()) {
+            await recorder.stop();
+          }
+        } catch (_) {
+          try {
+            await recorder.cancel();
+          } catch (_) {}
+        } finally {
+          try {
+            await recorder.dispose();
+          } catch (_) {}
+        }
+      }());
+    }
     super.dispose();
   }
 
@@ -439,7 +456,9 @@ class _TrainerChannelComposeBarState extends State<TrainerChannelComposeBar> {
     try {
       final url = await widget.uploadService.uploadVoice(
         file,
-        onProgress: (p) => setState(() => _uploadProgress = p),
+        onProgress: (p) {
+          if (mounted) setState(() => _uploadProgress = p);
+        },
       );
       await widget.onPublished(
         TrainerChannelComposerPayload(
@@ -469,9 +488,6 @@ class _TrainerChannelComposeBarState extends State<TrainerChannelComposeBar> {
     final draft = _draft;
     final audioFile = _audioFile;
 
-    // clear input immediately so it feels instant (like Telegram)
-    _textController.clear();
-    _clearDraft();
     setState(() {
       _sending = true;
       _uploadProgress = 0;
@@ -506,6 +522,10 @@ class _TrainerChannelComposeBarState extends State<TrainerChannelComposeBar> {
       }
 
       await widget.onPublished(payload);
+      if (mounted) {
+        _textController.clear();
+        _clearDraft();
+      }
     } catch (e) {
       _snack(e.toString().replaceFirst('Exception: ', ''));
     } finally {

@@ -158,8 +158,8 @@ class WorkoutDailyLogService {
       final localDirty = await _isDirty(userId, date);
 
       // هرگز ویرایش آفلاینِ هنوز سینک‌نشده را با ردیف قدیمی سرور بازنویسی نکن
+      // (نوشتن در پس‌زمینه از مسیر read حذف شد تا با صفِ serialize شده ViewModel race نکند)
       if (localDirty && cachedLog != null && cachedLog.hasMeaningfulLoggedSets) {
-        unawaited(saveDailyLog(cachedLog));
         return cachedLog;
       }
 

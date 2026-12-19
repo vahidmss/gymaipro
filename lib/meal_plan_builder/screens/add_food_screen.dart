@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:gymaipro/models/food.dart';
@@ -46,6 +47,7 @@ class _AddFoodScreenMealPlanBuilderState
   double? _supplementCarbs;
   double? _supplementCalories;
   String? _supplementNote;
+  Timer? _searchDebounce;
 
   @override
   void initState() {
@@ -57,10 +59,17 @@ class _AddFoodScreenMealPlanBuilderState
     _syncFavoritesFromDatabase();
   }
 
+  @override
+  void dispose() {
+    _searchDebounce?.cancel();
+    super.dispose();
+  }
+
   Future<void> _syncFavoritesFromDatabase() async {
     try {
       final foodIds = widget.foods.map((f) => f.id).toList();
       final preferences = await _preferencesService.getFoodPreferences(foodIds);
+      if (!mounted) return;
       final favoriteIds = Set<int>.from(preferences['favorites'] as List);
 
       setState(() {
@@ -75,7 +84,7 @@ class _AddFoodScreenMealPlanBuilderState
       });
       _filterFoods();
     } catch (e) {
-      // Error handled silently
+      if (!mounted) return;
       // Fallback to existing isFavorite values
       setState(() {
         _favoriteFoodIds = widget.foods
@@ -243,10 +252,12 @@ class _AddFoodScreenMealPlanBuilderState
       padding: EdgeInsets.all(16.w),
       child: TextField(
         onChanged: (value) {
-          setState(() {
-            _searchQuery = value;
+          _searchQuery = value;
+          _searchDebounce?.cancel();
+          _searchDebounce = Timer(const Duration(milliseconds: 280), () {
+            if (!mounted) return;
+            _filterFoods();
           });
-          _filterFoods();
         },
         decoration: InputDecoration(
           hintText: 'جستجو...',

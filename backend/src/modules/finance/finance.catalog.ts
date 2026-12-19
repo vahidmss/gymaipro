@@ -318,16 +318,10 @@ export class FinanceCatalog {
       } else throw new BadRequestException();
       if (body.is_active !== undefined && typeof body.is_active !== "boolean")
         throw new BadRequestException();
-      if (body.is_active !== false)
-        await tx.financeSetting.updateMany({
-          where: { kind, key, isActive: true },
-          data: { isActive: false },
-        });
-      else if (old?.isActive)
-        await tx.financeSetting.update({
-          where: { id: old.id },
-          data: { isActive: false },
-        });
+      await tx.financeSetting.updateMany({
+        where: { kind, key, isActive: true },
+        data: { isActive: false },
+      });
       const saved = await tx.financeSetting.create({
         data: {
           kind,

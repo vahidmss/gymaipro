@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:gymaipro/theme/app_theme.dart';
 import 'package:gymaipro/config/app_config.dart';
 import 'package:gymaipro/core/lifecycle_observer.dart';
+import 'package:gymaipro/core/backend_client.dart';
+import 'package:gymaipro/navigation/utils/app_role.dart';
 import 'package:gymaipro/services/app_access_control_service.dart';
 import 'package:gymaipro/services/simple_profile_service.dart';
 import 'package:gymaipro/widgets/app_status_card.dart';
@@ -29,7 +31,7 @@ class _AppAccessControlGateState extends State<AppAccessControlGate> {
   void initState() {
     super.initState();
     _refreshAccessState();
-    _timer = Timer.periodic(const Duration(seconds: 30), (_) {
+    _timer = Timer.periodic(const Duration(seconds: 90), (_) {
       if (LifecycleObserver.isAppInBackground) return;
       _refreshAccessState();
     });
@@ -41,20 +43,39 @@ class _AppAccessControlGateState extends State<AppAccessControlGate> {
     super.dispose();
   }
 
+  String? _lastRoleUserId;
+
   Future<void> _refreshAccessState() async {
-    final config = await AppAccessControlService.instance.getConfig(
-      forceRefresh: true,
-    );
+    final config = await AppAccessControlService.instance.getConfig();
+    final currentUserId = GymBackend.instance.client.auth.currentUser?.id;
     var isAdmin = false;
     var userRole = 'athlete';
-    try {
-      final profile = await SimpleProfileService.getCurrentProfile();
-      isAdmin = profile?['role'] == 'admin';
-      userRole = (profile?['role'] as String?) ?? 'athlete';
-    } catch (_) {}
+    if (currentUserId != null) {
+      final sameUser = _lastRoleUserId == currentUserId;
+      final cachedRole = SimpleProfileService.cachedRole;
+      if (cachedRole != null) {
+        userRole = AppRole.normalize(cachedRole);
+        isAdmin = AppRole.isAdmin(cachedRole);
+      } else if (sameUser) {
+        userRole = _userRole;
+        isAdmin = _isAdmin;
+      } else {
+        try {
+          final profile = await SimpleProfileService.getCurrentProfile();
+          final fetchedRole = profile?['role'] as String?;
+          if (fetchedRole != null && fetchedRole.trim().isNotEmpty) {
+            userRole = AppRole.normalize(fetchedRole);
+            isAdmin = AppRole.isAdmin(fetchedRole);
+          }
+        } catch (_) {
+          // Keep last-known/cached role on transient fetch error so admins are not locked out.
+        }
+      }
+    }
     if (!mounted) return;
     setState(() {
       _config = config;
+      _lastRoleUserId = currentUserId;
       _isAdmin = isAdmin;
       _userRole = userRole;
     });

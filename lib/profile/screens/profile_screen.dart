@@ -719,7 +719,20 @@ class _ProfileScreenState extends State<ProfileScreen> {
     final role = (_profileData['role'] ?? 'athlete').toString();
     final canGoBack = Navigator.of(context).canPop();
 
-    return Scaffold(
+    return PopScope(
+      canPop: !_isEditing,
+      onPopInvokedWithResult: (didPop, _) {
+        if (didPop) return;
+        _autoSaveDebounce?.cancel();
+        unawaited(() async {
+          try {
+            await _saveProfileData(context);
+          } catch (_) {}
+          if (!mounted) return;
+          setState(() => _isEditing = false);
+        }());
+      },
+      child: Scaffold(
       backgroundColor: t.bg,
       body: _isLoading && _profileData.isEmpty
           ? _buildLoadingView(t)
@@ -810,7 +823,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                               double.tryParse(
                                 (_profileData['weight'] ?? '').toString(),
                               ),
-                          minPointsExclusive: 3,
+                          minPointsExclusive: 1,
                         ),
                       ),
                     ],
@@ -882,6 +895,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 ],
               ),
             ),
+      ),
     );
   }
 }

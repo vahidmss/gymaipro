@@ -7,9 +7,14 @@ import 'package:gymaipro/trainer_dashboard/console/trainer_console_tokens.dart';
 /// Unified Chat & Safety Moderation Hub:
 /// 0 = Public Chat & Blocked Users, 1 = Private Chat Monitoring & Warnings.
 class AdminChatSafetyHub extends StatefulWidget {
-  const AdminChatSafetyHub({super.key, this.initialSubTab = 0});
+  const AdminChatSafetyHub({
+    super.key,
+    this.initialSubTab = 0,
+    this.tabRequestSeq = 0,
+  });
 
   final int initialSubTab;
+  final int tabRequestSeq;
 
   @override
   State<AdminChatSafetyHub> createState() => _AdminChatSafetyHubState();
@@ -32,7 +37,8 @@ class _AdminChatSafetyHubState extends State<AdminChatSafetyHub>
   @override
   void didUpdateWidget(covariant AdminChatSafetyHub oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (widget.initialSubTab != oldWidget.initialSubTab) {
+    if (widget.initialSubTab != oldWidget.initialSubTab ||
+        widget.tabRequestSeq != oldWidget.tabRequestSeq) {
       _tabController.animateTo(widget.initialSubTab.clamp(0, 1));
     }
   }

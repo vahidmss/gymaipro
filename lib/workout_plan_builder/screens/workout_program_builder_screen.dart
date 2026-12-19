@@ -5,7 +5,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:gymaipro/models/exercise.dart';
 import 'package:gymaipro/services/exercise_service.dart';
-import 'package:gymaipro/services/navigation_service.dart';
 import 'package:gymaipro/theme/app_theme.dart';
 import 'package:gymaipro/user_profile/services/user_profile_service.dart';
 import 'package:gymaipro/utils/date_utils.dart';
@@ -56,6 +55,7 @@ class _WorkoutProgramBuilderScreenState
   WorkoutProgram _program = WorkoutProgram.empty();
   bool _isLoading = true;
   bool _isAutoSaving = false;
+  bool _isSending = false;
   List<Exercise> _exercises = [];
   List<WorkoutProgram> _savedPrograms = [];
   bool _showDrawer = false;
@@ -416,6 +416,9 @@ class _WorkoutProgramBuilderScreenState
     );
 
     if (confirmed ?? false) {
+      if (_isSending) return;
+      SafeSetState.call(this, () => _isSending = true);
+      try {
       // ابتدا ذخیره در دیتابیس (اگر هنوز فقط پیش‌نویس محلی است)
       await _saveProgramToDatabase();
 
@@ -481,12 +484,15 @@ class _WorkoutProgramBuilderScreenState
         );
         WidgetSafetyUtils.safePop(context);
       }
+      } finally {
+        SafeSetState.call(this, () => _isSending = false);
+      }
     }
   }
 
-  // ????? ?????? ?????? (??? ???? - SharedPreferences)
+  // ذخیره خودکار پیش‌نویس (هم برای مربی و هم برای برنامه شخصی ورزشکار)
   Future<void> _autoSaveProgram() async {
-    if (_isAutoSaving || widget.targetUserId == null) return;
+    if (_isAutoSaving) return;
 
     final user = GymBackend.instance.client.auth.currentUser;
     if (user == null) return;
@@ -529,12 +535,16 @@ class _WorkoutProgramBuilderScreenState
     }
   }
 
+  String _draftKeyFor(String authUserId) {
+    final targetKey = widget.targetUserId ?? 'self';
+    final subKey = widget.subscriptionId ?? 'nosub';
+    return 'workout_program_draft_${targetKey}_${subKey}_$authUserId';
+  }
+
   // ذخیره برنامه در حافظه محلی با SharedPreferences
-  // کلید بر اساس targetUserId و trainerId تا تداخل بین شاگردها پیش نیاید
+  // کلید بر اساس targetUserId، subscriptionId و userId تا تداخل بین دوره‌ها پیش نیاید
   Future<void> _saveProgramLocally() async {
     try {
-      if (widget.targetUserId == null) return;
-
       final user = GymBackend.instance.client.auth.currentUser;
       if (user == null) return;
 
@@ -545,7 +555,7 @@ class _WorkoutProgramBuilderScreenState
       }
 
       final prefs = await SharedPreferences.getInstance();
-      final key = 'workout_program_draft_${widget.targetUserId}_${user.id}';
+      final key = _draftKeyFor(user.id);
 
       if (_program.id.isEmpty) {
         final uuid = const Uuid().v4();
@@ -563,11 +573,10 @@ class _WorkoutProgramBuilderScreenState
 
   Future<void> _clearProgramLocally() async {
     try {
-      if (widget.targetUserId == null) return;
       final user = GymBackend.instance.client.auth.currentUser;
       if (user == null) return;
       final prefs = await SharedPreferences.getInstance();
-      final key = 'workout_program_draft_${widget.targetUserId}_${user.id}';
+      final key = _draftKeyFor(user.id);
       await prefs.remove(key);
       debugPrint('🧹 پیش‌نویس محلی پاک شد: $key');
     } catch (e) {
@@ -624,7 +633,7 @@ class _WorkoutProgramBuilderScreenState
       if (user == null) return false;
 
       final prefs = await SharedPreferences.getInstance();
-      final key = 'workout_program_draft_${widget.targetUserId}_${user.id}';
+      final key = _draftKeyFor(user.id);
       final jsonStr = prefs.getString(key);
 
       if (jsonStr != null && jsonStr.isNotEmpty) {
@@ -707,7 +716,7 @@ class _WorkoutProgramBuilderScreenState
           subscriptionId: widget.subscriptionId,
           paymentTransactionId: widget.paymentTransactionId,
           autoSend:
-              true, // ???? ????? ?? ??????? (??? sent_at ?? sendProgram ????? ??????)
+              false, // پیش‌نویس بدون sent_at ساخته شود تا sendProgram قفل/تایید و نوتیفیکیشن را کامل اجرا کند
         );
         SafeSetState.call(this, () {
           _program = newProgram;
@@ -815,13 +824,19 @@ class _WorkoutProgramBuilderScreenState
     SafeSetState.call(this, () => _showDrawer = false);
     WidgetSafetyUtils.safeNavigateReplacement(
       context,
-      () => WorkoutProgramBuilderScreen(programId: programId),
+      () => WorkoutProgramBuilderScreen(
+        programId: programId,
+        targetUserId: widget.targetUserId,
+        targetUserName: widget.targetUserName,
+        subscriptionId: widget.subscriptionId,
+        paymentTransactionId: widget.paymentTransactionId,
+      ),
     );
   }
 
   void _createNewProgram() {
-    // Close drawer
-    NavigationService.safePop(context);
+    // Close in-Stack drawer overlay without popping the entire screen
+    SafeSetState.call(this, () => _showDrawer = false);
 
     // Navigate to create a new program
     WidgetSafetyUtils.safeNavigate(
@@ -851,10 +866,10 @@ class _WorkoutProgramBuilderScreenState
             appBar: WorkoutProgramAppBar(
               onConfirm: _showConfirmDialog,
               isSent: _program.sentAt != null,
+              confirmLabel:
+                  widget.targetUserId != null ? 'ارسال برنامه' : 'ذخیره برنامه',
               showConfirmButton:
-                  widget.targetUserId != null &&
-                  _selectedExercises.isNotEmpty &&
-                  (_program.sentAt == null),
+                  _selectedExercises.isNotEmpty && (_program.sentAt == null),
             ),
             drawerEdgeDragWidth: MediaQuery.of(context).size.width * 0.15,
             endDrawerEnableOpenDragGesture: false,

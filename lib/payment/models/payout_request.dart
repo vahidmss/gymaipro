@@ -169,16 +169,31 @@ class PayoutRequest {
   /// مبلغ نهایی (بعد از جریمه) یا مبلغ اصلی
   int get effectiveAmount => finalAmount ?? amount;
 
+  static String _formatTomanFromRial(int rial) {
+    final toman = (rial / 10).round();
+    final digits = toman.toString();
+    final buf = StringBuffer();
+    for (var i = 0; i < digits.length; i++) {
+      if (i > 0 && (digits.length - i) % 3 == 0) buf.write('٬');
+      final ch = digits.codeUnitAt(i);
+      if (ch >= 48 && ch <= 57) {
+        buf.writeCharCode(0x06F0 + (ch - 48));
+      } else {
+        buf.writeCharCode(ch);
+      }
+    }
+    return '$buf تومان';
+  }
+
   /// فرمت مبلغ درخواستی به تومان
-  String get formattedAmount => '${(amount / 10).toStringAsFixed(0)} تومان';
+  String get formattedAmount => _formatTomanFromRial(amount);
 
   /// فرمت مبلغ نهایی به تومان
-  String get formattedFinalAmount =>
-      '${(effectiveAmount / 10).toStringAsFixed(0)} تومان';
+  String get formattedFinalAmount => _formatTomanFromRial(effectiveAmount);
 
   /// فرمت مبلغ جریمه به تومان
   String get formattedPenaltyAmount =>
-      penaltyAmount > 0 ? '${(penaltyAmount / 10).toStringAsFixed(0)} تومان' : 'بدون جریمه';
+      penaltyAmount > 0 ? _formatTomanFromRial(penaltyAmount) : 'بدون جریمه';
 
   /// متن وضعیت به فارسی
   String get statusText {

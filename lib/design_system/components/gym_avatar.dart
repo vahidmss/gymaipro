@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:gymaipro/design_system/theme/gym_tokens.dart';
 import 'package:gymaipro/design_system/theme/gym_typography.dart';
+import 'package:gymaipro/widgets/gymai_network_image.dart';
 
 enum GymAvatarSize { sm, md, lg }
 
@@ -34,12 +35,11 @@ class GymAvatar extends StatelessWidget {
     final Widget content;
     if (imageUrl != null && imageUrl!.isNotEmpty) {
       content = ClipOval(
-        child: Image.network(
-          imageUrl!,
+        child: GymaiNetworkImage(
+          imageUrl: imageUrl!,
           width: dimension,
           height: dimension,
-          fit: BoxFit.cover,
-          errorBuilder: (_, _, _) => _fallback(t, dimension),
+          errorWidget: _fallback(t, dimension),
         ),
       );
     } else {

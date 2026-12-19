@@ -18,6 +18,8 @@ class AdminExerciseSyncScreen extends StatefulWidget {
 class _AdminExerciseSyncScreenState extends State<AdminExerciseSyncScreen> {
   final ExerciseSyncService _syncService = ExerciseSyncService();
   bool _isLoading = false;
+  bool _cancelRequested = false;
+  double _progress = 0;
   bool _isLoadingCounts = true;
   int _wordpressCount = 0;
   int _backendCount = 0;
@@ -58,15 +60,19 @@ class _AdminExerciseSyncScreenState extends State<AdminExerciseSyncScreen> {
 
     setState(() {
       _isLoading = true;
-      _lastSyncMessage = null;
+      _cancelRequested = false;
+      _progress = 0;
+      _lastSyncMessage = 'در حال دریافت لیست تمرین‌ها از وردپرس...';
       _lastSyncResult = null;
     });
 
     try {
       final result = await _syncService.syncExercises(
+        isCancelled: () => _cancelRequested || !mounted,
         onProgress: (current, total, exerciseName) {
           if (mounted) {
             setState(() {
+              _progress = total > 0 ? (current / total).clamp(0.0, 1.0) : 0;
               _lastSyncMessage =
                   'در حال همگام‌سازی: $exerciseName (${GymNumbers.ratio(current, total)})';
             });
@@ -77,6 +83,7 @@ class _AdminExerciseSyncScreenState extends State<AdminExerciseSyncScreen> {
       if (!mounted) return;
       setState(() {
         _isLoading = false;
+        _cancelRequested = false;
         _lastSyncResult = result;
         _lastSyncMessage = result.message;
       });
@@ -98,6 +105,7 @@ class _AdminExerciseSyncScreenState extends State<AdminExerciseSyncScreen> {
       final friendly = GymErrorCopy.from(e);
       setState(() {
         _isLoading = false;
+        _cancelRequested = false;
         _lastSyncMessage = friendly;
       });
       ScaffoldMessenger.of(context).showSnackBar(
@@ -113,7 +121,9 @@ class _AdminExerciseSyncScreenState extends State<AdminExerciseSyncScreen> {
   Widget build(BuildContext context) {
     final t = context.tokens;
 
-    return SingleChildScrollView(
+    return PopScope(
+      canPop: !_isLoading,
+      child: SingleChildScrollView(
       padding: const EdgeInsets.all(16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -180,34 +190,61 @@ class _AdminExerciseSyncScreenState extends State<AdminExerciseSyncScreen> {
               ],
             ),
           const SizedBox(height: 20),
-          SizedBox(
-            height: 48,
-            child: FilledButton.icon(
-              onPressed: _isLoading ? null : _syncExercises,
-              icon: _isLoading
-                  ? SizedBox(
-                      width: 18,
-                      height: 18,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2,
-                        color: t.onAccent,
+          Row(
+            children: [
+              Expanded(
+                child: SizedBox(
+                  height: 48,
+                  child: FilledButton.icon(
+                    onPressed: _isLoading ? null : _syncExercises,
+                    icon: _isLoading
+                        ? SizedBox(
+                            width: 18,
+                            height: 18,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: t.onAccent,
+                            ),
+                          )
+                        : const Icon(LucideIcons.refreshCw, size: 18),
+                    label: Text(
+                      _isLoading ? 'در حال همگام‌سازی...' : 'شروع همگام‌سازی',
+                    ),
+                    style: FilledButton.styleFrom(
+                      backgroundColor: t.accent,
+                      foregroundColor: t.onAccent,
+                      elevation: 0,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
                       ),
-                    )
-                  : const Icon(LucideIcons.refreshCw, size: 18),
-              label: Text(
-                _isLoading ? 'در حال همگام‌سازی...' : 'شروع همگام‌سازی',
-              ),
-              style: FilledButton.styleFrom(
-                backgroundColor: t.accent,
-                foregroundColor: t.onAccent,
-                elevation: 0,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12),
+                      textStyle: GymTypography.control,
+                    ),
+                  ),
                 ),
-                textStyle: GymTypography.control,
               ),
-            ),
+              if (_isLoading) ...[
+                const SizedBox(width: 10),
+                SizedBox(
+                  height: 48,
+                  child: OutlinedButton(
+                    onPressed: _cancelRequested
+                        ? null
+                        : () => setState(() => _cancelRequested = true),
+                    child: Text(_cancelRequested ? 'در حال توقف...' : 'توقف'),
+                  ),
+                ),
+              ],
+            ],
           ),
+          if (_isLoading) ...[
+            const SizedBox(height: 10),
+            LinearProgressIndicator(
+              value: _progress > 0 ? _progress : null,
+              color: t.accent,
+              minHeight: 6,
+              borderRadius: BorderRadius.circular(4),
+            ),
+          ],
           if (_lastSyncMessage != null) ...[
             const SizedBox(height: 16),
             Container(
@@ -287,6 +324,7 @@ class _AdminExerciseSyncScreenState extends State<AdminExerciseSyncScreen> {
             ),
           ),
         ],
+      ),
       ),
     );
   }

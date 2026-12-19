@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:gymaipro/core/errors/gym_error_copy.dart';
 import 'package:gymaipro/core/backend_client.dart';
 import 'package:gymaipro/profile/models/user_profile.dart';
 import 'package:gymaipro/services/simple_profile_service.dart';
@@ -68,11 +69,12 @@ class _TrainerProfileTabState extends State<TrainerProfileTab> {
   Future<void> _loadAll() async {
     SafeSetState.call(this, () => _loading = true);
     try {
-      final userId = GymBackend.instance.client.auth.currentUser?.id;
+      final profMap = await SimpleProfileService.getCurrentProfile();
+      final trainerProfileId = (profMap?['id']?.toString()) ??
+          GymBackend.instance.client.auth.currentUser?.id;
       final results = await Future.wait<Object?>([
-        SimpleProfileService.getCurrentProfile(),
-        if (userId != null)
-          CertificateService.getAllTrainerCertificates(userId)
+        if (trainerProfileId != null && trainerProfileId.isNotEmpty)
+          CertificateService.getAllTrainerCertificates(trainerProfileId)
         else
           Future.value(<Certificate>[]),
         TrainerConsoleService.instance
@@ -81,10 +83,9 @@ class _TrainerProfileTabState extends State<TrainerProfileTab> {
             .catchError((_) => null),
       ]);
 
-      final profMap = results[0] as Map<String, dynamic>?;
       final prof = profMap != null ? UserProfile.fromJson(profMap) : null;
-      final certs = (results[1] as List<Certificate>?) ?? <Certificate>[];
-      final reviews = results[2] as TrainerReviewsSummary?;
+      final certs = (results[0] as List<Certificate>?) ?? <Certificate>[];
+      final reviews = results[1] as TrainerReviewsSummary?;
 
       SafeSetState.call(this, () {
         _profile = prof;
@@ -139,13 +140,24 @@ class _TrainerProfileTabState extends State<TrainerProfileTab> {
     }
     SafeSetState.call(this, () => _saving = true);
     try {
-      await SimpleProfileService.updateProfile(<String, dynamic>{
+      final ok = await SimpleProfileService.updateProfile(<String, dynamic>{
         'bio': _bioCtrl.text.trim(),
         'experience_years': exp,
         'specializations': _selectedSpecs.toList(),
-        'role': 'trainer',
       });
       if (!mounted) return;
+      if (!ok) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'ذخیره اطلاعات پروفایل انجام نشد. لطفاً دوباره تلاش کنید.',
+              style: TextStyle(fontFamily: AppTheme.fontFamily),
+            ),
+            backgroundColor: AppTheme.errorColor,
+          ),
+        );
+        return;
+      }
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text(
@@ -160,7 +172,7 @@ class _TrainerProfileTabState extends State<TrainerProfileTab> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            'خطا در ذخیره پروفایل: $e',
+            GymErrorCopy.from(e),
             style: const TextStyle(fontFamily: AppTheme.fontFamily),
           ),
         ),

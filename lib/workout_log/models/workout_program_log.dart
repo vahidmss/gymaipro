@@ -88,6 +88,7 @@ class WorkoutSessionLog {
     this.notes,
     this.programId,
     this.sessionAnalysis,
+    this.durationSeconds,
   });
 
   factory WorkoutSessionLog.fromJson(Map<String, dynamic> json) {
@@ -106,6 +107,7 @@ class WorkoutSessionLog {
       notes: json['notes'] as String?,
       programId: json['program_id'] as String?,
       sessionAnalysis: _asStringKeyedMap(json['session_analysis']),
+      durationSeconds: (json['duration_seconds'] as num?)?.toInt(),
     );
   }
   String id;
@@ -114,6 +116,7 @@ class WorkoutSessionLog {
   String? notes;
   String? programId;
   Map<String, dynamic>? sessionAnalysis;
+  int? durationSeconds;
 
   Map<String, dynamic> toJson() {
     return {
@@ -123,6 +126,7 @@ class WorkoutSessionLog {
       if (notes != null) 'notes': notes,
       if (programId != null) 'program_id': programId,
       if (sessionAnalysis != null) 'session_analysis': sessionAnalysis,
+      if (durationSeconds != null) 'duration_seconds': durationSeconds,
     };
   }
 
@@ -134,6 +138,7 @@ class WorkoutSessionLog {
     String? programId,
     Map<String, dynamic>? sessionAnalysis,
     bool clearSessionAnalysis = false,
+    int? durationSeconds,
   }) {
     return WorkoutSessionLog(
       id: id ?? this.id,
@@ -143,6 +148,7 @@ class WorkoutSessionLog {
       programId: programId ?? this.programId,
       sessionAnalysis:
           clearSessionAnalysis ? null : (sessionAnalysis ?? this.sessionAnalysis),
+      durationSeconds: durationSeconds ?? this.durationSeconds,
     );
   }
 

@@ -58,26 +58,32 @@ class _MotivationalVideosScreenState extends State<MotivationalVideosScreen> {
                 child: CircularProgressIndicator(color: AppTheme.goldColor),
               )
             : _videos.isEmpty
-            ? Center(
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Icon(
-                      LucideIcons.video,
-                      size: 64.sp,
-                      color: context.textSecondary,
+            ? ListView(
+                physics: const AlwaysScrollableScrollPhysics(),
+                children: [
+                  SizedBox(height: 140.h),
+                  Center(
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Icon(
+                          LucideIcons.video,
+                          size: 64.sp,
+                          color: context.textSecondary,
+                        ),
+                        SizedBox(height: 16.h),
+                        Text(
+                          'ویدیویی یافت نشد',
+                          style: TextStyle(
+                            fontFamily: AppTheme.fontFamily,
+                            fontSize: 14.sp,
+                            color: context.textSecondary,
+                          ),
+                        ),
+                      ],
                     ),
-                    SizedBox(height: 16.h),
-                    Text(
-                      'ویدیویی یافت نشد',
-                      style: TextStyle(
-                        fontFamily: AppTheme.fontFamily,
-                        fontSize: 14.sp,
-                        color: context.textSecondary,
-                      ),
-                    ),
-                  ],
-                ),
+                  ),
+                ],
               )
             : CustomScrollView(
                 slivers: [

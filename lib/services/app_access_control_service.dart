@@ -66,7 +66,7 @@ class AppAccessConfig {
       socialEnabled: map['social_enabled'] != false,
       privateChatEnabled: map['private_chat_enabled'] != false,
       publicChatEnabled: map['public_chat_enabled'] != false,
-      aiChatEnabled: map['ai_chat_enabled'] == true,
+      aiChatEnabled: map['ai_chat_enabled'] != false,
       aiChatUnavailableMessage:
           (map['ai_chat_unavailable_message'] as String?)?.trim().isNotEmpty ??
               false
@@ -206,7 +206,6 @@ class AppAccessControlService {
   Future<bool> upsertConfig(AppAccessConfig config) async {
     try {
       final currentUserId = _backend.auth.currentUser?.id;
-      final previous = configNotifier.value;
       await _backend.from('app_runtime_controls').upsert({
         'id': 'global',
         'maintenance_mode': config.maintenanceMode,
@@ -286,87 +285,6 @@ class AppAccessControlService {
     }
   }
 
-  Future<void> _insertAuditLog({
-    required String? changedBy,
-    required AppAccessConfig previous,
-    required AppAccessConfig current,
-  }) async {
-    final summary = _buildChangeSummary(previous: previous, current: current);
-    try {
-      await _backend.from('app_runtime_controls_audit').insert({
-        'changed_by': changedBy,
-        'changed_at': DateTime.now().toUtc().toIso8601String(),
-        'change_summary': summary.isEmpty ? 'تنظیمات ذخیره شد' : summary,
-        'new_config': {
-          'maintenance_mode': current.maintenanceMode,
-          'maintenance_message': current.maintenanceMessage,
-          'maintenance_scope': current.maintenanceScope,
-          'force_update': current.forceUpdate,
-          'min_supported_version': current.minSupportedVersion,
-          'latest_version': current.latestVersion,
-          'update_url': current.updateUrl,
-          'ai_hub_enabled': current.aiHubEnabled,
-          'academy_enabled': current.academyEnabled,
-          'my_club_enabled': current.myClubEnabled,
-          'social_enabled': current.socialEnabled,
-          'private_chat_enabled': current.privateChatEnabled,
-          'public_chat_enabled': current.publicChatEnabled,
-        },
-      });
-    } catch (e) {
-      debugPrint('AppAccessControlService._insertAuditLog error: $e');
-    }
-  }
-
-  String _buildChangeSummary({
-    required AppAccessConfig previous,
-    required AppAccessConfig current,
-  }) {
-    final changes = <String>[];
-    void addBool(String label, bool a, bool b) {
-      if (a != b) {
-        changes.add('$label: ${b ? 'روشن' : 'خاموش'}');
-      }
-    }
-
-    addBool('تعمیرات', previous.maintenanceMode, current.maintenanceMode);
-    if (previous.maintenanceMessage.trim() != current.maintenanceMessage.trim()) {
-      changes.add('پیام تعمیرات تغییر کرد');
-    }
-    if (previous.maintenanceScope != current.maintenanceScope) {
-      changes.add('دامنه تعمیرات: ${_scopeLabel(current.maintenanceScope)}');
-    }
-    addBool('اجبار آپدیت', previous.forceUpdate, current.forceUpdate);
-    if (previous.minSupportedVersion != current.minSupportedVersion) {
-      changes.add('حداقل نسخه: ${current.minSupportedVersion}');
-    }
-    if (previous.latestVersion != current.latestVersion) {
-      changes.add('آخرین نسخه: ${current.latestVersion}');
-    }
-    if (previous.updateUrl != current.updateUrl) {
-      changes.add('لینک آپدیت تغییر کرد');
-    }
-    addBool('AI', previous.aiHubEnabled, current.aiHubEnabled);
-    addBool('آکادمی', previous.academyEnabled, current.academyEnabled);
-    addBool('باشگاه من', previous.myClubEnabled, current.myClubEnabled);
-    addBool('اجتماعی', previous.socialEnabled, current.socialEnabled);
-    addBool('چت خصوصی', previous.privateChatEnabled, current.privateChatEnabled);
-    addBool('چت عمومی', previous.publicChatEnabled, current.publicChatEnabled);
-
-    return changes.join(' | ');
-  }
-
-  String _scopeLabel(String scope) {
-    switch (scope) {
-      case 'athlete_only':
-        return 'فقط ورزشکار';
-      case 'trainer_only':
-        return 'فقط مربی';
-      case 'all_non_admin':
-      default:
-        return 'همه کاربران (به‌جز ادمین)';
-    }
-  }
 
   DateTime? _parseChangedAt(dynamic raw) {
     if (raw == null) return null;

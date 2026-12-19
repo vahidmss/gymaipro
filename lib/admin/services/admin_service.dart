@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:gymaipro/payment/services/finance_api.dart';
 import 'package:gymaipro/core/api_client.dart';
 import 'package:flutter/material.dart';
+import 'package:gymaipro/navigation/utils/app_role.dart';
 import 'package:gymaipro/profile/models/user_profile.dart';
 import 'package:gymaipro/services/simple_profile_service.dart';
 import 'package:gymaipro/core/backend_client.dart';
@@ -83,22 +84,30 @@ class AdminService {
   /// از SimpleProfileService استفاده می‌کند (همان روشی که در منو کار می‌کند)
   Future<bool> isAdmin() async {
     try {
-      final user = _backend.auth.currentUser;
-      if (user == null) {
-        return false;
-      }
-
-      final profile = await SimpleProfileService.getCurrentProfile();
-      if (profile == null) {
-        return false;
-      }
-
-      final role = profile['role'] as String?;
-      return role == 'admin';
+      return await verifyAdminAccess();
     } catch (e) {
       debugPrint('AdminService.isAdmin error: $e');
+      final cachedRole = SimpleProfileService.cachedRole;
+      return cachedRole != null && AppRole.isAdmin(cachedRole);
+    }
+  }
+
+  /// بررسی دسترسی ادمین با انتشار خطای شبکه برای تمایز خطا از عدم دسترسی
+  Future<bool> verifyAdminAccess() async {
+    final user = _backend.auth.currentUser;
+    if (user == null) {
       return false;
     }
+
+    final profile = await SimpleProfileService.getCurrentProfile();
+    if (profile == null) {
+      final cachedRole = SimpleProfileService.cachedRole;
+      if (cachedRole != null) return AppRole.isAdmin(cachedRole);
+      return false;
+    }
+
+    final role = profile['role'] as String?;
+    return AppRole.isAdmin(role);
   }
 
   // ==================== مدیریت کاربران ====================
@@ -448,14 +457,20 @@ class AdminService {
       );
     } catch (e) {
       debugPrint('AdminService.getAllPaymentTransactions error: $e');
-      return [];
+      rethrow;
     }
   }
 
-  /// بازپرداخت تراکنش
-  Future<bool> refundTransaction(String transactionId) async {
-    final result = await FinanceApi.post('orders/$transactionId/refund', {
-      'reason': 'Admin requested refund',
+  /// بازپرداخت تراکنش (با دلیل واقعی ادمین و فرمان idempotent)
+  Future<bool> refundTransaction(
+    String transactionId, {
+    String? reason,
+  }) async {
+    final cleanReason = (reason ?? '').trim().isNotEmpty
+        ? reason!.trim()
+        : 'بازپرداخت توسط مدیر';
+    final result = await FinanceApi.command('orders/$transactionId/refund', {
+      'reason': cleanReason,
     });
     return result['success'] == true;
   }
@@ -489,7 +504,7 @@ class AdminService {
       );
     } catch (e) {
       debugPrint('AdminService.getAllWallets error: $e');
-      return [];
+      rethrow;
     }
   }
 
@@ -590,7 +605,7 @@ class AdminService {
       return _attachAdminAndTargetProfiles(response, profilesById);
     } catch (e) {
       debugPrint('AdminService.getAdminWalletActions error: $e');
-      return [];
+      rethrow;
     }
   }
 
@@ -611,7 +626,7 @@ class AdminService {
       return response.cast<Map<String, dynamic>>();
     } catch (e) {
       debugPrint('AdminService.getAllDiscountCodes error: $e');
-      return [];
+      rethrow;
     }
   }
 
@@ -797,7 +812,7 @@ class AdminService {
       );
     } catch (e) {
       debugPrint('AdminService.getAllCertificates error: $e');
-      return [];
+      rethrow;
     }
   }
 
@@ -867,7 +882,8 @@ class AdminService {
           .update({
             'status': 'rejected',
             'rejection_reason': rejectionReason,
-            'approved_by': adminUser.id,
+            'approved_by': null,
+            'approved_at': null,
             'updated_at': DateTime.now().toIso8601String(),
           })
           .eq('id', certificateId);

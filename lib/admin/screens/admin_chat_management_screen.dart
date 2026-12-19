@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
+import 'package:gymaipro/admin/services/admin_console_service.dart';
 import 'package:gymaipro/admin/services/admin_service.dart';
+import 'package:gymaipro/core/errors/gym_error_copy.dart';
 import 'package:gymaipro/theme/app_theme.dart';
 import 'package:gymaipro/widgets/gymai_network_image.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -15,6 +17,7 @@ class AdminChatManagementScreen extends StatefulWidget {
 
 class _AdminChatManagementScreenState extends State<AdminChatManagementScreen> {
   final AdminService _adminService = AdminService();
+  final Set<String> _busyIds = <String>{};
   List<Map<String, dynamic>> _conversations = [];
   bool _isLoading = false;
 
@@ -39,7 +42,7 @@ class _AdminChatManagementScreenState extends State<AdminChatManagementScreen> {
         setState(() => _isLoading = false);
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('خطا در بارگذاری مکالمات: $e'),
+            content: Text(GymErrorCopy.from(e)),
             backgroundColor: Colors.red,
           ),
         );
@@ -48,6 +51,8 @@ class _AdminChatManagementScreenState extends State<AdminChatManagementScreen> {
   }
 
   Future<void> _deleteConversation(String conversationId) async {
+    final lockKey = 'del:$conversationId';
+    if (_busyIds.contains(lockKey)) return;
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
@@ -67,10 +72,22 @@ class _AdminChatManagementScreenState extends State<AdminChatManagementScreen> {
       ),
     );
 
-    if (confirmed != true) return;
+    if (confirmed != true || !mounted) return;
 
-    final success = await _adminService.deletePrivateConversation(conversationId);
-    if (mounted) {
+    setState(() => _busyIds.add(lockKey));
+    try {
+      final success = await _adminService.deletePrivateConversation(conversationId);
+      if (success) {
+        await AdminConsoleService.instance.recordAudit(
+          module: 'moderation',
+          action: 'PRIVATE_CONVERSATION_DELETED',
+          severity: 'warning',
+          targetType: 'conversation',
+          targetId: conversationId,
+          summary: 'بایگانی/حذف مکالمه خصوصی',
+        );
+      }
+      if (!mounted) return;
       if (success) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
@@ -78,7 +95,7 @@ class _AdminChatManagementScreenState extends State<AdminChatManagementScreen> {
             backgroundColor: Colors.green,
           ),
         );
-        _loadConversations();
+        await _loadConversations();
       } else {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
@@ -87,10 +104,23 @@ class _AdminChatManagementScreenState extends State<AdminChatManagementScreen> {
           ),
         );
       }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(GymErrorCopy.from(e)),
+            backgroundColor: Colors.red,
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _busyIds.remove(lockKey));
     }
   }
 
   Future<void> _sendWarning(String conversationId) async {
+    final lockKey = 'warn:$conversationId';
+    if (_busyIds.contains(lockKey)) return;
     final controller = TextEditingController();
     String? confirmed;
     try {
@@ -126,16 +156,27 @@ class _AdminChatManagementScreenState extends State<AdminChatManagementScreen> {
       controller.dispose();
     }
 
-    if (confirmed == null || confirmed.isEmpty) return;
+    if (confirmed == null || confirmed.isEmpty || !mounted) return;
 
     final warningMessage = confirmed;
-
-    final success = await _adminService.sendWarningToConversation(
-      conversationId,
-      warningMessage,
-    );
-
-    if (mounted) {
+    setState(() => _busyIds.add(lockKey));
+    try {
+      final success = await _adminService.sendWarningToConversation(
+        conversationId,
+        warningMessage,
+      );
+      if (success) {
+        await AdminConsoleService.instance.recordAudit(
+          module: 'moderation',
+          action: 'PRIVATE_CONVERSATION_WARNING',
+          severity: 'warning',
+          targetType: 'conversation',
+          targetId: conversationId,
+          summary: 'ارسال هشدار ادمین به مکالمه خصوصی',
+          reason: warningMessage,
+        );
+      }
+      if (!mounted) return;
       if (success) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
@@ -151,19 +192,39 @@ class _AdminChatManagementScreenState extends State<AdminChatManagementScreen> {
           ),
         );
       }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(GymErrorCopy.from(e)),
+            backgroundColor: Colors.red,
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _busyIds.remove(lockKey));
     }
   }
 
   void _showConversationDetails(Map<String, dynamic> conversation) {
+    final messagesFuture = _adminService.getConversationMessages(
+      conversation['id'] as String,
+    );
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
-      builder: (context) => _buildConversationDetailsSheet(conversation),
+      builder: (context) => _buildConversationDetailsSheet(
+        conversation,
+        messagesFuture,
+      ),
     );
   }
 
-  Widget _buildConversationDetailsSheet(Map<String, dynamic> conversation) {
+  Widget _buildConversationDetailsSheet(
+    Map<String, dynamic> conversation,
+    Future<List<Map<String, dynamic>>> messagesFuture,
+  ) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final user1 = conversation['user1'] as Map<String, dynamic>?;
     final user2 = conversation['user2'] as Map<String, dynamic>?;
@@ -214,12 +275,23 @@ class _AdminChatManagementScreenState extends State<AdminChatManagementScreen> {
           ),
           SizedBox(height: 16.h),
           FutureBuilder<List<Map<String, dynamic>>>(
-            future: _adminService.getConversationMessages(conversation['id'] as String),
+            future: messagesFuture,
             builder: (context, snapshot) {
               if (snapshot.connectionState == ConnectionState.waiting) {
                 return SizedBox(
                   height: 400.h,
                   child: const Center(child: CircularProgressIndicator()),
+                );
+              }
+              if (snapshot.hasError) {
+                return SizedBox(
+                  height: 200.h,
+                  child: Center(
+                    child: Text(
+                      GymErrorCopy.from(snapshot.error!),
+                      style: const TextStyle(color: Colors.red),
+                    ),
+                  ),
                 );
               }
 

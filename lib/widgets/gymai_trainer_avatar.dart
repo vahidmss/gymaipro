@@ -44,10 +44,16 @@ class GymaiTrainerAvatar extends StatelessWidget {
     if (_isGymai) {
       child = _assetImage();
     } else if (hasNetwork) {
+      final px = (size * MediaQuery.devicePixelRatioOf(context)).round().clamp(
+        32,
+        512,
+      );
       child = CachedNetworkImage(
         imageUrl: url,
         width: size,
         height: size,
+        memCacheWidth: px,
+        memCacheHeight: px,
         fit: fit,
         errorWidget: (_, __, ___) =>
             fallback ?? Icon(LucideIcons.user, size: size * 0.45),

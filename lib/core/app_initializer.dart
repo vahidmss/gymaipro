@@ -14,6 +14,7 @@ import 'package:gymaipro/core/api_client.dart';
 import 'package:gymaipro/core/backend_client.dart';
 import 'package:gymaipro/core/crash_report_service.dart';
 import 'package:gymaipro/core/socket_service.dart';
+import 'package:gymaipro/core/splash/boot_state.dart';
 import 'package:gymaipro/notification/notification_service.dart';
 import 'package:gymaipro/notification/services/private_message_notification_service.dart';
 import 'package:gymaipro/services/ai_exercise_read_service.dart';
@@ -47,9 +48,11 @@ class AppInitializer {
   static const Duration _globalTimeout = Duration(seconds: 25);
 
   /// Initialize all app services and dependencies.
-  static Future<AppInitResult> initialize() async {
+  static Future<AppInitResult> initialize({
+    void Function(BootStage stage)? onStageChanged,
+  }) async {
     try {
-      return await _doInitialize().timeout(
+      return await _doInitialize(onStageChanged: onStageChanged).timeout(
         _globalTimeout,
         onTimeout: () {
           if (kDebugMode) {
@@ -111,7 +114,10 @@ class AppInitializer {
     );
   }
 
-  static Future<AppInitResult> _doInitialize() async {
+  static Future<AppInitResult> _doInitialize({
+    void Function(BootStage stage)? onStageChanged,
+  }) async {
+    onStageChanged?.call(BootStage.initializingServices);
     if (!_coreInitialized) {
       await _loadEnvironmentVariables();
       _configureSystemUI();
@@ -130,6 +136,7 @@ class AppInitializer {
       }
     }
 
+    onStageChanged?.call(BootStage.restoringSession);
     if (_backendInitialized) {
       await _setupAuth();
     }

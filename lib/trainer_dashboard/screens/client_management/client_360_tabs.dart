@@ -4,6 +4,7 @@ import 'package:gymaipro/theme/app_theme.dart';
 import 'package:gymaipro/trainer_dashboard/console/trainer_console_components.dart';
 import 'package:gymaipro/trainer_dashboard/console/trainer_console_tokens.dart';
 import 'package:gymaipro/trainer_dashboard/models/trainer_console_models.dart';
+import 'package:gymaipro/widgets/gymai_network_image.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 class Client360OverviewTab extends StatelessWidget {
@@ -613,10 +614,12 @@ class Client360ProgramsTab extends StatelessWidget {
                             width: 54,
                             height: 54,
                             color: p.surfaceElevated,
-                            child: Image.network(
-                              ci.photos[idx],
+                            child: GymaiNetworkImage(
+                              imageUrl: ci.photos[idx],
+                              width: 54,
+                              height: 54,
                               fit: BoxFit.cover,
-                              errorBuilder: (_, __, ___) => Icon(
+                              errorWidget: Icon(
                                 LucideIcons.imageOff,
                                 size: 16,
                                 color: p.textTertiary,
@@ -681,17 +684,54 @@ class Client360NotesAndConfidentialTab extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = TrainerConsolePalette.of(context);
     final confidentialEntries = <MapEntry<String, String>>[];
+    final visibleAlbumUrls = <String>[];
     final raw = overview.confidentialInfo;
     if (raw != null) {
+      final photosVisible = raw['photos_visible_to_trainer'] != false;
       for (final e in raw.entries) {
+        final key = e.key;
         final v = e.value;
         if (v == null) continue;
-        final str = v is List ? v.join('، ') : v.toString().trim();
-        if (str.isEmpty || str == 'false' || str == 'null') continue;
-        if (e.key.endsWith('_id') || e.key == 'id' || e.key == 'updated_at') {
+        if (key.endsWith('_id') ||
+            key == 'id' ||
+            key == 'updated_at' ||
+            key == 'created_at' ||
+            key == 'photos_visible_to_trainer') {
           continue;
         }
-        confidentialEntries.add(MapEntry(_labelForKey(e.key), str));
+        if (key == 'photo_album') {
+          if (photosVisible && v is List) {
+            for (final item in v) {
+              if (item is Map) {
+                if (item['is_visible_to_trainer'] == false) continue;
+                final url = (item['url'] ?? item['image_url'])?.toString().trim();
+                if (url != null && url.isNotEmpty) visibleAlbumUrls.add(url);
+              } else if (item is String && item.trim().isNotEmpty) {
+                visibleAlbumUrls.add(item.trim());
+              }
+            }
+          }
+          continue;
+        }
+        if (v is Map) {
+          for (final sub in v.entries) {
+            final sv = sub.value;
+            if (sv == null) continue;
+            final sStr = sv is List
+                ? sv.map((x) => x.toString()).where((x) => x.trim().isNotEmpty).join('، ')
+                : sv.toString().trim();
+            if (sStr.isEmpty || sStr == 'false' || sStr == 'null') continue;
+            confidentialEntries.add(
+              MapEntry(_labelForKey(sub.key.toString()), sStr),
+            );
+          }
+          continue;
+        }
+        final str = v is List
+            ? v.map((x) => x.toString()).where((x) => x.trim().isNotEmpty).join('، ')
+            : v.toString().trim();
+        if (str.isEmpty || str == 'false' || str == 'null') continue;
+        confidentialEntries.add(MapEntry(_labelForKey(key), str));
       }
     }
 
@@ -885,6 +925,41 @@ class Client360NotesAndConfidentialTab extends StatelessWidget {
                     ),
                   ),
                 ],
+                if (visibleAlbumUrls.isNotEmpty) ...[
+                  const SizedBox(height: 12),
+                  Text(
+                    'آلبوم تصاویر بدن (مجاز برای مربی)',
+                    style: TextStyle(
+                      fontFamily: AppTheme.fontFamily,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                      color: p.textSecondary,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  SizedBox(
+                    height: 68,
+                    child: ListView.separated(
+                      scrollDirection: Axis.horizontal,
+                      itemCount: visibleAlbumUrls.length,
+                      separatorBuilder: (_, __) => const SizedBox(width: 8),
+                      itemBuilder: (_, idx) => ClipRRect(
+                        borderRadius: BorderRadius.circular(10),
+                        child: GymaiNetworkImage(
+                          imageUrl: visibleAlbumUrls[idx],
+                          width: 68,
+                          height: 68,
+                          fit: BoxFit.cover,
+                          errorWidget: Icon(
+                            LucideIcons.imageOff,
+                            size: 18,
+                            color: p.textTertiary,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
               ],
             ),
           ),
@@ -902,6 +977,13 @@ class Client360NotesAndConfidentialTab extends StatelessWidget {
       'sleep_hours' => 'ساعت خواب',
       'training_days_per_week' => 'روزهای تمرین',
       'notes' => 'توضیحات شاگرد',
+      'diet_preference' => 'رژیم / ترجیح غذایی',
+      'smoking' => 'مصرف دخانیات',
+      'alcohol' => 'مصرف الکل',
+      'stress_level' => 'سطح استرس',
+      'work_activity' => 'فعالیت شغلی',
+      'equipment' => 'تجهیزات در دسترس',
+      'has_body_photos' => 'وضعیت عکس بدن',
       _ => key.replaceAll('_', ' '),
     };
   }

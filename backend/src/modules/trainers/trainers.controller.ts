@@ -41,6 +41,16 @@ export class TrainersController {
     private readonly consoleService: TrainerConsoleService,
   ) {}
 
+  @Get('my/check-ins')
+  @ApiOperation({ summary: 'دریافت چک‌این‌های هفتگی و بازخورد مربی برای ورزشکار' })
+  @ApiQuery({ name: 'trainerId', required: false })
+  async getMyAthleteCheckIns(
+    @CurrentUser('id') athleteId: string,
+    @Query('trainerId') trainerId?: string,
+  ) {
+    return this.consoleService.getMyCheckInsAsAthlete(athleteId, trainerId);
+  }
+
   @Public()
   @Get()
   @ApiOperation({ summary: 'دریافت لیست رتبه‌بندی شده مربیان' })

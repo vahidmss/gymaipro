@@ -10,20 +10,24 @@ class CommissionService {
 
   final BackendClient _client = GymBackend.instance.client;
 
+  /// دریافت تنظیمات کمیسیون فعال (انتشار خطا برای پنل ادمین)
+  Future<CommissionSettings?> getActiveSettingsStrict() async {
+    final response = await _client
+        .from('commission_settings')
+        .select()
+        .eq('is_active', true)
+        .order('created_at', ascending: false)
+        .limit(1)
+        .maybeSingle();
+
+    if (response == null) return null;
+    return CommissionSettings.fromJson(response);
+  }
+
   /// دریافت تنظیمات کمیسیون فعال
   Future<CommissionSettings?> getActiveSettings() async {
     try {
-      final response = await _client
-          .from('commission_settings')
-          .select()
-          .eq('is_active', true)
-          .order('created_at', ascending: false)
-          .limit(1)
-          .maybeSingle();
-
-      if (response == null) return null;
-
-      return CommissionSettings.fromJson(response);
+      return await getActiveSettingsStrict();
     } catch (e) {
       if (kDebugMode) {
         print('خطا در دریافت تنظیمات کمیسیون: $e');
@@ -34,23 +38,16 @@ class CommissionService {
 
   /// دریافت تمام تنظیمات (برای ادمین)
   Future<List<CommissionSettings>> getAllSettings() async {
-    try {
-      final response = await _client
-          .from('commission_settings')
-          .select()
-          .order('created_at', ascending: false);
+    final response = await _client
+        .from('commission_settings')
+        .select()
+        .order('created_at', ascending: false);
 
-      return (response as List<dynamic>)
-          .map(
-            (json) => CommissionSettings.fromJson(json as Map<String, dynamic>),
-          )
-          .toList();
-    } catch (e) {
-      if (kDebugMode) {
-        print('خطا در دریافت تمام تنظیمات: $e');
-      }
-      return [];
-    }
+    return (response as List<dynamic>)
+        .map(
+          (json) => CommissionSettings.fromJson(json as Map<String, dynamic>),
+        )
+        .toList();
   }
 
   /// ایجاد تنظیمات جدید
@@ -59,34 +56,24 @@ class CommissionService {
     required int holdDays,
     int editWindowDays = 3,
   }) async {
-    try {
-      final userId = _client.auth.currentUser?.id;
-      if (userId == null) {
-        throw Exception('کاربر احراز هویت نشده است');
-      }
-
-      // غیرفعال کردن تنظیمات قبلی
-
-      // ایجاد تنظیمات جدید
-      final response = await _client
-          .from('commission_settings')
-          .insert({
-            'commission_percentage': commissionPercentage,
-            'hold_days': holdDays,
-            'edit_window_days': editWindowDays,
-            'is_active': true,
-            'created_by': userId,
-          })
-          .select()
-          .single();
-
-      return CommissionSettings.fromJson(response);
-    } catch (e) {
-      if (kDebugMode) {
-        print('خطا در ایجاد تنظیمات کمیسیون: $e');
-      }
-      return null;
+    final userId = _client.auth.currentUser?.id;
+    if (userId == null) {
+      throw Exception('کاربر احراز هویت نشده است');
     }
+
+    final response = await _client
+        .from('commission_settings')
+        .insert({
+          'commission_percentage': commissionPercentage,
+          'hold_days': holdDays,
+          'edit_window_days': editWindowDays,
+          'is_active': true,
+          'created_by': userId,
+        })
+        .select()
+        .single();
+
+    return CommissionSettings.fromJson(response);
   }
 
   /// به‌روزرسانی تنظیمات

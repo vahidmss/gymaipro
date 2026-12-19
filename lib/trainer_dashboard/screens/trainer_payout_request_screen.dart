@@ -8,6 +8,7 @@ import 'package:gymaipro/payment/models/payout_request.dart';
 import 'package:gymaipro/payment/services/payout_service.dart';
 import 'package:gymaipro/payment/utils/card_input_formatter.dart';
 import 'package:gymaipro/payment/utils/payment_constants.dart';
+import 'package:gymaipro/services/simple_profile_service.dart';
 import 'package:gymaipro/theme/app_theme.dart';
 import 'package:gymaipro/trainer_dashboard/console/trainer_console_tokens.dart';
 import 'package:gymaipro/utils/widget_safety_utils.dart';
@@ -17,6 +18,40 @@ import 'package:gymaipro/core/backend_client.dart';
 /// صفحه درخواست برداشت مربی
 class TrainerPayoutRequestScreen extends StatefulWidget {
   const TrainerPayoutRequestScreen({super.key});
+
+  /// Validates a 16-digit Iranian bank card using Luhn checksum (supports Persian/Arabic digits).
+  static bool isValidIranianCardNumber(String raw) {
+    const fa = '۰۱۲۳۴۵۶۷۸۹';
+    const ar = '٠١٢٣٤٥٦٧٨٩';
+    final buf = StringBuffer();
+    for (final code in raw.runes) {
+      final ch = String.fromCharCode(code);
+      final fi = fa.indexOf(ch);
+      if (fi >= 0) {
+        buf.write(fi);
+      } else {
+        final ai = ar.indexOf(ch);
+        if (ai >= 0) {
+          buf.write(ai);
+        } else if (code >= 48 && code <= 57) {
+          buf.write(ch);
+        }
+      }
+    }
+    final digits = buf.toString();
+    if (digits.length != 16) return false;
+    if (RegExp(r'^0+$').hasMatch(digits)) return false;
+    var sum = 0;
+    for (var i = 0; i < 16; i++) {
+      var d = digits.codeUnitAt(i) - 48;
+      if (i.isEven) {
+        d *= 2;
+        if (d > 9) d -= 9;
+      }
+      sum += d;
+    }
+    return sum % 10 == 0;
+  }
 
   @override
   State<TrainerPayoutRequestScreen> createState() =>
@@ -54,18 +89,23 @@ class _TrainerPayoutRequestScreenState
   Future<void> _loadData() async {
     WidgetSafetyUtils.safeSetState(this, () => _isLoading = true);
     try {
-      final user = GymBackend.instance.client.auth.currentUser;
-      if (user != null) {
-        final withdrawable = await _payoutService.getTrainerWithdrawable(user.id);
-        final requests = await _payoutService.getTrainerPayoutRequests(user.id);
-        
+      final profile = await SimpleProfileService.getCurrentProfile();
+      final userId = (profile?['id']?.toString()) ??
+          GymBackend.instance.client.auth.currentUser?.id;
+      if (userId != null && userId.isNotEmpty) {
+        final results = await Future.wait<Object?>([
+          _payoutService.getTrainerWithdrawable(userId),
+          _payoutService.getTrainerPayoutRequests(userId),
+        ]);
         if (mounted) {
           WidgetSafetyUtils.safeSetState(this, () {
-            _withdrawable = withdrawable;
-            _requests = requests;
+            _withdrawable = results[0] as int;
+            _requests = results[1] as List<PayoutRequest>;
             _isLoading = false;
           });
         }
+      } else if (mounted) {
+        WidgetSafetyUtils.safeSetState(this, () => _isLoading = false);
       }
     } catch (e) {
       if (mounted) {
@@ -143,12 +183,11 @@ class _TrainerPayoutRequestScreenState
       return;
     }
 
-    final cleanCardNumber =
-        _cardNumberController.text.replaceAll(RegExp(r'[^0-9]'), '');
-    if (cleanCardNumber.length != 16) {
+    final cleanCardNumber = _normalizeDigits(_cardNumberController.text);
+    if (!TrainerPayoutRequestScreen.isValidIranianCardNumber(cleanCardNumber)) {
       WidgetSafetyUtils.safeShowSnackBar(
         context,
-        'شماره کارت باید دقیقاً ۱۶ رقم باشد',
+        'شماره کارت بانکی نامعتبر است (باید ۱۶ رقم معتبر باشد)',
         backgroundColor: Colors.red,
       );
       return;
@@ -317,7 +356,11 @@ class _TrainerPayoutRequestScreenState
                       TextField(
                         controller: _amountController,
                         keyboardType: TextInputType.number,
-                        inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                        inputFormatters: [
+                          FilteringTextInputFormatter.allow(
+                            RegExp(r'[0-9۰-۹٠-٩,،]'),
+                          ),
+                        ],
                         decoration: InputDecoration(
                           labelText: 'مبلغ (تومان)',
                           hintText: 'مثال: 100000',
@@ -393,9 +436,10 @@ class _TrainerPayoutRequestScreenState
                         controller: _cardNumberController,
                         keyboardType: TextInputType.number,
                         inputFormatters: [
-                          FilteringTextInputFormatter.digitsOnly,
-                          LengthLimitingTextInputFormatter(19), // حداکثر 19 رقم
-                          CardNumberInputFormatter(), // فرمت خودکار با فاصله
+                          FilteringTextInputFormatter.allow(
+                            RegExp(r'[0-9۰-۹٠-٩\s\-]'),
+                          ),
+                          CardNumberInputFormatter(), // فرمت خودکار با فاصله و نرمال‌سازی ارقام فارسی
                         ],
                         decoration: InputDecoration(
                           labelText: 'شماره کارت',
@@ -454,7 +498,9 @@ class _TrainerPayoutRequestScreenState
                         width: double.infinity,
                         height: 50,
                         child: FilledButton(
-                          onPressed: _isSubmitting || _withdrawable == 0
+                          onPressed: _isSubmitting ||
+                                  _withdrawable <
+                                      PaymentConstants.minWithdrawalAmount
                               ? null
                               : _submitRequest,
                           style: FilledButton.styleFrom(

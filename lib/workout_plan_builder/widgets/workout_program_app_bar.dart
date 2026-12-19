@@ -11,12 +11,14 @@ class WorkoutProgramAppBar extends StatelessWidget
   const WorkoutProgramAppBar({
     required this.onConfirm,
     this.showConfirmButton = true,
+    this.confirmLabel = 'ارسال برنامه',
     this.isSent = false,
     super.key,
     this.onBack,
   });
   final VoidCallback onConfirm;
   final bool showConfirmButton;
+  final String confirmLabel;
   final bool isSent;
   final VoidCallback? onBack;
 
@@ -119,7 +121,7 @@ class WorkoutProgramAppBar extends StatelessWidget
                         ),
                         SizedBox(width: 6.w),
                         Text(
-                          'ارسال برنامه',
+                          confirmLabel,
                           style: TextStyle(
                             fontFamily: AppTheme.fontFamily,
                             color: AppTheme.onGoldColor,

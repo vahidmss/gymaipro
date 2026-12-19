@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:gymaipro/core/errors/gym_error_copy.dart';
 import 'package:gymaipro/theme/app_theme.dart';
 import 'package:gymaipro/trainer_dashboard/console/trainer_console_components.dart';
 import 'package:gymaipro/trainer_dashboard/console/trainer_console_tokens.dart';
@@ -43,6 +44,36 @@ class _TrainerExecutiveDashboardState extends State<TrainerExecutiveDashboard> {
     required bool accept,
   }) async {
     if (_busyIds.contains(item.id)) return;
+    if (!accept) {
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => Directionality(
+          textDirection: TextDirection.rtl,
+          child: AlertDialog(
+            title: const Text(
+              'رد درخواست شاگردی',
+              style: TextStyle(fontFamily: AppTheme.fontFamily),
+            ),
+            content: Text(
+              'آیا از رد درخواست شاگردی ${item.athlete.displayName} مطمئن هستید؟',
+              style: const TextStyle(fontFamily: AppTheme.fontFamily),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(ctx).pop(false),
+                child: const Text('انصراف'),
+              ),
+              TextButton(
+                onPressed: () => Navigator.of(ctx).pop(true),
+                style: TextButton.styleFrom(foregroundColor: Colors.redAccent),
+                child: const Text('بله، رد کن'),
+              ),
+            ],
+          ),
+        ),
+      );
+      if (confirmed != true || !mounted) return;
+    }
     SafeSetState.call(this, () => _busyIds.add(item.id));
     try {
       await TrainerConsoleService.instance.respondToClientRequest(
@@ -66,7 +97,7 @@ class _TrainerExecutiveDashboardState extends State<TrainerExecutiveDashboard> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            'خطا در ثبت پاسخ: $e',
+            GymErrorCopy.from(e),
             style: const TextStyle(fontFamily: AppTheme.fontFamily),
           ),
         ),
@@ -305,6 +336,13 @@ class _TrainerExecutiveDashboardState extends State<TrainerExecutiveDashboard> {
         physics: const AlwaysScrollableScrollPhysics(),
         padding: EdgeInsets.fromLTRB(horizontal, 14, horizontal, 32),
         children: [
+          if (widget.errorMessage != null) ...[
+            TrainerErrorPanel(
+              message: widget.errorMessage!,
+              onRetry: () => widget.onRefresh?.call(),
+            ),
+            const SizedBox(height: 12),
+          ],
           // 1. Executive Workspace Hero (Niventa _ExecutiveHeroHeader pattern)
           TrainerModuleHero(
             title: 'داشبورد مدیریت ${summary.trainer.displayName}',

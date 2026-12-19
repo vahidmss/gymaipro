@@ -97,23 +97,36 @@ class _TrainerChannelManageScreenState extends State<TrainerChannelManageScreen>
   Future<void> _toggleEnabled(bool value) async {
     final ch = _channel;
     if (ch == null) return;
-    await _service.setChannelEnabled(
-      channelId: ch.id,
-      enabled: value,
-      trainerId: ch.trainerId,
-    );
-    setState(() {
-      _channel = TrainerChannel(
-        id: ch.id,
+    try {
+      await _service.setChannelEnabled(
+        channelId: ch.id,
+        enabled: value,
         trainerId: ch.trainerId,
-        isEnabled: value,
-        createdAt: ch.createdAt,
-        updatedAt: DateTime.now(),
-        postCount: ch.postCount,
-        lastPostAt: ch.lastPostAt,
       );
-      _changed = true;
-    });
+      if (!mounted) return;
+      setState(() {
+        _channel = TrainerChannel(
+          id: ch.id,
+          trainerId: ch.trainerId,
+          isEnabled: value,
+          createdAt: ch.createdAt,
+          updatedAt: DateTime.now(),
+          postCount: ch.postCount,
+          lastPostAt: ch.lastPostAt,
+        );
+        _changed = true;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'تغییر وضعیت کانال انجام نشد. لطفاً دوباره تلاش کنید.',
+            textDirection: TextDirection.rtl,
+          ),
+        ),
+      );
+    }
   }
 
   Future<void> _onPublished(TrainerChannelComposerPayload payload) async {

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:gymaipro/core/errors/gym_error_copy.dart';
 import 'package:gymaipro/theme/app_theme.dart';
 import 'package:gymaipro/trainer_dashboard/console/trainer_console_components.dart';
 import 'package:gymaipro/trainer_dashboard/console/trainer_console_tokens.dart';
@@ -15,10 +16,12 @@ class TrainerRequestsTab extends StatefulWidget {
     super.key,
     this.onOpenClient360,
     this.onDataChanged,
+    this.refreshToken = 0,
   });
 
   final void Function(String athleteId, String athleteName)? onOpenClient360;
   final VoidCallback? onDataChanged;
+  final int refreshToken;
 
   @override
   State<TrainerRequestsTab> createState() => _TrainerRequestsTabState();
@@ -35,6 +38,14 @@ class _TrainerRequestsTabState extends State<TrainerRequestsTab> {
   void initState() {
     super.initState();
     _load();
+  }
+
+  @override
+  void didUpdateWidget(covariant TrainerRequestsTab oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.refreshToken != oldWidget.refreshToken) {
+      _load();
+    }
   }
 
   Future<void> _load() async {
@@ -86,6 +97,36 @@ class _TrainerRequestsTabState extends State<TrainerRequestsTab> {
     required bool accept,
   }) async {
     if (_busyIds.contains(req.id)) return;
+    if (!accept) {
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => Directionality(
+          textDirection: TextDirection.rtl,
+          child: AlertDialog(
+            title: const Text(
+              'رد درخواست شاگردی',
+              style: TextStyle(fontFamily: AppTheme.fontFamily),
+            ),
+            content: Text(
+              'آیا از رد درخواست شاگردی ${req.athlete.displayName} مطمئن هستید؟',
+              style: const TextStyle(fontFamily: AppTheme.fontFamily),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(ctx).pop(false),
+                child: const Text('انصراف'),
+              ),
+              TextButton(
+                onPressed: () => Navigator.of(ctx).pop(true),
+                style: TextButton.styleFrom(foregroundColor: Colors.redAccent),
+                child: const Text('بله، رد کن'),
+              ),
+            ],
+          ),
+        ),
+      );
+      if (confirmed != true || !mounted) return;
+    }
     SafeSetState.call(this, () => _busyIds.add(req.id));
     try {
       await TrainerConsoleService.instance.respondToClientRequest(
@@ -110,7 +151,7 @@ class _TrainerRequestsTabState extends State<TrainerRequestsTab> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            'خطا در پردازش درخواست: $e',
+            GymErrorCopy.from(e),
             style: const TextStyle(fontFamily: AppTheme.fontFamily),
           ),
         ),
@@ -217,6 +258,10 @@ class _TrainerRequestsTabState extends State<TrainerRequestsTab> {
             ],
           ),
           const SizedBox(height: 16),
+          if (_error != null && _data != null) ...[
+            TrainerErrorPanel(message: _error!, onRetry: _load),
+            const SizedBox(height: 12),
+          ],
           if (_loading && _data == null)
             const Column(
               children: [
